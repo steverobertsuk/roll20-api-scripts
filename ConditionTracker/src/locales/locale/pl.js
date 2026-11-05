@@ -599,28 +599,28 @@ const TRANSLATION = {
       colDesc: 'Opis',
       rows: [
         [
-          '! moduł śledzenia stanu --prompt',
+          '!condition-tracker --prompt',
           'Kreator krok po kroku — interaktywnie wybierz stan, żetony i czas trwania. Dostępny również jako makro ConditionTrackerWizard.',
         ],
         [
-          '! moduł śledzenia stanu --multi-target',
+          '!condition-tracker --multi-target',
           'Zastosuj jeden stan do kilku żetonów jednocześnie. Dostępny również jako makro ConditionTrackerMultiTarget.',
         ],
         [
-          '! moduł śledzenia stanu --report-token',
-          'Najpierw wybierz jeden lub więcej tokenów, a następnie uruchom to polecenie, aby uzyskać szeptem GM listę wszystkich warunków zastosowanych do i przez każdy wybrany token. Dostępne również jako makro ConditionTrackerReportToken.',
+          '!condition-tracker --report-token',
+          'Najpierw wybierz jeden lub więcej tokenów, a następnie uruchom to polecenie, aby otrzymać szept dla MG z listą wszystkich stanów nałożonych na każdy wybrany token i przez niego. Dostępne również jako makro ConditionTrackerReportToken.',
+        ],
+        [
+          '!condition-tracker --saved',
+          'Najpierw wybierz token, a następnie uruchom to polecenie, aby wyświetlić zapisane długotrwałe efekty (klątwy, choroby, ukryte osłabienia itp.) tego tokena i zarządzać nimi. Dostępne również jako makro ConditionTrackerSaved.',
+        ],
+        [
+          '!condition-tracker --classify show',
+          'Najpierw wybierz co najmniej jeden token, a następnie uruchom to polecenie, aby wyświetlić szept diagnostyczny pokazujący klasyfikację aktora każdego tokenu, źródło wykrycia i przyczynę. Użyj --classify pc|npc|ignored, aby zastąpić, lub --classify auto, aby przywrócić automatyczne wykrywanie. Dostępne również jako makro ConditionTrackerClassify.',
         ],
         [
           '!condition-tracker --menu',
           'Otwórz główne menu zarządzania z przyciskami do stosowania, przeglądania lub usuwania stanów.',
-        ],
-        [
-          '!condition-tracker --classify pokaż',
-          'Najpierw wybierz co najmniej jeden token, a następnie uruchom to polecenie, aby wyświetlić szept diagnostyczny pokazujący klasyfikację aktora każdego tokenu, źródło wykrycia i przyczynę. Użyj --classify pc|npc|ignored, aby zastąpić, lub --classify auto, aby przywrócić automatyczne wykrywanie. Dostępne również jako makro ConditionTrackerClassify.',
-        ],
-        [
-          '! moduł śledzenia stanu --menu',
-          'Otwórz główne menu zarządzania z przyciskami umożliwiającymi zastosowanie, przejrzenie lub usunięcie warunków.',
         ],
       ],
     },
@@ -632,39 +632,36 @@ const TRANSLATION = {
       colEvent: 'Wspólne wydarzenie',
       rows: [
         [
-          '!condition-tracker --prompt --condition Chwycony',
-          'Chwyć lub chwyć cel i pozwól kreatorowi zapytać o źródło, cel i czas trwania.',
+          '!condition-tracker --prompt --condition Grappled',
+          'Chwyć cel i pozwól kreatorowi zapytać o źródło, cel i czas trwania.',
+        ],
+        ['!condition-tracker --prompt --condition Prone', 'Powal żeton, mając już wybrany stan.'],
+        [
+          '!condition-tracker --prompt --condition Poisoned',
+          'Wybierz wstępnie Zatruty dla efektów trucizny, zagrożeń lub toksycznych ataków.',
         ],
         [
-          '!condition-tracker --prompt --condition Podatny',
-          'Powal żeton z już wybranym warunkiem.',
+          '!condition-tracker --prompt --condition Stunned',
+          'Wybierz wstępnie Oszołomiony dla ogłuszeń, efektów szoku i twardej kontroli.',
         ],
         [
-          '!condition-tracker --prompt --condition Zatruty',
-          'Wybierz opcję Zatruty, aby wyświetlić efekty trucizny, zagrożenia lub ataki toksyczne.',
+          '!condition-tracker --prompt --condition Blinded',
+          'Wybierz wstępnie Zaślepiony dla błysków, ciemności, dymu lub efektów ograniczających wzrok.',
         ],
         [
-          '!condition-tracker --prompt --condition Oszołomiony',
-          'Wybierz wstępnie opcję Ogłuszenie, aby uzyskać ogłuszenia, efekty szoku i efekty twardej kontroli.',
+          '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
+          'Zastosuj bezpośrednio, używając dokładnych nazw tokenów/postaci (wielkość liter nie ma znaczenia).',
         ],
         [
-          '!condition-tracker --prompt --condition Zaślepiony',
-          'Wybierz opcję Ślepy, aby uzyskać efekt błysku, ciemności, dymu lub pogorszenia wzroku.',
-        ],
-        [
-          '!condition-tracker --source "Sir Galahad" --target "Boss Goblina" --condition Chwycony --duration 1 runda',
-          'Zastosuj bezpośrednio, używając dokładnych nazw tokenów/znaków (wielkość liter nie ma znaczenia).',
-        ],
-        [
-          '!condition-tracker --source gala --target szef --condition Skłonny --duration 1 runda',
+          '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
           'Zastosuj bezpośrednio, używając unikalnych nazw częściowych; jeśli pasuje wiele tokenów, mod pyta o bardziej szczegółową nazwę lub identyfikator tokena.',
         ],
         [
-          '!condition-tracker --preset pomoc',
-          'Akcja pomocy: wybierz pomocnika (na przykład chowańca), a następnie atakuną istotę. Następny atak przeciwko niemu ma przewagę do czasu użycia lub do rozpoczęcia następnej tury pomocnika. Dodaj --source z nazwą tokena lub identyfikatorem, aby wstępnie wybrać pomocnika.',
+          '!condition-tracker --preset help',
+          'Akcja pomocy: wybierz pomocnika (na przykład chowańca), a następnie atakowaną istotę. Następny atak przeciwko niej ma przewagę do czasu użycia lub do rozpoczęcia następnej tury pomocnika. Dodaj --source z nazwą tokena lub identyfikatorem, aby wstępnie wybrać pomocnika.',
         ],
         [
-          '!condition-tracker --source Czarodziej --target Ogr --condition Przewaga --attacker dowolna --reason Faerie Fire --duration 10 rund',
+          '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
           'Przewaga każdego atakującego przeciwko jednemu celowi, oznaczona powodem.',
         ],
       ],
@@ -674,10 +671,13 @@ const TRANSLATION = {
       colFlag: 'Flaga',
       colDesc: 'Opis',
       rows: [
-        ['--podpowiedź', 'Interaktywny kreator krok po kroku'],
-        ['--wiele celów', 'Zastosuj stan do wielu żetonów celu naraz'],
+        ['--prompt', 'Interaktywny kreator krok po kroku'],
+        ['--multi-target', 'Zastosuj stan do wielu żetonów celu naraz'],
         ['--menu', 'Pokaż główne menu (dodaj remove dla menu usuwania)'],
-        ['--źródło X --cel Y --warunek Z', 'Zastosuj stan bezpośrednio bez kreatora'],
+        [
+          '--source X --target Y --condition Z',
+          'Zastosuj stan bezpośrednio bez kreatora (X/Y może być identyfikatorem tokena, nazwą tokena lub nazwą powiązanej postaci; wielkość liter nie ma znaczenia, a obsługiwane są unikalne nazwy częściowe)',
+        ],
         [
           '--duration &lt;wartość&gt;',
           'Czas trwania dla bezpośredniego zastosowania (np. 2 rounds)',
@@ -689,20 +689,36 @@ const TRANSLATION = {
           'Dostosuj ustawienia konfiguracji (patrz sekcja Konfiguracja poniżej)',
         ],
         [
-          '--prompt --subjectPromptBypass prawda|fałsz',
+          '--prompt --subjectPromptBypass true|false',
           'Nadpisz subjectPromptBypass tylko dla tego polecenia (obsługuje również --subject-prompt-bypass)',
         ],
-        ['--posprzątać', 'Uzgodnij stan — usuń osierocone stany i wiersze Śledzika Tur'],
+        ['--cleanup', 'Uzgodnij stan — usuń osierocone stany i wiersze Śledzika Tur'],
         [
-          '--warunki ponownego zamówienia',
-          'Ręcznie przenieść wiersze warunków za przypisane tokeny w kolejności tur',
+          '--reorder-conditions',
+          'Ręcznie przesuń wiersze stanów za przypisane im tokeny w Śledziku Tur',
         ],
-        ['--reinstall-makro', 'Utwórz ponownie lub zaktualizuj makra MG'],
-        ['--reinstall-ulotka', 'Utwórz ponownie lub zaktualizuj zlokalizowany handout pomocy'],
+        ['--reinstall-macro', 'Utwórz ponownie lub zaktualizuj makra MG'],
+        ['--reinstall-handout', 'Utwórz ponownie lub zaktualizuj zlokalizowany handout pomocy'],
         [
-          '--token raportu',
-          'Szepnij raport o stanie tylko dla GM dla każdego wybranego tokena (warunki zastosowane do niego i przez niego)',
+          '--report-token',
+          'Szepnij raport o stanach tylko dla MG dla każdego wybranego tokena (stany nałożone na niego i przez niego)',
         ],
+        [
+          '--saved',
+          'Wyświetl zapisane długotrwałe efekty wybranego tokena (najpierw wybierz token)',
+        ],
+        ['--saved add', 'Dodaj zapisany efekt (klątwę, chorobę itp.) do wybranego tokena'],
+        ['--saved edit &lt;id&gt;', 'Edytuj istniejący zapisany efekt według identyfikatora'],
+        ['--saved remove &lt;id&gt;', 'Usuń zapisany efekt według identyfikatora'],
+        [
+          '--saved promote &lt;id&gt; --visibility public|masked|gm',
+          'Skopiuj zapisany efekt do Śledzika Tur (public/masked) lub oznacz go jako aktywny tylko dla MG',
+        ],
+        [
+          '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+          'Odłóż przypomnienie o zapisanym efekcie dla bieżącej tury, N rund lub tej walki',
+        ],
+        ['--saved snooze-clear &lt;id&gt;', 'Usuń aktywną drzemkę dla zapisanego efektu'],
         [
           '--lang &lt;język&gt;',
           'Wyświetl wiadomości tego polecenia w dodatkowym języku (tryb dwujęzyczny)',
@@ -721,42 +737,20 @@ const TRANSLATION = {
         ],
         ['--help', 'Pokaż krótką kartę pomocy w czacie'],
         [
-          '--saved drzemka &lt;id&gt; --scope zwrot|runda|walka --rounds &lt;n&gt;',
-          'Odłóż przypomnienie o zapisanym efekcie dla bieżącej tury, N rund lub tej walki',
-        ],
-        ['--saved drzemka-wyczyść &lt;id&gt;', 'Usuń aktywną drzemkę dla zapisanego efektu'],
-        [
-          '--lang &lt;locale&gt;',
-          'Wyprowadź komunikaty tego polecenia w dodatkowych ustawieniach regionalnych (tryb dwujęzyczny)',
-        ],
-        [
-          '--classify szt|npc|ignorowane',
-          'Zastąp typ aktora dla wybranych tokenów — najpierw wybierz tokeny. Domyślnym zakresem jest znak (zapisuje atrybut ct_mod_actor_type); zamiast tego dodaj token --scope do przechowywania w stanie skryptu',
-        ],
-        [
-          '--classify auto',
-          'Usuń zastąpienie typu aktora i przywróć automatyczne wykrywanie wybranych tokenów',
-        ],
-        [
-          '--classify pokaż',
-          'Szepnij diagnostykę klasyfikacyjną dla każdego wybranego tokena — pokazuje wykryty typ, źródło wykrycia i przyczynę',
-        ],
-        ['--help', 'Pokaż krótką kartę pomocy na czacie'],
-        [
-          '--preset pomoc',
+          '--preset help',
           'Uruchom ustawienie Pomocy: wybierz pomocnika i atakowaną istotę (dodaj --source, aby wstępnie wybrać pomocnika)',
         ],
         [
-          '--attacker dowolny',
-          'Tylko zaleta/wada: dotyczy każdego, kto atakuje cel, --source jest stworzeniem, które je przyznaje, a rząd znajduje się pod celem',
+          '--attacker any',
+          'Tylko przewaga/utrudnienie: dotyczy każdego, kto atakuje cel, --source to istota, która ją przyznaje, a wiersz znajduje się pod celem',
         ],
         [
-          '--once prawda|fałsz',
-          'Tylko zaleta/wada: zużyte przez następny atak; GM otrzymuje przycisk Oznacz jako używane',
+          '--once true|false',
+          'Tylko przewaga/utrudnienie: zużywane przez następny atak; MG otrzymuje przycisk Oznacz jako użyte',
         ],
         [
           '--reason &lt;text&gt;',
-          'Tylko zaleta/wada: etykieta powodu pokazana w wierszu (np. Pomoc)',
+          'Tylko przewaga/utrudnienie: etykieta powodu pokazana w wierszu (np. Pomoc)',
         ],
         ['--used &lt;condition-id&gt;', 'Usuń efekt jednorazowego użytku i ogłoś go jako używany'],
       ],
@@ -780,10 +774,13 @@ const TRANSLATION = {
           'Śledź nazwaną zdolność klasy lub rasy — zostaniesz poproszony o podanie nazwy',
         ],
         [
-          '🍀 Ułatwienie',
-          'Zapisz ułatwienie przyznane od jednego żetonu drugiemu; zgrupowane ze źródłem w inicjatywie',
+          '🍀 Przewaga',
+          'Zapisz, że jedna istota ma przewagę przeciwko drugiej (zgrupowane z tą istotą w inicjatywie) albo że każdy atakujący ma przewagę przeciwko celowi (zgrupowane z celem). Opcjonalna etykieta powodu i śledzenie jednorazowego użycia.',
         ],
-        ['⬇️ Utrudnienie', 'Zapisz nałożone utrudnienie; zgrupowane ze źródłem w inicjatywie'],
+        [
+          '⬇️ Utrudnienie',
+          'Zapisz, że jedna istota ma utrudnienie przeciwko drugiej albo że każdy atakujący ma utrudnienie przeciwko celowi (na przykład Unik). Te same opcje co w przypadku Przewagi.',
+        ],
         ['📝 Inne', 'Dowolna własna etykieta — zostaniesz poproszony o podanie opisu'],
       ],
     },
@@ -805,7 +802,7 @@ const TRANSLATION = {
         ],
         [
           '1 / 2 / 3 / 10 rund',
-          'Stały odliczanie; jedno zmniejszenie na koniec tury żetonu kotwicy',
+          'Stałe odliczanie; jedno zmniejszenie na koniec tury żetonu kotwicy',
         ],
         [
           'Początek następnej tury źródła',
@@ -820,17 +817,14 @@ const TRANSLATION = {
       visibility: {
         heading: 'Tryby widoczności',
         rows: [
+          ['public', 'Pełna etykieta efektu jest widoczna w Śledziku Tur i na czacie publicznym.'],
           [
-            'publiczny',
-            'Etykieta pełnego efektu jest widoczna w narzędziu do śledzenia zwrotów i czacie publicznym.',
-          ],
-          [
-            'zamaskowany',
+            'masked',
             'Graczom wyświetlana jest niejasna publiczna etykieta; pełne szczegóły są dostępne wyłącznie dla GM.',
           ],
           [
             'gm',
-            'Brak wiersza śledzenia skrętu. Pełne szczegóły są przechowywane w stanie i szeptane do MG, gdy dotknięty żeton osiągnie szczyt inicjatywy.',
+            'Brak wiersza w Śledziku Tur. Pełne szczegóły są przechowywane w stanie i szeptane do MG, gdy dotknięty żeton osiągnie szczyt inicjatywy.',
           ],
         ],
       },
@@ -839,26 +833,23 @@ const TRANSLATION = {
         intro:
           'Wszystkie polecenia --saved są dostępne tylko dla GM. Wybierz token przed uruchomieniem --saved lub --saved add.',
         rows: [
-          ['!condition-tracker --zapisano', 'Zobacz zapisane efekty dla wybranego tokena.'],
+          ['!condition-tracker --saved', 'Zobacz zapisane efekty dla wybranego tokena.'],
+          ['!condition-tracker --saved add', 'Uruchom kreator dodawania zapisanych efektów.'],
           [
-            '!condition-tracker --zapisany dodatek',
-            'Uruchom kreator dodawania zapisanych efektów.',
-          ],
-          [
-            '!condition-tracker --saved edit <id>',
+            '!condition-tracker --saved edit &lt;id&gt;',
             'Edytuj etykiety lub widoczność istniejącego zapisanego efektu.',
           ],
-          ['!condition-tracker --saved remove <id>', 'Trwale usuń zapisany efekt.'],
+          ['!condition-tracker --saved remove &lt;id&gt;', 'Trwale usuń zapisany efekt.'],
           [
-            '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+            '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
             'Skopiuj zapisany efekt do narzędzia Turn Tracker (publicznego lub zamaskowanego) lub potwierdź, że jest śledzony tylko przez GM.',
           ],
           [
-            '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+            '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
             'Odłóż przypomnienie MG na tę turę, N rund lub tę walkę.',
           ],
           [
-            '!condition-tracker --saved snooze-clear <id>',
+            '!condition-tracker --saved snooze-clear &lt;id&gt;',
             'Usuń aktywną drzemkę, aby przypomnienia zostały wznowione natychmiast.',
           ],
         ],
@@ -878,20 +869,20 @@ const TRANSLATION = {
         colCheck: 'Sprawdzenie',
         colResult: 'Wynik',
         rows: [
-          ['1', 'Nadpisanie stanu tokena (--classify --scope token)', 'pc / npc / ignorowane'],
+          ['1', 'Nadpisanie stanu tokena (--classify --scope token)', 'pc / npc / ignored'],
           [
             '2',
             'Atrybut ct_mod_actor_type postaci (--classify --scope character)',
-            'pc / npc / ignorowane',
+            'pc / npc / ignored',
           ],
-          ['3', 'Niepowiązany token — brak karty postaci', 'ignorowane'],
-          ['4', 'Adapter systemu gry (atrybut npc / is_npc)', 'szt./np'],
+          ['3', 'Niepowiązany token — brak karty postaci', 'ignored'],
+          ['4', 'Adapter systemu gry (atrybut npc / is_npc)', 'pc / npc'],
           [
             '5',
             'Skanowanie ogólnych atrybutów NPC (npc, is_npc, npcflag, sheet_type, character_type)',
-            'szt./np',
+            'pc / npc',
           ],
-          ['6', 'Zapasowy controlledby postaci', 'szt./np'],
+          ['6', 'Zapasowy controlledby postaci', 'pc / npc'],
         ],
       },
       types: {
@@ -899,14 +890,11 @@ const TRANSLATION = {
         colType: 'Typ',
         colMeaning: 'Znaczenie',
         rows: [
-          ['szt', 'Postać gracza — zawsze uwzględniana jako BG w kreatorze i wykrywaniu'],
+          ['pc', 'Postać gracza — zawsze uwzględniana jako BG w kreatorze i wykrywaniu'],
           ['npc', 'Postać niezależna — zawsze uwzględniana jako NPC'],
+          ['ignored', 'Nigdy nie wyświetlana ani śledzona — wykluczona z wyboru tokenów kreatora'],
           [
-            'ignorowane',
-            'Nigdy nie wyświetlana ani śledzona — wykluczona z wyboru tokenów kreatora',
-          ],
-          [
-            'nieznany',
+            'unknown',
             'Tylko automatyczne wykrywanie; nie można określić typu (traktowana jako NPC w kreatorze)',
           ],
         ],
@@ -916,28 +904,28 @@ const TRANSLATION = {
         intro: 'Wybierz jeden lub więcej tokenów przed uruchomieniem poleceń --classify.',
         rows: [
           [
-            '!condition-tracker --klasyfikacja komputera',
+            '!condition-tracker --classify pc',
             'Oznacz wybrane tokeny jako BG (domyślny zakres: postać).',
           ],
           ['!condition-tracker --classify npc', 'Oznacz wybrane tokeny jako NPC.'],
           [
-            '!condition-tracker --classify zignorowany',
+            '!condition-tracker --classify ignored',
             'Wyklucz wybrane tokeny ze wszystkich śledzonych.',
           ],
           [
-            '!condition-tracker --klasyfikacja auto',
+            '!condition-tracker --classify auto',
             'Usuń nadpisanie — przywróć automatyczne wykrywanie.',
           ],
           [
-            '!condition-tracker --klasyfikacja pokazu',
+            '!condition-tracker --classify show',
             'Pokaż diagnostykę klasyfikacji (typ, źródło, powód) dla każdego wybranego tokena.',
           ],
           [
-            '!condition-tracker --classify pc --token zakresu',
+            '!condition-tracker --classify pc --scope token',
             'Nadpisanie na poziomie tokena w stanie skryptu — przydatne dla niepowiązanych tokenów.',
           ],
           [
-            '!condition-tracker --klasyfikacja komputera --znak zakresu',
+            '!condition-tracker --classify pc --scope character',
             'Nadpisanie na poziomie postaci w atrybucie ct_mod_actor_type — dotyczy wszystkich tokenów korzystających z tej samej karty postaci.',
           ],
         ],
@@ -952,29 +940,34 @@ const TRANSLATION = {
       colDesc: 'Opis',
       rows: [
         [
+          'gameSystem',
+          'dnd5e / pathfinder2e / ...',
+          'Ustaw aktywny system gry. Zmienia to listę stanów i przywraca domyślne znaczniki systemu. Wszystkie prawidłowe identyfikatory znajdziesz w sekcji Systemy gier.',
+        ],
+        [
           'useMarkers',
           'true / false',
           'Zastosuj znaczniki statusu Roll20 do żetonów przy dodawaniu stanu',
         ],
         [
           'useIcons',
-          'prawda/fałsz',
+          'true / false',
           'Pokaż krótkie kody ikon (np. [G]) zamiast emoji w wierszach Śledzika Tur',
         ],
         [
           'subjectPromptBypass',
-          'prawda/fałsz',
-          'Pomiń opcjonalny krok wyboru podmiotu dla efektów Zaklęcie / Zdolność / Inne',
+          'true / false',
+          'Pomiń opcjonalny krok wyboru tokena podmiotu dla efektów Zaklęcie / Zdolność / Przewaga / Utrudnienie / Inne',
         ],
         [
           'suppressPublicChat',
-          'prawda/fałsz',
+          'true / false',
           'Pomiń wszystkie publiczne ogłoszenia na czacie (wiadomości o dodaniu i usunięciu). Szepty GM nie są objęte.',
         ],
         [
           'enablePostApplyMacroButtons',
-          'prawda/fałsz',
-          'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+          'true / false',
+          'Pokaż przyciski Utwórz makro w szepcie z potwierdzeniem zastosowania. Po włączeniu po każdym udanym zastosowaniu pojawiają się dwa przyciski: jeden tworzy makro, które ponownie wykonuje te same cele, a drugi stosuje je do aktualnie wybranego tokena.',
         ],
         [
           'healthBar',
@@ -992,19 +985,14 @@ const TRANSLATION = {
           'Nadpisz znacznik statusu używany dla konkretnego stanu (np. marker Grappled=grab)',
         ],
         [
-          'znacznik',
-          '&lt;Condition&gt;=&lt;marker name&gt;',
-          'Zastąp znacznik stanu używany dla określonego warunku (np. znacznik Grappled=chwyt)',
+          'marker-pick',
+          '&lt;Condition&gt;',
+          'Otwórz wizualny selektor znaczników dla danego stanu. Wyświetla wszystkie znaczniki tokenów kampanii jako klikalne przyciski z ikonami — kliknij przycisk, aby ustawić ten znacznik dla stanu.',
         ],
         [
-          'wybór znacznika',
+          'marker-clear',
           '&lt;Condition&gt;',
-          'Otwórz selektor znaczników wizualnych dla danego warunku. Wyświetla wszystkie znaczniki tokenów kampanii w postaci klikalnych ikon przycisków — kliknij przycisk, aby ustawić ten znacznik dla warunku.',
-        ],
-        [
-          'znacznik wyraźny',
-          '&lt;Condition&gt;',
-          'Usuń skonfigurowany znacznik stanu dla danego warunku, przywracając ustawienia domyślne systemu lub pozostawiając je nieustawione.',
+          'Usuń skonfigurowany znacznik statusu dla danego stanu, przywracając ustawienie domyślne systemu lub pozostawiając go nieustawionym.',
         ],
       ],
     },

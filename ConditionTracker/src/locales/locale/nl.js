@@ -599,28 +599,28 @@ const TRANSLATION = {
       colDesc: 'Beschrijving',
       rows: [
         [
-          '!conditietracker --prompt',
+          '!condition-tracker --prompt',
           'Stap-voor-stap wizard — kies conditie, tokens en duur interactief. Ook beschikbaar als de ConditionTrackerWizard-macro.',
         ],
         [
-          '!condition-tracker --meerdere doelen',
+          '!condition-tracker --multi-target',
           'Pas één conditie tegelijkertijd toe op meerdere tokens. Ook beschikbaar als de ConditionTrackerMultiTarget-macro.',
         ],
         [
-          '!conditietracker --report-token',
-          'Selecteer eerst een of meer tokens en voer vervolgens deze opdracht uit om een ​​GM-gefluister te krijgen met een lijst van alle voorwaarden die op en door elk geselecteerd token worden toegepast. Ook beschikbaar als de macro ConditionTrackerReportToken.',
+          '!condition-tracker --report-token',
+          'Selecteer eerst een of meer tokens en voer dan dit commando uit voor een GM-fluisterbericht met alle condities die op en door elk geselecteerd token zijn toegepast. Ook beschikbaar als de ConditionTrackerReportToken-macro.',
+        ],
+        [
+          '!condition-tracker --saved',
+          'Selecteer eerst een token en voer dan dit commando uit om opgeslagen langetermijneffecten (vloeken, ziektes, verborgen nadelen enz.) van dat token te bekijken en te beheren. Ook beschikbaar als de ConditionTrackerSaved-macro.',
+        ],
+        [
+          '!condition-tracker --classify show',
+          'Selecteer eerst een of meer tokens en voer dan dit commando uit voor een diagnostisch fluisterbericht met de actorclassificatie, detectiebron en reden van elk token. Gebruik --classify pc|npc|ignored om te overschrijven, of --classify auto om de automatische detectie te herstellen. Ook beschikbaar als de ConditionTrackerClassify-macro.',
         ],
         [
           '!condition-tracker --menu',
           'Open het hoofdbeheermenu met knoppen om condities toe te passen, te bekijken of te verwijderen.',
-        ],
-        [
-          '!condition-tracker --classify weergeven',
-          'Selecteer eerst een of meer tokens en voer vervolgens deze opdracht uit om een ​​diagnostisch gefluister te zien waarin de actorclassificatie, detectiebron en reden van elk token wordt weergegeven. Gebruik --classify pc|npc|genegeerd om te overschrijven, of --classify auto om de automatische detectie te herstellen. Ook beschikbaar als de ConditionTrackerClassify-macro.',
-        ],
-        [
-          '!conditietracker --menu',
-          'Open het hoofdbeheermenu met knoppen om voorwaarden toe te passen, te bekijken of te verwijderen.',
         ],
       ],
     },
@@ -632,39 +632,39 @@ const TRANSLATION = {
       colEvent: 'Gemeenschappelijk evenement',
       rows: [
         [
-          '!condition-tracker --prompt --condition Vastgegrepen',
-          'Grijp of grijp een doel en laat de wizard vragen naar bron, doel en duur.',
+          '!condition-tracker --prompt --condition Grappled',
+          'Grijp een doel vast en laat de wizard vragen naar bron, doel en duur.',
         ],
         [
-          '!condition-tracker --prompt --condition Gevoelig',
-          'Klop een token gevoelig met de voorwaarde al geselecteerd.',
+          '!condition-tracker --prompt --condition Prone',
+          'Gooi een token tegen de grond, met de conditie al geselecteerd.',
         ],
         [
-          '!condition-tracker --prompt --condition Vergiftigd',
+          '!condition-tracker --prompt --condition Poisoned',
           'Selecteer Vergiftigd voor gifeffecten, gevaren of giftige aanvallen.',
         ],
         [
-          '!condition-tracker --prompt --condition Verbijsterd',
-          'Selecteer Stunned vooraf voor verdovingen, schokeffecten en harde controle-effecten.',
+          '!condition-tracker --prompt --condition Stunned',
+          'Selecteer Verbijsterd vooraf voor verdovingen, schokeffecten en harde controle-effecten.',
         ],
         [
-          '!condition-tracker --prompt --condition Geblindeerd',
-          'Selecteer Verblind voor flits-, duisternis-, rook- of zichtbeperkende effecten.',
+          '!condition-tracker --prompt --condition Blinded',
+          'Selecteer Blind vooraf voor flitsen, duisternis, rook of andere zichtbeperkende effecten.',
         ],
         [
-          '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Vastgegrepen --duration 1 ronde',
+          '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
           'Direct toepassen met exacte token-/tekennamen (niet hoofdlettergevoelig).',
         ],
         [
-          '!condition-tracker --source gala --target baas --condition Buiklig --duration 1 ronde',
-          'Direct toepassen met unieke deelnamen; als meerdere tokens overeenkomen, vraagt ​​de mod om een ​​specifiekere naam of token-ID.',
+          '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
+          'Direct toepassen met unieke gedeeltelijke namen; als meerdere tokens overeenkomen, vraagt de mod om een specifiekere naam of token-ID.',
         ],
         [
-          '!condition-tracker --preset hulp',
+          '!condition-tracker --preset help',
           'Hulpactie: kies de helper (bijvoorbeeld een bekende) en vervolgens het wezen dat wordt aangevallen. De volgende aanval ertegen heeft voordeel totdat deze wordt gebruikt of totdat de volgende beurt van de helper begint. Voeg --source toe met een tokennaam of ID om de helper vooraf te selecteren.',
         ],
         [
-          '!condition-tracker --source Tovenaar --target Boeman --condition Voordeel --attacker willekeurig --reason Faerie Fire --duration 10 ronden',
+          '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
           'Voordeel voor elke aanvaller tegen één doelwit, gelabeld met de reden.',
         ],
       ],
@@ -674,10 +674,13 @@ const TRANSLATION = {
       colFlag: 'Vlag',
       colDesc: 'Beschrijving',
       rows: [
-        ['--snel', 'Interactieve stap-voor-stap wizard-interface'],
-        ['--meerdere doelen', 'Pas een conditie tegelijkertijd toe op meerdere doeltokens'],
+        ['--prompt', 'Interactieve stap-voor-stap wizard-interface'],
+        ['--multi-target', 'Pas een conditie tegelijkertijd toe op meerdere doeltokens'],
         ['--menu', 'Toon hoofdmenu (voeg remove toe voor verwijdermenu)'],
-        ['--bron X --doel Y --voorwaarde Z', 'Pas een conditie direct toe zonder de wizard'],
+        [
+          '--source X --target Y --condition Z',
+          'Pas een conditie direct toe zonder de wizard (X/Y kan een token-ID, tokennaam of naam van het gekoppelde karakter zijn; zoeken is niet hoofdlettergevoelig en ondersteunt unieke gedeeltelijke namen)',
+        ],
         ['--duration &lt;waarde&gt;', 'Duur voor directe toepassing (bijv. 2 rounds)'],
         [
           '--other &lt;tekst&gt;',
@@ -689,72 +692,66 @@ const TRANSLATION = {
           'Pas configuratie-instellingen aan (zie het Configuratie-gedeelte hieronder)',
         ],
         [
-          '--prompt --subjectPromptBypass waar|onwaar',
+          '--prompt --subjectPromptBypass true|false',
           'Overschrijf subjectPromptBypass alleen voor deze opdracht (ondersteunt ook --subject-prompt-bypass)',
         ],
-        ['--opruimen', 'Herstel staat — verwijder verweesde condities en beurtenvolgorde-rijen'],
+        ['--cleanup', 'Status afstemmen — verwijder verweesde condities en Turn Tracker-rijen'],
         [
-          '--herbestelvoorwaarden',
-          'Conditierijen handmatig herpositioneren achter hun toegewezen tokens in de beurtvolgorde',
+          '--reorder-conditions',
+          'Verplaats conditierijen handmatig naar achter hun toegewezen tokens in de Turn Tracker',
         ],
         ['--reinstall-macro', "Maak GM-macro's opnieuw aan of werk ze bij"],
+        ['--reinstall-handout', 'Maak de gelokaliseerde help-handout opnieuw aan of werk deze bij'],
         [
-          '--herinstalleer-hand-out',
-          'Maak de gelokaliseerde help-handout opnieuw aan of werk deze bij',
+          '--report-token',
+          'Fluister een GM-only conditierapport voor elk geselecteerd token (condities die erop en erdoor zijn toegepast)',
         ],
         [
-          '--rapport-token',
-          'Fluister een GM-only conditierapport voor elk geselecteerd token (voorwaarden toegepast op en door het token)',
+          '--saved',
+          'Bekijk opgeslagen langetermijneffecten van het geselecteerde token (selecteer eerst een token)',
         ],
+        [
+          '--saved add',
+          'Voeg een opgeslagen effect (vloek, ziekte enz.) toe aan het geselecteerde token',
+        ],
+        ['--saved edit &lt;id&gt;', 'Bewerk een bestaand opgeslagen effect via id'],
+        ['--saved remove &lt;id&gt;', 'Verwijder een opgeslagen effect via id'],
+        [
+          '--saved promote &lt;id&gt; --visibility public|masked|gm',
+          'Kopieer een opgeslagen effect naar de Turn Tracker (public/masked) of markeer het als alleen voor de GM actief',
+        ],
+        [
+          '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+          'Stel een herinnering van een opgeslagen effect uit (snooze) voor de huidige beurt, N rondes of dit gevecht',
+        ],
+        ['--saved snooze-clear &lt;id&gt;', 'Wis een actieve snooze voor een opgeslagen effect'],
         [
           '--lang &lt;locale&gt;',
           'Geef de berichten van deze opdracht uit in een aanvullende locale (tweetalige modus)',
         ],
         [
           '--classify pc|npc|ignored',
-          'Het acteurtype voor geselecteerde tokens overschrijven — selecteer eerst de tokens. Standaardbereik is karakter (schrijft ct_mod_actor_type-attribuut); voeg --scope token toe om op te slaan in scriptstatus',
+          'Overschrijf het actortype voor geselecteerde tokens — selecteer eerst token(s). Standaardbereik is karakter (schrijft het attribuut ct_mod_actor_type); voeg --scope token toe om het in plaats daarvan in de scriptstatus op te slaan',
         ],
         [
           '--classify auto',
-          'De acteurtype-overschrijving verwijderen en automatische detectie voor geselecteerde tokens herstellen',
-        ],
-        [
-          '--classify show',
-          'Een classificatiediagnostiek fluisteren voor elk geselecteerd token — toont het gedetecteerde type, detectiebron en reden',
-        ],
-        ['--help', 'Toon een beknopte helpkaart in de chat'],
-        [
-          '--saved snoozen &lt;id&gt; --scope draaien|ronden|vechten --rounds &lt;n&gt;',
-          'Sluimer een herinnering met een opgeslagen effect voor de huidige beurt, N rondes of dit gevecht',
-        ],
-        ['--saved snooze-clear &lt;id&gt;', 'Wis een actieve snooze voor een opgeslagen effect'],
-        [
-          '--lang &lt;locale&gt;',
-          'Voer de berichten van dit commando uit in een extra landinstelling (tweetalige modus)',
-        ],
-        [
-          '--classify pc|npc|genegeerd',
-          'Overschrijf het actortype voor geselecteerde tokens: selecteer eerst token(s). Standaardbereik is karakter (schrijft het attribuut ct_mod_actor_type); voeg in plaats daarvan het token --scope toe om op te slaan in de scriptstatus',
-        ],
-        [
-          '--classify automatisch',
           'Verwijder de overschrijving van het acteurtype en herstel de automatische detectie voor geselecteerde tokens',
         ],
         [
-          '--classify weergeven',
+          '--classify show',
           'Fluister een classificatiediagnose voor elk geselecteerd token: toont het gedetecteerde type, de detectiebron en de reden',
         ],
         ['--help', 'Toon een korte hulpkaart in de chat'],
         [
-          '--preset hulp',
+          '--preset help',
           'Start de Help-voorinstelling: kies de helper en het wezen dat wordt aangevallen (voeg --source toe om de helper vooraf te selecteren)',
         ],
         [
-          '--attacker elk',
+          '--attacker any',
           'Alleen voordeel / nadeel: het is van toepassing op degene die het doelwit aanvalt, --source is het wezen dat het verleent, en de rij bevindt zich onder het doelwit',
         ],
         [
-          '--once waar|onwaar',
+          '--once true|false',
           'Alleen voordeel / nadeel: opgebruikt door de volgende aanval; de GM krijgt een knop Markeren als gebruikt',
         ],
         [
@@ -784,9 +781,12 @@ const TRANSLATION = {
         ],
         [
           '🍀 Voordeel',
-          'Registreer voordeel van het ene token naar het andere; gegroepeerd bij de bron in initiatief',
+          'Registreer dat een wezen voordeel heeft tegen een ander wezen (gegroepeerd bij dat wezen in het initiatief), of dat elke aanvaller voordeel heeft tegen een doelwit (gegroepeerd bij het doelwit). Optioneel redenlabel en bijhouden van eenmalig gebruik.',
         ],
-        ['⬇️ Nadeel', 'Registreer opgelegd nadeel; gegroepeerd bij de bron in initiatief'],
+        [
+          '⬇️ Nadeel',
+          'Registreer dat een wezen nadeel heeft tegen een ander wezen, of dat elke aanvaller nadeel heeft tegen een doelwit (bijvoorbeeld Ontwijken). Dezelfde opties als Voordeel.',
+        ],
         ['📝 Overig', 'Vrij aangepast label — je wordt gevraagd naar een beschrijving'],
       ],
     },
@@ -811,11 +811,11 @@ const TRANSLATION = {
         ],
         [
           '1 / 2 / 3 / 10 rondes',
-          'Vaste aftelling; één vermindering per beurteindigng van het ankertoken',
+          'Vaste aftelling; één vermindering per beurteinde van het ankertoken',
         ],
         [
           'Begin van de volgende beurt van de bron',
-          'Verloopt zodra de volgende beurt van het bronfiche begint (Help, Ontwijken en soortgelijke effecten)',
+          'Verloopt zodra de volgende beurt van het brontoken begint (Help, Ontwijken en soortgelijke effecten)',
         ],
       ],
     },
@@ -827,11 +827,11 @@ const TRANSLATION = {
         heading: 'Zichtbaarheidsmodi',
         rows: [
           [
-            'publiek',
+            'public',
             'Label met volledig effect is zichtbaar in de Turn Tracker en de openbare chat.',
           ],
           [
-            'gemaskerd',
+            'masked',
             'Spelers krijgen een vaag openbaar label te zien; volledige details zijn alleen voor GM.',
           ],
           [
@@ -846,28 +846,31 @@ const TRANSLATION = {
           "Alle --saved commando's zijn alleen voor GM. Selecteer een token voordat u --saved of --saved add uitvoert.",
         rows: [
           [
-            '!conditie-tracker --opgeslagen',
+            '!condition-tracker --saved',
             'Bekijk opgeslagen effecten voor het geselecteerde token.',
           ],
           [
-            '!condition-tracker --opgeslagen toevoeging',
+            '!condition-tracker --saved add',
             'Start de wizard voor het toevoegen van opgeslagen effecten.',
           ],
           [
-            '!condition-tracker --saved edit <id>',
+            '!condition-tracker --saved edit &lt;id&gt;',
             'Bewerk labels of zichtbaarheid voor een bestaand opgeslagen effect.',
           ],
-          ['!condition-tracker --saved remove <id>', 'Verwijder een opgeslagen effect definitief.'],
           [
-            '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+            '!condition-tracker --saved remove &lt;id&gt;',
+            'Verwijder een opgeslagen effect definitief.',
+          ],
+          [
+            '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
             'Kopieer een opgeslagen effect naar de Turn Tracker (openbaar of gemaskeerd) of bevestig dat het alleen door GM wordt gevolgd.',
           ],
           [
-            '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+            '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
             'Sluimer een GM-herinnering voor deze beurt, N rondes of dit gevecht.',
           ],
           [
-            '!condition-tracker --saved snooze-clear <id>',
+            '!condition-tracker --saved snooze-clear &lt;id&gt;',
             'Wis een actieve snooze zodat herinneringen onmiddellijk worden hervat.',
           ],
         ],
@@ -887,13 +890,13 @@ const TRANSLATION = {
         colCheck: 'Controle',
         colResult: 'Resultaat',
         rows: [
-          ['1', 'Token-statusoverschrijving (--classify --scope token)', 'pc / npc / genegeerd'],
+          ['1', 'Token-statusoverschrijving (--classify --scope token)', 'pc / npc / ignored'],
           [
             '2',
             'Karakter ct_mod_actor_type-attribuut (--classify --scope character)',
-            'pc / npc / genegeerd',
+            'pc / npc / ignored',
           ],
-          ['3', 'Niet-gekoppeld token — geen karakterblad', 'genegeerd'],
+          ['3', 'Niet-gekoppeld token — geen karakterblad', 'ignored'],
           ['4', 'Spelsysteemadapter (npc / is_npc attribuut)', 'pc / npc'],
           [
             '5',
@@ -911,11 +914,11 @@ const TRANSLATION = {
           ['pc', 'Spelerkarakter — altijd opgenomen als SC in de wizard en detectie'],
           ['npc', 'Niet-spelerkarakter — altijd opgenomen als NPC'],
           [
-            'genegeerd',
+            'ignored',
             'Nooit weergegeven of bijgehouden — uitgesloten van de token-kiezer van de wizard',
           ],
           [
-            'onbekend',
+            'unknown',
             'Alleen automatisch gedetecteerd; type kon niet worden bepaald (als NPC behandeld in de wizard)',
           ],
         ],
@@ -925,28 +928,28 @@ const TRANSLATION = {
         intro: 'Selecteer één of meer tokens voordat je --classify-opdrachten uitvoert.',
         rows: [
           [
-            '!condition-tracker --classificeer pc',
+            '!condition-tracker --classify pc',
             "Geselecteerde tokens als SC's markeren (standaard bereik: karakter).",
           ],
-          ['!condition-tracker --classificeer npc', "Geselecteerde tokens als NPC's markeren."],
+          ['!condition-tracker --classify npc', "Geselecteerde tokens als NPC's markeren."],
           [
-            '!condition-tracker --classify genegeerd',
+            '!condition-tracker --classify ignored',
             'Geselecteerde tokens uitsluiten van alle tracking.',
           ],
           [
-            '!condition-tracker --classificeer auto',
+            '!condition-tracker --classify auto',
             'Overschrijving verwijderen — automatische detectie herstellen.',
           ],
           [
-            '!condition-tracker --classificeer show',
+            '!condition-tracker --classify show',
             'Classificatiediagnostiek (type, bron, reden) weergeven voor elk geselecteerd token.',
           ],
           [
-            '!condition-tracker --classify pc --scope-token',
+            '!condition-tracker --classify pc --scope token',
             'Tokenoverschrijving opgeslagen in scriptstatus — nuttig voor niet-gekoppelde tokens.',
           ],
           [
-            '!condition-tracker --classify pc --scope karakter',
+            '!condition-tracker --classify pc --scope character',
             'Karakteroverschrijving geschreven naar ct_mod_actor_type-attribuut — geldt voor alle tokens met hetzelfde karakterblad.',
           ],
         ],
@@ -961,29 +964,34 @@ const TRANSLATION = {
       colDesc: 'Beschrijving',
       rows: [
         [
+          'gameSystem',
+          'dnd5e / pathfinder2e / ...',
+          "Stel het actieve spelsysteem in. Dit wijzigt de conditielijst en zet markeringen terug naar de standaard van het systeem. Zie de sectie Spelsystemen voor alle geldige id's.",
+        ],
+        [
           'useMarkers',
           'true / false',
           'Pas Roll20-statusmarkeringen toe op tokens wanneer een conditie wordt toegevoegd',
         ],
         [
           'useIcons',
-          'waar / onwaar',
-          'Toon korte pictogramcodes (bijv. [G]) in plaats van emoji in beurtopvolger-rijen',
+          'true / false',
+          'Toon korte pictogramcodes (bijv. [G]) in plaats van emoji in Turn Tracker-rijen',
         ],
         [
           'subjectPromptBypass',
-          'waar / onwaar',
-          'Sla de optionele onderwerptokenstap over voor Spreuk / Vaardigheid / Overige effecten',
+          'true / false',
+          'Sla de optionele onderwerptokenstap over voor Spreuk / Vaardigheid / Voordeel / Nadeel / Overige effecten',
         ],
         [
           'suppressPublicChat',
-          'waar / onwaar',
+          'true / false',
           'Onderdruk alle openbare chatberichten (toepassen en verwijderen berichten). GM-fluisteringen worden niet beïnvloed.',
         ],
         [
           'enablePostApplyMacroButtons',
-          'waar / onwaar',
-          'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+          'true / false',
+          'Toon knoppen Macro maken in het bevestigingsfluisterbericht na het toepassen. Als dit is ingeschakeld, verschijnen na elke geslaagde toepassing twee knoppen: één om een macro te maken die dezelfde doelen opnieuw afspeelt, en één die wordt toegepast op het momenteel geselecteerde token.',
         ],
         [
           'healthBar',
@@ -1001,19 +1009,14 @@ const TRANSLATION = {
           'Overschrijf de statusmarkering voor een specifieke conditie (bijv. marker Grappled=grab)',
         ],
         [
-          'markering',
-          '&lt;Condition&gt;=&lt;marker name&gt;',
-          'Overschrijf de statusmarkering die voor een specifieke aandoening wordt gebruikt (bijvoorbeeld markering Grappled=grab)',
-        ],
-        [
-          'marker-keuze',
+          'marker-pick',
           '&lt;Condition&gt;',
           'Open een visuele markerkiezer voor de gegeven voorwaarde. Geeft alle campagnetokenmarkeringen weer als klikbare pictogramknoppen. Klik op een knop om die markering voor de voorwaarde in te stellen.',
         ],
         [
-          'marker-duidelijk',
+          'marker-clear',
           '&lt;Condition&gt;',
-          'Wis de geconfigureerde statusmarkering voor de gegeven toestand, herstel de systeemstandaard of laat deze uitgeschakeld.',
+          'Wis de ingestelde statusmarkering voor de opgegeven conditie; de systeemstandaard wordt hersteld of de markering blijft leeg.',
         ],
       ],
     },

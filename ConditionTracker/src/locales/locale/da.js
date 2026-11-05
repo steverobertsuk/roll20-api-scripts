@@ -601,12 +601,12 @@ const TRANSLATION = {
           'Anvend én tilstand på flere tokens samtidig. Også tilgængelig som makroen ConditionTrackerMultiTarget.',
         ],
         [
-          '!condition-tracker --rapport-token',
+          '!condition-tracker --report-token',
           'Vælg først et eller flere tokens, og kør derefter denne kommando for at få en GM-hvisker med en liste over alle betingelser, der er anvendt på og af hvert valgt token. Også tilgængelig som ConditionTrackerReportToken-makroen.',
         ],
         [
-          '!condition-tracker --menu',
-          'Åbn hovedmenuen med knapper til at anvende, gennemse eller fjerne tilstande.',
+          '!condition-tracker --saved',
+          'Vælg først et token, og kør derefter denne kommando for at se og administrere gemte langtidseffekter (forbandelser, sygdomme, skjulte svækkelser osv.) for det token. Også tilgængelig som ConditionTrackerSaved-makroen.',
         ],
         [
           '!condition-tracker --classify show',
@@ -614,7 +614,7 @@ const TRANSLATION = {
         ],
         [
           '!condition-tracker --menu',
-          'Åbn hovedmenuen til administration med knapper for at anvende, gennemgå eller fjerne betingelser.',
+          'Åbn hovedmenuen med knapper til at anvende, gennemse eller fjerne tilstande.',
         ],
       ],
     },
@@ -626,39 +626,39 @@ const TRANSLATION = {
       colEvent: 'Fælles begivenhed',
       rows: [
         [
-          '!condition-tracker --prompt --condition Gribet',
+          '!condition-tracker --prompt --condition Grappled',
           'Grib eller tag fat i et mål, og lad guiden bede om kilde, mål og varighed.',
         ],
         [
-          '!condition-tracker --prompt --condition Tilbøjelig',
-          'Slå en token tilbøjelig med tilstanden allerede valgt.',
+          '!condition-tracker --prompt --condition Prone',
+          'Slå en token omkuld med tilstanden allerede valgt.',
         ],
         [
-          '!condition-tracker --prompt --condition Forgiftet',
+          '!condition-tracker --prompt --condition Poisoned',
           'Forvælg Forgiftet for giftvirkninger, farer eller giftige angreb.',
         ],
         [
-          '!condition-tracker --prompt --condition bedøvet',
+          '!condition-tracker --prompt --condition Stunned',
           'Forvælg Bedøvet for bedøvelse, stødeffekter og hårde kontroleffekter.',
         ],
         [
-          '!condition-tracker --prompt --condition Blændet',
+          '!condition-tracker --prompt --condition Blinded',
           'Forvælg Blind for blitz, mørke, røg eller synsforstyrrende effekter.',
         ],
         [
-          '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Gribt --duration 1 runde',
+          '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
           'Anvend direkte med nøjagtige token-/tegnnavne (der skelnes mellem store og små bogstaver).',
         ],
         [
-          '!condition-tracker --source galla --target boss --condition Tilbøjelig --duration 1 runde',
+          '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
           "Anvend direkte med unikke delnavne; hvis flere tokens matcher, beder mod'et om et mere specifikt navn eller token-id.",
         ],
         [
-          '!condition-tracker --preset hjælp',
+          '!condition-tracker --preset help',
           'Hjælpehandling: vælg hjælperen (for eksempel en bekendt), og derefter væsenet, der bliver angrebet. Det næste angreb mod det har fordel, indtil det bruges eller indtil hjælperens næste tur starter. Tilføj --source med et tokennavn eller id for at forhåndsvælge hjælperen.',
         ],
         [
-          '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker enhver --reason Faerie Fire --duration 10 runder',
+          '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
           'Fordel for hver angriber mod ét mål, mærket med årsagen.',
         ],
       ],
@@ -668,10 +668,13 @@ const TRANSLATION = {
       colFlag: 'Flag',
       colDesc: 'Beskrivelse',
       rows: [
-        ['--hurtig', 'Interaktiv trin-for-trin-guide'],
-        ['--multimål', 'Anvend en tilstand på flere måltoken på én gang'],
+        ['--prompt', 'Interaktiv trin-for-trin-guide'],
+        ['--multi-target', 'Anvend en tilstand på flere måltoken på én gang'],
         ['--menu', 'Vis hovedmenu (tilføj remove for fjernelsesmenu)'],
-        ['--kilde X --mål Y --betingelse Z', 'Anvend en tilstand direkte uden guiden'],
+        [
+          '--source X --target Y --condition Z',
+          'Anvend en tilstand direkte uden guiden (X/Y kan være token-id, tokennavn eller tilknyttet karakternavn; matchning skelner ikke mellem store og små bogstaver og understøtter entydige delnavne)',
+        ],
         ['--duration &lt;værdi&gt;', 'Varighed for direkte anvendelse (f.eks. 2 rounds)'],
         [
           '--other &lt;tekst&gt;',
@@ -683,20 +686,33 @@ const TRANSLATION = {
           'Juster konfigurationsindstillinger (se afsnittet Konfiguration nedenfor)',
         ],
         [
-          '--prompt --subjectPromptBypass sand|falsk',
+          '--prompt --subjectPromptBypass true|false',
           'Tilsidesæt subjectPromptBypass kun for denne kommando (understøtter også --subject-prompt-bypass)',
         ],
-        ['-- oprydning', 'Afstem tilstand — fjern forladte tilstande og tursporing-rækker'],
+        ['--cleanup', 'Afstem tilstand — fjern forladte tilstande og tursporing-rækker'],
         [
-          '--genbestillingsbetingelser',
+          '--reorder-conditions',
           'Flyt betingelsesrækker manuelt bag de tilknyttede tokens i turordenen',
         ],
-        ['--geninstaller-makro', 'Genopret eller opdater GM-makroerne'],
-        ['--geninstaller-handout', 'Genopret eller opdater det lokaliserede hjælpe-handout'],
+        ['--reinstall-macro', 'Genopret eller opdater GM-makroerne'],
+        ['--reinstall-handout', 'Genopret eller opdater det lokaliserede hjælpe-handout'],
         [
-          '--rapport-token',
+          '--report-token',
           'Hvisk en GM-kun tilstandsrapport for hvert valgt token (betingelser anvendt på og af det)',
         ],
+        ['--saved', 'Se gemte langtidseffekter for det valgte token (vælg først et token)'],
+        ['--saved add', 'Tilføj en gemt effekt (forbandelse, sygdom osv.) til det valgte token'],
+        ['--saved edit &lt;id&gt;', 'Rediger en eksisterende gemt effekt via id'],
+        ['--saved remove &lt;id&gt;', 'Fjern en gemt effekt via id'],
+        [
+          '--saved promote &lt;id&gt; --visibility public|masked|gm',
+          'Kopier en gemt effekt til Turn Tracker (public/masked) eller markér den som aktiv kun for GM',
+        ],
+        [
+          '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+          'Udsæt en påmindelse om gemt effekt for den aktuelle tur, N runder eller denne kamp',
+        ],
+        ['--saved snooze-clear &lt;id&gt;', 'Ryd en aktiv snooze på en gemt effekt'],
         [
           '--lang &lt;locale&gt;',
           'Udsend denne kommandos meddelelser på en yderligere locale (tosproget tilstand)',
@@ -715,37 +731,15 @@ const TRANSLATION = {
         ],
         ['--help', 'Vis et kort hjælpekort i chatten'],
         [
-          '--saved snooze &lt;id&gt; --scope tur|runder|kamp --rounds &lt;n&gt;',
-          'Udsæt en påmindelse om gemt effekt for det aktuelle sving, N runder eller denne kamp',
-        ],
-        ['--saved snooze-clear &lt;id&gt;', 'Ryd en aktiv snooze på en gemt effekt'],
-        [
-          '--lang &lt;locale&gt;',
-          'Udskriv denne kommandos meddelelser i en ekstra lokalitet (tosproget tilstand)',
-        ],
-        [
-          '--classify pc|npc|ignoreret',
-          'Tilsidesæt skuespillertypen for valgte tokens – vælg først token(s). Standardomfang er karakter (skriver attributten ct_mod_actor_type); tilføj --scope token til at gemme i scripttilstand i stedet',
-        ],
-        [
-          '--classify automatisk',
-          'Fjern tilsidesættelsen af ​​skuespiller-typen, og gendan automatisk detektion for udvalgte tokens',
-        ],
-        [
-          '--classify show',
-          'Hvisk en klassifikationsdiagnostik for hvert valgt token — viser den detekterede type, detektionskilden og årsagen',
-        ],
-        ['--help', 'Vis et kort hjælpekort i chatten'],
-        [
-          '--preset hjælp',
+          '--preset help',
           'Start hjælpeindstillingen: vælg hjælperen og det væsen, der bliver angrebet (tilføj --source for at forhåndsvælge hjælperen)',
         ],
         [
-          '--attacker enhver',
+          '--attacker any',
           'Kun fordel/ulempe: det gælder for den, der angriber målet, --source er det væsen, der giver det, og rækken sidder under målet',
         ],
         [
-          '--once sand|falsk',
+          '--once true|false',
           'Kun fordel/ulempe: brugt op af næste angreb; GM får en Marker som brugt-knap',
         ],
         [
@@ -772,9 +766,12 @@ const TRANSLATION = {
         ['🎯 Evne', 'Spor en navngiven klasse- eller raceevne — du vil blive bedt om evnens navn'],
         [
           '🍀 Fordel',
-          'Registrer fordel givet fra ét token til et andet; grupperet med kilden i initiativet',
+          'Registrer, at ét væsen har fordel mod et andet (grupperet med det væsen i initiativet), eller at enhver angriber har fordel mod et mål (grupperet med målet). Valgfri årsagsetiket og sporing af engangsbrug.',
         ],
-        ['⬇️ Ulempe', 'Registrer pålagt ulempe; grupperet med kilden i initiativet'],
+        [
+          '⬇️ Ulempe',
+          'Registrer, at ét væsen har ulempe mod et andet, eller at enhver angriber har ulempe mod et mål (for eksempel Dodge). Samme muligheder som Fordel.',
+        ],
         ['📝 Andet', 'Friform brugerdefineret etiket — du vil blive bedt om en beskrivelse'],
       ],
     },
@@ -808,8 +805,8 @@ const TRANSLATION = {
       visibility: {
         heading: 'Synlighedstilstande',
         rows: [
-          ['offentlig', 'Etiketten med fuld effekt er synlig i Turn Tracker og offentlig chat.'],
-          ['maskeret', 'En vag offentlig etiket vises til spillere; alle detaljer er kun for GM.'],
+          ['public', 'Etiketten med fuld effekt er synlig i Turn Tracker og offentlig chat.'],
+          ['masked', 'En vag offentlig etiket vises til spillere; alle detaljer er kun for GM.'],
           [
             'gm',
             'Ingen Turn Tracker række. Alle detaljer gemmes i tilstanden og hviskes til GM, når det berørte token når toppen af ​​initiativet.',
@@ -821,23 +818,23 @@ const TRANSLATION = {
         intro:
           'Alle --gemte kommandoer er kun GM. Vælg et token før du kører --gemt eller --gemt tilføjelse.',
         rows: [
-          ['!condition-tracker --gemt', 'Se gemte effekter for det valgte token.'],
-          ['!condition-tracker --gemte tilføjelse', 'Start guiden Tilføj-gemt-effekt.'],
+          ['!condition-tracker --saved', 'Se gemte effekter for det valgte token.'],
+          ['!condition-tracker --saved add', 'Start guiden Tilføj-gemt-effekt.'],
           [
-            '!condition-tracker --saved edit <id>',
+            '!condition-tracker --saved edit &lt;id&gt;',
             'Rediger etiketter eller synlighed for en eksisterende gemt effekt.',
           ],
-          ['!condition-tracker --saved remove <id>', 'Fjern en gemt effekt permanent.'],
+          ['!condition-tracker --saved remove &lt;id&gt;', 'Fjern en gemt effekt permanent.'],
           [
-            '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+            '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
             'Kopier en gemt effekt til Turn Tracker (offentlig eller maskeret), eller bekræft, at den kun er GM-sporet.',
           ],
           [
-            '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+            '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
             'Udsæt en GM-påmindelse for denne tur, N runder eller denne kamp.',
           ],
           [
-            '!condition-tracker --saved snooze-clear <id>',
+            '!condition-tracker --saved snooze-clear &lt;id&gt;',
             'Ryd en aktiv snooze, så påmindelser genoptages med det samme.',
           ],
         ],
@@ -857,17 +854,13 @@ const TRANSLATION = {
         colCheck: 'Kontrol',
         colResult: 'Resultat',
         rows: [
-          [
-            '1',
-            'Token-tilstandstilsidesættelse (--classify --scope token)',
-            'pc / npc / ignoreret',
-          ],
+          ['1', 'Token-tilstandstilsidesættelse (--classify --scope token)', 'pc / npc / ignored'],
           [
             '2',
             'Karakter ct_mod_actor_type-attribut (--classify --scope character)',
-            'pc / npc / ignoreret',
+            'pc / npc / ignored',
           ],
-          ['3', 'Ikke-tilknyttet token — intet karakterark', 'ignoreret'],
+          ['3', 'Ikke-tilknyttet token — intet karakterark', 'ignored'],
           ['4', 'Spilsystemsadapter (npc / is_npc attribut)', 'pc / npc'],
           [
             '5',
@@ -884,9 +877,9 @@ const TRANSLATION = {
         rows: [
           ['pc', 'Spillerkarakter — altid inkluderet som SK i guiden og registreringen'],
           ['npc', 'Ikke-spillerkarakter — altid inkluderet som NPC'],
-          ['ignoreret', 'Vises eller spores aldrig — udelukket fra guidens tokenvælger'],
+          ['ignored', 'Vises eller spores aldrig — udelukket fra guidens tokenvælger'],
           [
-            'ukendt',
+            'unknown',
             'Kun automatisk registrering; type kunne ikke bestemmes (behandles som NPC i guiden)',
           ],
         ],
@@ -896,28 +889,25 @@ const TRANSLATION = {
         intro: 'Vælg et eller flere tokens, inden du kører --classify-kommandoer.',
         rows: [
           [
-            '!condition-tracker --klassificere pc',
+            '!condition-tracker --classify pc',
             "Markere valgte tokens som SK'er (standardomfang: karakter).",
           ],
-          ['!condition-tracker --klassificer npc', "Markere valgte tokens som NPC'er."],
+          ['!condition-tracker --classify npc', "Markere valgte tokens som NPC'er."],
+          ['!condition-tracker --classify ignored', 'Udelukkelse af valgte tokens fra al sporing.'],
           [
-            '!condition-tracker --classify ignoreret',
-            'Udelukkelse af valgte tokens fra al sporing.',
-          ],
-          [
-            '!condition-tracker --klassificere auto',
+            '!condition-tracker --classify auto',
             'Fjern tilsidesættelse — gendan automatisk registrering.',
           ],
           [
-            '!condition-tracker --klassificere show',
+            '!condition-tracker --classify show',
             'Vis klassificeringsdiagnostik (type, kilde, årsag) for hvert valgt token.',
           ],
           [
-            '!condition-tracker --klassificer pc --scope token',
+            '!condition-tracker --classify pc --scope token',
             'Token-tilsidesættelse gemt i scriptstatus — nyttigt for ikke-tilknyttede tokens.',
           ],
           [
-            '!condition-tracker --klassificer pc --scope karakter',
+            '!condition-tracker --classify pc --scope character',
             'Karakter-tilsidesættelse skrevet til ct_mod_actor_type-attribut — gælder for alle tokens med samme karakterark.',
           ],
         ],
@@ -932,29 +922,34 @@ const TRANSLATION = {
       colDesc: 'Beskrivelse',
       rows: [
         [
+          'gameSystem',
+          'dnd5e / pathfinder2e / ...',
+          "Indstil det aktive spilsystem. Det ændrer tilstandslisten og nulstiller markørerne til systemets standarder. Se afsnittet Spilsystemer for alle gyldige id'er.",
+        ],
+        [
           'useMarkers',
           'true / false',
           'Anvend Roll20-statusmarkører på tokens, når en tilstand tilføjes',
         ],
         [
           'useIcons',
-          'sandt / falsk',
+          'true / false',
           'Vis korte ikonkoder (f.eks. [G]) i stedet for emoji i tursporing-rækker',
         ],
         [
           'subjectPromptBypass',
-          'sandt / falsk',
-          'Spring det valgfrie subjekttrin over for Besværgelse / Evne / Andre effekter',
+          'true / false',
+          'Spring det valgfrie subjekttrin over for Besværgelse / Evne / Fordel / Ulempe / Andre effekter',
         ],
         [
           'suppressPublicChat',
-          'sandt / falsk',
+          'true / false',
           'Undertryk alle offentlige chatbeskeder (anvend og fjern beskeder). GM-hvisker påvirkes ikke.',
         ],
         [
           'enablePostApplyMacroButtons',
-          'sandt / falsk',
-          'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+          'true / false',
+          'Vis knapper til oprettelse af makro i bekræftelseshviskningen efter anvendelse. Når det er aktiveret, vises to knapper efter hver vellykket anvendelse: én der opretter en makro, som gentager de samme mål, og én der anvender på det aktuelt valgte token.',
         ],
         [
           'healthBar',
@@ -972,17 +967,12 @@ const TRANSLATION = {
           'Tilsidesæt statusmarkøren for en bestemt tilstand (f.eks. marker Grappled=grab)',
         ],
         [
-          'markør',
-          '&lt;Condition&gt;=&lt;marker name&gt;',
-          'Tilsidesæt den statusmarkør, der bruges til en specifik tilstand (f.eks. markør Gribt=greb)',
-        ],
-        [
-          'markør-pluk',
+          'marker-pick',
           '&lt;Condition&gt;',
           'Åbn en visuel markørvælger for den givne tilstand. Viser alle kampagnetoken-markører som klikbare ikonknapper - klik på en knap for at indstille denne markør for betingelsen.',
         ],
         [
-          'markør-klar',
+          'marker-clear',
           '&lt;Condition&gt;',
           'Ryd den konfigurerede statusmarkør for den givne tilstand, gendan systemets standard eller lad den være deaktiveret.',
         ],

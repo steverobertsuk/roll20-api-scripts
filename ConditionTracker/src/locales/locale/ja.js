@@ -595,28 +595,28 @@ const TRANSLATION = {
       colDesc: '説明',
       rows: [
         [
-          '!condition-tracker --プロンプト',
+          '!condition-tracker --prompt',
           'ステップバイステップのウィザード — 状態、トークン、継続時間をインタラクティブに選択します。ConditionTrackerWizardマクロとしても利用できます。',
         ],
         [
-          '!condition-tracker --マルチターゲット',
+          '!condition-tracker --multi-target',
           '1つの状態を複数のトークンに同時に適用します。ConditionTrackerMultiTargetマクロとしても利用できます。',
         ],
         [
-          '!条件トラッカー --レポートトークン',
-          'まず 1 つ以上のトークンを選択し、次にこのコマンドを実行して、選択した各トークンに適用されるすべての条件をリストする GM ウィスパーを取得します。 ConditionTrackerReportToken マクロとしても使用できます。',
+          '!condition-tracker --report-token',
+          'まず1つ以上のトークンを選択してからこのコマンドを実行すると、選択した各トークンに適用されている状態と、そのトークンが適用した状態をすべて一覧にしたGMウィスパーが届きます。ConditionTrackerReportTokenマクロとしても利用できます。',
+        ],
+        [
+          '!condition-tracker --saved',
+          'まずトークンを選択してからこのコマンドを実行すると、そのトークンの保存済みの長期効果（呪い、病気、隠れたデバフなど）を確認・管理できます。ConditionTrackerSavedマクロとしても利用できます。',
+        ],
+        [
+          '!condition-tracker --classify show',
+          'まず 1 つ以上のトークンを選択し、このコマンドを実行すると、各トークンのアクター分類、検出ソース、および理由を示す診断ウィスパーが表示されます。 --classify pc|npc|ignored を使用してオーバーライドするか、--classify auto を使用して自動検出を復元します。 ConditionTrackerClassify マクロとしても使用できます。',
         ],
         [
           '!condition-tracker --menu',
           '状態の適用・確認・削除ボタンを含むメインメニューを開きます。',
-        ],
-        [
-          '!コンディショントラッカー --classify ショー',
-          'まず 1 つ以上のトークンを選択し、このコマンドを実行すると、各トークンのアクター分類、検出ソース、および理由を示す診断ウィスパーが表示されます。 --classify pc|npc|ignored を使用してオーバーライドするか、--classify auto を使用して自動検出を復元します。 ConditionTrackerClassify マクロとしても使用できます。',
-        ],
-        [
-          '!条件トラッカー --menu',
-          '条件を適用、確認、または削除するボタンのあるメイン管理メニューを開きます。',
         ],
       ],
     },
@@ -628,40 +628,40 @@ const TRANSLATION = {
       colEvent: 'コモンイベント',
       rows: [
         [
-          '!condition-tracker --prompt --condition 組み付いた',
-          'ターゲットを掴むか掴むと、ウィザードにソース、ターゲット、および継続時間の入力を求めるプロンプトが表示されます。',
+          '!condition-tracker --prompt --condition Grappled',
+          'ターゲットを組み付き状態にし、ウィザードにソース、ターゲット、継続時間の入力を求めさせます。',
         ],
         [
-          '!condition-tracker --prompt --condition 傾向あり',
-          'すでに選択されている条件でトークンをノックする傾向があります。',
+          '!condition-tracker --prompt --condition Prone',
+          '状態をあらかじめ選択した状態で、トークンを転倒させます。',
         ],
         [
-          '!condition-tracker --prompt --condition 中毒',
+          '!condition-tracker --prompt --condition Poisoned',
           '毒の効果、危険、または有毒な攻撃については、「毒」を事前に選択します。',
         ],
         [
-          '!condition-tracker --prompt --condition 唖然としました',
-          'スタン、ショック効果、およびハードコントロール効果については、「Stunned」を事前に選択します。',
+          '!condition-tracker --prompt --condition Stunned',
+          'スタン、ショック効果、強力な行動阻害効果用に「朦朧」をあらかじめ選択します。',
         ],
         [
-          '!condition-tracker --prompt --condition 盲目',
-          'フラッシュ、暗闇、煙、または視力を損なう効果を得るには、「Blinded」を事前に選択します。',
+          '!condition-tracker --prompt --condition Blinded',
+          '閃光、暗闇、煙など視界を妨げる効果用に「盲目」をあらかじめ選択します。',
         ],
         [
-          '!condition-tracker --source "ガラハッド卿" --target "ゴブリンのボス" --condition 組み付き --duration 1 ラウンド',
-          '正確なトークン/文字名 (大文字と小文字は区別されません) を使用して直接適用します。',
+          '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
+          '正確なトークン／キャラクター名（大文字と小文字は区別されません）を使用して直接適用します。',
         ],
         [
-          '!コンディショントラッカー --source ガラ --target ボス --condition プローン --duration 1 ラウンド',
+          '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
           '一意の部分名を使用して直接適用します。複数のトークンが一致する場合、MOD はより具体的な名前またはトークン ID を要求します。',
         ],
         [
-          '!条件トラッカー --preset ヘルプ',
+          '!condition-tracker --preset help',
           'ヘルプ アクション: ヘルパー (使い魔など) を選択し、次に攻撃されるクリーチャーを選択します。それに対する次の攻撃は、使用されるまで、またはヘルパーの次のターンが始まるまで有利になります。ヘルパーを事前に選択するには、トークン名または ID を指定して --source を追加します。',
         ],
         [
-          '!コンディショントラッカー --source ウィザード --target オーガ --condition アドバンテージ --attacker 任意 --reason フェアリーファイア --duration 10 ラウンド',
-          '1 つのターゲットに対するすべての攻撃者にとって有利であり、その理由がラベル付けされています。',
+          '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
+          '1つのターゲットに対するすべての攻撃者が有利を得ます。理由がラベルとして表示されます。',
         ],
       ],
     },
@@ -670,10 +670,13 @@ const TRANSLATION = {
       colFlag: 'フラグ',
       colDesc: '説明',
       rows: [
-        [' - プロンプト', 'インタラクティブなステップバイステップウィザードUI'],
-        ['--マルチターゲット', '複数のターゲットトークンに状態を一括適用'],
-        [' - メニュー', 'メインメニューを表示（削除メニューにはremoveを追加）'],
-        ['--ソース X --ターゲット Y --条件 Z', 'ウィザードを使わずに直接状態を適用'],
+        ['--prompt', 'インタラクティブなステップバイステップウィザードUI'],
+        ['--multi-target', '複数のターゲットトークンに状態を一括適用'],
+        ['--menu', 'メインメニューを表示（削除メニューにはremoveを追加）'],
+        [
+          '--source X --target Y --condition Z',
+          'ウィザードを使わずに直接状態を適用（X/Yにはトークンid、トークン名、またはリンクされたキャラクター名を指定可能。大文字小文字は区別されず、一意の部分名にも対応）',
+        ],
         ['--duration &lt;値&gt;', '直接適用時の継続時間（例：2 rounds）'],
         ['--other &lt;テキスト&gt;', '呪文・能力・その他の効果タイプ用のカスタムテキスト'],
         ['--remove &lt;状態ID&gt;', '一意のIDで特定の状態を削除'],
@@ -682,16 +685,32 @@ const TRANSLATION = {
           '--prompt --subjectPromptBypass true|false',
           'このコマンドのみsubjectPromptBypassを上書き（--subject-prompt-bypassも使用可）',
         ],
-        [' - 掃除', '状態を整合する — 孤立した状態とターントラッカー行を削除'],
+        ['--cleanup', '状態を整合する — 孤立した状態とターントラッカー行を削除'],
         [
-          '--再注文条件',
+          '--reorder-conditions',
           'ターン順序において条件行を割り当てられたトークンの後ろに手動で再配置します',
         ],
-        ['--reinstall-マクロ', 'GMマクロを再作成または更新'],
+        ['--reinstall-macro', 'GMマクロを再作成または更新'],
         ['--reinstall-handout', 'ローカライズされたヘルプハンドアウトを再作成または更新'],
         [
-          '--レポートトークン',
-          '選択した各トークンの GM のみの条件レポートをウィスパーします (トークンに適用される条件、およびトークンによって適用される条件)',
+          '--report-token',
+          '選択した各トークンについて、GM限定の状態レポートをウィスパーします（そのトークンに適用された状態と、そのトークンが適用した状態）',
+        ],
+        ['--saved', '選択したトークンの保存済み長期効果を表示（先にトークンを選択）'],
+        ['--saved add', '選択したトークンに保存済み効果（呪い、病気など）を追加'],
+        ['--saved edit &lt;id&gt;', 'idで既存の保存済み効果を編集'],
+        ['--saved remove &lt;id&gt;', 'idで保存済み効果を削除'],
+        [
+          '--saved promote &lt;id&gt; --visibility public|masked|gm',
+          '保存済み効果をターントラッカーにコピー（public/masked）、またはGM限定のアクティブとしてマーク',
+        ],
+        [
+          '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+          '現在のターン、N ラウンド、またはこの戦闘の保存された効果のリマインダーをスヌーズします',
+        ],
+        [
+          '--saved snooze-clear &lt;id&gt;',
+          '保存されたエフェクトのアクティブなスヌーズをクリアする',
         ],
         [
           '--lang &lt;ロケール&gt;',
@@ -711,43 +730,18 @@ const TRANSLATION = {
         ],
         ['--help', 'チャットに簡単なヘルプカードを表示'],
         [
-          '--saved スヌーズ &lt;id&gt; --scope ターン|ラウンド|戦闘 --rounds &lt;n&gt;',
-          '現在のターン、N ラウンド、またはこの戦闘の保存された効果のリマインダーをスヌーズします',
-        ],
-        [
-          '--saved スヌーズ解除 &lt;id&gt;',
-          '保存されたエフェクトのアクティブなスヌーズをクリアする',
-        ],
-        [
-          '--lang &lt;locale&gt;',
-          'このコマンドのメッセージを追加のロケールで出力します (バイリンガル モード)',
-        ],
-        [
-          '--classify pc|npc|無視されました',
-          '選択したトークンのアクター タイプをオーバーライドします。最初にトークンを選択します。デフォルトのスコープは文字です (ct_mod_actor_type 属性を書き込みます)。代わりにスクリプト状態に保存する --scope トークンを追加します',
-        ],
-        [
-          '--classify 自動',
-          'アクタータイプのオーバーライドを削除し、選択したトークンの自動検出を復元します',
-        ],
-        [
-          '--classify ショー',
-          '選択した各トークンの分類診断をウィスパーします - 検出されたタイプ、検出ソース、および理由を表示します',
-        ],
-        ['--help', 'チャットで簡単なヘルプ カードを表示する'],
-        [
-          '--preset ヘルプ',
+          '--preset help',
           'ヘルプ プリセットを開始します: ヘルパーと攻撃されているクリーチャーを選択します (ヘルパーを事前に選択するには --source を追加します)',
         ],
         [
-          '--attacker 任意',
-          'Advantage / Disadvantage only: it applies to whoever attacks the target, --source is the creature granting it, and the row sits under the target',
+          '--attacker any',
+          '有利 / 不利のみ：ターゲットを攻撃する誰にでも適用され、--source は効果を与えるクリーチャーで、行はターゲットの下に表示されます',
         ],
         [
           '--once true|false',
-          'メリット/デメリットのみ：次の攻撃で使い果たされる。 GM は「使用済みとしてマーク」ボタンを取得します',
+          '有利 / 不利のみ：次の攻撃で使い切られます。GMには「使用済みにする」ボタンが表示されます',
         ],
-        ['--reason &lt;text&gt;', '利点/欠点のみ: 行に理由ラベルが表示されます (例: ヘルプ)'],
+        ['--reason &lt;text&gt;', '有利 / 不利のみ：行に表示される理由ラベル（例：Help）'],
         ['--used &lt;condition-id&gt;', '使い捨て効果を削除し、使用済みとして発表します'],
       ],
     },
@@ -765,9 +759,12 @@ const TRANSLATION = {
         ['🎯 能力', '名前付きクラスまたは種族能力を追跡します — 能力名の入力を求められます'],
         [
           '🍀 有利',
-          'あるトークンから別のトークンへ付与された有利を記録します。イニシアチブではソースとグループ化されます',
+          'あるクリーチャーが別のクリーチャーに対して有利を持つこと（イニシアチブではそのクリーチャーとグループ化）、または任意の攻撃者がターゲットに対して有利を持つこと（ターゲットとグループ化）を記録します。理由ラベルと1回限りの追跡も任意で設定できます。',
         ],
-        ['⬇️ 不利', '課された不利を記録します。イニシアチブではソースとグループ化されます'],
+        [
+          '⬇️ 不利',
+          'あるクリーチャーが別のクリーチャーに対して不利を持つこと、または任意の攻撃者がターゲットに対して不利を持つこと（例：回避）を記録します。オプションは有利と同じです。',
+        ],
         ['📝 その他', '自由形式のカスタムラベル — 説明の入力を求められます'],
       ],
     },
@@ -800,13 +797,13 @@ const TRANSLATION = {
       visibility: {
         heading: '可視性モード',
         rows: [
-          ['公共', '完全な効果ラベルはターン トラッカーとパブリック チャットに表示されます。'],
+          ['public', '完全な効果ラベルはターン トラッカーとパブリック チャットに表示されます。'],
           [
-            'マスクされた',
+            'masked',
             '曖昧な公開ラベルがプレイヤーに表示されます。詳細は GM のみに公開されています。',
           ],
           [
-            'GM',
+            'gm',
             'ターントラッカー行はありません。完全な詳細は状態に保存され、影響を受けるトークンがイニシアチブの最上位に到達したときに GM にささやかれます。',
           ],
         ],
@@ -816,23 +813,26 @@ const TRANSLATION = {
         intro:
           'すべての --saved コマンドは GM 専用です。 --saved または --saved add を実行する前にトークンを選択してください。',
         rows: [
-          ['!条件トラッカー -- 保存済み', '選択したトークンの保存された効果を表示します。'],
-          ['!条件トラッカー --saved 追加', '保存済みエフェクトの追加ウィザードを起動します。'],
+          ['!condition-tracker --saved', '選択したトークンの保存された効果を表示します。'],
+          ['!condition-tracker --saved add', '保存済みエフェクトの追加ウィザードを起動します。'],
           [
-            '!condition-tracker --saved edit <id>',
+            '!condition-tracker --saved edit &lt;id&gt;',
             '既存の保存済みエフェクトのラベルまたは表示設定を編集します。',
           ],
-          ['!condition-tracker --saved remove <id>', '保存したエフェクトを永久に削除します。'],
           [
-            '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+            '!condition-tracker --saved remove &lt;id&gt;',
+            '保存したエフェクトを永久に削除します。',
+          ],
+          [
+            '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
             '保存したエフェクトをターン トラッカー (パブリックまたはマスク) にコピーするか、それが GM のみで追跡されていることを確認します。',
           ],
           [
-            '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+            '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
             'このターン、N ラウンド、またはこの戦闘の GM リマインダーをスヌーズします。',
           ],
           [
-            '!condition-tracker --saved snooze-clear <id>',
+            '!condition-tracker --saved snooze-clear &lt;id&gt;',
             'アクティブなスヌーズを解除すると、リマインダーがすぐに再開されます。',
           ],
         ],
@@ -852,20 +852,20 @@ const TRANSLATION = {
         colCheck: 'チェック',
         colResult: '結果',
         rows: [
-          ['1', 'トークン状態の上書き（--classify --scope token）', 'PC / NPC / 無視'],
+          ['1', 'トークン状態の上書き（--classify --scope token）', 'pc / npc / ignored'],
           [
             '2',
             'キャラクターの ct_mod_actor_type 属性（--classify --scope character）',
-            'PC / NPC / 無視',
+            'pc / npc / ignored',
           ],
-          ['3', '未リンクのトークン — キャラクターシートなし', '無視されました'],
-          ['4', 'ゲームシステムアダプター（npc / is_npc 属性）', 'パソコン/NPC'],
+          ['3', '未リンクのトークン — キャラクターシートなし', 'ignored'],
+          ['4', 'ゲームシステムアダプター（npc / is_npc 属性）', 'pc / npc'],
           [
             '5',
             '汎用NPC属性スキャン（npc、is_npc、npcflag、sheet_type、character_type）',
-            'パソコン/NPC',
+            'pc / npc',
           ],
-          ['6', 'キャラクターの controlledby フォールバック', 'パソコン/NPC'],
+          ['6', 'キャラクターの controlledby フォールバック', 'pc / npc'],
         ],
       },
       types: {
@@ -873,10 +873,10 @@ const TRANSLATION = {
         colType: 'タイプ',
         colMeaning: '意味',
         rows: [
-          ['パソコン', 'プレイヤーキャラクター — ウィザードと検出で常にPCとして含まれる'],
-          ['NPC', 'ノンプレイヤーキャラクター — 常にNPCとして含まれる'],
-          ['無視されました', '表示または追跡されない — ウィザードのトークンピッカーから除外'],
-          ['未知', '自動検出のみ；タイプを特定できなかった（ウィザードでNPCとして扱われる）'],
+          ['pc', 'プレイヤーキャラクター — ウィザードと検出で常にPCとして含まれる'],
+          ['npc', 'ノンプレイヤーキャラクター — 常にNPCとして含まれる'],
+          ['ignored', '表示または追跡されない — ウィザードのトークンピッカーから除外'],
+          ['unknown', '自動検出のみ；タイプを特定できなかった（ウィザードでNPCとして扱われる）'],
         ],
       },
       commands: {
@@ -884,25 +884,25 @@ const TRANSLATION = {
         intro: '--classify コマンドを実行する前に、1つ以上のトークンを選択してください。',
         rows: [
           [
-            '!condition-tracker --pc を分類',
+            '!condition-tracker --classify pc',
             '選択したトークンをPCとしてマークします（デフォルトスコープ：キャラクター）。',
           ],
-          ['!condition-tracker --npc を分類する', '選択したトークンをNPCとしてマークします。'],
+          ['!condition-tracker --classify npc', '選択したトークンをNPCとしてマークします。'],
           [
-            '!condition-tracker --classify は無視されました',
+            '!condition-tracker --classify ignored',
             '選択したトークンをすべてのトラッキングから除外します。',
           ],
-          ['!条件トラッカー --classify 自動', '上書きを削除 — 自動検出を復元します。'],
+          ['!condition-tracker --classify auto', '上書きを削除 — 自動検出を復元します。'],
           [
-            '!condition-tracker --classify ショー',
+            '!condition-tracker --classify show',
             '各選択トークンの分類診断（タイプ、ソース、理由）を表示します。',
           ],
           [
-            '!condition-tracker --classify pc --scope トークン',
+            '!condition-tracker --classify pc --scope token',
             'スクリプト状態に保存されたトークンレベルの上書き — 未リンクのトークンに便利です。',
           ],
           [
-            '!condition-tracker --classify pc --scope 文字',
+            '!condition-tracker --classify pc --scope character',
             'ct_mod_actor_type 属性に書き込まれたキャラクターレベルの上書き — 同じキャラクターシートを使用するすべてのトークンに適用されます。',
           ],
         ],
@@ -916,26 +916,31 @@ const TRANSLATION = {
       colValues: '値',
       colDesc: '説明',
       rows: [
+        [
+          'gameSystem',
+          'dnd5e / pathfinder2e / ...',
+          '有効なゲームシステムを設定します。状態の一覧が変わり、マーカーがシステムの既定値にリセットされます。有効なidはすべてゲームシステムのセクションを参照してください。',
+        ],
         ['useMarkers', 'true / false', '状態追加時にトークンへRoll20ステータスマーカーを適用する'],
         [
           'useIcons',
-          '真 / 偽',
+          'true / false',
           'ターントラッカー行で絵文字の代わりに短いアイコンコード（例：[G]）を表示する',
         ],
         [
           'subjectPromptBypass',
-          '真 / 偽',
-          '呪文・能力・その他の効果でオプションの対象トークン手順をスキップする',
+          'true / false',
+          '呪文・能力・有利・不利・その他の効果でオプションの対象トークン手順をスキップする',
         ],
         [
           'suppressPublicChat',
-          '真 / 偽',
+          'true / false',
           'すべての公開チャット告知（適用・削除メッセージ）を非表示にします。GMのウィスパーは影響を受けません。',
         ],
         [
           'enablePostApplyMacroButtons',
-          '真 / 偽',
-          'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+          'true / false',
+          '適用確認のウィスパーにマクロ作成ボタンを表示します。有効にすると、適用に成功するたびに2つのボタンが表示されます。1つは同じターゲットを再現するマクロを作成し、もう1つは現在選択中のトークンに適用します。',
         ],
         [
           'healthBar',
@@ -953,17 +958,12 @@ const TRANSLATION = {
           '特定の状態に使用するステータスマーカーを上書き（例：marker Grappled=grab）',
         ],
         [
-          'マーカー',
-          '&lt;Condition&gt;=&lt;marker name&gt;',
-          '特定の条件に使用されるステータス マーカーをオーバーライドします (例: マーカー Grappled=grab)',
-        ],
-        [
-          'マーカーピック',
+          'marker-pick',
           '&lt;Condition&gt;',
           '指定された条件のビジュアル マーカー ピッカーを開きます。すべてのキャンペーン トークン マーカーをクリック可能なアイコン ボタンとして表示します。ボタンをクリックすると、そのマーカーが条件に設定されます。',
         ],
         [
-          'マーカークリア',
+          'marker-clear',
           '&lt;Condition&gt;',
           '特定の条件に対して構成されたステータス マーカーをクリアし、システムのデフォルトに戻すか、未設定のままにします。',
         ],

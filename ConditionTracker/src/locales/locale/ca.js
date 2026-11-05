@@ -605,7 +605,7 @@ const TRANSLATION = {
       colDesc: 'Descripció',
       rows: [
         [
-          '!seguidor de condicions --indicatiu',
+          '!condition-tracker --prompt',
           'Assistent pas a pas — tria la condició, els testimonis i la durada de manera interactiva. També disponible com a macro ConditionTrackerWizard.',
         ],
         [
@@ -617,16 +617,16 @@ const TRANSLATION = {
           'Seleccioneu primer un o més fitxes i, a continuació, executeu aquesta ordre per obtenir un xiuxiueig de GM que enumera totes les condicions aplicades a cada testimoni seleccionat. També disponible com a macro ConditionTrackerReportToken.',
         ],
         [
+          '!condition-tracker --saved',
+          "Seleccioneu primer un testimoni i executeu aquesta ordre per veure i gestionar els efectes desats de llarga durada (maleïments, malalties, desavantatges ocults, etc.) d'aquest testimoni. També disponible com a macro ConditionTrackerSaved.",
+        ],
+        [
+          '!condition-tracker --classify show',
+          "Seleccioneu primer un o més testimonis i, a continuació, executeu aquesta ordre per veure un xiuxiueig de diagnòstic que mostra la classificació d'actor, la font de detecció i el motiu de cada testimoni. Utilitzeu --classify pc|npc|ignored per anul·lar o --classify auto per restaurar la detecció automàtica. També disponible com a macro ConditionTrackerClassify.",
+        ],
+        [
           '!condition-tracker --menu',
           'Obre el menú principal de gestió amb botons per aplicar, revisar o eliminar condicions.',
-        ],
-        [
-          '!condition-tracker --classify mostra',
-          "Seleccioneu primer un o més fitxes i, a continuació, executeu aquesta ordre per veure un xiuxiueig de diagnòstic que mostra la classificació d'actor, la font de detecció i el motiu de cada testimoni. Utilitzeu --classify pc|npc|ignorat per anul·lar o --classify automàtic per restaurar la detecció automàtica. També disponible com a macro ConditionTrackerClassify.",
-        ],
-        [
-          '!condition-tracker --menu',
-          'Obriu el menú de gestió principal amb botons per aplicar, revisar o eliminar condicions.',
         ],
       ],
     },
@@ -639,34 +639,34 @@ const TRANSLATION = {
       rows: [
         [
           '!condition-tracker --prompt --condition Grappled',
-          "Agafeu o agafeu un objectiu i deixeu que l'assistent demani la font, l'objectiu i la durada.",
+          "Agafeu o immobilitzeu un objectiu i deixeu que l'assistent demani la font, l'objectiu i la durada.",
         ],
         [
-          '!condition-tracker --prompt --condition Propens',
-          'Toqueu un token propens amb la condició ja seleccionada.',
+          '!condition-tracker --prompt --condition Prone',
+          'Tireu a terra un testimoni amb la condició ja seleccionada.',
         ],
         [
-          '!condition-tracker --prompt --condition Enverinat',
+          '!condition-tracker --prompt --condition Poisoned',
           'Preseleccioneu Enverinat per a efectes de verí, perills o atacs tòxics.',
         ],
         [
-          '!condition-tracker --prompt --condition Sorpresa',
-          'Preseleccioneu Stunned per a aturdir, efectes de xoc i efectes de control dur.',
+          '!condition-tracker --prompt --condition Stunned',
+          'Preseleccioneu Aturdit per a aturdiments, efectes de xoc i efectes de control dur.',
         ],
         [
-          '!condition-tracker --prompt --condition Cec',
+          '!condition-tracker --prompt --condition Blinded',
           'Preseleccioneu Cec per a efectes de flaix, foscor, fum o alteracions de la visió.',
         ],
         [
-          '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 ronda',
+          '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
           'Aplicació directa utilitzant noms exactes de testimoni/caràcter (no distingeix entre majúscules i minúscules).',
         ],
         [
-          '!condition-tracker --source gala --target cap --condition Prone --duration 1 ronda',
+          '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
           'Aplicació directa amb noms parcials únics; si coincideixen múltiples fitxes, el mod demana un nom o identificador més específic.',
         ],
         [
-          '!condition-tracker --preset ajuda',
+          '!condition-tracker --preset help',
           "Acció d'ajuda: escolliu l'ajudant (per exemple, un familiar) i després la criatura atacada. El següent atac contra ell té avantatge fins que s'utilitzi o fins que comenci el següent torn de l'ajudant. Afegiu --source amb un nom o identificador de testimoni per preseleccionar l'ajudant.",
         ],
         [
@@ -680,13 +680,16 @@ const TRANSLATION = {
       colFlag: 'Opció',
       colDesc: 'Descripció',
       rows: [
-        ['--demanada', "Interfície de l'assistent pas a pas"],
-        ['--multi-objectiu', 'Aplica una condició a diversos testimonis destinataris alhora'],
-        ['--menú', "Mostra el menú principal (afegeix remove per al menú d'eliminació)"],
-        ['--source X --target Y --condició Z', "Aplica una condició directament sense l'assistent"],
+        ['--prompt', "Interfície de l'assistent pas a pas"],
+        ['--multi-target', 'Aplica una condició a diversos testimonis destinataris alhora'],
+        ['--menu', "Mostra el menú principal (afegeix remove per al menú d'eliminació)"],
+        [
+          '--source X --target Y --condition Z',
+          "Aplica una condició directament sense l'assistent (X/Y poden ser un identificador de testimoni, un nom de testimoni o el nom d'un personatge vinculat; la coincidència no distingeix majúscules i admet noms parcials únics)",
+        ],
         ['--duration &lt;valor&gt;', 'Durada per a una aplicació directa (p. ex. 2 rounds)'],
         [
-          '--altre <text>',
+          '--other &lt;text&gt;',
           "Text personalitzat per als tipus d'efecte Encanteri / Habilitat / Altres",
         ],
         [
@@ -698,23 +701,42 @@ const TRANSLATION = {
           'Ajusta els paràmetres de configuració (vegeu la secció Configuració)',
         ],
         [
-          '--prompt --subjectPromptBypass cert|fals',
+          '--prompt --subjectPromptBypass true|false',
           'Substitueix subjectPromptBypass per a aquesta ordre únicament (també admet --subject-prompt-bypass)',
         ],
         [
-          '--neteja',
+          '--cleanup',
           "Reconcilia l'estat — elimina les condicions i files del registre de torns òrfenes",
         ],
         [
-          '--condicions-de-reordenar',
+          '--reorder-conditions',
           "Reposiciona manualment les files de condicions darrere dels seus tokens assignats a l'ordre de torns",
         ],
         ['--reinstall-macro', 'Torna a crear o actualitza les macros del MJ'],
         ['--reinstall-handout', "Torna a crear o actualitza el fullet d'ajuda localitzat"],
         [
-          '--informe-token',
+          '--report-token',
           'Xiuxiueja un informe de condicions només per a GM per a cada testimoni seleccionat (condicions aplicades a i per aquest)',
         ],
+        [
+          '--saved',
+          'Mostra els efectes desats de llarga durada del testimoni seleccionat (seleccioneu primer un testimoni)',
+        ],
+        [
+          '--saved add',
+          'Afegeix un efecte desat (maleïment, malaltia, etc.) al testimoni seleccionat',
+        ],
+        ['--saved edit &lt;id&gt;', 'Edita un efecte desat existent pel seu identificador'],
+        ['--saved remove &lt;id&gt;', 'Elimina un efecte desat pel seu identificador'],
+        [
+          '--saved promote &lt;id&gt; --visibility public|masked|gm',
+          'Copia un efecte desat al Seguidor de torns (public/masked) o el marca com a actiu només per al GM',
+        ],
+        [
+          '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+          "Posposa un recordatori d'efecte desat per al torn actual, N rondes o aquest combat",
+        ],
+        ['--saved snooze-clear &lt;id&gt;', "Esborra una repetició activa d'un efecte desat"],
         [
           '--lang &lt;locale&gt;',
           "Mostra els missatges d'aquesta ordre en una configuració regional addicional (mode bilingüe)",
@@ -733,37 +755,15 @@ const TRANSLATION = {
         ],
         ['--help', "Mostra una targeta d'ajuda breu al xat"],
         [
-          '--saved posposar &lt;id&gt; --scope gir|rons|combat --rounds &lt;n&gt;',
-          "Posposa un recordatori d'efecte desat per al torn actual, N rondes o aquest combat",
-        ],
-        ['--saved snooze-clear &lt;id&gt;', "Esborra una repetició activa d'un efecte desat"],
-        [
-          '--lang &lt;locale&gt;',
-          "Emet els missatges d'aquesta ordre en una configuració regional addicional (mode bilingüe)",
-        ],
-        [
-          '--classify pc|npc|ignorat',
-          "Substituïu el tipus d'actor per a les fitxes seleccionades: seleccioneu primer les fitxes. L'àmbit per defecte és caràcter (escriu l'atribut ct_mod_actor_type); afegiu el testimoni --scope per emmagatzemar-lo en estat d'script",
-        ],
-        [
-          '--classify automàtic',
-          "Elimineu la substitució del tipus d'actor i restableixi la detecció automàtica dels fitxes seleccionats",
-        ],
-        [
-          'Mostra --classify',
-          'Xiuxiueja un diagnòstic de classificació per a cada testimoni seleccionat: mostra el tipus detectat, la font de detecció i el motiu',
-        ],
-        ['--help', "Mostra una targeta d'ajuda breu al xat"],
-        [
-          '--preset ajuda',
+          '--preset help',
           "Inicieu la configuració predeterminada d'ajuda: trieu l'ajudant i la criatura atacada (afegiu --source per preseleccionar l'ajudant)",
         ],
         [
-          '--attacker qualsevol',
+          '--attacker any',
           "Avantatge / Desavantatge només: s'aplica a qui ataca l'objectiu, --source és la criatura que ho concedeix i la fila se situa sota l'objectiu.",
         ],
         [
-          '--once cert|fals',
+          '--once true|false',
           'Avantatge / Desavantatge només: utilitzat pel següent atac; el GM obté un botó Marca com a utilitzat',
         ],
         [
@@ -790,11 +790,11 @@ const TRANSLATION = {
         ['🎯 Habilitat', "Segueix una habilitat de classe o raça amb nom — se't demanarà el nom"],
         [
           '🍀 Avantatge',
-          "Registra un avantatge atorgat d'un testimoni a un altre; agrupat amb l'origen a la iniciativa",
+          "Registra que una criatura té avantatge contra una altra (agrupada amb aquesta criatura a la iniciativa), o que qualsevol atacant té avantatge contra un objectiu (agrupat amb l'objectiu). Etiqueta de motiu opcional i seguiment d'un sol ús.",
         ],
         [
           '⬇️ Desavantatge',
-          "Registra un desavantatge imposat; agrupat amb l'origen a la iniciativa",
+          'Registra que una criatura té desavantatge contra una altra, o que qualsevol atacant té desavantatge contra un objectiu (per exemple, Esquivar). Les mateixes opcions que Avantatge.',
         ],
         ['📝 Altres', "Etiqueta personalitzada de forma lliure — se't demanarà una descripció"],
       ],
@@ -835,9 +835,12 @@ const TRANSLATION = {
       visibility: {
         heading: 'Modes de visibilitat',
         rows: [
-          ['públic', "L'etiqueta d'efecte complet és visible al Seguidor de girs i al xat públic."],
           [
-            'emmascarat',
+            'public',
+            "L'etiqueta completa de l'efecte és visible al Seguidor de torns i al xat públic.",
+          ],
+          [
+            'masked',
             'Es mostra als jugadors una vaga etiqueta pública; Els detalls complets són només per a GM.',
           ],
           [
@@ -852,25 +855,28 @@ const TRANSLATION = {
           "Totes les ordres --desades només són GM. Seleccioneu un testimoni abans d'executar --saved o --saved add.",
         rows: [
           [
-            '!condition-tracker --desat',
+            '!condition-tracker --saved',
             'Visualitza els efectes desats per al testimoni seleccionat.',
           ],
-          ['!condition-tracker --afegit guardat', "Inicieu l'assistent per afegir efectes desats."],
+          ['!condition-tracker --saved add', "Inicia l'assistent per afegir un efecte desat."],
           [
-            '!condition-tracker --saved edit <id>',
+            '!condition-tracker --saved edit &lt;id&gt;',
             "Editeu les etiquetes o la visibilitat d'un efecte desat existent.",
           ],
-          ['!condition-tracker --saved remove <id>', 'Elimina permanentment un efecte desat.'],
           [
-            '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+            '!condition-tracker --saved remove &lt;id&gt;',
+            'Elimina permanentment un efecte desat.',
+          ],
+          [
+            '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
             'Copieu un efecte desat al Seguidor de torns (públic o emmascarat) o confirmeu que només es fa un seguiment de GM.',
           ],
           [
-            '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+            '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
             'Posposa un recordatori de GM per a aquest torn, N rondes o aquest combat.',
           ],
           [
-            '!condition-tracker --saved snooze-clear <id>',
+            '!condition-tracker --saved snooze-clear &lt;id&gt;',
             'Esborra una repetició activa perquè els recordatoris es reprenguin immediatament.',
           ],
         ],
@@ -890,13 +896,13 @@ const TRANSLATION = {
         colCheck: 'Comprovació',
         colResult: 'Resultat',
         rows: [
-          ['1', "Substitució d'estat del token (--classify --scope token)", 'pc / npc / ignorat'],
+          ['1', "Substitució d'estat del token (--classify --scope token)", 'pc / npc / ignored'],
           [
             '2',
             'Atribut ct_mod_actor_type del personatge (--classify --scope character)',
-            'pc / npc / ignorat',
+            'pc / npc / ignored',
           ],
-          ['3', 'Token no vinculat — cap full de personatge', 'ignorat'],
+          ['3', 'Token no vinculat — cap full de personatge', 'ignored'],
           ['4', 'Adaptador del sistema de joc (atribut npc / is_npc)', 'pc / npc'],
           [
             '5',
@@ -913,9 +919,9 @@ const TRANSLATION = {
         rows: [
           ['pc', "Personatge jugador — sempre inclòs com a PJ a l'assistent i la detecció"],
           ['npc', 'Personatge no jugador — sempre inclòs com a PNJ'],
-          ['ignorat', "Mai mostrat ni rastreat — exclòs del selector de tokens de l'assistent"],
+          ['ignored', "Mai mostrat ni rastreat — exclòs del selector de tokens de l'assistent"],
           [
-            'desconegut',
+            'unknown',
             "Només detecció automàtica; no s'ha pogut determinar el tipus (tractat com PNJ a l'assistent)",
           ],
         ],
@@ -925,28 +931,28 @@ const TRANSLATION = {
         intro: "Selecciona un o més tokens abans d'executar les ordres --classify.",
         rows: [
           [
-            "!condition-tracker --classifica l'ordinador",
+            '!condition-tracker --classify pc',
             'Marcar els tokens seleccionats com a PJs (àmbit de personatge per defecte).',
           ],
           ['!condition-tracker --classify npc', 'Marcar els tokens seleccionats com a PNJs.'],
           [
-            '!condition-tracker --classificar ignorat',
+            '!condition-tracker --classify ignored',
             'Excloure els tokens seleccionats de tot seguiment.',
           ],
           [
-            '!condition-tracker --classifica automàticament',
+            '!condition-tracker --classify auto',
             'Eliminar la substitució — restaurar la detecció automàtica.',
           ],
           [
-            "!condition-tracker --classifica l'espectacle",
+            '!condition-tracker --classify show',
             'Mostrar el diagnòstic de classificació (tipus, font, motiu) per a cada token seleccionat.',
           ],
           [
-            '!indicador de condicions --classify ordinador --scope testimoni',
+            '!condition-tracker --classify pc --scope token',
             "Substitució al nivell del token a l'estat de l'script — útil per a tokens no vinculats.",
           ],
           [
-            '!condition-tracker --classify pc --scope caràcter',
+            '!condition-tracker --classify pc --scope character',
             "Substitució al nivell del personatge a l'atribut ct_mod_actor_type — s'aplica a tots els tokens amb el mateix full de personatge.",
           ],
         ],
@@ -961,29 +967,34 @@ const TRANSLATION = {
       colDesc: 'Descripció',
       rows: [
         [
+          'gameSystem',
+          'dnd5e / pathfinder2e / ...',
+          'Defineix el sistema de joc actiu. Canvia la llista de condicions i restableix els marcadors als valors per defecte del sistema. Consulteu la secció Sistemes de joc per veure tots els identificadors vàlids.',
+        ],
+        [
           'useMarkers',
           'true / false',
           "Aplica marcadors d'estat de Roll20 als testimonis quan s'afegeix una condició",
         ],
         [
           'useIcons',
-          'vertader/fals',
+          'true / false',
           "Mostra codis d'icona curts (p. ex. [G]) en lloc d'emojis a les files del registre de torns",
         ],
         [
           'subjectPromptBypass',
-          'vertader/fals',
-          'Omet el pas del testimoni subjecte opcional per als efectes Encanteri / Habilitat / Altres',
+          'true / false',
+          'Omet el pas opcional del testimoni subjecte per als efectes Encanteri / Habilitat / Avantatge / Desavantatge / Altres',
         ],
         [
           'suppressPublicChat',
-          'vertader/fals',
+          'true / false',
           "Suprimeix tots els anuncis públics de xat (missatges d'aplicació i eliminació). Els xiuxiuejos del DJ no es veuen afectats.",
         ],
         [
           'enablePostApplyMacroButtons',
-          'vertader/fals',
-          'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+          'true / false',
+          "Mostra botons Crea macro al xiuxiueig de confirmació d'aplicació. Quan està activat, després de cada aplicació correcta apareixen dos botons: un per crear una macro que repeteix els mateixos objectius i un altre que s'aplica al testimoni seleccionat actualment.",
         ],
         [
           'healthBar',
@@ -1001,17 +1012,12 @@ const TRANSLATION = {
           "Substitueix el marcador d'estat usat per a una condició específica (p. ex. marker Grappled=grab)",
         ],
         [
-          'marcador',
-          '&lt;Condition&gt;=&lt;marker name&gt;',
-          "Substituïu el marcador d'estat utilitzat per a una condició específica (p. ex., marcador Grappled=agafar)",
-        ],
-        [
-          'escollida de marcadors',
+          'marker-pick',
           '&lt;Condition&gt;',
           "Obriu un selector de marcadors visuals per a la condició donada. Mostra tots els marcadors de testimoni de campanya com a botons d'icona que es poden fer clic: feu clic a un botó per establir aquest marcador per a la condició.",
         ],
         [
-          'marcador-clar',
+          'marker-clear',
           '&lt;Condition&gt;',
           "Netegeu el marcador d'estat configurat per a la condició donada, restaurant el valor predeterminat del sistema o deixant-lo sense configurar.",
         ],

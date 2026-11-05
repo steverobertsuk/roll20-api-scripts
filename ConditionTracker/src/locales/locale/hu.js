@@ -616,12 +616,12 @@ const TRANSLATION = {
           'Először válasszon ki egy vagy több tokent, majd futtassa ezt a parancsot, hogy megkapja a GM suttogást, amely felsorolja az egyes kiválasztott tokenekre alkalmazott összes feltételt. ConditionTrackerReportToken makróként is elérhető.',
         ],
         [
-          '!condition-tracker --menu',
-          'A fő kezelési menü megnyitása gombokkal az állapotok alkalmazásához, megtekintéséhez vagy eltávolításához.',
+          '!condition-tracker --saved',
+          'Először válasszon ki egy tokent, majd futtassa ezt a parancsot a token mentett, hosszú távú hatásainak (átkok, betegségek, rejtett hátrányok stb.) megtekintéséhez és kezeléséhez. Elérhető ConditionTrackerSaved makróként is.',
         ],
         [
           '!condition-tracker --classify show',
-          'Először válasszon ki egy vagy több tokent, majd futtassa ezt a parancsot, hogy diagnosztikai suttogást kapjon, amely megmutatja az egyes token szereplőinek besorolását, észlelési forrását és okát. A felülbíráláshoz használja a --classify pc|npc|figyelmen kívül hagyott beállítást, vagy az automatikus észlelés visszaállításához az --classify automatikus beállítást. ConditionTrackerClassify makróként is elérhető.',
+          'Először válasszon ki egy vagy több tokent, majd futtassa ezt a parancsot, hogy diagnosztikai suttogást kapjon, amely megmutatja az egyes tokenek szereplőbesorolását, az észlelési forrást és az okot. A felülbíráláshoz használja a --classify pc|npc|ignored parancsot, az automatikus észlelés visszaállításához pedig a --classify auto parancsot. Elérhető ConditionTrackerClassify makróként is.',
         ],
         [
           '!condition-tracker --menu',
@@ -641,31 +641,31 @@ const TRANSLATION = {
           'Fogjon meg vagy ragadjon meg egy célt, és hagyja, hogy a varázsló bekérje a forrást, a célt és az időtartamot.',
         ],
         [
-          '!condition-tracker --prompt --condition Hajlamos',
-          'Koppintson a már kiválasztott feltétellel hajlamos tokenre.',
+          '!condition-tracker --prompt --condition Prone',
+          'Döntsön földre egy tokent úgy, hogy az állapot már ki van választva.',
         ],
         [
-          '!condition-tracker --prompt --condition Mérgezett',
+          '!condition-tracker --prompt --condition Poisoned',
           'Válassza a Mérgezett lehetőséget mérgező hatások, veszélyek vagy mérgező támadások esetén.',
         ],
         [
-          '!condition-tracker --prompt --condition Megdöbbenve',
+          '!condition-tracker --prompt --condition Stunned',
           'A kábításhoz, sokkhatásokhoz és kemény vezérlési effektusokhoz válassza ki a Döbbent lehetőséget.',
         ],
         [
-          '!condition-tracker --prompt --condition Vak',
+          '!condition-tracker --prompt --condition Blinded',
           'Válassza a Vak lehetőséget a vaku, sötétség, füst vagy látást rontó hatások esetén.',
         ],
         [
-          '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Megbirkózott --duration 1 kör',
-          'Közvetlen alkalmazás pontos token/karakternevek használatával (a kis- és nagybetűk megkülönböztetése).',
+          '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
+          'Közvetlen alkalmazás pontos token-/karakternevekkel (kis- és nagybetűk nem számítanak).',
         ],
         [
-          '!condition-tracker --source gála --target főnök --condition Hason --duration 1 forduló',
+          '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
           'Közvetlen alkalmazás egyedi résznevek használatával; ha több token egyezik, a mod konkrétabb nevet vagy token azonosítót kér.',
         ],
         [
-          '!condition-tracker --preset súgó',
+          '!condition-tracker --preset help',
           'Súgó akció: válaszd ki a segítőt (például egy ismerőst), majd a támadott lényt. A következő támadás ellene van előnyben, amíg ki nem használják, vagy amíg el nem kezdődik a segítő következő köre. Adja hozzá a --source címet egy token névvel vagy azonosítóval a segítő előre kiválasztásához.',
         ],
         [
@@ -679,35 +679,54 @@ const TRANSLATION = {
       colFlag: 'Kapcsoló',
       colDesc: 'Leírás',
       rows: [
-        ['--gyors', 'Interaktív lépésről lépésre haladó varázsló'],
-        ['--több célpont', 'Állapot alkalmazása több célpont tokenre egyszerre'],
-        ['--menü', 'Főmenü megjelenítése (add remove az eltávolítási menühöz)'],
-        ['--forrás X --cél Y --feltétel Z', 'Állapot közvetlen alkalmazása varázsló nélkül'],
+        ['--prompt', 'Interaktív lépésről lépésre haladó varázsló'],
+        ['--multi-target', 'Állapot alkalmazása több célpont tokenre egyszerre'],
+        ['--menu', 'Főmenü megjelenítése (add remove az eltávolítási menühöz)'],
+        [
+          '--source X --target Y --condition Z',
+          'Állapot közvetlen alkalmazása varázsló nélkül (az X/Y lehet token azonosító, tokennév vagy kapcsolt karakter neve; az egyeztetés nem érzékeny a kis- és nagybetűkre, és egyedi résznevekkel is működik)',
+        ],
         ['--duration &lt;érték&gt;', 'Időtartam közvetlen alkalmazáshoz (pl. 2 rounds)'],
         ['--other &lt;szöveg&gt;', 'Egyéni szöveg Varázslat / Képesség / Egyéb hatástípusokhoz'],
-        ['--remove <feltétel-azonosító>', 'Adott állapot eltávolítása az egyedi azonosítójával'],
+        ['--remove &lt;condition-id&gt;', 'Adott állapot eltávolítása az egyedi azonosítójával'],
         [
-          '--config <beállítás> <érték>',
+          '--config &lt;option&gt; &lt;value&gt;',
           'Konfigurációs beállítások módosítása (lásd lent a Beállítások részt)',
         ],
         [
-          '--prompt --subjectPromptBypass igaz|hamis',
+          '--prompt --subjectPromptBypass true|false',
           'A subjectPromptBypass felülbírálása csak erre a parancsra (a --subject-prompt-bypass is támogatott)',
         ],
-        ['--takarítás', 'Állapot egyeztetése — árva állapotok és Turn Tracker sorok eltávolítása'],
+        ['--cleanup', 'Állapot egyeztetése — árva állapotok és Turn Tracker sorok eltávolítása'],
         [
-          '--reorder-feltételek',
+          '--reorder-conditions',
           'Feltétel sorok kézi átrendezése a hozzárendelt tokenek mögé a körsorrendben',
         ],
         ['--reinstall-macro', 'GM makrók újralétrehozása vagy frissítése'],
         ['--reinstall-handout', 'A lokalizált súgó-handout újralétrehozása vagy frissítése'],
         [
-          '--jelentés-token',
+          '--report-token',
           'Suttogjon egy csak GM állapotjelentést minden kiválasztott tokenhez (a rájuk és általa alkalmazott feltételek)',
         ],
         [
+          '--saved',
+          'A kiválasztott token mentett, hosszú távú hatásainak megtekintése (először válassza ki a tokent)',
+        ],
+        ['--saved add', 'Mentett hatás (átok, betegség stb.) hozzáadása a kiválasztott tokenhez'],
+        ['--saved edit &lt;id&gt;', 'Meglévő mentett hatás szerkesztése azonosító alapján'],
+        ['--saved remove &lt;id&gt;', 'Mentett hatás eltávolítása azonosító alapján'],
+        [
+          '--saved promote &lt;id&gt; --visibility public|masked|gm',
+          'Mentett hatás átmásolása a Turn Trackerbe (public/masked) vagy megjelölése csak GM által látható aktívként',
+        ],
+        [
+          '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+          'Elhalaszt egy mentett hatású emlékeztetőt az aktuális körre, N körre vagy erre a harcra',
+        ],
+        ['--saved snooze-clear &lt;id&gt;', 'Mentett effektus aktív szundi törlése'],
+        [
           '--lang &lt;locale&gt;',
-          'A parancs üzeneteinek kimenete egy további locale-n (kétnyelvű mód)',
+          'A parancs üzeneteit egy további nyelvi beállításban adja ki (kétnyelvű mód)',
         ],
         [
           '--classify pc|npc|ignored',
@@ -723,40 +742,18 @@ const TRANSLATION = {
         ],
         ['--help', 'Rövid súgókártya megjelenítése a chatben'],
         [
-          '--saved szundi &lt;id&gt; --scope körbefordul|harc --rounds &lt;n&gt;',
-          'Elhalaszt egy mentett hatású emlékeztetőt az aktuális körre, N körre vagy erre a harcra',
-        ],
-        ['--saved szundi törlés &lt;id&gt;', 'Mentett effektus aktív szundi törlése'],
-        [
-          '--lang &lt;locale&gt;',
-          'A parancs üzeneteit egy további nyelvi beállításban adja ki (kétnyelvű mód)',
-        ],
-        [
-          '--classify pc|npc|figyelmen kívül hagyva',
-          'A kiválasztott tokenek színésztípusának felülbírálása – először válassza ki a token(eke)t. Az alapértelmezett hatókör a karakter (írja a ct_mod_actor_type attribútumot); adjon hozzá --scope tokent, hogy helyette szkript állapotban tárolja',
-        ],
-        [
-          '--classify auto',
-          'Távolítsa el a színész típusú felülírást, és állítsa vissza a kiválasztott tokenek automatikus észlelését',
-        ],
-        [
-          '--classify műsor',
-          'Osztályozási diagnosztika suttogása minden kiválasztott tokenhez – megmutatja az észlelt típust, az észlelési forrást és az okot',
-        ],
-        ['--help', 'Mutasson egy rövid súgókártyát a chatben'],
-        [
-          '--preset súgó',
+          '--preset help',
           'Indítsa el a Súgó előre beállított beállítását: válassza ki a segítőt és a támadott lényt (adja hozzá a --source elemet a segítő előre kiválasztásához)',
         ],
         [
-          '--attacker bármelyik',
-          'Előny / Csak hátrány: arra vonatkozik, aki megtámadja a célpontot, --source az a lény, aki megadja, és a sor a célpont alatt van',
+          '--attacker any',
+          'Csak Előny / Hátrány: arra vonatkozik, aki megtámadja a célpontot, a --source a hatást adó lény, a sor pedig a célpont alatt jelenik meg',
         ],
         [
-          '--once igaz|hamis',
-          'Előny / Csak hátrány: a következő támadásra elhasználódik; a GM kap egy Megjelölés használtként gombot',
+          '--once true|false',
+          'Csak Előny / Hátrány: a következő támadás felhasználja; a GM kap egy Megjelölés használtként gombot',
         ],
-        ['--reason &lt;text&gt;', 'Előny / Csak hátrány: a sorban látható ok címke (pl. Súgó)'],
+        ['--reason &lt;text&gt;', 'Csak Előny / Hátrány: a sorban megjelenő ok címke (pl. Súgó)'],
         [
           '--used &lt;condition-id&gt;',
           'Távolítsa el az egyszer használatos effektust, és jelentse be használtként',
@@ -780,9 +777,12 @@ const TRANSLATION = {
         ],
         [
           '🍀 Előny',
-          'Az egyik tokenről a másikra adott előny rögzítése; az iniciativában a forrással csoportosítva',
+          'Rögzíti, hogy egy lénynek előnye van egy másikkal szemben (az iniciatívában ezzel a lénnyel csoportosítva), vagy hogy bármely támadónak előnye van egy célponttal szemben (a célponttal csoportosítva). Opcionális ok címke és egyszer használatos követés.',
         ],
-        ['⬇️ Hátrány', 'Kirótt hátrány rögzítése; az iniciativában a forrással csoportosítva'],
+        [
+          '⬇️ Hátrány',
+          'Rögzíti, hogy egy lénynek hátránya van egy másikkal szemben, vagy hogy bármely támadónak hátránya van egy célponttal szemben (például Dodge). Ugyanazok a beállítások, mint az Előnynél.',
+        ],
         ['📝 Egyéb', 'Szabad formátumú egyéni címke — leírás bekérésre kerül'],
       ],
     },
@@ -822,12 +822,9 @@ const TRANSLATION = {
       visibility: {
         heading: 'Láthatósági módok',
         rows: [
+          ['public', 'A teljes hatáscímke látható a Turn Trackerben és a nyilvános csevegésben.'],
           [
-            'nyilvános',
-            'A teljes hatáscímke látható a Turn Trackerben és a nyilvános csevegésben.',
-          ],
-          [
-            'álarcos',
+            'masked',
             'Egy homályos nyilvános címkét mutatnak a játékosoknak; a részletek csak a GM-re vonatkoznak.',
           ],
           [
@@ -842,31 +839,28 @@ const TRANSLATION = {
           'Minden --mentett parancs csak GM-re vonatkozik. Válasszon ki egy tokent a --saved vagy a --saved add futtatása előtt.',
         rows: [
           [
-            '!condition-tracker --mentve',
+            '!condition-tracker --saved',
             'A kiválasztott token mentett effektusainak megtekintése.',
           ],
+          ['!condition-tracker --saved add', 'Indítsa el a hozzáadott-mentett effektus varázslót.'],
           [
-            '!condition-tracker --mentve add',
-            'Indítsa el a hozzáadott-mentett effektus varázslót.',
-          ],
-          [
-            '!condition-tracker --saved edit <id>',
+            '!condition-tracker --saved edit &lt;id&gt;',
             'Meglévő mentett effektusok címkéinek vagy láthatóságának szerkesztése.',
           ],
           [
-            '!condition-tracker --saved remove <id>',
+            '!condition-tracker --saved remove &lt;id&gt;',
             'Véglegesen távolítsa el a mentett effektust.',
           ],
           [
-            '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+            '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
             'Másoljon egy mentett effektust a Turn Trackerbe (nyilvános vagy maszkolt), vagy erősítse meg, hogy csak GM követi-e.',
           ],
           [
-            '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+            '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
             'Szundítson GM emlékeztetőt erre a körre, N körre vagy erre a harcra.',
           ],
           [
-            '!condition-tracker --saved snooze-clear <id>',
+            '!condition-tracker --saved snooze-clear &lt;id&gt;',
             'Törölje az aktív elhalasztást, hogy az emlékeztetők azonnal folytatódjanak.',
           ],
         ],
@@ -886,17 +880,13 @@ const TRANSLATION = {
         colCheck: 'Ellenőrzés',
         colResult: 'Eredmény',
         rows: [
-          [
-            '1',
-            'Token állapot felülbírálás (--classify --scope token)',
-            'pc / npc / figyelmen kívül hagyva',
-          ],
+          ['1', 'Token állapot felülbírálás (--classify --scope token)', 'pc / npc / ignored'],
           [
             '2',
             'Karakter ct_mod_actor_type attribútum (--classify --scope character)',
-            'pc / npc / figyelmen kívül hagyva',
+            'pc / npc / ignored',
           ],
-          ['3', 'Nem csatolt token — nincs karakterlap', 'figyelmen kívül hagyva'],
+          ['3', 'Nem csatolt token — nincs karakterlap', 'ignored'],
           ['4', 'Játékrendszer-adapter (npc / is_npc attribútum)', 'pc / npc'],
           [
             '5',
@@ -914,11 +904,11 @@ const TRANSLATION = {
           ['pc', 'Játékos karakter — mindig JK-ként szerepel a varázslóban és az észlelésben'],
           ['npc', 'Nem-játékos karakter — mindig NJK-ként szerepel'],
           [
-            'figyelmen kívül hagyva',
+            'ignored',
             'Soha nem jelenik meg vagy követi — ki van zárva a varázsló token-választójából',
           ],
           [
-            'ismeretlen',
+            'unknown',
             'Csak automatikus észlelés; nem sikerült meghatározni a típust (NJK-ként kezelve a varázslóban)',
           ],
         ],
@@ -933,7 +923,7 @@ const TRANSLATION = {
           ],
           ['!condition-tracker --classify npc', 'Kiválasztott tokenek NJK-ként jelölése.'],
           [
-            '!condition-tracker --classify figyelmen kívül hagyva',
+            '!condition-tracker --classify ignored',
             'Kiválasztott tokenek kizárása minden követésből.',
           ],
           [
@@ -949,7 +939,7 @@ const TRANSLATION = {
             'Token szintű felülbírálás a script állapotában — hasznos nem csatolt tokenekhez.',
           ],
           [
-            '!condition-tracker --classify pc --scope karakter',
+            '!condition-tracker --classify pc --scope character',
             'Karakter szintű felülbírálás a ct_mod_actor_type attribútumba írva — érvényes az összes tokennél, amely ugyanazt a karakterlapot használja.',
           ],
         ],
@@ -964,29 +954,34 @@ const TRANSLATION = {
       colDesc: 'Leírás',
       rows: [
         [
+          'gameSystem',
+          'dnd5e / pathfinder2e / ...',
+          'Az aktív játékrendszer beállítása. Ez módosítja az állapotlistát, és visszaállítja a jelölőket a rendszer alapértékeire. Az összes érvényes azonosítót lásd a Játékrendszerek részben.',
+        ],
+        [
           'useMarkers',
           'true / false',
           'Roll20 állapotjelölők alkalmazása tokenekre állapot hozzáadásakor',
         ],
         [
           'useIcons',
-          'igaz / hamis',
+          'true / false',
           'Rövid ikonkódok megjelenítése (pl. [G]) emoji helyett a Turn Tracker sorokban',
         ],
         [
           'subjectPromptBypass',
-          'igaz / hamis',
-          'Az opcionális alany-token lépés kihagyása Varázslat / Képesség / Egyéb hatásoknál',
+          'true / false',
+          'Az opcionális alany-token lépés kihagyása Varázslat / Képesség / Előny / Hátrány / Egyéb hatásoknál',
         ],
         [
           'suppressPublicChat',
-          'igaz / hamis',
+          'true / false',
           'Az összes nyilvános csevegési bejelentés (alkalmazás és eltávolítás) elnyomása. A GM-suttogások nem érintettek.',
         ],
         [
           'enablePostApplyMacroButtons',
-          'igaz / hamis',
-          'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+          'true / false',
+          'Makrólétrehozó gombok megjelenítése az alkalmazást megerősítő suttogásban. Bekapcsolva minden sikeres alkalmazás után két gomb jelenik meg: az egyik olyan makrót hoz létre, amely ugyanazokat a célpontokat ismétli meg, a másik pedig a jelenleg kiválasztott tokenre alkalmaz.',
         ],
         [
           'healthBar',
@@ -1002,11 +997,6 @@ const TRANSLATION = {
           'marker',
           '&lt;Condition&gt;=&lt;marker name&gt;',
           'Egy adott állapot állapotjelölőjének felülírása (pl. marker Grappled=grab)',
-        ],
-        [
-          'jelző',
-          '&lt;Condition&gt;=&lt;marker name&gt;',
-          'Egy adott állapothoz használt állapotjelző felülbírálása (pl. Grappled=grab marker)',
         ],
         [
           'marker-pick',

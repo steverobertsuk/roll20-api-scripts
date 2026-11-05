@@ -587,28 +587,28 @@ const TRANSLATION = {
       colDesc: '설명',
       rows: [
         [
-          '!조건 추적기 --프롬프트',
+          '!condition-tracker --prompt',
           '단계별 위저드 — 대화형으로 상태, 토큰 및 지속 시간을 선택합니다. ConditionTrackerWizard 매크로로도 사용할 수 있습니다.',
         ],
         [
-          '!조건 추적기 --다중 대상',
+          '!condition-tracker --multi-target',
           '여러 토큰에 하나의 상태를 동시에 적용합니다. ConditionTrackerMultiTarget 매크로로도 사용할 수 있습니다.',
         ],
         [
-          '!조건 추적기 --보고서 토큰',
-          '먼저 하나 이상의 토큰을 선택한 다음 이 명령을 실행하면 선택된 각 토큰에 적용되는 모든 조건을 나열하는 GM 귓속말을 얻을 수 있습니다. ConditionTrackerReportToken 매크로로도 사용 가능합니다.',
+          '!condition-tracker --report-token',
+          '먼저 하나 이상의 토큰을 선택한 다음 이 명령을 실행하면, 선택한 각 토큰에 적용된 상태와 해당 토큰이 적용한 상태를 모두 나열한 GM 귓속말을 받습니다. ConditionTrackerReportToken 매크로로도 사용할 수 있습니다.',
+        ],
+        [
+          '!condition-tracker --saved',
+          '먼저 토큰을 선택한 다음 이 명령을 실행하면 해당 토큰의 저장된 장기 효과(저주, 질병, 숨겨진 디버프 등)를 보고 관리할 수 있습니다. ConditionTrackerSaved 매크로로도 사용할 수 있습니다.',
+        ],
+        [
+          '!condition-tracker --classify show',
+          '먼저 하나 이상의 토큰을 선택한 후 이 명령을 실행하면 각 토큰의 행위자 분류, 탐지 소스 및 이유를 보여주는 진단 귓속말을 볼 수 있습니다. 재정의하려면 --classify pc|npc|ignored를 사용하고, 자동 감지를 복원하려면 --classify auto를 사용하세요. ConditionTrackerClassify 매크로로도 사용 가능합니다.',
         ],
         [
           '!condition-tracker --menu',
           '상태를 적용, 검토 또는 제거할 수 있는 버튼이 있는 메인 관리 메뉴를 엽니다.',
-        ],
-        [
-          '!조건 추적기 --classify 표시',
-          '먼저 하나 이상의 토큰을 선택한 후 이 명령을 실행하면 각 토큰의 행위자 분류, 탐지 소스 및 이유를 보여주는 진단 귓속말을 볼 수 있습니다. 재정의하려면 --classify pc|npc|ignored를 사용하고, 자동 감지를 복원하려면 --classify auto를 사용하세요. ConditionTrackerClassify 매크로로도 사용 가능합니다.',
-        ],
-        [
-          '!조건 추적기 --menu',
-          '조건을 적용, 검토, 제거할 수 있는 버튼이 있는 기본 관리 메뉴를 엽니다.',
         ],
       ],
     },
@@ -620,40 +620,40 @@ const TRANSLATION = {
       colEvent: '상사',
       rows: [
         [
-          '!조건 추적기 --prompt --condition 그래플됨',
-          '대상을 붙잡거나 잡고 마법사가 소스, 대상 및 지속 시간을 묻는 메시지를 표시하도록 합니다.',
+          '!condition-tracker --prompt --condition Grappled',
+          '대상을 붙잡고, 위저드가 소스, 대상 및 지속 시간을 묻도록 합니다.',
         ],
         [
-          '!상태 추적기 --prompt --condition 엎드린 자세',
-          '이미 선택된 조건으로 엎드린 토큰을 노크합니다.',
+          '!condition-tracker --prompt --condition Prone',
+          '상태가 이미 선택된 채로 토큰을 넘어뜨립니다.',
         ],
         [
-          '!조건 추적기 --prompt --condition 중독됨',
+          '!condition-tracker --prompt --condition Poisoned',
           '독 효과, 위험 또는 독성 공격에 대해 중독을 미리 선택합니다.',
         ],
         [
-          '!조건 추적기 --prompt --condition 기절',
+          '!condition-tracker --prompt --condition Stunned',
           '기절, 충격 효과 및 하드 제어 효과를 위해 기절을 미리 선택하세요.',
         ],
         [
-          '!조건 추적기 --prompt --condition 블라인드',
+          '!condition-tracker --prompt --condition Blinded',
           '플래시, 어둠, 연기 또는 시각 장애 효과에 대해 실명을 사전 선택합니다.',
         ],
         [
-          '!condition-tracker --source "Sir Galahad" --target "고블린 보스" --condition 그래플링 --duration 1 라운드',
-          '정확한 토큰/문자 이름을 사용하여 직접 적용합니다(대소문자를 구분하지 않음).',
+          '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
+          '정확한 토큰/캐릭터 이름을 사용하여 직접 적용합니다(대소문자를 구분하지 않음).',
         ],
         [
-          '!상태 추적기 --source 갈라 --target 보스 --condition 엎드리기 --duration 1 라운드',
+          '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
           '고유한 부분 이름을 사용하여 직접 적용합니다. 여러 토큰이 일치하면 모드는 보다 구체적인 이름이나 토큰 ID를 요청합니다.',
         ],
         [
-          '!조건 추적기 --preset 도움말',
-          '도움말 동작: 도우미(예: 친숙한 사람)를 선택한 다음 공격받는 생물을 선택합니다. 이에 대한 다음 공격은 사용되거나 도우미의 다음 턴이 시작될 때까지 이점을 갖습니다. 도우미를 미리 선택하려면 토큰 이름이나 ID와 함께 --source을 추가하세요.',
+          '!condition-tracker --preset help',
+          '도움 행동: 도우미(예: 사역마)를 선택한 다음 공격받는 생물을 선택합니다. 그 생물에 대한 다음 공격은 사용되거나 도우미의 다음 턴이 시작될 때까지 이점을 가집니다. 도우미를 미리 선택하려면 토큰 이름이나 ID와 함께 --source를 추가하세요.',
         ],
         [
-          '!condition-tracker --source 마법사 --target 오우거 --condition 이점 --attacker 모든 --reason 요정의 불 --duration 10 라운드',
-          '이유가 표시된 단일 대상에 대한 모든 공격자에게 이점이 있습니다.',
+          '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
+          '모든 공격자가 한 대상에 대해 이점을 가지며, 이유가 라벨로 표시됩니다.',
         ],
       ],
     },
@@ -662,26 +662,42 @@ const TRANSLATION = {
       colFlag: '플래그',
       colDesc: '설명',
       rows: [
-        ['--즉각적인', '대화형 단계별 위저드 UI'],
-        ['--다중 대상', '여러 대상 토큰에 동시에 상태 적용'],
-        ['--메뉴', '메인 메뉴 표시 (제거 메뉴의 경우 remove 추가)'],
-        ['--소스 X --대상 Y --조건 Z', '위저드 없이 직접 상태 적용'],
+        ['--prompt', '대화형 단계별 위저드 UI'],
+        ['--multi-target', '여러 대상 토큰에 동시에 상태 적용'],
+        ['--menu', '메인 메뉴 표시 (제거 메뉴의 경우 remove 추가)'],
+        [
+          '--source X --target Y --condition Z',
+          '마법사 없이 상태를 직접 적용합니다 (X/Y는 토큰 ID, 토큰 이름 또는 연결된 캐릭터 이름일 수 있으며, 대소문자를 구분하지 않고 고유한 부분 이름도 지원합니다)',
+        ],
         ['--duration &lt;값&gt;', '직접 적용 시 지속 시간 (예: 2 rounds)'],
         ['--other &lt;텍스트&gt;', '주문 / 능력 / 기타 효과 유형에 대한 사용자 정의 텍스트'],
-        ['--remove <조건 ID>', '고유 ID로 특정 상태 제거'],
+        ['--remove &lt;condition-id&gt;', '고유 ID로 특정 상태 제거'],
         ['--config &lt;옵션&gt; &lt;값&gt;', '구성 설정 조정 (아래 설정 섹션 참조)'],
         [
-          '--prompt --subjectPromptBypass 참|거짓',
+          '--prompt --subjectPromptBypass true|false',
           '이 명령어에 대해서만 subjectPromptBypass 재정의 (--subject-prompt-bypass 도 지원)',
         ],
-        ['--대청소', '상태 조정 — 연결이 끊긴 상태 및 턴 추적기 행 제거'],
-        ['--재주문 조건', '턴 순서에서 조건 행을 할당된 토큰 뒤로 수동으로 재배치'],
-        ['--재설치-매크로', 'GM 매크로 재생성 또는 업데이트'],
-        ['--재설치-유인물', '현지화된 도움말 유인물 재생성 또는 업데이트'],
+        ['--cleanup', '상태 조정 — 연결이 끊긴 상태 및 턴 추적기 행 제거'],
+        ['--reorder-conditions', '턴 순서에서 조건 행을 할당된 토큰 뒤로 수동으로 재배치'],
+        ['--reinstall-macro', 'GM 매크로 재생성 또는 업데이트'],
+        ['--reinstall-handout', '현지화된 도움말 유인물 재생성 또는 업데이트'],
         [
-          '--보고서 토큰',
-          '선택한 각 토큰에 대해 GM 전용 조건 보고서를 속삭입니다(에 적용되는 조건).',
+          '--report-token',
+          '선택한 각 토큰에 대해 GM 전용 상태 보고서를 귓속말로 전송합니다(해당 토큰에 적용된 상태와 해당 토큰이 적용한 상태)',
         ],
+        ['--saved', '선택한 토큰의 저장된 장기 효과를 봅니다 (먼저 토큰 선택)'],
+        ['--saved add', '선택한 토큰에 저장된 효과(저주, 질병 등)를 추가합니다'],
+        ['--saved edit &lt;id&gt;', 'ID로 기존 저장된 효과를 편집합니다'],
+        ['--saved remove &lt;id&gt;', 'ID로 저장된 효과를 제거합니다'],
+        [
+          '--saved promote &lt;id&gt; --visibility public|masked|gm',
+          '저장된 효과를 턴 추적기(public/masked)에 복사하거나 GM 전용 활성으로 표시합니다',
+        ],
+        [
+          '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+          '현재 턴, N 라운드 또는 이번 전투에 대해 저장된 효과 알림을 일시 중지합니다.',
+        ],
+        ['--saved snooze-clear &lt;id&gt;', '저장된 효과에 대한 활성 다시 알림 지우기'],
         ['--lang &lt;로케일&gt;', '이 명령어의 메시지를 추가 로케일로 출력 (이중 언어 모드)'],
         [
           '--classify pc|npc|ignored',
@@ -694,37 +710,18 @@ const TRANSLATION = {
         ],
         ['--help', '채팅에 간단한 도움말 카드 표시'],
         [
-          '--saved 다시 알림 &lt;id&gt; --scope 회전|회전|전투 --rounds &lt;n&gt;',
-          '현재 턴, N 라운드 또는 이번 전투에 대해 저장된 효과 알림을 일시 중지합니다.',
-        ],
-        ['--saved 다시 알림 해제 &lt;id&gt;', '저장된 효과에 대한 활성 다시 알림 지우기'],
-        ['--lang &lt;locale&gt;', '이 명령의 메시지를 추가 로캘로 출력합니다(이중 언어 모드).'],
-        [
-          '--classify pc|npc|무시됨',
-          '선택한 토큰의 행위자 유형을 재정의합니다. 먼저 토큰을 선택하세요. 기본 범위는 문자입니다(ct_mod_actor_type 속성 작성). 대신 스크립트 상태에 저장하려면 --scope 토큰을 추가하세요.',
-        ],
-        [
-          '--classify 자동',
-          '행위자 유형 재정의를 제거하고 선택한 토큰에 대한 자동 감지를 복원합니다.',
-        ],
-        [
-          '--classify 표시',
-          '선택된 각 토큰에 대한 분류 진단을 속삭임 - 감지된 유형, 감지 소스 및 이유를 표시합니다.',
-        ],
-        ['--help', '채팅에 간단한 도움말 카드 표시'],
-        [
-          '--preset 도움말',
+          '--preset help',
           '도움말 사전 설정 시작: 도우미와 공격받는 생물을 선택합니다(도우미를 미리 선택하려면 --source 추가).',
         ],
         [
-          '--attacker 모든',
-          '장점 / 단점만: 대상을 공격하는 사람에게 적용되며, --source은(는) 이를 부여하는 생물이고 행은 대상 아래에 있습니다.',
+          '--attacker any',
+          '이점 / 불이익 전용: 대상을 공격하는 모든 이에게 적용되며, --source는 이를 부여하는 생물이고 행은 대상 아래에 표시됩니다',
         ],
         [
-          '--once 참|거짓',
-          '장점/단점만: 다음 공격에 의해 소진됩니다. GM은 중고로 표시 버튼을 얻습니다.',
+          '--once true|false',
+          '이점 / 불이익 전용: 다음 공격으로 소진됩니다. GM에게 사용됨으로 표시 버튼이 제공됩니다',
         ],
-        ['--reason &lt;text&gt;', '장점/단점만: 행에 표시되는 이유 라벨(예: 도움말)'],
+        ['--reason &lt;text&gt;', '이점 / 불이익 전용: 행에 표시되는 이유 라벨 (예: Help)'],
         ['--used &lt;condition-id&gt;', '일회용 효과를 제거하고 사용된 것으로 알립니다.'],
       ],
     },
@@ -745,11 +742,11 @@ const TRANSLATION = {
         ],
         [
           '🍀 이점 (Advantage)',
-          '한 토큰에서 다른 토큰으로 부여된 이점을 기록합니다. 이니셔티브에서 시전자와 함께 그룹화됩니다.',
+          '한 생물이 다른 생물에 대해 이점을 가지거나(이니셔티브에서 해당 생물과 함께 그룹화), 모든 공격자가 대상에 대해 이점을 가짐(대상과 함께 그룹화)을 기록합니다. 선택적 이유 라벨과 일회용 추적을 지원합니다.',
         ],
         [
           '⬇️ 불이익 (Disadvantage)',
-          '가해진 불이익을 기록합니다. 이니셔티브에서 시전자와 함께 그룹화됩니다.',
+          '한 생물이 다른 생물에 대해 불이익을 가지거나, 모든 공격자가 대상에 대해 불이익을 가짐(예: 회피)을 기록합니다. 이점과 같은 옵션을 사용합니다.',
         ],
         [
           '📝 기타 (Other)',
@@ -783,14 +780,14 @@ const TRANSLATION = {
       visibility: {
         heading: '가시성 모드',
         rows: [
-          ['공공의', '전체 효과 라벨은 Turn Tracker 및 공개 채팅에 표시됩니다.'],
+          ['public', '전체 효과 라벨은 Turn Tracker 및 공개 채팅에 표시됩니다.'],
           [
-            '가면을 쓴',
+            'masked',
             '모호한 공개 라벨이 플레이어에게 표시됩니다. 자세한 내용은 GM에게만 해당됩니다.',
           ],
           [
-            'GM',
-            '회전 추적기 행이 없습니다. 전체 세부 정보는 상태에 저장되고 영향을 받은 토큰이 이니셔티브의 최고 수준에 도달하면 GM에게 속삭입니다.',
+            'gm',
+            '턴 추적기 행 없음. 전체 세부 정보는 상태에 저장되며, 영향을 받은 토큰이 이니셔티브 맨 위에 도달하면 GM에게 귓속말로 전달됩니다.',
           ],
         ],
       },
@@ -799,23 +796,23 @@ const TRANSLATION = {
         intro:
           '모든 --saved 명령은 GM 전용입니다. --saved 또는 --saved add를 실행하기 전에 토큰을 선택하십시오.',
         rows: [
-          ['!조건 추적기 --저장됨', '선택한 토큰에 대해 저장된 효과를 봅니다.'],
-          ['!조건 추적기 --saved 추가', '저장된 효과 추가 마법사를 시작합니다.'],
+          ['!condition-tracker --saved', '선택한 토큰에 대해 저장된 효과를 봅니다.'],
+          ['!condition-tracker --saved add', '저장된 효과 추가 마법사를 시작합니다.'],
           [
-            '!condition-tracker --saved edit <id>',
+            '!condition-tracker --saved edit &lt;id&gt;',
             '기존에 저장된 효과의 라벨 또는 가시성을 편집합니다.',
           ],
-          ['!condition-tracker --saved remove <id>', '저장된 효과를 영구적으로 제거합니다.'],
+          ['!condition-tracker --saved remove &lt;id&gt;', '저장된 효과를 영구적으로 제거합니다.'],
           [
-            '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+            '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
             '저장된 효과를 Turn Tracker(공개 또는 마스크)에 복사하거나 GM 전용 추적인지 확인하세요.',
           ],
           [
-            '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+            '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
             '이번 턴, N 라운드 또는 이번 전투에 대해 GM 알림을 일시 중지합니다.',
           ],
           [
-            '!condition-tracker --saved snooze-clear <id>',
+            '!condition-tracker --saved snooze-clear &lt;id&gt;',
             '알림이 즉시 다시 시작되도록 활성 일시 중지를 취소하세요.',
           ],
         ],
@@ -835,20 +832,20 @@ const TRANSLATION = {
         colCheck: '확인',
         colResult: '결과',
         rows: [
-          ['1', '토큰 상태 재정의 (--classify --scope token)', 'pc / npc / 무시됨'],
+          ['1', '토큰 상태 재정의 (--classify --scope token)', 'pc / npc / ignored'],
           [
             '2',
             '캐릭터 ct_mod_actor_type 속성 (--classify --scope character)',
-            'pc / npc / 무시됨',
+            'pc / npc / ignored',
           ],
-          ['3', '연결되지 않은 토큰 — 캐릭터 시트 없음', '무시됨'],
-          ['4', '게임 시스템 어댑터 (npc / is_npc 속성)', 'PC / NPC'],
+          ['3', '연결되지 않은 토큰 — 캐릭터 시트 없음', 'ignored'],
+          ['4', '게임 시스템 어댑터 (npc / is_npc 속성)', 'pc / npc'],
           [
             '5',
             '일반 NPC 속성 스캔 (npc, is_npc, npcflag, sheet_type, character_type)',
-            'PC / NPC',
+            'pc / npc',
           ],
-          ['6', '캐릭터 controlledby 폴백', 'PC / NPC'],
+          ['6', '캐릭터 controlledby 폴백', 'pc / npc'],
         ],
       },
       types: {
@@ -856,30 +853,33 @@ const TRANSLATION = {
         colType: '유형',
         colMeaning: '의미',
         rows: [
-          ['PC', '플레이어 캐릭터 — 위저드와 감지에서 항상 PC로 포함'],
-          ['NPC', '비플레이어 캐릭터 — 항상 NPC로 포함'],
-          ['무시됨', '표시되거나 추적되지 않음 — 위저드 토큰 선택기에서 제외'],
-          ['알려지지 않은', '자동 감지만 가능; 유형을 확인할 수 없음 (위저드에서 NPC로 처리)'],
+          ['pc', '플레이어 캐릭터 — 위저드와 감지에서 항상 PC로 포함'],
+          ['npc', '비플레이어 캐릭터 — 항상 NPC로 포함'],
+          ['ignored', '표시되거나 추적되지 않음 — 위저드 토큰 선택기에서 제외'],
+          ['unknown', '자동 감지만 가능; 유형을 확인할 수 없음 (위저드에서 NPC로 처리)'],
         ],
       },
       commands: {
         heading: '분류 명령',
         intro: '--classify 명령을 실행하기 전에 하나 이상의 토큰을 선택하세요.',
         rows: [
-          ['!condition-tracker --PC 분류', '선택한 토큰을 PC로 표시합니다 (기본 범위: 캐릭터).'],
-          ['!조건 추적기 --npc 분류', '선택한 토큰을 NPC로 표시합니다.'],
-          ['!condition-tracker --classify 무시됨', '선택한 토큰을 모든 추적에서 제외합니다.'],
-          ['!condition-tracker --자동 분류', '재정의를 제거합니다 — 자동 감지를 복원합니다.'],
           [
-            '!조건 추적기 --분류 표시',
+            '!condition-tracker --classify pc',
+            '선택한 토큰을 PC로 표시합니다 (기본 범위: 캐릭터).',
+          ],
+          ['!condition-tracker --classify npc', '선택한 토큰을 NPC로 표시합니다.'],
+          ['!condition-tracker --classify ignored', '선택한 토큰을 모든 추적에서 제외합니다.'],
+          ['!condition-tracker --classify auto', '재정의를 제거합니다 — 자동 감지를 복원합니다.'],
+          [
+            '!condition-tracker --classify show',
             '각 선택한 토큰의 분류 진단(유형, 출처, 이유)을 표시합니다.',
           ],
           [
-            '!condition-tracker --classify pc --scope 토큰',
+            '!condition-tracker --classify pc --scope token',
             '스크립트 상태에 저장된 토큰 수준 재정의 — 연결되지 않은 토큰에 유용합니다.',
           ],
           [
-            '!condition-tracker --classify pc --범위 문자',
+            '!condition-tracker --classify pc --scope character',
             'ct_mod_actor_type 속성에 기록된 캐릭터 수준 재정의 — 동일한 캐릭터 시트를 사용하는 모든 토큰에 적용됩니다.',
           ],
         ],
@@ -893,26 +893,31 @@ const TRANSLATION = {
       colValues: '값',
       colDesc: '설명',
       rows: [
+        [
+          'gameSystem',
+          'dnd5e / pathfinder2e / ...',
+          '활성 게임 시스템을 설정합니다. 상태 목록이 바뀌고 마커가 시스템 기본값으로 초기화됩니다. 사용 가능한 모든 ID는 게임 시스템 섹션을 참조하세요.',
+        ],
         ['useMarkers', 'true / false', '상태가 추가될 때 토큰에 Roll20 상태 마커를 적용합니다.'],
         [
           'useIcons',
-          '참/거짓',
+          'true / false',
           '턴 추적기 행에 이모지 대신 짧은 아이콘 코드(예: [G])를 표시합니다.',
         ],
         [
           'subjectPromptBypass',
-          '참/거짓',
-          '주문 / 능력 / 기타 효과에 대해 선택적인 주체 토큰 단계를 건너뜁니다.',
+          'true / false',
+          '주문 / 능력 / 이점 / 불이익 / 기타 효과에 대해 선택적인 주체 토큰 단계를 건너뜁니다.',
         ],
         [
           'suppressPublicChat',
-          '참/거짓',
+          'true / false',
           '모든 공개 채팅 알림(적용 및 제거 메시지)을 억제합니다. GM 속삭임은 영향을 받지 않습니다.',
         ],
         [
           'enablePostApplyMacroButtons',
-          '참/거짓',
-          'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+          'true / false',
+          '적용 확인 귓속말에 매크로 만들기 버튼을 표시합니다. 활성화하면 적용에 성공할 때마다 두 개의 버튼이 나타납니다. 하나는 같은 대상에 다시 적용하는 매크로를 만들고, 다른 하나는 현재 선택한 토큰에 적용하는 매크로를 만듭니다.',
         ],
         [
           'healthBar',
@@ -930,17 +935,12 @@ const TRANSLATION = {
           '특정 상태에 사용되는 상태 마커를 재정의합니다 (예: marker Grappled=grab)',
         ],
         [
-          '채점자',
-          '&lt;Condition&gt;=&lt;marker name&gt;',
-          '특정 조건에 사용되는 상태 마커를 재정의합니다(예: Grappled=grab 마커).',
-        ],
-        [
-          '마커 선택',
+          'marker-pick',
           '&lt;Condition&gt;',
           '주어진 조건에 대한 시각적 마커 선택기를 엽니다. 모든 캠페인 토큰 마커를 클릭 가능한 아이콘 버튼으로 표시합니다. 조건에 해당 마커를 설정하려면 버튼을 클릭하세요.',
         ],
         [
-          '마커 클리어',
+          'marker-clear',
           '&lt;Condition&gt;',
           '주어진 조건에 대해 구성된 상태 마커를 지우고 시스템 기본값을 복원하거나 설정되지 않은 상태로 둡니다.',
         ],

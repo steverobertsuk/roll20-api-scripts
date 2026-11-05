@@ -593,7 +593,7 @@ const TRANSLATION = {
       colDesc: 'Kuvaus',
       rows: [
         [
-          '!condition-tracker -- prompt',
+          '!condition-tracker --prompt',
           'Vaiheittainen ohjattu toiminto — valitse tila, tokenit ja kesto vuorovaikutteisesti. Saatavilla myös ConditionTrackerWizard-makrona.',
         ],
         [
@@ -602,15 +602,15 @@ const TRANSLATION = {
         ],
         [
           '!condition-tracker --report-token',
-          'Valitse ensin yksi tai useampi merkki ja suorita sitten tämä komento saadaksesi GM-kuiskauksen, joka luettelee kaikki ehdot, joita kullekin valitulle tunnukselle sovelletaan. Saatavilla myös ConditionTrackerReportToken-makrona.',
+          'Valitse ensin yksi tai useampi token ja suorita sitten tämä komento saadaksesi GM-kuiskauksen, joka luettelee kaikki valittuihin tokeneihin kohdistuvat ja niiden asettamat tilat. Saatavilla myös ConditionTrackerReportToken-makrona.',
         ],
         [
-          '!condition-tracker --menu',
-          'Avaa päähallinnointi valikko, jossa on painikkeet tilojen soveltamiseen, tarkasteluun tai poistamiseen.',
+          '!condition-tracker --saved',
+          'Valitse ensin token ja suorita sitten tämä komento nähdäksesi ja hallitaksesi kyseisen tokenin tallennettuja pitkäaikaisia tehosteita (kirouksia, sairauksia, piilotettuja heikennyksiä jne.). Saatavilla myös ConditionTrackerSaved-makrona.',
         ],
         [
           '!condition-tracker --classify show',
-          'Valitse ensin yksi tai useampi tunniste ja suorita sitten tämä komento nähdäksesi diagnostisen kuiskauksen, joka näyttää kunkin tunnuksen toimittajien luokituksen, tunnistuslähteen ja syyn. Käytä --classify pc|npc|ohitattu ohittaaksesi tai --classify automaattinen palauttaaksesi automaattisen tunnistuksen. Saatavilla myös ConditionTrackerClassify-makrona.',
+          'Valitse ensin yksi tai useampi token ja suorita sitten tämä komento nähdäksesi diagnostiikkakuiskauksen, joka näyttää kunkin tokenin toimijaluokituksen, tunnistuslähteen ja syyn. Käytä --classify pc|npc|ignored ohittaaksesi tai --classify auto palauttaaksesi automaattisen tunnistuksen. Saatavilla myös ConditionTrackerClassify-makrona.',
         ],
         [
           '!condition-tracker --menu',
@@ -626,35 +626,35 @@ const TRANSLATION = {
       colEvent: 'Yhteinen Tapahtuma',
       rows: [
         [
-          '!condition-tracker --prompt --condition Painisko',
-          'Tartu tai tartu kohteeseen ja anna ohjatun toiminnon kysyä lähdettä, kohdetta ja kestoa.',
+          '!condition-tracker --prompt --condition Grappled',
+          'Tartu kohteeseen ja anna ohjatun toiminnon kysyä lähde, kohde ja kesto.',
         ],
         [
-          '!condition-tracker --prompt --condition Alhainen',
-          'Koputa merkkiin, jonka ehto on jo valittuna.',
+          '!condition-tracker --prompt --condition Prone',
+          'Kaada token maahan, kun tila on jo valittuna.',
         ],
         [
-          '!condition-tracker --prompt --condition Myrkytetty',
+          '!condition-tracker --prompt --condition Poisoned',
           'Esivalitse Myrkytys myrkyllisten vaikutusten, vaarojen tai myrkyllisten hyökkäysten varalta.',
         ],
         [
-          '!condition-tracker --prompt --condition järkyttynyt',
+          '!condition-tracker --prompt --condition Stunned',
           'Esivalitse Tainnutus tainnutusta, shokkitehosteita ja kovia ohjaustehosteita varten.',
         ],
         [
-          '!condition-tracker --prompt --condition Sokea',
-          'Esivalitse sokea salama, pimeys, savu tai näköä heikentävät tehosteet.',
+          '!condition-tracker --prompt --condition Blinded',
+          'Esivalitse Sokaistunut salamaa, pimeyttä, savua tai näkökykyä heikentäviä tehosteita varten.',
         ],
         [
-          '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Painisko --duration 1 kierros',
-          'Käytä suoraan käyttämällä tarkkoja tunnuksen/merkkien nimiä (kirjainkoolla ei ole merkitystä).',
+          '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
+          'Suora soveltaminen tarkkoja token-/hahmonimiä käyttäen (kirjainkoolla ei ole merkitystä).',
         ],
         [
-          '!condition-tracker --source gaala --target pomo --condition Makaa --duration 1 kierros',
-          'Käytä suoraan käyttämällä ainutlaatuisia osittaisia ​​nimiä; Jos useat tunnukset täsmäävät, modi pyytää tarkempaa nimeä tai tunnuksen.',
+          '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
+          'Suora soveltaminen yksilöllisiä osittaisia nimiä käyttäen; jos useampi token täsmää, modi pyytää tarkempaa nimeä tai token-tunnusta.',
         ],
         [
-          '!condition-tracker --preset ohje',
+          '!condition-tracker --preset help',
           'Aputoiminto: valitse auttaja (esimerkiksi tuttu) ja sitten olento, jota vastaan ​​hyökätään. Seuraavalla hyökkäyksellä sitä vastaan ​​on etu, kunnes se käytetään tai kunnes auttajan seuraava vuoro alkaa. Lisää --source tunnuksella tai tunnisteella, jotta voit valita apuohjelman etukäteen.',
         ],
         [
@@ -668,29 +668,54 @@ const TRANSLATION = {
       colFlag: 'Lippu',
       colDesc: 'Kuvaus',
       rows: [
-        ['--kehottaa', 'Vuorovaikutteinen vaiheittainen ohjaustoiminto'],
-        ['-- moni kohde', 'Sovella tila useisiin kohde-tokeneihin kerralla'],
-        ['--valikko', 'Näytä päävalikko (lisää remove poistovalikkoa varten)'],
-        ['--lähde X --kohde Y --ehto Z', 'Sovella tila suoraan ilman ohjaustoimintoa'],
+        ['--prompt', 'Vuorovaikutteinen vaiheittainen ohjaustoiminto'],
+        ['--multi-target', 'Sovella tila useisiin kohde-tokeneihin kerralla'],
+        ['--menu', 'Näytä päävalikko (lisää remove poistovalikkoa varten)'],
+        [
+          '--source X --target Y --condition Z',
+          'Sovella tila suoraan ilman ohjaustoimintoa (X/Y voi olla token-tunnus, tokenin nimi tai linkitetyn hahmon nimi; kirjainkoolla ei ole merkitystä ja yksilölliset osittaiset nimet toimivat)',
+        ],
         ['--duration &lt;arvo&gt;', 'Kesto suoraa soveltamista varten (esim. 2 rounds)'],
         ['--other &lt;teksti&gt;', 'Mukautettu teksti Loitsu / Kyky / Muu -vaikutustyypeille'],
-        ['--poista <ehtotunnus>', 'Poista tietty tila sen yksilöllisellä tunnuksella'],
-        ['--config <optio> <arvo>', 'Muuta asetuksia (katso alla oleva Asetukset-osio)'],
+        ['--remove &lt;condition-id&gt;', 'Poista tietty tila sen yksilöllisellä tunnuksella'],
         [
-          '--prompt --subjectPromptBypass tosi|epätosi',
+          '--config &lt;option&gt; &lt;value&gt;',
+          'Muuta asetuksia (katso alla oleva Asetukset-osio)',
+        ],
+        [
+          '--prompt --subjectPromptBypass true|false',
           'Ohita subjectPromptBypass vain tätä komentoa varten (tukee myös --subject-prompt-bypass)',
         ],
-        ['--siivous', 'Täsmäytä tila — poista orpot tilat ja Turn Tracker -rivit'],
+        ['--cleanup', 'Täsmäytä tila — poista orpot tilat ja Turn Tracker -rivit'],
         [
-          '--reorder-ehdot',
-          'Siirrä ehtoriviä manuaalisesti niille määrättyjen pelinappuloiden taakse vuorojärjestyksessä',
+          '--reorder-conditions',
+          'Siirrä ehtorivit manuaalisesti niille määrättyjen tokenien taakse Turn Trackerissa',
         ],
         ['--reinstall-macro', 'Luo GM-makrot uudelleen tai päivitä ne'],
-        ['--reinstall-moniste', 'Luo lokalisoitu ohje-handout uudelleen tai päivitä se'],
+        ['--reinstall-handout', 'Luo lokalisoitu ohje-handout uudelleen tai päivitä se'],
         [
-          '--raportti-tunnus',
-          'Kuiskaa vain GM:n kuntoraportti jokaiselle valitulle tunnukselle (sitä koskevat ehdot)',
+          '--report-token',
+          'Kuiskaa vain GM:lle näkyvä tilaraportti jokaiselle valitulle tokenille (siihen kohdistuvat ja sen asettamat tilat)',
         ],
+        [
+          '--saved',
+          'Näytä valitun tokenin tallennetut pitkäaikaiset tehosteet (valitse ensin token)',
+        ],
+        ['--saved add', 'Lisää tallennettu tehoste (kirous, sairaus jne.) valitulle tokenille'],
+        [
+          '--saved edit &lt;id&gt;',
+          'Muokkaa olemassa olevaa tallennettua tehostetta id:n perusteella',
+        ],
+        ['--saved remove &lt;id&gt;', 'Poista tallennettu tehoste id:n perusteella'],
+        [
+          '--saved promote &lt;id&gt; --visibility public|masked|gm',
+          'Kopioi tallennettu tehoste Turn Trackeriin (public/masked) tai merkitse se vain GM:lle aktiiviseksi',
+        ],
+        [
+          '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+          'Torkkuta tallennetun tehosteen muistutus nykyiselle vuorolle, N kierrokselle tai tälle taistelulle',
+        ],
+        ['--saved snooze-clear &lt;id&gt;', 'Tyhjennä tallennetun tehosteen aktiivinen torkku'],
         [
           '--lang &lt;locale&gt;',
           'Tulosta tämän komennon viestit lisälocalella (kaksikielinen tila)',
@@ -709,40 +734,18 @@ const TRANSLATION = {
         ],
         ['--help', 'Näytä lyhyt ohjekortti chatissa'],
         [
-          '--saved torkku &lt;id&gt; --scope käänny|kierrokset|taistele --rounds &lt;n&gt;',
-          'Torkkuta tallennetun tehosteen muistutus nykyiselle vuorolle, N kierrokselle tai tälle taistelulle',
-        ],
-        ['--saved torkku-tyhjennä &lt;id&gt;', 'Tyhjennä tallennetun tehosteen aktiivinen torkku'],
-        [
-          '--lang &lt;locale&gt;',
-          'Tulosta tämän komennon viestit lisäkielellä (kaksikielinen tila)',
-        ],
-        [
-          '--classify pc|npc|ohitattu',
-          'Ohita valittujen merkkien näyttelijätyyppi – valitse tunnukset ensin. Oletuslaajuus on merkki (kirjoittaa attribuutin ct_mod_actor_type); lisää sen sijaan --scope-tunnus tallentaaksesi komentosarjan tilaan',
-        ],
-        [
-          '--classify auto',
-          'Poista näyttelijätyypin ohitus ja palauta valittujen tokenien automaattinen tunnistus',
-        ],
-        [
-          '--classify esitys',
-          'Kuiskaa luokitusdiagnostiikka jokaiselle valitulle tunnukselle – näyttää havaitun tyypin, tunnistuslähteen ja syyn',
-        ],
-        ['--help', 'Näytä lyhyt ohjekortti chatissa'],
-        [
-          '--preset apua',
+          '--preset help',
           'Aloita ohjeen esiasetus: valitse auttaja ja olento, jonka kimppuun hyökätään (lisää --source esivalitaksesi auttaja)',
         ],
         [
-          '--attacker mikä tahansa',
-          'Etu / vain haitta: se koskee kaikkia, jotka hyökkäävät kohteeseen, --source on olento, joka myöntää sen, ja rivi on kohteen alla',
+          '--attacker any',
+          'Vain Etu / Haitta: koskee kaikkia, jotka hyökkäävät kohdetta vastaan, --source on tehosteen myöntävä olento, ja rivi sijoittuu kohteen alle',
         ],
         [
-          '--once tosi|epätosi',
-          'Etu / vain haitta: käytetty seuraavaan hyökkäykseen; GM saa Merkitse käytetyksi -painikkeen',
+          '--once true|false',
+          'Vain Etu / Haitta: kuluu seuraavassa hyökkäyksessä; GM saa Merkitse käytetyksi -painikkeen',
         ],
-        ['--reason &lt;text&gt;', 'Etu / Vain haitta: rivillä näkyvä syymerkki (esim. Ohje)'],
+        ['--reason &lt;text&gt;', 'Vain Etu / Haitta: rivillä näkyvä syytunniste (esim. Ohje)'],
         ['--used &lt;condition-id&gt;', 'Poista kertakäyttöinen tehoste ja ilmoita se käytetyksi'],
       ],
     },
@@ -760,9 +763,12 @@ const TRANSLATION = {
         ['🎯 Kyky', 'Seuraa nimettyä luokka- tai rotukyvykkyyttä — sinulta pyydetään kyvyn nimi'],
         [
           '🍀 Etu',
-          'Kirjaa etulyöntiasema, joka annetaan tokenilta toiselle; ryhmitellään lähteen kanssa aloitejärjestyksessä',
+          'Kirjaa, että yhdellä olennolla on etu toista vastaan (ryhmitellään aloitejärjestyksessä kyseisen olennon kanssa), tai että kenellä tahansa hyökkääjällä on etu kohdetta vastaan (ryhmitellään kohteen kanssa). Valinnainen syytunniste ja kertakäyttöisyyden seuranta.',
         ],
-        ['⬇️ Haitta', 'Kirjaa asetettu haitta; ryhmitellään lähteen kanssa aloitejärjestyksessä'],
+        [
+          '⬇️ Haitta',
+          'Kirjaa, että yhdellä olennolla on haitta toista vastaan, tai että kenellä tahansa hyökkääjällä on haitta kohdetta vastaan (esimerkiksi Dodge). Samat asetukset kuin Edulla.',
+        ],
         ['📝 Muu', 'Vapaamuotoinen mukautettu tunniste — sinulta pyydetään kuvaus'],
       ],
     },
@@ -775,7 +781,7 @@ const TRANSLATION = {
       rows: [
         [
           'Kunnes poistetaan',
-          'Pysyvä — on poistettava manuaalisesti valikon tai --remove-komennon kautta',
+          'Pysyvä — on poistettava manuaalisesti valikon tai komennon --remove kautta',
         ],
         [
           'Kohteen seuraavan vuoron lopussa',
@@ -802,9 +808,9 @@ const TRANSLATION = {
       visibility: {
         heading: 'Näkyvyystilat',
         rows: [
-          ['julkinen', 'Täysi tehostemerkki näkyy Turn Trackerissa ja julkisessa chatissa.'],
+          ['public', 'Täysi tehostemerkki näkyy Turn Trackerissa ja julkisessa chatissa.'],
           [
-            'naamioitunut',
+            'masked',
             'Pelaajille näytetään epämääräinen julkinen etiketti; täydelliset tiedot ovat GM-vain.',
           ],
           [
@@ -818,26 +824,26 @@ const TRANSLATION = {
         intro:
           'Kaikki --tallennetut komennot ovat GM-vain. Valitse tunnus ennen kuin suoritat --saved tai --saved add.',
         rows: [
-          ['!condition-tracker --tallennettu', 'Näytä valitun tunnuksen tallennettuja tehosteita.'],
+          ['!condition-tracker --saved', 'Näytä valitun tunnuksen tallennettuja tehosteita.'],
           [
-            '!condition-tracker --tallennettu lisäys',
-            'Käynnistä ohjattu lisätty-tallennettu tehoste.',
+            '!condition-tracker --saved add',
+            'Käynnistä tallennetun tehosteen lisäämisen ohjattu toiminto.',
           ],
           [
-            '!condition-tracker --saved edit <id>',
+            '!condition-tracker --saved edit &lt;id&gt;',
             'Muokkaa olemassa olevan tallennetun tehosteen tunnisteita tai näkyvyyttä.',
           ],
-          ['!condition-tracker --saved remove <id>', 'Poista tallennettu tehoste pysyvästi.'],
+          ['!condition-tracker --saved remove &lt;id&gt;', 'Poista tallennettu tehoste pysyvästi.'],
           [
-            '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+            '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
             'Kopioi tallennettu tehoste Turn Trackeriin (julkinen tai peitetty) tai vahvista, että se on vain GM-seuraama.',
           ],
           [
-            '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+            '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
             'Torkku GM-muistutus tätä vuoroa, N kierrosta tai tätä taistelua varten.',
           ],
           [
-            '!condition-tracker --saved snooze-clear <id>',
+            '!condition-tracker --saved snooze-clear &lt;id&gt;',
             'Tyhjennä aktiivinen torkku, jotta muistutukset jatkuvat välittömästi.',
           ],
         ],
@@ -857,13 +863,13 @@ const TRANSLATION = {
         colCheck: 'Tarkistus',
         colResult: 'Tulos',
         rows: [
-          ['1', 'Tunnuksen tilaohitus (--classify --scope token)', 'pc / npc / ohitettu'],
+          ['1', 'Tunnuksen tilaohitus (--classify --scope token)', 'pc / npc / ignored'],
           [
             '2',
             'Hahmon ct_mod_actor_type-attribuutti (--classify --scope character)',
-            'pc / npc / ohitettu',
+            'pc / npc / ignored',
           ],
-          ['3', 'Linkittämätön tunnus — ei hahmoarkkia', 'huomiotta'],
+          ['3', 'Linkittämätön tunnus — ei hahmoarkkia', 'ignored'],
           ['4', 'Pelisysteemin sovitin (npc / is_npc -attribuutti)', 'pc / npc'],
           [
             '5',
@@ -880,12 +886,9 @@ const TRANSLATION = {
         rows: [
           ['pc', 'Pelaajahahmo — aina mukana PP:nä ohjurissa ja tunnistuksessa'],
           ['npc', 'Ei-pelaajahahmo — aina mukana NPC:nä'],
+          ['ignored', 'Ei koskaan näytetä tai seurata — suljettu pois ohjurin tunnusvalitsimesta'],
           [
-            'huomiotta',
-            'Ei koskaan näytetä tai seurata — suljettu pois ohjurin tunnusvalitsimesta',
-          ],
-          [
-            'tuntematon',
+            'unknown',
             'Vain automaattinen tunnistus; tyyppiä ei voitu määrittää (käsitellään NPC:nä ohjurissa)',
           ],
         ],
@@ -900,7 +903,7 @@ const TRANSLATION = {
           ],
           ['!condition-tracker --classify npc', 'Merkitse valitut tunnukset NPC:ksi.'],
           [
-            '!condition-tracker --classify ohitettu',
+            '!condition-tracker --classify ignored',
             'Sulje valitut tunnukset pois kaikesta seurannasta.',
           ],
           [
@@ -912,11 +915,11 @@ const TRANSLATION = {
             'Näytä luokitteludiagnostiikka (tyyppi, lähde, syy) jokaiselle valitulle tunnukselle.',
           ],
           [
-            '!condition-tracker --classify PC --scope tunnus',
+            '!condition-tracker --classify pc --scope token',
             'Tunnustason ohitus komentosarjan tilassa — hyödyllinen linkittämättömille tunnuksille.',
           ],
           [
-            '!condition-tracker --classify pc --scope-merkki',
+            '!condition-tracker --classify pc --scope character',
             'Hahmotason ohitus kirjoitetaan ct_mod_actor_type-attribuuttiin — koskee kaikkia tunnuksia, jotka käyttävät samaa hahmoarkkia.',
           ],
         ],
@@ -930,26 +933,31 @@ const TRANSLATION = {
       colValues: 'Arvot',
       colDesc: 'Kuvaus',
       rows: [
+        [
+          'gameSystem',
+          'dnd5e / pathfinder2e / ...',
+          'Aseta aktiivinen pelisysteemi. Tämä muuttaa tilaluetteloa ja palauttaa merkit järjestelmän oletuksiin. Kaikki kelvolliset tunnukset ovat Pelisysteemit-osiossa.',
+        ],
         ['useMarkers', 'true / false', 'Lisää Roll20-tilamarkerit tokeneihin, kun tila lisätään'],
         [
           'useIcons',
-          'tosi / epätosi',
+          'true / false',
           'Näytä lyhyet kuvakekoodit (esim. [G]) emojien sijaan Turn Tracker -riveillä',
         ],
         [
           'subjectPromptBypass',
-          'tosi / epätosi',
-          'Ohita valinnainen kohde-tokenin vaihe Loitsu / Kyky / Muu -vaikutuksille',
+          'true / false',
+          'Ohita valinnainen kohde-tokenin vaihe Loitsu / Kyky / Etu / Haitta / Muu -vaikutuksille',
         ],
         [
           'suppressPublicChat',
-          'tosi / epätosi',
+          'true / false',
           'Estä kaikki julkiset chat-ilmoitukset (lisäys- ja poistoviestit). GM-kuiskaukset eivät vaikutu.',
         ],
         [
           'enablePostApplyMacroButtons',
-          'tosi / epätosi',
-          'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+          'true / false',
+          'Näytä Luo makro -painikkeet käyttövahvistuksen kuiskauksessa. Kun asetus on käytössä, jokaisen onnistuneen käytön jälkeen näkyy kaksi painiketta: toinen luo makron, joka toistaa samat kohteet, ja toinen kohdistuu tällä hetkellä valittuun tokeniin.',
         ],
         [
           'healthBar',
@@ -967,19 +975,14 @@ const TRANSLATION = {
           'Korvaa tietyn tilan tilamerkki (esim. marker Grappled=grab)',
         ],
         [
-          'merkki',
-          '&lt;Condition&gt;=&lt;marker name&gt;',
-          'Ohita tietyn ehdon tilamerkki (esim. marker Grappled=grab)',
-        ],
-        [
-          'merkki-poimi',
+          'marker-pick',
           '&lt;Condition&gt;',
           'Avaa visuaalinen merkkivalitsin tietylle ehdolle. Näyttää kaikki kampanjan tunnusmerkit napsautettavina kuvakepainikkeina – napsauta painiketta asettaaksesi kyseisen merkin ehtoon.',
         ],
         [
-          'merkintä selvä',
+          'marker-clear',
           '&lt;Condition&gt;',
-          'Tyhjennä määritetyn tilamerkintä tietylle tilalle, palauta järjestelmän oletusarvo tai jätä se määrittämättä.',
+          'Tyhjennä annetun tilan määritetty tilamerkki, palauta järjestelmän oletus tai jätä se määrittämättä.',
         ],
       ],
     },

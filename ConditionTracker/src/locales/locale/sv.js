@@ -604,12 +604,12 @@ const TRANSLATION = {
           'Applicera ett tillstånd på flera tokens samtidigt. Finns även som makrot ConditionTrackerMultiTarget.',
         ],
         [
-          '!condition-tracker --rapport-token',
+          '!condition-tracker --report-token',
           'Välj en eller flera tokens först och kör sedan det här kommandot för att få en GM-viskning som listar alla villkor som tillämpas på och av varje vald token. Även tillgängligt som ConditionTrackerReportToken-makrot.',
         ],
         [
-          '!condition-tracker --menu',
-          'Öppna huvudmenyn med knappar för att applicera, granska eller ta bort tillstånd.',
+          '!condition-tracker --saved',
+          'Välj först en token och kör sedan det här kommandot för att visa och hantera sparade långtidseffekter (förbannelser, sjukdomar, dolda försvagningar osv.) för den token. Finns även som ConditionTrackerSaved-makrot.',
         ],
         [
           '!condition-tracker --classify show',
@@ -617,7 +617,7 @@ const TRANSLATION = {
         ],
         [
           '!condition-tracker --menu',
-          'Öppna huvudmenyn för hantering med knappar för att tillämpa, granska eller ta bort villkor.',
+          'Öppna huvudmenyn med knappar för att applicera, granska eller ta bort tillstånd.',
         ],
       ],
     },
@@ -629,39 +629,39 @@ const TRANSLATION = {
       colEvent: 'Vanligt evenemang',
       rows: [
         [
-          '!condition-tracker --prompt --condition Gripad',
+          '!condition-tracker --prompt --condition Grappled',
           'Gripa eller ta tag i ett mål och låt guiden fråga efter källa, mål och varaktighet.',
         ],
         [
-          '!condition-tracker --prompt --condition Benägen',
-          'Knacka på en token benägen med tillståndet redan valt.',
+          '!condition-tracker --prompt --condition Prone',
+          'Slå omkull en token med tillståndet redan valt.',
         ],
         [
-          '!condition-tracker --prompt --condition Förgiftad',
+          '!condition-tracker --prompt --condition Poisoned',
           'Förval förgiftad för gifteffekter, faror eller giftiga attacker.',
         ],
         [
-          '!condition-tracker --prompt --condition bedövad',
+          '!condition-tracker --prompt --condition Stunned',
           'Förvälj Bedövad för bedövning, stöteffekter och hårdkontrolleffekter.',
         ],
         [
-          '!condition-tracker --prompt --condition Blindad',
+          '!condition-tracker --prompt --condition Blinded',
           'Förval Blindad för blixt, mörker, rök eller synförsämrande effekter.',
         ],
         [
-          '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Greppad --duration 1 omgång',
-          'Ansök direkt med exakta token-/teckennamn (okänsligt för skiftlägen).',
+          '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
+          'Applicera direkt med exakta token-/karaktärsnamn (skiftlägesokänsligt).',
         ],
         [
-          '!condition-tracker --source gala --target boss --condition Prone --duration 1 omgång',
-          'Ansök direkt med unika delnamn; om flera tokens matchar, ber modden om ett mer specifikt namn eller token-id.',
+          '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
+          'Applicera direkt med unika delnamn; om flera tokens matchar ber modden om ett mer specifikt namn eller token-id.',
         ],
         [
-          '!condition-tracker --preset hjälp',
+          '!condition-tracker --preset help',
           'Hjälpåtgärd: välj hjälparen (till exempel en bekant), sedan varelsen som attackeras. Nästa attack mot den har fördel tills den används eller tills hjälparens nästa tur börjar. Lägg till --source med ett tokennamn eller id för att förvälja hjälparen.',
         ],
         [
-          '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker valfri --reason Faerie Fire --duration 10 omgångar',
+          '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
           'Fördel för varje angripare mot ett mål, märkt med orsaken.',
         ],
       ],
@@ -673,33 +673,52 @@ const TRANSLATION = {
       rows: [
         ['--prompt', 'Interaktiv steg-för-steg-guide'],
         ['--multi-target', 'Applicera ett tillstånd på flera måltoken på en gång'],
-        ['--meny', 'Visa huvudmeny (lägg till remove för borttagningsmenyn)'],
-        ['--källa X --mål Y --villkor Z', 'Applicera ett tillstånd direkt utan guiden'],
+        ['--menu', 'Visa huvudmeny (lägg till remove för borttagningsmenyn)'],
+        [
+          '--source X --target Y --condition Z',
+          'Applicera ett tillstånd direkt utan guiden (X/Y kan vara token-id, tokennamn eller länkat karaktärsnamn; matchningen är skiftlägesokänslig och stöder unika delnamn)',
+        ],
         ['--duration &lt;värde&gt;', 'Varaktighet för direkt applicering (t.ex. 2 rounds)'],
-        ['--other <text>', 'Anpassad text för Besvärjelse / Förmåga / Annan effekttyp'],
+        ['--other &lt;text&gt;', 'Anpassad text för Besvärjelse / Förmåga / Annan effekttyp'],
         ['--remove &lt;tillstånds-id&gt;', 'Ta bort ett specifikt tillstånd via dess unika id'],
         [
           '--config &lt;alternativ&gt; &lt;värde&gt;',
           'Justera konfigurationsinställningar (se avsnittet Konfiguration nedan)',
         ],
         [
-          '--prompt --subjectPromptBypass sant|falskt',
+          '--prompt --subjectPromptBypass true|false',
           'Åsidosätt subjectPromptBypass enbart för detta kommando (stöder även --subject-prompt-bypass)',
         ],
-        ['--rengöring', 'Stäm av tillstånd — ta bort övergivna tillstånd och turspårningsrader'],
+        ['--cleanup', 'Stäm av tillstånd — ta bort övergivna tillstånd och turspårningsrader'],
         [
-          '--beställningsvillkor',
+          '--reorder-conditions',
           'Flytta manuellt tillståndsrader bakom deras tilldelade tokens i turordningen',
         ],
-        ['--installera om-makro', 'Återskapa eller uppdatera GM-makrona'],
-        ['--installera om-handout', 'Återskapa eller uppdatera det lokaliserade hjälp-handouten'],
+        ['--reinstall-macro', 'Återskapa eller uppdatera GM-makrona'],
+        ['--reinstall-handout', 'Återskapa eller uppdatera det lokaliserade hjälp-handouten'],
         [
-          '--rapport-token',
+          '--report-token',
           'Viska en tillståndsrapport endast för GM för varje vald token (villkor som tillämpas på och av den)',
         ],
+        ['--saved', 'Visa sparade långtidseffekter för den valda token (välj token först)'],
+        [
+          '--saved add',
+          'Lägg till en sparad effekt (förbannelse, sjukdom osv.) på den valda token',
+        ],
+        ['--saved edit &lt;id&gt;', 'Redigera en befintlig sparad effekt via id'],
+        ['--saved remove &lt;id&gt;', 'Ta bort en sparad effekt via id'],
+        [
+          '--saved promote &lt;id&gt; --visibility public|masked|gm',
+          'Kopiera en sparad effekt till Turn Tracker (public/masked) eller markera den som aktiv endast för GM',
+        ],
+        [
+          '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+          'Snooza en påminnelse om en sparad effekt för den aktuella turen, N omgångar eller den här striden',
+        ],
+        ['--saved snooze-clear &lt;id&gt;', 'Rensa en aktiv snooze på en sparad effekt'],
         [
           '--lang &lt;locale&gt;',
-          'Skicka detta kommandos meddelanden på ytterligare en locale (tvåspråkigt läge)',
+          'Skriv ut det här kommandots meddelanden i ytterligare en språkversion (tvåspråkigt läge)',
         ],
         [
           '--classify pc|npc|ignored',
@@ -711,41 +730,19 @@ const TRANSLATION = {
         ],
         [
           '--classify show',
-          'Viska en klassificeringsdiagnostik för varje vald token — visar detekterad typ, identifieringskälla och anledning',
-        ],
-        ['--help', 'Visa ett kort hjälpkort i chatten'],
-        [
-          '--saved snooze &lt;id&gt; --scope tur|omgångar|strid --rounds &lt;n&gt;',
-          'Snooza en påminnelse om sparad effekt för den aktuella svängen, N rundor eller denna strid',
-        ],
-        ['--saved snooze-rensa &lt;id&gt;', 'Rensa en aktiv snooze på en sparad effekt'],
-        [
-          '--lang &lt;locale&gt;',
-          'Skriv ut det här kommandots meddelanden i ytterligare en språkversion (tvåspråkigt läge)',
-        ],
-        [
-          '--classify pc|npc|ignorerades',
-          'Åsidosätt skådespelartypen för valda tokens — välj token(er) först. Standardomfattningen är tecken (skriver attributet ct_mod_actor_type); lägg till --scope token för att lagra i skripttillstånd istället',
-        ],
-        [
-          '--classify auto',
-          'Ta bort åsidosättningen av aktörstyp och återställ automatisk detektering för valda tokens',
-        ],
-        [
-          '--classify show',
           'Viska en klassificeringsdiagnostik för varje vald token — visar den detekterade typen, detekteringskällan och orsaken',
         ],
         ['--help', 'Visa ett kort hjälpkort i chatten'],
         [
-          '--preset hjälp',
+          '--preset help',
           'Starta hjälpförinställningen: välj hjälparen och varelsen som attackeras (lägg till --source för att förvälja hjälparen)',
         ],
         [
-          '--attacker någon',
+          '--attacker any',
           'Endast fördel / nackdel: det gäller den som attackerar målet, --source är varelsen som ger det, och raden sitter under målet',
         ],
         [
-          '--once sant|falskt',
+          '--once true|false',
           'Endast fördel / nackdel: förbrukas av nästa attack; GM får en Markera som använd-knapp',
         ],
         [
@@ -775,9 +772,12 @@ const TRANSLATION = {
         ],
         [
           '🍀 Fördel',
-          'Registrera fördel given från en token till en annan; grupperad med källan i initiativet',
+          'Registrera att en varelse har fördel mot en annan (grupperad med den varelsen i initiativet), eller att vilken angripare som helst har fördel mot ett mål (grupperad med målet). Valfri orsaksetikett och spårning av engångsanvändning.',
         ],
-        ['⬇️ Nackdel', 'Registrera pålagd nackdel; grupperad med källan i initiativet'],
+        [
+          '⬇️ Nackdel',
+          'Registrera att en varelse har nackdel mot en annan, eller att vilken angripare som helst har nackdel mot ett mål (till exempel Dodge). Samma alternativ som för Fördel.',
+        ],
         ['📝 Annat', 'Fritext anpassad etikett — du uppmanas att ange en beskrivning'],
       ],
     },
@@ -805,14 +805,14 @@ const TRANSLATION = {
       visibility: {
         heading: 'Synlighetslägen',
         rows: [
-          ['offentlig', 'Full effektetikett är synlig i Turn Tracker och offentlig chatt.'],
+          ['public', 'Full effektetikett är synlig i Turn Tracker och offentlig chatt.'],
           [
-            'maskerad',
+            'masked',
             'En vag offentlig etikett visas för spelare; fullständiga detaljer är endast för GM.',
           ],
           [
             'gm',
-            'Ingen svängspårningsrad. Fullständiga detaljer lagras i tillstånd och viskas till GM när den berörda token når toppen av initiativet.',
+            'Ingen rad i Turn Tracker. Fullständiga detaljer lagras i tillstånd och viskas till GM när den berörda token når toppen av initiativet.',
           ],
         ],
       },
@@ -821,23 +821,23 @@ const TRANSLATION = {
         intro:
           'Alla --sparade kommandon är endast för GM. Välj en token innan du kör --sparade eller --sparade tillägg.',
         rows: [
-          ['!condition-tracker --sparad', 'Visa sparade effekter för den valda token.'],
-          ['!condition-tracker --saved lägg till', 'Starta guiden Lägg till sparad effekt.'],
+          ['!condition-tracker --saved', 'Visa sparade effekter för den valda token.'],
+          ['!condition-tracker --saved add', 'Starta guiden Lägg till sparad effekt.'],
           [
-            '!condition-tracker --saved edit <id>',
+            '!condition-tracker --saved edit &lt;id&gt;',
             'Redigera etiketter eller synlighet för en befintlig sparad effekt.',
           ],
-          ['!condition-tracker --saved remove <id>', 'Ta bort en sparad effekt permanent.'],
+          ['!condition-tracker --saved remove &lt;id&gt;', 'Ta bort en sparad effekt permanent.'],
           [
-            '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+            '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
             'Kopiera en sparad effekt till Turn Tracker (offentlig eller maskerad) eller bekräfta att den endast är GM-spårad.',
           ],
           [
-            '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
-            'Snooza en GM-påminnelse för den här svängen, N-rundorna eller den här striden.',
+            '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            'Snooza en GM-påminnelse för den här turen, N omgångar eller den här striden.',
           ],
           [
-            '!condition-tracker --saved snooze-clear <id>',
+            '!condition-tracker --saved snooze-clear &lt;id&gt;',
             'Rensa en aktiv snooze så att påminnelser återupptas omedelbart.',
           ],
         ],
@@ -857,13 +857,13 @@ const TRANSLATION = {
         colCheck: 'Kontroll',
         colResult: 'Resultat',
         rows: [
-          ['1', 'Tokenstatusåsidosättning (--classify --scope token)', 'pc / npc / ignoreras'],
+          ['1', 'Tokenstatusåsidosättning (--classify --scope token)', 'pc / npc / ignored'],
           [
             '2',
             'Karaktär ct_mod_actor_type-attribut (--classify --scope character)',
-            'pc / npc / ignoreras',
+            'pc / npc / ignored',
           ],
-          ['3', 'Ej länkad token — inget karaktärsblad', 'ignoreras'],
+          ['3', 'Ej länkad token — inget karaktärsblad', 'ignored'],
           ['4', 'Spelsystemsadapter (npc / is_npc-attribut)', 'pc / npc'],
           [
             '5',
@@ -878,11 +878,11 @@ const TRANSLATION = {
         colType: 'Typ',
         colMeaning: 'Betydelse',
         rows: [
-          ['st', 'Spelarkaraktär — inkluderas alltid som SC i guiden och identifieringen'],
+          ['pc', 'Spelarkaraktär — inkluderas alltid som SC i guiden och identifieringen'],
           ['npc', 'Icke-spelarkaraktär — inkluderas alltid som NPC'],
-          ['ignoreras', 'Visas eller spåras aldrig — undantagen från guidens tokenväljare'],
+          ['ignored', 'Visas eller spåras aldrig — undantagen från guidens tokenväljare'],
           [
-            'okänd',
+            'unknown',
             'Endast automatisk identifiering; kunde inte fastställa typ (behandlas som NPC i guiden)',
           ],
         ],
@@ -892,17 +892,17 @@ const TRANSLATION = {
         intro: 'Välj en eller flera tokens innan du kör --classify-kommandon.',
         rows: [
           [
-            '!condition-tracker --klassificera pc',
+            '!condition-tracker --classify pc',
             'Markera valda tokens som SC:s (standardomfång: karaktär).',
           ],
-          ['!condition-tracker --klassificera npc', 'Markera valda tokens som NPC:s.'],
-          ['!condition-tracker --classify ignoreras', 'Utesluta valda tokens från all spårning.'],
+          ['!condition-tracker --classify npc', 'Markera valda tokens som NPC:s.'],
+          ['!condition-tracker --classify ignored', 'Utesluta valda tokens från all spårning.'],
           [
-            '!condition-tracker --klassificera auto',
+            '!condition-tracker --classify auto',
             'Ta bort åsidosättning — återställ automatisk identifiering.',
           ],
           [
-            '!condition-tracker --klassificera show',
+            '!condition-tracker --classify show',
             'Visa klassificeringsdiagnostik (typ, källa, anledning) för varje vald token.',
           ],
           [
@@ -910,7 +910,7 @@ const TRANSLATION = {
             'Tokenåsidosättning sparad i skriptstatus — användbart för ej länkade tokens.',
           ],
           [
-            '!condition-tracker --classify st --scope tecken',
+            '!condition-tracker --classify pc --scope character',
             'Karaktärsåsidosättning skriven till ct_mod_actor_type-attribut — gäller för alla tokens med samma karaktärsblad.',
           ],
         ],
@@ -925,29 +925,34 @@ const TRANSLATION = {
       colDesc: 'Beskrivning',
       rows: [
         [
+          'gameSystem',
+          'dnd5e / pathfinder2e / ...',
+          'Ställ in det aktiva spelsystemet. Detta ändrar listan över tillstånd och återställer markörerna till systemets standardvärden. Se avsnittet Spelsystem för alla giltiga id.',
+        ],
+        [
           'useMarkers',
           'true / false',
           'Applicera Roll20-statusmarkörer på tokens när ett tillstånd läggs till',
         ],
         [
           'useIcons',
-          'sant/falskt',
+          'true / false',
           'Visa korta ikonkoder (t.ex. [G]) istället för emoji i turspårningsrader',
         ],
         [
           'subjectPromptBypass',
-          'sant/falskt',
-          'Hoppa över det valfria subjektsteget för Besvärjelse / Förmåga / Andra effekter',
+          'true / false',
+          'Hoppa över det valfria subjekttoken-steget för effekterna Besvärjelse / Förmåga / Fördel / Nackdel / Annat',
         ],
         [
           'suppressPublicChat',
-          'sant/falskt',
+          'true / false',
           'Dölj alla offentliga chattmeddelanden (tillämpnings- och borttagningsmeddelanden). GM-viskning påverkas inte.',
         ],
         [
           'enablePostApplyMacroButtons',
-          'sant/falskt',
-          'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+          'true / false',
+          'Visa knappar för Skapa makro i bekräftelseviskningen efter applicering. När det är aktiverat visas två knappar efter varje lyckad applicering: en som skapar ett makro som upprepar samma mål och en som applicerar på den för tillfället valda token.',
         ],
         [
           'healthBar',
@@ -965,17 +970,12 @@ const TRANSLATION = {
           'Åsidosätt statusmarkören för ett specifikt tillstånd (t.ex. marker Grappled=grab)',
         ],
         [
-          'markör',
-          '&lt;Condition&gt;=&lt;marker name&gt;',
-          'Åsidosätt statusmarkören som används för ett specifikt tillstånd (t.ex. markör Grappled=grab)',
-        ],
-        [
-          'markör-plocka',
+          'marker-pick',
           '&lt;Condition&gt;',
           'Öppna en visuell markörväljare för det givna villkoret. Visar alla kampanjtokenmarkörer som klickbara ikonknappar – klicka på en knapp för att ställa in den markören för villkoret.',
         ],
         [
-          'markör-klar',
+          'marker-clear',
           '&lt;Condition&gt;',
           'Rensa den konfigurerade statusmarkören för det givna tillståndet, återställ systemets standardvärde eller lämna det oinställt.',
         ],

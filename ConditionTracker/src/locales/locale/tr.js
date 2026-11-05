@@ -600,27 +600,27 @@ const TRANSLATION = {
       colDesc: 'Açıklama',
       rows: [
         [
-          '!koşul-takipçi --istem',
+          '!condition-tracker --prompt',
           'Adım adım sihirbaz — durumu, tokenleri ve süreyi etkileşimli olarak seçin. ConditionTrackerWizard makrosu olarak da kullanılabilir.',
         ],
         [
-          '!durum izleyici --çoklu hedef',
+          '!condition-tracker --multi-target',
           'Bir durumu aynı anda birden fazla tokena uygulayın. ConditionTrackerMultiTarget makrosu olarak da kullanılabilir.',
         ],
         [
-          '!koşul-izleyici --rapor-token',
-          'Önce bir veya daha fazla jeton seçin, ardından seçilen her jeton tarafından uygulanan her koşulu listeleyen bir GM fısıltısı almak için bu komutu çalıştırın. Ayrıca ConditionTrackerReportToken makrosu olarak da mevcuttur.',
+          '!condition-tracker --report-token',
+          'Önce bir veya daha fazla token seçin, ardından seçilen her token tarafından uygulanan ve ona uygulanan tüm durumları listeleyen bir GM fısıltısı almak için bu komutu çalıştırın. ConditionTrackerReportToken makrosu olarak da kullanılabilir.',
         ],
         [
-          '!condition-tracker --menu',
-          'Durum uygulamak, incelemek veya kaldırmak için düğmeler içeren ana yönetim menüsünü açın.',
+          '!condition-tracker --saved',
+          'Önce bir token seçin, ardından o token için kayıtlı uzun süreli efektleri (lanetler, hastalıklar, gizli olumsuz etkiler vb.) görüntülemek ve yönetmek için bu komutu çalıştırın. ConditionTrackerSaved makrosu olarak da kullanılabilir.',
         ],
         [
-          '!koşul-izleyici --classify göster',
+          '!condition-tracker --classify show',
           'Önce bir veya daha fazla belirteç seçin, ardından her bir belirtecin aktör sınıflandırmasını, algılama kaynağını ve nedenini gösteren tanılama fısıltısını görmek için bu komutu çalıştırın. Geçersiz kılmak için --classify pc|npc|ignored kullanın veya otomatik algılamayı geri yüklemek için --classify auto kullanın. Ayrıca ConditionTrackerClassify makrosu olarak da mevcuttur.',
         ],
         [
-          '!koşul-izleyici --menu',
+          '!condition-tracker --menu',
           'Koşulları uygulamak, incelemek veya kaldırmak için düğmelerin bulunduğu ana yönetim menüsünü açın.',
         ],
       ],
@@ -633,40 +633,40 @@ const TRANSLATION = {
       colEvent: 'Ortak Etkinlik',
       rows: [
         [
-          '!koşul-izleyici --prompt --condition Kıskanç',
-          'Bir hedefi yakalayın veya yakalayın ve sihirbazın kaynak, hedef ve süreyi belirtmesine izin verin.',
+          '!condition-tracker --prompt --condition Grappled',
+          'Bir hedefi yakalayın veya tutun; sihirbaz kaynağı, hedefi ve süreyi sorsun.',
         ],
         [
-          '!koşul-izleyici --prompt --condition Yüzüstü',
-          'Halihazırda seçilmiş olan koşulla eğilimli bir jetonu vurun.',
+          '!condition-tracker --prompt --condition Prone',
+          'Durum önceden seçilmiş olarak bir tokenı yere devirin.',
         ],
         [
-          '!durum izleyici --prompt --condition Zehirlendi',
+          '!condition-tracker --prompt --condition Poisoned',
           "Zehir etkileri, tehlikeler veya zehirli saldırılar için Zehirli'yi önceden seçin.",
         ],
         [
-          '!koşul-izleyici --prompt --condition Şaşkın',
+          '!condition-tracker --prompt --condition Stunned',
           "Sersemletme, şok efektleri ve sert kontrol efektleri için Sersemletilmiş'i önceden seçin.",
         ],
         [
-          '!koşul izleyici --prompt --condition Kör',
+          '!condition-tracker --prompt --condition Blinded',
           "Flaş, karanlık, duman veya görmeyi engelleyen efektler için Kör'ü önceden seçin.",
         ],
         [
-          '!koşul-izleyici --source "Sir Galahad" --target "Goblin Patron" --condition Yakalanmış --duration 1 tur',
-          'Tam belirteç/karakter adlarını (büyük/küçük harfe duyarlı) kullanarak doğrudan uygulayın.',
+          '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
+          'Tam token/karakter adlarını (büyük/küçük harfe duyarlı değil) kullanarak doğrudan uygulayın.',
         ],
         [
-          '!koşul izleyici --source gala --target patron --condition Yüzüstü --duration 1 tur',
+          '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
           'Benzersiz kısmi adları kullanarak doğrudan uygulayın; birden fazla jeton eşleşirse mod daha spesifik bir ad veya jeton kimliği ister.',
         ],
         [
-          '!koşul-izleyici --preset yardım',
+          '!condition-tracker --preset help',
           'Yardım eylemi: önce yardımcıyı (örneğin bir tanıdık), ardından saldırıya uğrayan yaratığı seçin. Ona yönelik bir sonraki saldırı, kullanılana veya yardımcının bir sonraki turu başlayana kadar avantaja sahiptir. Yardımcıyı önceden seçmek için belirteç adı veya kimliğiyle birlikte --source ekleyin.',
         ],
         [
-          '!condition-tracker --source Sihirbaz --target Ogre --condition Avantaj --attacker herhangi bir --reason Faerie Fire --duration 10 tur',
-          'Sebebiyle etiketlenmiş tek bir hedefe karşı her saldırgan için avantaj.',
+          '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
+          'Hedefe saldıran her saldırgan için avantaj; neden etiketiyle birlikte.',
         ],
       ],
     },
@@ -675,10 +675,13 @@ const TRANSLATION = {
       colFlag: 'Bayrak',
       colDesc: 'Açıklama',
       rows: [
-        ['--çabuk', 'Etkileşimli adım adım sihirbaz arayüzü'],
-        ['--çoklu hedef', 'Bir durumu aynı anda birden fazla hedef tokena uygula'],
-        ['--menü', 'Ana menüyü göster (kaldırma menüsü için remove ekle)'],
-        ['--kaynak X --hedef Y --koşul Z', 'Sihirbaz olmadan doğrudan durum uygula'],
+        ['--prompt', 'Etkileşimli adım adım sihirbaz arayüzü'],
+        ['--multi-target', 'Bir durumu aynı anda birden fazla hedef tokena uygula'],
+        ['--menu', 'Ana menüyü göster (kaldırma menüsü için remove ekle)'],
+        [
+          '--source X --target Y --condition Z',
+          'Sihirbaz olmadan doğrudan bir durum uygula (X/Y token kimliği, token adı veya bağlı karakter adı olabilir; eşleştirme büyük/küçük harfe duyarlı değildir ve benzersiz kısmi adlar desteklenir)',
+        ],
         ['--duration &lt;değer&gt;', 'Doğrudan uygulama için süre (örn. 2 rounds)'],
         ['--other &lt;metin&gt;', 'Büyü / Yetenek / Diğer etki türleri için özel metin'],
         ['--remove &lt;durum-kimliği&gt;', 'Belirli bir durumu benzersiz kimliğiyle kaldır'],
@@ -687,75 +690,63 @@ const TRANSLATION = {
           'Yapılandırma ayarlarını düzenle (aşağıdaki Yapılandırma bölümüne bakın)',
         ],
         [
-          '--prompt --konuPromptBypass doğru|yanlış',
+          '--prompt --subjectPromptBypass true|false',
           "Bu komut için subjectPromptBypass'ı geçersiz kıl (--subject-prompt-bypass da desteklenir)",
         ],
-        ['--Temizlemek', 'Durumu uzlaştır — sahipsiz koşulları ve Tur Takibi satırlarını kaldır'],
+        ['--cleanup', 'Durumu uzlaştır — sahipsiz koşulları ve Tur Takibi satırlarını kaldır'],
         [
-          '--yeniden sipariş koşulları',
+          '--reorder-conditions',
           'Tur sırasındaki koşul satırlarını atanmış tokenlarının arkasına manuel olarak yeniden konumlandır',
         ],
-        ['--makroyu yeniden yükle', 'GM makrolarını yeniden oluştur veya güncelle'],
+        ['--reinstall-macro', 'GM makrolarını yeniden oluştur veya güncelle'],
+        ['--reinstall-handout', 'Yerelleştirilmiş yardım el ilanını yeniden oluştur veya güncelle'],
         [
-          '--yeniden yükleme bildirisi',
-          'Yerelleştirilmiş yardım el ilanını yeniden oluştur veya güncelle',
-        ],
-        [
-          '--rapor-belirteci',
+          '--report-token',
           "Seçilen her jeton için yalnızca GM'ye özel bir durum raporu fısıldayın (ona ve onun tarafından uygulanan koşullar)",
         ],
         [
-          '--lang &lt;yerel ayar&gt;',
-          'Bu komutun mesajlarını ek bir yerel ayarda çıkart (iki dilli mod)',
+          '--saved',
+          'Seçili token için kayıtlı uzun süreli efektleri görüntüle (önce tokenı seçin)',
+        ],
+        ['--saved add', 'Seçili tokena kayıtlı bir efekt (lanet, hastalık vb.) ekle'],
+        ['--saved edit &lt;id&gt;', 'Mevcut bir kayıtlı efekti kimliğine göre düzenle'],
+        ['--saved remove &lt;id&gt;', 'Bir kayıtlı efekti kimliğine göre kaldır'],
+        [
+          '--saved promote &lt;id&gt; --visibility public|masked|gm',
+          "Kayıtlı bir efekti Tur Takibi'ne kopyala (public/masked) veya yalnızca GM'ye açık etkin olarak işaretle",
         ],
         [
-          '--classify pc|npc|ignored',
-          'Seçili tokenlar için oyuncu türünü geçersiz kılar — önce token(ları) seçin. Varsayılan kapsam karakterdir (ct_mod_actor_type özelliğini yazar); betik durumunda depolamak için --scope token ekleyin',
-        ],
-        [
-          '--classify auto',
-          'Oyuncu türü geçersiz kılmayı kaldırır ve seçili tokenlar için otomatik algılamayı geri yükler',
-        ],
-        [
-          '--classify show',
-          'Her seçili token için sınıflandırma tanılamasını fısıldar — algılanan türü, algılama kaynağını ve nedeni gösterir',
-        ],
-        ['--help', 'Sohbette kısa bir yardım kartı göster'],
-        [
-          '--saved ertele &lt;id&gt; --scope dönüş|turlar|mücadele --rounds &lt;n&gt;',
+          '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
           'Mevcut tur, N tur veya bu dövüş için kayıtlı efekt hatırlatıcısını ertele',
         ],
-        [
-          '--saved ertelemeyi temizle &lt;id&gt;',
-          'Kaydedilmiş bir efektteki etkin ertelemeyi temizleme',
-        ],
+        ['--saved snooze-clear &lt;id&gt;', 'Kaydedilmiş bir efektteki etkin ertelemeyi temizleme'],
         [
           '--lang &lt;locale&gt;',
           'Bu komutun mesajlarını ek bir yerel ayarda yayınlayın (iki dilli mod)',
         ],
         [
-          '--classify pc|npc|yok sayıldı',
-          'Seçilen belirteçler için aktör türünü geçersiz kılın; önce belirteçleri seçin. Varsayılan kapsam karakterdir (ct_mod_actor_type niteliğini yazar); bunun yerine komut dosyası durumunda depolamak için --scope jetonunu ekleyin',
+          '--classify pc|npc|ignored',
+          'Seçili tokenlar için aktör türünü geçersiz kıl — önce token(lar)ı seçin. Varsayılan kapsam karakterdir (ct_mod_actor_type özelliğini yazar); bunun yerine betik durumunda saklamak için --scope token ekleyin',
         ],
         [
-          '--classify otomatik',
+          '--classify auto',
           'Aktör türü geçersiz kılmayı kaldırın ve seçilen belirteçler için otomatik algılamayı geri yükleyin',
         ],
         [
-          '--classify göster',
+          '--classify show',
           'Seçilen her belirteç için bir sınıflandırma tanısını fısıldayın; algılanan türü, algılama kaynağını ve nedenini gösterir',
         ],
         ['--help', 'Sohbette kısa bir yardım kartı göster'],
         [
-          '--preset yardım',
+          '--preset help',
           'Yardım ön ayarını başlatın: yardımcıyı ve saldırıya uğrayan yaratığı seçin (yardımcıyı önceden seçmek için --source ekleyin)',
         ],
         [
-          '--attacker herhangi biri',
+          '--attacker any',
           'Yalnızca Avantaj / Dezavantaj: hedefe saldıran kişi için geçerlidir, --source bunu sağlayan yaratıktır ve sıra hedefin altında yer alır',
         ],
         [
-          '--once doğru|yanlış',
+          '--once true|false',
           'Yalnızca Avantaj / Dezavantaj: bir sonraki saldırı tarafından tüketilir; GM, Kullanıldıkça İşaretle düğmesi alır',
         ],
         [
@@ -785,9 +776,12 @@ const TRANSLATION = {
         ],
         [
           '🍀 Avantaj',
-          'Bir tokenden diğerine verilen avantajı kaydedin; inisiyatifte kaynakla gruplandırılır',
+          'Bir yaratığın diğerine karşı avantajı olduğunu (inisiyatifte o yaratıkla gruplandırılır) veya herhangi bir saldırganın bir hedefe karşı avantajı olduğunu (hedefle gruplandırılır) kaydedin. İsteğe bağlı neden etiketi ve tek kullanımlık takip.',
         ],
-        ['⬇️ Dezavantaj', 'Uygulanan dezavantajı kaydedin; inisiyatifte kaynakla gruplandırılır'],
+        [
+          '⬇️ Dezavantaj',
+          'Bir yaratığın diğerine karşı dezavantajı olduğunu veya herhangi bir saldırganın bir hedefe karşı dezavantajı olduğunu (örneğin Dodge) kaydedin. Seçenekler Avantaj ile aynıdır.',
+        ],
         ['📝 Diğer', 'Serbest biçimli özel etiket — bir açıklama sorulacak'],
       ],
     },
@@ -810,10 +804,10 @@ const TRANSLATION = {
           'Kaynağın sonraki turunun sonu',
           'Kaynak tokenın inisiyatifteki sonraki turu sona erdiğinde sona erer',
         ],
-        ['1 / 2 / 3 / 10 tur', 'Sabit geri sayım; çapa token tur sonunda bir azalma'],
+        ['1 / 2 / 3 / 10 tur', 'Sabit geri sayım; çapa tokenın her tur sonunda bir azalır'],
         [
-          'Kaynağın bir sonraki dönüşünün başlangıcı',
-          'Kaynak jetonun bir sonraki turu başlar başlamaz sona erer (Yardım, Kaçınma ve benzeri etkiler)',
+          'Kaynağın bir sonraki turunun başlangıcı',
+          'Kaynak tokenın bir sonraki turu başlar başlamaz sona erer (Yardım, Kaçınma ve benzeri etkiler)',
         ],
       ],
     },
@@ -824,14 +818,14 @@ const TRANSLATION = {
       visibility: {
         heading: 'Görünürlük Modları',
         rows: [
-          ['halk', "Tam efekt etiketi Turn Tracker'da ve genel sohbette görülebilir."],
+          ['public', "Tam efekt etiketi Turn Tracker'da ve genel sohbette görülebilir."],
           [
-            'maskeli',
+            'masked',
             "Oyunculara belirsiz bir genel etiket gösterilir; tüm ayrıntılar yalnızca GM'ye aittir.",
           ],
           [
             'gm',
-            "Dönüş İzleyici satırı yok. Etkilenen token inisiyatifin zirvesine ulaştığında tüm ayrıntılar durumda saklanır ve GM'ye fısıldanır.",
+            "Tur Takibi satırı yok. Tüm ayrıntılar durumda saklanır ve etkilenen token inisiyatifin başına geldiğinde GM'ye fısıldanır.",
           ],
         ],
       },
@@ -840,29 +834,26 @@ const TRANSLATION = {
         intro:
           "Tüm --saved komutları yalnızca GM'ye özgüdür. --saved veya --saved eklentisini çalıştırmadan önce bir belirteç seçin.",
         rows: [
-          ['!koşul-takipçi --kaydedildi', 'Seçilen jeton için kayıtlı efektleri görüntüleyin.'],
+          ['!condition-tracker --saved', 'Seçilen jeton için kayıtlı efektleri görüntüleyin.'],
+          ['!condition-tracker --saved add', 'Kaydedilmiş efekt ekleme sihirbazını başlatın.'],
           [
-            '!koşul-izleyici --kaydedilmiş ekleme',
-            'Kaydedilmiş efekt ekleme sihirbazını başlatın.',
-          ],
-          [
-            '!condition-tracker --saved edit <id>',
+            '!condition-tracker --saved edit &lt;id&gt;',
             'Mevcut bir kayıtlı efektin etiketlerini veya görünürlüğünü düzenleyin.',
           ],
           [
-            '!condition-tracker --saved remove <id>',
+            '!condition-tracker --saved remove &lt;id&gt;',
             'Kaydedilmiş bir efekti kalıcı olarak kaldırın.',
           ],
           [
-            '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+            '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
             "Kaydedilmiş bir efekti Turn Tracker'a (genel veya maskeli) kopyalayın veya bunun yalnızca GM tarafından izlendiğini onaylayın.",
           ],
           [
-            '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+            '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
             'Bu tur, N tur veya bu dövüş için bir GM hatırlatıcısını erteleyin.',
           ],
           [
-            '!condition-tracker --saved snooze-clear <id>',
+            '!condition-tracker --saved snooze-clear &lt;id&gt;',
             'Hatırlatıcıların hemen devam etmesi için etkin bir ertelemeyi silin.',
           ],
         ],
@@ -882,24 +873,20 @@ const TRANSLATION = {
         colCheck: 'Kontrol',
         colResult: 'Sonuç',
         rows: [
-          [
-            '1',
-            'Token durum geçersiz kılma (--classify --scope token)',
-            'pc / npc / göz ardı edildi',
-          ],
+          ['1', 'Token durum geçersiz kılma (--classify --scope token)', 'pc / npc / ignored'],
           [
             '2',
             'Karakter ct_mod_actor_type özelliği (--classify --scope character)',
-            'pc / npc / göz ardı edildi',
+            'pc / npc / ignored',
           ],
-          ['3', 'Bağlantısız token — karakter sayfası yok', 'görmezden gelindi'],
-          ['4', 'Oyun sistemi adaptörü (npc / is_npc özelliği)', 'bilgisayar / npc'],
+          ['3', 'Bağlantısız token — karakter sayfası yok', 'ignored'],
+          ['4', 'Oyun sistemi adaptörü (npc / is_npc özelliği)', 'pc / npc'],
           [
             '5',
             'Genel NPC özellik taraması (npc, is_npc, npcflag, sheet_type, character_type)',
-            'bilgisayar / npc',
+            'pc / npc',
           ],
-          ['6', 'Karakter controlledby geri dönüşü', 'bilgisayar / npc'],
+          ['6', 'Karakter controlledby geri dönüşü', 'pc / npc'],
         ],
       },
       types: {
@@ -907,18 +894,15 @@ const TRANSLATION = {
         colType: 'Tür',
         colMeaning: 'Anlam',
         rows: [
+          ['pc', 'Oyuncu karakteri — sihirbazda ve algılamada her zaman PC olarak dahil edilir'],
+          ['npc', 'Oyuncu olmayan karakter — her zaman NPC olarak dahil edilir'],
           [
-            'bilgisayar',
-            'Oyuncu karakteri — sihirbazda ve algılamada her zaman OY olarak dahil edilir',
-          ],
-          ['NPC', 'Oyuncu olmayan karakter — her zaman OYD olarak dahil edilir'],
-          [
-            'görmezden gelindi',
+            'ignored',
             'Hiçbir zaman gösterilmez veya takip edilmez — sihirbazın token seçicisinden hariç tutulur',
           ],
           [
-            'bilinmiyor',
-            'Yalnızca otomatik algılama; tür belirlenemedi (sihirbazda OYD olarak işlenir)',
+            'unknown',
+            'Yalnızca otomatik algılama; tür belirlenemedi (sihirbazda NPC olarak işlenir)',
           ],
         ],
       },
@@ -927,28 +911,25 @@ const TRANSLATION = {
         intro: '--classify komutlarını çalıştırmadan önce bir veya daha fazla token seçin.',
         rows: [
           [
-            "!durum-takipçi --PC'yi sınıflandır",
-            'Seçili tokenları OY olarak işaretler (varsayılan kapsam: karakter).',
+            '!condition-tracker --classify pc',
+            'Seçili tokenları PC olarak işaretler (varsayılan kapsam: karakter).',
           ],
-          ["!koşul-izleyici --npc'yi sınıflandır", 'Seçili tokenları OYD olarak işaretler.'],
+          ['!condition-tracker --classify npc', 'Seçili tokenları NPC olarak işaretler.'],
+          ['!condition-tracker --classify ignored', 'Seçili tokenları tüm takipten hariç tutar.'],
           [
-            '!koşul-izleyici --sınıflandırma göz ardı edildi',
-            'Seçili tokenları tüm takipten hariç tutar.',
-          ],
-          [
-            '!koşul-izleyici --otomatik sınıflandırma',
+            '!condition-tracker --classify auto',
             'Geçersiz kılmayı kaldırır — otomatik algılamayı geri yükler.',
           ],
           [
-            '!koşul-izleyici --sınıflandırma gösterisi',
+            '!condition-tracker --classify show',
             'Her seçili token için sınıflandırma tanılamasını (tür, kaynak, neden) gösterir.',
           ],
           [
-            '!koşul-izleyici --bilgisayarı sınıflandır --kapsam belirteci',
+            '!condition-tracker --classify pc --scope token',
             'Betik durumunda saklanan token düzeyinde geçersiz kılma — bağlantısız tokenlar için kullanışlıdır.',
           ],
           [
-            '!koşul-izleyici --bilgisayarı sınıflandır --kapsam karakteri',
+            '!condition-tracker --classify pc --scope character',
             'ct_mod_actor_type özelliğine yazılan karakter düzeyinde geçersiz kılma — aynı karakter sayfasını kullanan tüm tokenlar için geçerlidir.',
           ],
         ],
@@ -963,29 +944,34 @@ const TRANSLATION = {
       colDesc: 'Açıklama',
       rows: [
         [
+          'gameSystem',
+          'dnd5e / pathfinder2e / ...',
+          'Etkin oyun sistemini ayarla. Bu, durum listesini değiştirir ve işaretçileri sistem varsayılanlarına sıfırlar. Geçerli tüm kimlikler için Oyun Sistemleri bölümüne bakın.',
+        ],
+        [
           'useMarkers',
           'true / false',
           'Bir durum eklendiğinde tokenlara Roll20 durum işaretçileri uygula',
         ],
         [
           'useIcons',
-          'doğru / yanlış',
+          'true / false',
           'Tur Takibi satırlarında emoji yerine kısa simge kodları göster (örn. [G])',
         ],
         [
           'subjectPromptBypass',
-          'doğru / yanlış',
-          'Büyü / Yetenek / Diğer efektler için isteğe bağlı özne-token adımını atla',
+          'true / false',
+          'Büyü / Yetenek / Avantaj / Dezavantaj / Diğer efektleri için isteğe bağlı özne-token adımını atla',
         ],
         [
           'suppressPublicChat',
-          'doğru / yanlış',
+          'true / false',
           'Tüm genel sohbet duyurularını (uygulama ve kaldırma mesajları) gizle. GM fısıltıları etkilenmez.',
         ],
         [
           'enablePostApplyMacroButtons',
-          'doğru / yanlış',
-          'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+          'true / false',
+          'Uygulama onayı fısıltısında Makro Oluştur düğmelerini göster. Etkinleştirildiğinde, her başarılı uygulamadan sonra iki düğme görünür: biri aynı hedefleri yeniden uygulayan bir makro oluşturur, diğeri ise o anda seçili tokena uygular.',
         ],
         [
           'healthBar',
@@ -1003,17 +989,12 @@ const TRANSLATION = {
           'Belirli bir durum için kullanılan durum işaretçisini geçersiz kıl (örn. marker Grappled=grab)',
         ],
         [
-          'işaretleyici',
-          '&lt;Condition&gt;=&lt;marker name&gt;',
-          'Belirli bir durum için kullanılan durum işaretleyicisini geçersiz kılın (ör. işaretleyici Grappled=grab)',
-        ],
-        [
-          'işaretleyici seçimi',
+          'marker-pick',
           '&lt;Condition&gt;',
           'Verilen koşul için görsel bir işaretleyici seçici açın. Tüm kampanya belirteç işaretleyicilerini tıklanabilir simge düğmeleri olarak görüntüler; koşula ilişkin işaretleyiciyi ayarlamak için bir düğmeyi tıklayın.',
         ],
         [
-          'işaretleyici açık',
+          'marker-clear',
           '&lt;Condition&gt;',
           'Verilen koşul için yapılandırılmış durum işaretleyicisini temizleyin, sistem varsayılanını geri yükleyin veya ayarlanmadan bırakın.',
         ],

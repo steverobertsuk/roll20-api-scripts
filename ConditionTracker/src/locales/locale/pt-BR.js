@@ -601,27 +601,27 @@ const TRANSLATION = {
       colDesc: 'Descrição',
       rows: [
         [
-          '!rastreador de condição --prompt',
+          '!condition-tracker --prompt',
           'Assistente passo a passo — escolha condição, fichas e duração de forma interativa. Também disponível como macro ConditionTrackerWizard.',
         ],
         [
-          '!rastreador de condição --multi-target',
+          '!condition-tracker --multi-target',
           'Aplicar uma condição a várias fichas simultaneamente. Também disponível como macro ConditionTrackerMultiTarget.',
         ],
         [
-          '!rastreador de condição --report-token',
+          '!condition-tracker --report-token',
           'Selecione um ou mais tokens primeiro e, em seguida, execute este comando para obter um sussurro do GM listando todas as condições aplicadas a e por cada token selecionado. Também disponível como macro ConditionTrackerReportToken.',
         ],
         [
-          '!condition-tracker --menu',
-          'Abrir o menu principal para aplicar, revisar ou remover condições.',
+          '!condition-tracker --saved',
+          'Selecione um token primeiro e, em seguida, execute este comando para ver e gerenciar os efeitos salvos de longo prazo (maldições, doenças, penalidades ocultas etc.) desse token. Também disponível como macro ConditionTrackerSaved.',
         ],
         [
-          '!rastreador de condição --classify mostrar',
+          '!condition-tracker --classify show',
           'Selecione um ou mais tokens primeiro e, em seguida, execute este comando para ver um sussurro de diagnóstico mostrando a classificação do ator, a fonte de detecção e o motivo de cada token. Use --classify pc|npc|ignored para substituir ou --classify auto para restaurar a detecção automática. Também disponível como macro ConditionTrackerClassify.',
         ],
         [
-          '!rastreador de condição --menu',
+          '!condition-tracker --menu',
           'Abra o menu principal de gerenciamento com botões para aplicar, revisar ou remover condições.',
         ],
       ],
@@ -634,39 +634,39 @@ const TRANSLATION = {
       colEvent: 'Evento Comum',
       rows: [
         [
-          '!condition-tracker --prompt --condition Agarrado',
+          '!condition-tracker --prompt --condition Grappled',
           'Lute ou agarre um alvo e deixe o assistente solicitar a origem, o alvo e a duração.',
         ],
         [
-          '!condition-tracker --prompt --condition Propenso',
+          '!condition-tracker --prompt --condition Prone',
           'Derrube um token com a condição já selecionada.',
         ],
         [
-          '!condition-tracker --prompt --condition Envenenado',
+          '!condition-tracker --prompt --condition Poisoned',
           'Pré-selecione Envenenado para efeitos de veneno, perigos ou ataques tóxicos.',
         ],
         [
-          '!condition-tracker --prompt --condition Atordoado',
+          '!condition-tracker --prompt --condition Stunned',
           'Pré-selecione Atordoado para atordoamentos, efeitos de choque e efeitos de controle rígido.',
         ],
         [
-          '!condition-tracker --prompt --condition Cego',
+          '!condition-tracker --prompt --condition Blinded',
           'Pré-selecione Cego para flash, escuridão, fumaça ou efeitos que prejudicam a visão.',
         ],
         [
-          '!condition-tracker --source "Sir Galahad" --target "Chefe Goblin" --condition Agarrou --duration 1 rodada',
+          '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
           'Aplicação direta usando nomes exatos de token/caractere (sem distinção entre maiúsculas e minúsculas).',
         ],
         [
-          '!condition-tracker --source gala --target chefe --condition Pronado --duration 1 rodada',
+          '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
           'Aplicação direta usando nomes parciais exclusivos; se vários tokens corresponderem, o mod solicitará um nome ou ID de token mais específico.',
         ],
         [
-          '!condition-tracker --preset ajuda',
+          '!condition-tracker --preset help',
           'Ação de ajuda: escolha o ajudante (por exemplo, um familiar) e depois a criatura que está sendo atacada. O próximo ataque contra ele tem vantagem até ser usado ou até o próximo turno do ajudante começar. Adicione --source com um nome de token ou ID para pré-selecionar o auxiliar.',
         ],
         [
-          '!condition-tracker --source Mago --target Ogro --condition Vantagem --attacker qualquer --reason Fogo das Fadas --duration 10 rodadas',
+          '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
           'Vantagem para cada atacante contra um alvo, rotulado com o motivo.',
         ],
       ],
@@ -676,32 +676,51 @@ const TRANSLATION = {
       colFlag: 'Opção',
       colDesc: 'Descrição',
       rows: [
-        ['--incitar', 'Interface do assistente passo a passo'],
-        ['--multi-alvo', 'Aplicar uma condição a várias fichas alvo'],
+        ['--prompt', 'Interface do assistente passo a passo'],
+        ['--multi-target', 'Aplicar uma condição a várias fichas alvo'],
         ['--menu', 'Mostrar menu principal (adicionar remove para o menu de remoção)'],
-        ['--fonte X --alvo Y --condição Z', 'Aplicar uma condição diretamente sem o assistente'],
+        [
+          '--source X --target Y --condition Z',
+          'Aplicar uma condição diretamente, sem o assistente (X/Y podem ser o ID do token, o nome do token ou o nome do personagem vinculado; a correspondência não diferencia maiúsculas de minúsculas e aceita nomes parciais únicos)',
+        ],
         ['--duration &lt;valor&gt;', 'Duração para aplicação direta (ex. 2 rounds)'],
         ['--other &lt;texto&gt;', 'Texto personalizado para tipos Magia / Habilidade / Outro'],
         ['--remove &lt;id-condição&gt;', 'Remover uma condição específica pelo seu ID único'],
         ['--config &lt;opção&gt; &lt;valor&gt;', 'Ajustar opções de configuração'],
         [
-          '--prompt --subjectPromptBypass verdadeiro|falso',
+          '--prompt --subjectPromptBypass true|false',
           'Substituir subjectPromptBypass somente para este comando (também aceita --subject-prompt-bypass)',
         ],
-        ['--limpar', 'Reconciliar estado — remover condições e linhas órfãs'],
+        ['--cleanup', 'Reconciliar estado — remover condições e linhas órfãs'],
         [
-          '--reorder-condições',
+          '--reorder-conditions',
           'Reposicionar manualmente as linhas de condição após os tokens atribuídos na ordem de iniciativa',
         ],
-        ['--reinstalar-macro', 'Recriar ou atualizar as macros do GM'],
-        ['--reinstalar-apostila', 'Recriar ou atualizar o livreto de ajuda localizado'],
+        ['--reinstall-macro', 'Recriar ou atualizar as macros do GM'],
+        ['--reinstall-handout', 'Recriar ou atualizar o livreto de ajuda localizado'],
         [
           '--report-token',
           'Sussurre um relatório de condição exclusivo do GM para cada ficha selecionada (condições aplicadas a ela e por ela)',
         ],
         [
+          '--saved',
+          'Ver os efeitos salvos de longo prazo do token selecionado (selecione o token primeiro)',
+        ],
+        ['--saved add', 'Adicionar um efeito salvo (maldição, doença etc.) ao token selecionado'],
+        ['--saved edit &lt;id&gt;', 'Editar um efeito salvo existente pelo ID'],
+        ['--saved remove &lt;id&gt;', 'Remover um efeito salvo pelo ID'],
+        [
+          '--saved promote &lt;id&gt; --visibility public|masked|gm',
+          'Copiar um efeito salvo para o Turn Tracker (public/masked) ou marcá-lo como ativo apenas para o GM',
+        ],
+        [
+          '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+          'Adiar um lembrete de efeito salvo para o turno atual, N rodadas ou este combate',
+        ],
+        ['--saved snooze-clear &lt;id&gt;', 'Limpar uma soneca ativa em um efeito salvo'],
+        [
           '--lang &lt;locale&gt;',
-          'Emitir as mensagens deste comando em uma locale adicional (modo bilingüe)',
+          'Produza as mensagens deste comando em uma localidade adicional (modo bilíngue)',
         ],
         [
           '--classify pc|npc|ignored',
@@ -717,37 +736,15 @@ const TRANSLATION = {
         ],
         ['--help', 'Mostrar um cartão de ajuda breve no chat'],
         [
-          '--saved soneca &lt;id&gt; --scope virar|rodadas|combate --rounds &lt;n&gt;',
-          'Adiar um lembrete de efeito salvo para o turno atual, N rodadas ou este combate',
-        ],
-        ['--saved suspender-limpar &lt;id&gt;', 'Limpar uma soneca ativa em um efeito salvo'],
-        [
-          '--lang &lt;locale&gt;',
-          'Produza as mensagens deste comando em uma localidade adicional (modo bilíngue)',
-        ],
-        [
-          '--classify pc|npc|ignorado',
-          'Substitua o tipo de ator para tokens selecionados – selecione token(s) primeiro. O escopo padrão é caractere (grava o atributo ct_mod_actor_type); adicione o token --scope para armazenar no estado de script',
-        ],
-        [
-          '--classify automático',
-          'Remova a substituição do tipo de ator e restaure a detecção automática dos tokens selecionados',
-        ],
-        [
-          '--classify mostrar',
-          'Sussurre um diagnóstico de classificação para cada token selecionado — mostra o tipo detectado, a fonte de detecção e o motivo',
-        ],
-        ['--help', 'Mostrar um breve cartão de ajuda no chat'],
-        [
-          '--preset ajuda',
+          '--preset help',
           'Inicie a predefinição de Ajuda: escolha o ajudante e a criatura que está sendo atacada (adicione --source para pré-selecionar o ajudante)',
         ],
         [
-          '--attacker qualquer',
+          '--attacker any',
           'Vantagem/Desvantagem apenas: aplica-se a quem ataca o alvo, --source é a criatura que o concede e a linha fica abaixo do alvo',
         ],
         [
-          '--once verdadeiro|falso',
+          '--once true|false',
           'Somente Vantagem/Desvantagem: esgotado no próximo ataque; o GM recebe um botão Marcar como Usado',
         ],
         [
@@ -777,9 +774,12 @@ const TRANSLATION = {
         ],
         [
           '🍀 Vantagem',
-          'Registrar vantagem concedida de uma ficha a outra; agrupada com a origem na iniciativa',
+          'Registrar que uma criatura tem vantagem contra outra (agrupada com essa criatura na iniciativa) ou que qualquer atacante tem vantagem contra um alvo (agrupada com o alvo). Rótulo de motivo opcional e rastreamento de uso único.',
         ],
-        ['⬇️ Desvantagem', 'Registrar desvantagem imposta; agrupada com a origem na iniciativa'],
+        [
+          '⬇️ Desvantagem',
+          'Registrar que uma criatura tem desvantagem contra outra, ou que qualquer atacante tem desvantagem contra um alvo (por exemplo, Esquiva). As mesmas opções da Vantagem.',
+        ],
         ['📝 Outro', 'Rótulo personalizado livre — você será solicitado a inserir uma descrição'],
       ],
     },
@@ -817,16 +817,16 @@ const TRANSLATION = {
         heading: 'Modos de visibilidade',
         rows: [
           [
-            'público',
+            'public',
             'O rótulo completo do efeito é visível no Turn Tracker e no bate-papo público.',
           ],
           [
-            'mascarado',
+            'masked',
             'Um rótulo público vago é mostrado aos jogadores; detalhes completos são apenas para GM.',
           ],
           [
-            'GM',
-            'Nenhuma linha do Rastreador de Curva. Detalhes completos são armazenados no estado e sussurrados ao GM quando a ficha afetada atinge o topo da iniciativa.',
+            'gm',
+            'Nenhuma linha no Turn Tracker. Os detalhes completos ficam guardados no estado e são sussurrados ao GM quando o token afetado chega ao topo da iniciativa.',
           ],
         ],
       },
@@ -835,26 +835,26 @@ const TRANSLATION = {
         intro:
           'Todos os comandos --saved são apenas do GM. Selecione um token antes de executar --saved ou --saved add.',
         rows: [
-          ['!rastreador de condição --saved', 'Veja os efeitos salvos para o token selecionado.'],
+          ['!condition-tracker --saved', 'Veja os efeitos salvos para o token selecionado.'],
+          ['!condition-tracker --saved add', 'Inicie o assistente para adicionar efeitos salvos.'],
           [
-            '!condition-tracker --saved adicionar',
-            'Inicie o assistente para adicionar efeitos salvos.',
-          ],
-          [
-            '!condition-tracker --saved edit <id>',
+            '!condition-tracker --saved edit &lt;id&gt;',
             'Edite rótulos ou visibilidade de um efeito salvo existente.',
           ],
-          ['!condition-tracker --saved remove <id>', 'Remova permanentemente um efeito salvo.'],
           [
-            '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+            '!condition-tracker --saved remove &lt;id&gt;',
+            'Remova permanentemente um efeito salvo.',
+          ],
+          [
+            '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
             'Copie um efeito salvo no Turn Tracker (público ou mascarado) ou confirme se ele é rastreado apenas pelo GM.',
           ],
           [
-            '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+            '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
             'Adie um lembrete do GM para este turno, N rodadas ou este combate.',
           ],
           [
-            '!condition-tracker --saved snooze-clear <id>',
+            '!condition-tracker --saved snooze-clear &lt;id&gt;',
             'Limpe uma soneca ativa para que os lembretes sejam retomados imediatamente.',
           ],
         ],
@@ -874,20 +874,20 @@ const TRANSLATION = {
         colCheck: 'Verificação',
         colResult: 'Resultado',
         rows: [
-          ['1', 'Substituição de estado do token (--classify --scope token)', 'pc/npc/ignorado'],
+          ['1', 'Substituição de estado do token (--classify --scope token)', 'pc / npc / ignored'],
           [
             '2',
             'Atributo ct_mod_actor_type do personagem (--classify --scope character)',
-            'pc/npc/ignorado',
+            'pc / npc / ignored',
           ],
-          ['3', 'Token não vinculado — sem ficha de personagem', 'ignorado'],
-          ['4', 'Adaptador do sistema de jogo (atributo npc / is_npc)', 'computador/npc'],
+          ['3', 'Token não vinculado — sem ficha de personagem', 'ignored'],
+          ['4', 'Adaptador do sistema de jogo (atributo npc / is_npc)', 'pc / npc'],
           [
             '5',
             'Varredura de atributos NPC genéricos (npc, is_npc, npcflag, sheet_type, character_type)',
-            'computador/npc',
+            'pc / npc',
           ],
-          ['6', 'Alternativa controlledby do personagem', 'computador/npc'],
+          ['6', 'Alternativa controlledby do personagem', 'pc / npc'],
         ],
       },
       types: {
@@ -895,14 +895,11 @@ const TRANSLATION = {
         colType: 'Tipo',
         colMeaning: 'Significado',
         rows: [
+          ['pc', 'Personagem jogador — sempre incluído como PJ no assistente e na detecção'],
+          ['npc', 'Personagem não jogador — sempre incluído como PNJ'],
+          ['ignored', 'Nunca exibido ou rastreado — excluído do seletor de tokens do assistente'],
           [
-            'computador',
-            'Personagem jogador — sempre incluído como PJ no assistente e na detecção',
-          ],
-          ['NPC', 'Personagem não jogador — sempre incluído como PNJ'],
-          ['ignorado', 'Nunca exibido ou rastreado — excluído do seletor de tokens do assistente'],
-          [
-            'desconhecido',
+            'unknown',
             'Somente detecção automática; tipo não pôde ser determinado (tratado como PNJ no assistente)',
           ],
         ],
@@ -912,20 +909,20 @@ const TRANSLATION = {
         intro: 'Selecione um ou mais tokens antes de executar os comandos --classify.',
         rows: [
           [
-            '!rastreador de condição --classify pc',
+            '!condition-tracker --classify pc',
             'Marcar os tokens selecionados como PJs (escopo de personagem por padrão).',
           ],
-          ['!rastreador de condição --classify npc', 'Marcar os tokens selecionados como PNJs.'],
+          ['!condition-tracker --classify npc', 'Marcar os tokens selecionados como PNJs.'],
           [
-            '!condition-tracker --classify ignorado',
+            '!condition-tracker --classify ignored',
             'Excluir os tokens selecionados de todo rastreamento.',
           ],
           [
-            '!rastreador de condição --classify automático',
+            '!condition-tracker --classify auto',
             'Remover a substituição — restaurar a detecção automática.',
           ],
           [
-            '!condition-tracker --classify mostrar',
+            '!condition-tracker --classify show',
             'Mostrar o diagnóstico de classificação (tipo, fonte, motivo) para cada token selecionado.',
           ],
           [
@@ -933,7 +930,7 @@ const TRANSLATION = {
             'Substituição no nível do token no estado do script — útil para tokens não vinculados.',
           ],
           [
-            '!condition-tracker --classify pc --scope caractere',
+            '!condition-tracker --classify pc --scope character',
             'Substituição no nível do personagem no atributo ct_mod_actor_type — aplica-se a todos os tokens com a mesma ficha de personagem.',
           ],
         ],
@@ -948,29 +945,34 @@ const TRANSLATION = {
       colDesc: 'Descrição',
       rows: [
         [
+          'gameSystem',
+          'dnd5e / pathfinder2e / ...',
+          'Define o sistema de jogo ativo. Isso altera a lista de condições e redefine os marcadores para os padrões do sistema. Veja a seção Sistemas de Jogo para todos os IDs válidos.',
+        ],
+        [
           'useMarkers',
           'true / false',
           'Aplicar marcadores de status do Roll20 às fichas ao adicionar uma condição',
         ],
         [
           'useIcons',
-          'verdadeiro/falso',
+          'true / false',
           'Exibir códigos de ícone curtos (ex. [G]) nas linhas do rastreador de turno',
         ],
         [
           'subjectPromptBypass',
-          'verdadeiro/falso',
-          'Ignorar a etapa de sujeito opcional para efeitos Magia / Habilidade / Outro',
+          'true / false',
+          'Ignorar a etapa opcional do token-sujeito para efeitos de Magia / Habilidade / Vantagem / Desvantagem / Outro',
         ],
         [
           'suppressPublicChat',
-          'verdadeiro/falso',
+          'true / false',
           'Suprimir todos os anúncios públicos no chat (mensagens de aplicação e remoção). Os sussurros do Mestre não são afetados.',
         ],
         [
           'enablePostApplyMacroButtons',
-          'verdadeiro/falso',
-          'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+          'true / false',
+          'Mostrar botões Criar Macro no sussurro de confirmação da aplicação. Quando ativado, dois botões aparecem após cada aplicação bem-sucedida: um para criar uma macro que repete os mesmos alvos e outro que aplica ao token atualmente selecionado.',
         ],
         [
           'healthBar',
@@ -988,17 +990,12 @@ const TRANSLATION = {
           'Substituir o marcador usado para uma condição específica (ex. marker Grappled=grab)',
         ],
         [
-          'marcador',
-          '&lt;Condition&gt;=&lt;marker name&gt;',
-          'Substituir o marcador de status usado para uma condição específica (por exemplo, marcador Grappled=grab)',
-        ],
-        [
-          'escolha de marcador',
+          'marker-pick',
           '&lt;Condition&gt;',
           'Abra um seletor de marcador visual para a condição especificada. Exibe todos os marcadores de token de campanha como botões de ícone clicáveis ​​— clique em um botão para definir esse marcador para a condição.',
         ],
         [
-          'marcador claro',
+          'marker-clear',
           '&lt;Condition&gt;',
           'Limpe o marcador de status configurado para a condição determinada, restaurando o padrão do sistema ou deixando-o indefinido.',
         ],

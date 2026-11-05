@@ -607,8 +607,8 @@ const TRANSLATION = {
           'Nejprve vyberte jeden nebo více tokenů a poté spusťte tento příkaz, abyste získali GM šepot se seznamem všech podmínek aplikovaných na a každým vybraným tokenem. Dostupné také jako makro ConditionTrackerReportToken.',
         ],
         [
-          '!condition-tracker --menu',
-          'Otevřít hlavní nabídku správy s tlačítky pro uplatnění, prohlížení nebo odebrání stavů.',
+          '!condition-tracker --saved',
+          'Nejprve vyberte token a poté spusťte tento příkaz, abyste zobrazili a spravovali uložené dlouhodobé efekty (kletby, nemoci, skryté postihy atd.) tohoto tokenu. Dostupné také jako makro ConditionTrackerSaved.',
         ],
         [
           '!condition-tracker --classify show',
@@ -616,7 +616,7 @@ const TRANSLATION = {
         ],
         [
           '!condition-tracker --menu',
-          'Otevřete hlavní nabídku správy s tlačítky pro použití, kontrolu nebo odstranění podmínek.',
+          'Otevřít hlavní nabídku správy s tlačítky pro uplatnění, prohlížení nebo odebrání stavů.',
         ],
       ],
     },
@@ -628,35 +628,35 @@ const TRANSLATION = {
       colEvent: 'Společná událost',
       rows: [
         [
-          '!condition-tracker --prompt --condition Uvíznutý',
-          'Uchopte nebo uchopte cíl a nechte průvodce požádat o zdroj, cíl a dobu trvání.',
+          '!condition-tracker --prompt --condition Grappled',
+          'Uchopte cíl a nechte průvodce vyzvat k zadání zdroje, cíle a doby trvání.',
         ],
         [
-          '!condition-tracker --prompt --condition Náklonnost',
-          'Zaklepejte na token náchylný s již vybranou podmínkou.',
+          '!condition-tracker --prompt --condition Prone',
+          'Povalte token na zem s již vybraným stavem.',
         ],
         [
-          '!condition-tracker --prompt --condition Otráven',
+          '!condition-tracker --prompt --condition Poisoned',
           'Předvolte Poisoned pro jedovaté účinky, nebezpečí nebo toxické útoky.',
         ],
         [
-          '!condition-tracker --prompt --condition Ohromený',
+          '!condition-tracker --prompt --condition Stunned',
           'Předvolba Stunned pro omráčení, šokové efekty a efekty tvrdého ovládání.',
         ],
         [
-          '!condition-tracker --prompt --condition Zaslepeno',
+          '!condition-tracker --prompt --condition Blinded',
           'Předvolte Blinded pro blesk, tmu, kouř nebo efekty zhoršující zrak.',
         ],
         [
-          '!condition-tracker --source "Sir Galahad" --target "Šéf goblinů" --condition Uchopený --duration 1 kolo',
+          '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
           'Přímé použití pomocí přesných názvů tokenů/znaků (nerozlišují se malá a velká písmena).',
         ],
         [
-          '!condition-tracker --source gala --target šéf --condition na břiše --duration 1 kolo',
+          '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
           'Přímé použití pomocí jedinečných dílčích názvů; pokud se shoduje více tokenů, mod se zeptá na konkrétnější název nebo ID tokenu.',
         ],
         [
-          '!condition-tracker --preset pomoc',
+          '!condition-tracker --preset help',
           'Pomocná akce: vyberte pomocníka (například známého) a poté tvora, na kterého útočíte. Další útok proti němu má výhodu, dokud není použit nebo dokud nezačne další tah pomocníka. Chcete-li předem vybrat pomocníka, přidejte --source s názvem tokenu nebo ID.',
         ],
         [
@@ -670,29 +670,45 @@ const TRANSLATION = {
       colFlag: 'Přepínač',
       colDesc: 'Popis',
       rows: [
-        ['--pohotovost', 'Interaktivní průvodce krok za krokem'],
-        ['--multi-cíl', 'Uplatnit stav na více cílových žetonů najednou'],
+        ['--prompt', 'Interaktivní průvodce krok za krokem'],
+        ['--multi-target', 'Uplatnit stav na více cílových žetonů najednou'],
         ['--menu', 'Zobrazit hlavní nabídku (přidat remove pro nabídku odebrání)'],
-        ['--zdroj X --cíl Y --podmínka Z', 'Uplatnit stav přímo bez průvodce'],
+        [
+          '--source X --target Y --condition Z',
+          'Uplatnit stav přímo bez průvodce (X/Y může být ID tokenu, název tokenu nebo název propojené postavy; shoda nerozlišuje velká a malá písmena a podporuje jedinečné dílčí názvy)',
+        ],
         ['--duration &lt;hodnota&gt;', 'Trvání pro přímé uplatnění (např. 2 rounds)'],
-        ['--other <text>', 'Vlastní text pro typy efektů Kouzlo / Schopnost / Jiné'],
+        ['--other &lt;text&gt;', 'Vlastní text pro typy efektů Kouzlo / Schopnost / Jiné'],
         ['--remove &lt;ID stavu&gt;', 'Odebrat konkrétní stav podle jeho jedinečného ID'],
         [
           '--config &lt;možnost&gt; &lt;hodnota&gt;',
           'Upravit nastavení konfigurace (viz sekce Konfigurace níže)',
         ],
         [
-          '--prompt --subjectPromptBypass pravda|nepravda',
+          '--prompt --subjectPromptBypass true|false',
           'Přepsat subjectPromptBypass pouze pro tento příkaz (podporuje také --subject-prompt-bypass)',
         ],
-        ['-- úklid', 'Sladit stav — odebrat osiřelé stavy a řádky sledování tahů'],
-        ['--změna-podmínky', 'Ručně přemístit řádky podmínek za přiřazené tokeny v pořadí kol'],
+        ['--cleanup', 'Sladit stav — odebrat osiřelé stavy a řádky sledování tahů'],
+        ['--reorder-conditions', 'Ručně přemístit řádky podmínek za přiřazené tokeny v pořadí kol'],
         ['--reinstall-macro', 'Znovu vytvořit nebo aktualizovat makra GM'],
         ['--reinstall-handout', 'Znovu vytvořit nebo aktualizovat lokalizovanou pomocnou příručku'],
         [
           '--report-token',
           'Zašeptat zprávu o stavu pouze GM pro každý vybraný token (podmínky aplikované na token a jím použité)',
         ],
+        ['--saved', 'Zobrazit uložené dlouhodobé efekty vybraného tokenu (nejprve vyberte token)'],
+        ['--saved add', 'Přidat uložený efekt (kletbu, nemoc atd.) k vybranému tokenu'],
+        ['--saved edit &lt;id&gt;', 'Upravit existující uložený efekt podle ID'],
+        ['--saved remove &lt;id&gt;', 'Odebrat uložený efekt podle ID'],
+        [
+          '--saved promote &lt;id&gt; --visibility public|masked|gm',
+          'Zkopírovat uložený efekt do Turn Tracker (public/masked) nebo ho označit jako aktivní pouze pro GM',
+        ],
+        [
+          '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+          'Odložte připomínku uloženého efektu pro aktuální kolo, N kol nebo tento boj',
+        ],
+        ['--saved snooze-clear &lt;id&gt;', 'Vymažte aktivní odložení uloženého efektu'],
         ['--lang &lt;jazyk&gt;', 'Výstup zpráv tohoto příkazu v dalším jazyce (dvojjazyčný režim)'],
         [
           '--classify pc|npc|ignored',
@@ -708,33 +724,11 @@ const TRANSLATION = {
         ],
         ['--help', 'Zobrazit stručnou nápovědní kartu v chatu'],
         [
-          '--saved odložit &lt;id&gt; --scope turn|koly|boj --rounds &lt;n&gt;',
-          'Odložte připomínku uloženého efektu pro aktuální kolo, N kol nebo tento boj',
-        ],
-        ['--saved odložit-vymazat &lt;id&gt;', 'Vymažte aktivní odložení uloženého efektu'],
-        [
-          '--lang &lt;locale&gt;',
-          'Vysílat zprávy tohoto příkazu v dalším národním prostředí (dvojjazyčný režim)',
-        ],
-        [
-          '--classify pc|npc|ignorováno',
-          'Přepsat typ aktéra pro vybrané tokeny — nejprve vyberte token(y). Výchozí rozsah je znak (zapíše atribut ct_mod_actor_type); místo toho přidejte token --scope k uložení ve stavu skriptu',
-        ],
-        [
-          '--classify auto',
-          'Odstraňte přepsání typu aktéra a obnovte automatickou detekci pro vybrané tokeny',
-        ],
-        [
-          '--classify show',
-          'Zašeptat diagnostiku klasifikace pro každý vybraný token – zobrazí detekovaný typ, zdroj detekce a důvod',
-        ],
-        ['--help', 'Ukažte stručnou kartu nápovědy v chatu'],
-        [
-          '--preset pomoc',
+          '--preset help',
           'Spusťte předvolbu nápovědy: vyberte pomocníka a tvora, na kterého útočíte (přidejte --source pro předvýběr pomocníka)',
         ],
         [
-          '--attacker libovolný',
+          '--attacker any',
           'Pouze výhoda/nevýhoda: vztahuje se na toho, kdo útočí na cíl, --source je bytost, která to uděluje, a řada sedí pod cílem',
         ],
         [
@@ -768,9 +762,12 @@ const TRANSLATION = {
         ],
         [
           '🍀 Výhoda',
-          'Zaznamenat výhodu udělenou od jednoho žetonu druhému; seskupeno se zdrojem v iniciativě',
+          'Zaznamenat, že jedno stvoření má výhodu proti jinému (seskupeno s tímto stvořením v iniciativě), nebo že jakýkoli útočník má výhodu proti cíli (seskupeno s cílem). Volitelný popisek důvodu a sledování jednorázového použití.',
         ],
-        ['⬇️ Nevýhoda', 'Zaznamenat uloženou nevýhodu; seskupeno se zdrojem v iniciativě'],
+        [
+          '⬇️ Nevýhoda',
+          'Zaznamenat, že jedno stvoření má nevýhodu proti jinému, nebo že jakýkoli útočník má nevýhodu proti cíli (například Dodge). Stejné možnosti jako u Výhody.',
+        ],
         ['📝 Jiné', 'Volný vlastní popisek — budete vyzváni k zadání popisu'],
       ],
     },
@@ -801,14 +798,11 @@ const TRANSLATION = {
       visibility: {
         heading: 'Režimy viditelnosti',
         rows: [
-          ['veřejnost', 'Štítek plného efektu je viditelný v Turn Tracker a veřejném chatu.'],
-          [
-            'maskovaný',
-            'Hráčům se zobrazuje vágní veřejný štítek; úplné podrobnosti jsou pouze GM.',
-          ],
+          ['public', 'Štítek plného efektu je viditelný v Turn Tracker a veřejném chatu.'],
+          ['masked', 'Hráčům se zobrazuje vágní veřejný štítek; úplné podrobnosti jsou pouze GM.'],
           [
             'gm',
-            'Žádný řádek Tracker. Úplné podrobnosti jsou uloženy ve stavu a šeptány GM, když postižený token dosáhne vrcholu iniciativy.',
+            'Žádný řádek v Turn Trackeru. Úplné podrobnosti jsou uloženy ve stavu a šeptány GM, když postižený token dosáhne vrcholu iniciativy.',
           ],
         ],
       },
@@ -817,23 +811,23 @@ const TRANSLATION = {
         intro:
           'Všechny --uložené příkazy jsou pouze GM. Před spuštěním --saved nebo --saved add vyberte token.',
         rows: [
-          ['!condition-tracker --uloženo', 'Zobrazit uložené efekty pro vybraný token.'],
-          ['!condition-tracker --saved přidat', 'Spusťte průvodce přidáním uloženého efektu.'],
+          ['!condition-tracker --saved', 'Zobrazit uložené efekty pro vybraný token.'],
+          ['!condition-tracker --saved add', 'Spusťte průvodce přidáním uloženého efektu.'],
           [
-            '!condition-tracker --saved edit <id>',
+            '!condition-tracker --saved edit &lt;id&gt;',
             'Upravit štítky nebo viditelnost pro existující uložený efekt.',
           ],
-          ['!condition-tracker --saved remove <id>', 'Trvale odstranit uložený efekt.'],
+          ['!condition-tracker --saved remove &lt;id&gt;', 'Trvale odstranit uložený efekt.'],
           [
-            '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+            '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
             'Zkopírujte uložený efekt do Turn Tracker (veřejný nebo maskovaný) nebo potvrďte, že je sledován pouze GM.',
           ],
           [
-            '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+            '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
             'Odložte připomenutí GM pro toto kolo, N kol nebo tento boj.',
           ],
           [
-            '!condition-tracker --saved snooze-clear <id>',
+            '!condition-tracker --saved snooze-clear &lt;id&gt;',
             'Vymažte aktivní odložení, aby se připomenutí okamžitě obnovila.',
           ],
         ],
@@ -853,13 +847,13 @@ const TRANSLATION = {
         colCheck: 'Kontrola',
         colResult: 'Výsledek',
         rows: [
-          ['1', 'Přepsání stavu tokenu (--classify --scope token)', 'pc / npc / ignorováno'],
+          ['1', 'Přepsání stavu tokenu (--classify --scope token)', 'pc / npc / ignored'],
           [
             '2',
             'Atribut ct_mod_actor_type postavy (--classify --scope character)',
-            'pc / npc / ignorováno',
+            'pc / npc / ignored',
           ],
-          ['3', 'Nepropojený token — žádný list postavy', 'ignoroval'],
+          ['3', 'Nepropojený token — žádný list postavy', 'ignored'],
           ['4', 'Adaptér herního systému (atribut npc / is_npc)', 'pc / npc'],
           [
             '5',
@@ -876,9 +870,9 @@ const TRANSLATION = {
         rows: [
           ['pc', 'Hráčova postava — vždy zahrnuta jako HP v průvodci a detekci'],
           ['npc', 'Neherní postava — vždy zahrnuta jako NPC'],
-          ['ignoroval', 'Nikdy nezobrazena ani sledována — vyloučena z výběru tokenů průvodce'],
+          ['ignored', 'Nikdy nezobrazena ani sledována — vyloučena z výběru tokenů průvodce'],
           [
-            'neznámý',
+            'unknown',
             'Pouze automatická detekce; typ nelze určit (v průvodci zacházeno jako s NPC)',
           ],
         ],
@@ -888,20 +882,17 @@ const TRANSLATION = {
         intro: 'Před spuštěním příkazů --classify vyberte jeden nebo více tokenů.',
         rows: [
           [
-            '!condition-tracker --klasifikovat pc',
+            '!condition-tracker --classify pc',
             'Označit vybrané tokeny jako HP (výchozí rozsah: postava).',
           ],
           ['!condition-tracker --classify npc', 'Označit vybrané tokeny jako NPC.'],
+          ['!condition-tracker --classify ignored', 'Vyloučit vybrané tokeny ze všeho sledování.'],
           [
-            '!condition-tracker --classify ignorováno',
-            'Vyloučit vybrané tokeny ze všeho sledování.',
-          ],
-          [
-            '!condition-tracker --klasifikace auto',
+            '!condition-tracker --classify auto',
             'Odebrat přepsání — obnovit automatickou detekci.',
           ],
           [
-            '!condition-tracker --klasifikovat show',
+            '!condition-tracker --classify show',
             'Zobrazit diagnostiku klasifikace (typ, zdroj, důvod) pro každý vybraný token.',
           ],
           [
@@ -909,7 +900,7 @@ const TRANSLATION = {
             'Přepsání na úrovni tokenu ve stavu skriptu — užitečné pro nepropojené tokeny.',
           ],
           [
-            '!condition-tracker --classify pc --scope znak',
+            '!condition-tracker --classify pc --scope character',
             'Přepsání na úrovni postavy do atributu ct_mod_actor_type — platí pro všechny tokeny používající stejný list postavy.',
           ],
         ],
@@ -924,29 +915,34 @@ const TRANSLATION = {
       colDesc: 'Popis',
       rows: [
         [
+          'gameSystem',
+          'dnd5e / pathfinder2e / ...',
+          'Nastavit aktivní herní systém. Změní seznam stavů a obnoví značky na výchozí hodnoty systému. Všechna platná ID najdete v sekci Herní systémy.',
+        ],
+        [
           'useMarkers',
           'true / false',
           'Uplatnit stavové značky Roll20 na žetony při přidání stavu',
         ],
         [
           'useIcons',
-          'pravda / nepravda',
+          'true / false',
           'Zobrazovat krátké kódy ikon (např. [G]) místo emoji v řádcích sledovače tahů',
         ],
         [
           'subjectPromptBypass',
-          'pravda / nepravda',
-          'Přeskočit volitelný krok výběru subjektu pro efekty Kouzlo / Schopnost / Jiné',
+          'true / false',
+          'Přeskočit volitelný krok výběru subjektu pro efekty Kouzlo / Schopnost / Výhoda / Nevýhoda / Jiné',
         ],
         [
           'suppressPublicChat',
-          'pravda / nepravda',
+          'true / false',
           'Potlač všechna veřejná oznámení v chatu (zprávy o přidání a odebrání). Šepoty GM nejsou ovlivněny.',
         ],
         [
           'enablePostApplyMacroButtons',
-          'pravda / nepravda',
-          'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+          'true / false',
+          'Zobrazovat tlačítka Vytvořit makro v šepotu s potvrzením uplatnění. Když je zapnuto, po každém úspěšném uplatnění se zobrazí dvě tlačítka: jedno vytvoří makro, které zopakuje stejné cíle, a druhé uplatní stav na aktuálně vybraný token.',
         ],
         [
           'healthBar',
@@ -962,11 +958,6 @@ const TRANSLATION = {
           'marker',
           '&lt;Stav&gt;=&lt;název značky&gt;',
           'Přepsat stavovou značku použitou pro konkrétní stav (např. marker Grappled=grab)',
-        ],
-        [
-          'značka',
-          '&lt;Condition&gt;=&lt;marker name&gt;',
-          'Přepsat stavovou značku použitou pro konkrétní stav (např. značka Grappled=grab)',
         ],
         [
           'marker-pick',

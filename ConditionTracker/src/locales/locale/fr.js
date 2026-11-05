@@ -619,11 +619,11 @@ const TRANSLATION = {
           "Sélectionnez d'abord un ou plusieurs jetons, puis exécutez cette commande pour obtenir un murmure GM répertoriant toutes les conditions appliquées à et par chaque jeton sélectionné. Également disponible sous forme de macro ConditionTrackerReportToken.",
         ],
         [
-          '!condition-tracker --menu',
-          'Ouvrir le menu principal pour appliquer, consulter ou supprimer des conditions.',
+          '!condition-tracker --saved',
+          "Sélectionnez d'abord un jeton, puis exécutez cette commande pour afficher et gérer les effets enregistrés de longue durée (malédictions, maladies, handicaps cachés, etc.) de ce jeton. Disponible aussi via la macro ConditionTrackerSaved.",
         ],
         [
-          '!condition-tracker --classify afficher',
+          '!condition-tracker --classify show',
           'Sélectionnez d’abord un ou plusieurs jetons, puis exécutez cette commande pour afficher un message de diagnostic indiquant la classification d’acteur, la source de détection et la raison de chaque jeton. Utilisez --classify pc|npc|ignored pour remplacer, ou --classify auto pour restaurer la détection automatique. Également disponible en tant que macro ConditionTrackerClassify.',
         ],
         [
@@ -640,23 +640,23 @@ const TRANSLATION = {
       colEvent: 'Événement commun',
       rows: [
         [
-          '!condition-tracker --prompt --condition Grappiné',
+          '!condition-tracker --prompt --condition Grappled',
           "Attrapez ou saisissez une cible et laissez l'assistant vous demander la source, la cible et la durée.",
         ],
         [
-          '!condition-tracker --prompt --condition Couché',
+          '!condition-tracker --prompt --condition Prone',
           'Frappez un jeton à terre avec la condition déjà sélectionnée.',
         ],
         [
-          '!condition-tracker --prompt --condition Empoisonné',
+          '!condition-tracker --prompt --condition Poisoned',
           'Présélectionnez Empoisonné pour les effets de poison, les dangers ou les attaques toxiques.',
         ],
         [
-          '!condition-tracker --prompt --condition Étourdi',
+          '!condition-tracker --prompt --condition Stunned',
           'Présélectionnez Étourdi pour les étourdissements, les effets de choc et les effets de contrôle strict.',
         ],
         [
-          '!condition-tracker --prompt --condition Aveuglé',
+          '!condition-tracker --prompt --condition Blinded',
           "Présélectionnez Aveuglé pour les effets de flash, d'obscurité, de fumée ou de déficience visuelle.",
         ],
         [
@@ -664,15 +664,15 @@ const TRANSLATION = {
           'Application directe en utilisant les noms exacts de jetons/caractères (insensible à la casse).',
         ],
         [
-          '!condition-tracker --source gala --target boss --condition Couché --duration 1 tour',
+          '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
           'Application directe en utilisant des noms partiels uniques ; si plusieurs jetons correspondent, le mod demande un nom ou un identifiant de jeton plus spécifique.',
         ],
         [
-          '!condition-tracker --preset aide',
+          '!condition-tracker --preset help',
           "Action d'aide : choisissez l'assistant (par exemple un familier), puis la créature attaquée. La prochaine attaque contre lui a un avantage jusqu'à ce qu'elle soit utilisée ou jusqu'au début du prochain tour de l'assistant. Ajoutez --source avec un nom ou un identifiant de jeton pour présélectionner l'assistant.",
         ],
         [
-          "!condition-tracker --source Sorcier --target Ogre --condition Avantage --attacker n'importe quel --reason Feu féerique --duration 10 tours",
+          '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
           'Avantage pour chaque attaquant contre une cible, étiqueté avec la raison.',
         ],
       ],
@@ -682,12 +682,12 @@ const TRANSLATION = {
       colFlag: 'Option',
       colDesc: 'Description',
       rows: [
-        ['--rapide', 'Interface de l’assistant pas à pas'],
-        ['--multi-cible', 'Appliquer une condition à plusieurs jetons cibles'],
+        ['--prompt', 'Interface de l’assistant pas à pas'],
+        ['--multi-target', 'Appliquer une condition à plusieurs jetons cibles'],
         ['--menu', 'Afficher le menu principal (ajouter remove pour le menu de suppression)'],
         [
-          '--source X --cible Y --condition Z',
-          'Appliquer une condition directement sans l’assistant',
+          '--source X --target Y --condition Z',
+          "Appliquer directement une condition sans l'assistant (X/Y peut être un identifiant de jeton, un nom de jeton ou le nom d'un personnage lié ; la recherche est insensible à la casse et accepte les noms partiels uniques)",
         ],
         ['--duration &lt;valeur&gt;', 'Durée pour une application directe (ex. 2 rounds)'],
         ['--other &lt;texte&gt;', 'Texte personnalisé pour les types Sort / Capacité / Autre'],
@@ -695,79 +695,79 @@ const TRANSLATION = {
           '--remove &lt;id-condition&gt;',
           'Supprimer une condition spécifique par son identifiant unique',
         ],
-        ['--config &lt;option&gt; &lt;valeur&gt;', 'Modifier les paramètres de configuration'],
         [
-          '--prompt --subjectPromptBypass vrai|faux',
+          '--config &lt;option&gt; &lt;value&gt;',
+          'Modifier les paramètres de configuration (voir la section Configuration ci-dessous)',
+        ],
+        [
+          '--prompt --subjectPromptBypass true|false',
           'Remplacer subjectPromptBypass pour cette commande uniquement (prend aussi en charge --subject-prompt-bypass)',
         ],
-        ['--nettoyage', 'Nettoyer l’état — supprimer les conditions et lignes orphelines'],
         [
-          '--conditions de réapprovisionnement',
-          'Repositionner manuellement les lignes de condition après leurs jetons assignés dans l’ordre d’initiative',
+          '--cleanup',
+          "Réconcilier l'état — supprimer les conditions orphelines et les lignes orphelines du Turn Tracker",
         ],
-        ['--réinstaller-macro', 'Recréer ou mettre à jour les macros MJ'],
-        ['--réinstaller-document', 'Recréer ou mettre à jour le livret d’aide localisé'],
         [
-          '--jeton de rapport',
+          '--reorder-conditions',
+          'Repositionner manuellement les lignes de condition après leurs jetons assignés dans le Turn Tracker',
+        ],
+        ['--reinstall-macro', 'Recréer ou mettre à jour les macros MJ'],
+        ['--reinstall-handout', 'Recréer ou mettre à jour le livret d’aide localisé'],
+        [
+          '--report-token',
           'Chuchotez un rapport de condition réservé au GM pour chaque jeton sélectionné (conditions appliquées à et par celui-ci)',
         ],
+        [
+          '--saved',
+          "Afficher les effets enregistrés de longue durée du jeton sélectionné (sélectionnez d'abord le jeton)",
+        ],
+        [
+          '--saved add',
+          'Ajouter un effet enregistré (malédiction, maladie, etc.) au jeton sélectionné',
+        ],
+        ['--saved edit &lt;id&gt;', 'Modifier un effet enregistré existant par son identifiant'],
+        ['--saved remove &lt;id&gt;', 'Supprimer un effet enregistré par son identifiant'],
+        [
+          '--saved promote &lt;id&gt; --visibility public|masked|gm',
+          'Copier un effet enregistré dans le Turn Tracker (public/masked) ou le marquer comme actif réservé au MJ',
+        ],
+        [
+          '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+          "Reporter un rappel d'effet enregistré pour le tour en cours, N rounds ou ce combat",
+        ],
+        ['--saved snooze-clear &lt;id&gt;', 'Annuler un report actif sur un effet enregistré'],
         [
           '--lang &lt;locale&gt;',
           'Afficher les messages de cette commande dans une locale supplémentaire (mode bilingue)',
         ],
         [
           '--classify pc|npc|ignored',
-          'Remplacer le type d’acteur pour les tokens sélectionnés — sélectionner d’abord les tokens. La portée par défaut est le personnage (écrit l’attribut ct_mod_actor_type) ; ajouter --scope token pour stocker dans l’état du script',
+          "Remplacer le type d'acteur des jetons sélectionnés — sélectionnez d'abord le ou les jetons. La portée par défaut est le personnage (écrit l'attribut ct_mod_actor_type) ; ajoutez --scope token pour le stocker plutôt dans l'état du script",
         ],
         [
           '--classify auto',
-          'Supprimer la substitution du type d’acteur et restaurer la détection automatique pour les tokens sélectionnés',
-        ],
-        [
-          '--classify show',
-          'Chuchoter un diagnostic de classification pour chaque token sélectionné — montre le type détecté, la source de détection et la raison',
-        ],
-        ['--help', 'Afficher une carte d’aide rapide dans le chat'],
-        [
-          '--saved répétition &lt;id&gt; --scope tour|tours|combat --rounds &lt;n&gt;',
-          "Répéter un rappel d'effet enregistré pour le tour en cours, N rounds ou ce combat",
-        ],
-        [
-          '--saved répétition-effacement &lt;id&gt;',
-          'Effacer une répétition active sur un effet enregistré',
-        ],
-        [
-          '--lang &lt;locale&gt;',
-          'Afficher les messages de cette commande dans une locale supplémentaire (mode bilingue)',
-        ],
-        [
-          '--classify pc|npc|ignoré',
-          "Remplacez le type d'acteur pour les jetons sélectionnés : sélectionnez d'abord le(s) jeton(s). La portée par défaut est le caractère (écrit l'attribut ct_mod_actor_type) ; ajoutez plutôt le jeton --scope à stocker dans l'état de script",
-        ],
-        [
-          '--classify automatique',
           "Supprimez le remplacement du type d'acteur et restaurez la détection automatique pour les jetons sélectionnés",
         ],
         [
-          '--classify spectacle',
+          '--classify show',
           'Chuchotez un diagnostic de classification pour chaque jeton sélectionné : affiche le type détecté, la source de détection et la raison.',
         ],
         ['--help', "Afficher une brève carte d'aide dans le chat"],
         [
-          'Aide --preset',
+          '--preset help',
           "Démarrez le préréglage Aide : choisissez l'assistant et la créature attaquée (ajoutez --source pour présélectionner l'assistant)",
         ],
         [
-          "--attacker n'importe lequel",
-          "Avantage / Inconvénient uniquement : il s'applique à celui qui attaque la cible, --source est la créature qui l'accorde et la ligne se trouve sous la cible.",
+          '--attacker any',
+          "Avantage / Désavantage uniquement : s'applique à quiconque attaque la cible, --source est la créature qui l'accorde et la ligne se place sous la cible",
         ],
         [
-          '--once vrai|faux',
-          'Avantage / Inconvénient uniquement : épuisé par la prochaine attaque ; le MJ obtient un bouton Marquer comme utilisé',
+          '--once true|false',
+          'Avantage / Désavantage uniquement : consommé par la prochaine attaque ; le MJ obtient un bouton Marquer comme utilisé',
         ],
         [
           '--reason &lt;text&gt;',
-          "Avantage/Inconvénient uniquement : le libellé du motif s'affiche dans la ligne (par exemple, Aide)",
+          'Avantage / Désavantage uniquement : libellé du motif affiché dans la ligne (par ex. Aide)',
         ],
         [
           '--used &lt;condition-id&gt;',
@@ -792,11 +792,11 @@ const TRANSLATION = {
         ],
         [
           '🍀 Avantage',
-          'Enregistrer un avantage accordé d’un jeton à un autre ; groupé avec la source dans l’initiative',
+          "Enregistrer qu'une créature a l'avantage contre une autre (groupé avec cette créature dans l'initiative), ou que n'importe quel attaquant a l'avantage contre une cible (groupé avec la cible). Libellé de motif facultatif et suivi à usage unique.",
         ],
         [
           '⬇️ Désavantage',
-          'Enregistrer un désavantage imposé ; groupé avec la source dans l’initiative',
+          "Enregistrer qu'une créature a le désavantage contre une autre, ou que n'importe quel attaquant a le désavantage contre une cible (par exemple Esquive). Mêmes options que l'Avantage.",
         ],
         ['📝 Autre', 'Étiquette personnalisée libre — vous serez invité à saisir une description'],
       ],
@@ -835,11 +835,11 @@ const TRANSLATION = {
         heading: 'Modes de visibilité',
         rows: [
           [
-            'publique',
+            'public',
             'L’étiquette d’effet complet est visible dans Turn Tracker et dans le chat public.',
           ],
           [
-            'masqué',
+            'masked',
             'Une vague étiquette publique est montrée aux joueurs ; tous les détails sont réservés au GM.',
           ],
           [
@@ -854,32 +854,29 @@ const TRANSLATION = {
           "Toutes les commandes --saved sont réservées à GM. Sélectionnez un jeton avant d'exécuter --saved ou --saved add.",
         rows: [
           [
-            '!condition-tracker --sauvé',
+            '!condition-tracker --saved',
             'Afficher les effets enregistrés pour le jeton sélectionné.',
           ],
+          ['!condition-tracker --saved add', "Lancez l'assistant d'ajout d'effet enregistré."],
           [
-            '!condition-tracker --ajout enregistré',
-            "Lancez l'assistant d'ajout d'effet enregistré.",
-          ],
-          [
-            '!condition-tracker --saved edit <id>',
+            '!condition-tracker --saved edit &lt;id&gt;',
             "Modifiez les étiquettes ou la visibilité d'un effet enregistré existant.",
           ],
           [
-            '!condition-tracker --saved remove <id>',
+            '!condition-tracker --saved remove &lt;id&gt;',
             'Supprimer définitivement un effet enregistré.',
           ],
           [
-            '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+            '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
             "Copiez un effet enregistré dans le Turn Tracker (public ou masqué) ou confirmez qu'il est suivi uniquement par GM.",
           ],
           [
-            '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
-            'Répétez un rappel de MJ pour ce tour, N rounds ou ce combat.',
+            '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            'Reporter un rappel du MJ pour ce tour, N rounds ou ce combat.',
           ],
           [
-            '!condition-tracker --saved snooze-clear <id>',
-            'Supprimez une répétition active pour que les rappels reprennent immédiatement.',
+            '!condition-tracker --saved snooze-clear &lt;id&gt;',
+            'Annuler un report actif pour que les rappels reprennent immédiatement.',
           ],
         ],
       },
@@ -898,20 +895,20 @@ const TRANSLATION = {
         colCheck: 'Vérification',
         colResult: 'Résultat',
         rows: [
-          ['1', "Substitution d'état du token (--classify --scope token)", 'pc / npc / ignoré'],
+          ['1', "Substitution d'état du token (--classify --scope token)", 'pc / npc / ignored'],
           [
             '2',
             'Attribut ct_mod_actor_type du personnage (--classify --scope character)',
-            'pc / npc / ignoré',
+            'pc / npc / ignored',
           ],
-          ['3', 'Token non lié — aucune fiche de personnage', 'ignoré'],
-          ['4', 'Adaptateur de système de jeu (attribut npc / is_npc)', 'PC / PNJ'],
+          ['3', 'Token non lié — aucune fiche de personnage', 'ignored'],
+          ['4', 'Adaptateur de système de jeu (attribut npc / is_npc)', 'pc / npc'],
           [
             '5',
             "Scan d'attributs NPC génériques (npc, is_npc, npcflag, sheet_type, character_type)",
-            'PC / PNJ',
+            'pc / npc',
           ],
-          ['6', 'Repli controlledby du personnage', 'PC / PNJ'],
+          ['6', 'Repli controlledby du personnage', 'pc / npc'],
         ],
       },
       types: {
@@ -919,14 +916,11 @@ const TRANSLATION = {
         colType: 'Taper',
         colMeaning: 'Signification',
         rows: [
+          ['pc', "Personnage joueur — toujours inclus comme PJ dans l'assistant et la détection"],
+          ['npc', 'Personnage non joueur — toujours inclus comme PNJ'],
+          ['ignored', "Jamais affiché ni suivi — exclu du sélecteur de tokens de l'assistant"],
           [
-            'ordinateur',
-            "Personnage joueur — toujours inclus comme PJ dans l'assistant et la détection",
-          ],
-          ['PNJ', 'Personnage non joueur — toujours inclus comme PNJ'],
-          ['ignoré', "Jamais affiché ni suivi — exclu du sélecteur de tokens de l'assistant"],
-          [
-            'inconnu',
+            'unknown',
             "Détection automatique uniquement ; type indéterminé (traité comme PNJ dans l'assistant)",
           ],
         ],
@@ -936,28 +930,28 @@ const TRANSLATION = {
         intro: "Sélectionne un ou plusieurs tokens avant d'exécuter les commandes --classify.",
         rows: [
           [
-            '!condition-tracker --classify pièce',
+            '!condition-tracker --classify pc',
             'Marquer les tokens sélectionnés comme PJ (portée personnage par défaut).',
           ],
           ['!condition-tracker --classify npc', 'Marquer les tokens sélectionnés comme PNJ.'],
           [
-            '!condition-tracker --classify ignoré',
+            '!condition-tracker --classify ignored',
             'Exclure les tokens sélectionnés de tout suivi.',
           ],
           [
-            '!condition-tracker --classifier automatiquement',
+            '!condition-tracker --classify auto',
             'Supprimer la substitution — restaurer la détection automatique.',
           ],
           [
-            '!condition-tracker --classify afficher',
+            '!condition-tracker --classify show',
             'Afficher le diagnostic de classification (type, source, raison) pour chaque token sélectionné.',
           ],
           [
-            '!condition-tracker --classify pc --scope jeton',
+            '!condition-tracker --classify pc --scope token',
             "Substitution au niveau du token dans l'état du script — utile pour les tokens non liés.",
           ],
           [
-            '!condition-tracker --classify pc --scope caractère',
+            '!condition-tracker --classify pc --scope character',
             "Substitution au niveau du personnage dans l'attribut ct_mod_actor_type — s'applique à tous les tokens partageant la même fiche.",
           ],
         ],
@@ -972,29 +966,34 @@ const TRANSLATION = {
       colDesc: 'Description',
       rows: [
         [
+          'gameSystem',
+          'dnd5e / pathfinder2e / ...',
+          'Définir le système de jeu actif. Cela modifie la liste des conditions et rétablit les marqueurs par défaut du système. Voir la section Systèmes de jeu pour tous les identifiants valides.',
+        ],
+        [
           'useMarkers',
           'true / false',
           'Appliquer des marqueurs de statut Roll20 aux jetons lors de l’ajout d’une condition',
         ],
         [
           'useIcons',
-          'vrai / faux',
+          'true / false',
           'Afficher des codes d’icônes courts (ex. [G]) dans les lignes du suivi d’initiative',
         ],
         [
           'subjectPromptBypass',
-          'vrai / faux',
-          'Ignorer l’étape sujet optionnelle pour les effets Sort / Capacité / Autre',
+          'true / false',
+          "Ignorer l'étape facultative du jeton sujet pour les effets Sort / Capacité / Avantage / Désavantage / Autre",
         ],
         [
           'suppressPublicChat',
-          'vrai / faux',
+          'true / false',
           'Supprimer toutes les annonces publiques de chat (messages d’application et de suppression). Les chuchotements du MJ ne sont pas affectés.',
         ],
         [
           'enablePostApplyMacroButtons',
-          'vrai / faux',
-          'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+          'true / false',
+          "Afficher des boutons Créer une macro dans le murmure de confirmation d'application. Lorsque cette option est activée, deux boutons apparaissent après chaque application réussie : l'un crée une macro qui rejoue les mêmes cibles, l'autre s'applique au jeton actuellement sélectionné.",
         ],
         [
           'healthBar',
@@ -1012,17 +1011,12 @@ const TRANSLATION = {
           'Remplacer le marqueur utilisé pour une condition spécifique (ex. marker Grappled=grab)',
         ],
         [
-          'marqueur',
-          '&lt;Condition&gt;=&lt;marker name&gt;',
-          "Remplacer le marqueur d'état utilisé pour une condition spécifique (par exemple, marqueur Grappled=grab)",
-        ],
-        [
-          'sélection de marqueurs',
+          'marker-pick',
           '&lt;Condition&gt;',
           "Ouvrez un sélecteur de marqueur visuel pour la condition donnée. Affiche tous les marqueurs de jetons de campagne sous forme de boutons d'icônes cliquables : cliquez sur un bouton pour définir ce marqueur pour la condition.",
         ],
         [
-          'marqueur-clair',
+          'marker-clear',
           '&lt;Condition&gt;',
           "Effacez le marqueur d'état configuré pour la condition donnée, en restaurant les paramètres par défaut du système ou en le laissant non défini.",
         ],
