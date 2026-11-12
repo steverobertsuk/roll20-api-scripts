@@ -1,0 +1,415 @@
+// Chat menus: the main menu, a master's page, the rows made and the settings.
+
+import {
+  buildButton,
+  buildButtonGrid,
+  buildDivider,
+  buildRow,
+  buildSecondaryButton,
+  buildSectionLabel,
+  whisper,
+} from './chat.js';
+import {
+  COMMAND,
+  DEFAULT_NAME_PATTERN,
+  DEFAULT_SETTINGS,
+  HANDOUT_HELP_NAME,
+  LIST_LIMIT,
+  SCRIPT_NAME,
+} from './constants.js';
+import {
+  listMasters,
+  masterFields,
+  masterOf,
+  nameCandidates,
+  requirements,
+  onceFields,
+  skippedFields,
+  trackedRows,
+} from './forge.js';
+import { t } from './i18n.js';
+import { listRows, rowName } from './sheet.js';
+import { getLang, getSettings } from './state.js';
+import { escapeForChat, escapeQueryLabel, truncate } from './utils.js';
+
+// Every sub-command with its help key, for the menu's help and the handout.
+export const COMMAND_LIST = [
+  ['', 'menu'],
+  ['masters --to <character>', 'masters'],
+  ['master --master <master>', 'master'],
+  ['create --master <master> --to <character>', 'create'],
+  ['rows', 'rows'],
+  ['reapply --master <master>', 'reapply'],
+  ['reapply --row <row> --preview', 'reapplyPreview'],
+  ['reapply --all --force', 'reapplyForce'],
+  ['adopt --row <row> --as <name> --link <sections>', 'adopt'],
+  ['attach --master <master> --row <row>', 'attach'],
+  ['forget --row <row>', 'forget'],
+  ['delete --row <row> --confirm yes', 'delete'],
+  ['settings', 'settings'],
+  ['set <setting> <value>', 'set'],
+  ['help', 'help'],
+];
+
+/**
+ * Writes a row reference by IDs, for use in a button.
+ *
+ * @param {object} character Roll20 character.
+ * @param {{section: string, id: string}} row Row.
+ * @returns {string} "characterId|section|rowId".
+ */
+export function refOf(character, row) {
+  return `${character.id}|${row.section}|${row.id}`;
+}
+
+/**
+ * Makes text safe inside a roll query that sits in a button link.
+ *
+ * @param {string} text Text.
+ * @returns {string} Safe text.
+ */
+function queryText(text) {
+  return String(text).replaceAll(/[{}]/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+/**
+ * Builds the command a master's Create button sends for one target, with a
+ * Roll20 prompt for each thing the master asks.
+ *
+ * @param {import('./forge.js').Master} master Master.
+ * @param {object} target Target character.
+ * @returns {{command?: string, blocked?: string}} The command, or the section the target has no rows in.
+ */
+export function createCommand(master, target) {
+  const lang = getLang();
+  const needs = requirements(master);
+  const candidates = nameCandidates();
+  let command = `${COMMAND} create --master ${refOf(master.character, master.row)} --to ${target.id}`;
+  for (const { label, options } of needs.asks) {
+    const list = options.length ? `|${options.map(queryText).join('|')}` : '';
+    command += ` --a ${label}|?{${queryText(label)}${list}}`;
+  }
+  for (const { key, section } of needs.picks) {
+    const rows = listRows(target.id, section);
+    if (rows.length === 0) {
+      return { blocked: section };
+    }
+    if (rows.length === 1) {
+      // Roll20 shows a one-option query as a text box, so the only row is used.
+      command += ` --p ${key}|${rows[0].id}`;
+      continue;
+    }
+    const choices = rows
+      .map((row) => `${escapeQueryLabel(rowName(row, candidates) || row.id)},${row.id}`)
+      .join('|');
+    const tag = key.includes('#') ? ` ${key.slice(key.indexOf('#'))}` : '';
+    command += ` --p ${key}|?{${queryText(t('prompts.pick', lang, { section }))}${tag}|${choices}}`;
+  }
+  return { command };
+}
+
+/**
+ * Builds the Create buttons of every master for one target.
+ *
+ * @param {import('./forge.js').Master[]} masters Masters.
+ * @param {object} target Target character.
+ * @returns {string} HTML.
+ */
+function masterButtons(masters, target) {
+  const lang = getLang();
+  const parts = [];
+  let section = '';
+  for (const master of masters) {
+    if (master.section !== section) {
+      section = master.section;
+      parts.push(
+        `<div style="font-size:0.85em;margin-top:4px">${escapeForChat(t('labels.section', lang, { section }))}</div>`
+      );
+    }
+    const { command, blocked } = createCommand(master, target);
+    const details = buildSecondaryButton(
+      t('buttons.details', lang),
+      `${COMMAND} master --master ${refOf(master.character, master.row)}`
+    );
+    parts.push(
+      buildRow(
+        master.name,
+        blocked
+          ? `<span style="font-size:0.85em">${escapeForChat(t('messages.noRowsToPick', lang, { section: blocked }))}</span> ${details}`
+          : `${buildButton(t('buttons.create', lang), command)} ${details}`,
+        true
+      )
+    );
+  }
+  return parts.join('');
+}
+
+/**
+ * Shows the main menu: the masters, with a Create button for each target.
+ *
+ * @param {string} playerId Who asked.
+ * @param {object[]} targets Target characters (from --to or the selected tokens).
+ * @returns {void}
+ */
+export function showMenu(playerId, targets) {
+  const lang = getLang();
+  const { character, masters } = listMasters();
+  const body = [];
+  if (!character) {
+    body.push(
+      `<div>${escapeForChat(t('messages.noTemplate', lang))}</div>`,
+      buildButtonGrid(
+        [buildButton(t('buttons.useSelected', lang), `${COMMAND} set template selected`)],
+        1
+      )
+    );
+  } else {
+    body.push(buildRow(t('labels.template', lang), escapeForChat(character.get('name'))));
+    if (masters.length === 0) {
+      body.push(
+        `<div>${escapeForChat(t('messages.noMasters', lang, { character: character.get('name'), prefix: getSettings().masterPrefix }))}</div>`
+      );
+    } else if (targets.length === 0) {
+      body.push(`<div>${escapeForChat(t('messages.selectTarget', lang))}</div>`);
+      for (const master of masters) {
+        body.push(
+          buildRow(
+            `${master.name} (${master.section})`,
+            buildSecondaryButton(
+              t('buttons.details', lang),
+              `${COMMAND} master --master ${refOf(master.character, master.row)}`
+            ),
+            true
+          )
+        );
+      }
+    }
+    for (const target of targets) {
+      body.push(
+        buildSectionLabel(t('labels.createOn', lang, { character: target.get('name') })),
+        masterButtons(masters, target)
+      );
+    }
+  }
+  body.push(
+    buildDivider(),
+    buildButtonGrid([
+      buildSecondaryButton(t('buttons.rows', lang), `${COMMAND} rows`),
+      buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} settings`),
+      buildSecondaryButton(t('buttons.refresh', lang), COMMAND),
+      buildSecondaryButton(t('buttons.help', lang), `${COMMAND} help`),
+    ])
+  );
+  whisper(playerId, SCRIPT_NAME, body);
+}
+
+/**
+ * Shows one master: what it copies, what it asks, its options and its rows.
+ *
+ * @param {string} playerId Who asked.
+ * @param {import('./forge.js').Master} master Master.
+ * @returns {void}
+ */
+export function showMaster(playerId, master) {
+  const lang = getLang();
+  const ref = refOf(master.character, master.row);
+  const needs = requirements(master);
+  const skipped = skippedFields(master);
+  const made = trackedRows(master);
+  const list = (items) => (items.length ? escapeForChat(items.join(', ')) : '—');
+  const body = [
+    buildRow(t('labels.template', lang), escapeForChat(master.character.get('name'))),
+    buildRow(t('labels.sectionName', lang), escapeForChat(master.section)),
+    buildRow(t('labels.fieldsCopied', lang), String(masterFields(master).length)),
+    buildRow(t('labels.rowsMade', lang), String(made.length)),
+    buildSectionLabel(t('labels.asks', lang)),
+    `<div>${t('labels.askList', lang)}: ${list(needs.asks.map((a) => a.label))}</div>`,
+    `<div>${t('labels.pickList', lang)}: ${list(needs.picks.map((p) => p.key))}</div>`,
+  ];
+  if (needs.unknown.length) {
+    body.push(
+      `<div>${escapeForChat(t('messages.unknown', lang))} ${list(needs.unknown.map((u) => truncate(u, 40)))}</div>`
+    );
+  }
+  body.push(
+    buildSectionLabel(t('labels.naming', lang)),
+    `<div>${escapeForChat(master.options.name)}</div>`
+  );
+  const nameButtons = [
+    buildSecondaryButton(
+      t('buttons.nameAsk', lang),
+      `${COMMAND} master --master ${ref} --name ${DEFAULT_NAME_PATTERN}`
+    ),
+    ...needs.picks
+      .filter((p) => !p.key.includes('#'))
+      .map((p) =>
+        buildSecondaryButton(
+          t('buttons.nameFromPick', lang, { section: p.section }),
+          `${COMMAND} master --master ${ref} --name %%pick:${p.section}|name%%`
+        )
+      ),
+  ];
+  body.push(
+    buildButtonGrid(nameButtons, 1),
+    buildSectionLabel(t('labels.once', lang)),
+    `<div style="font-size:0.9em">${list(onceFields(master))}</div>`,
+    `<div style="font-size:0.85em">${escapeForChat(t(master.options.once ? 'messages.listOwn' : 'messages.onceDefault', lang))}</div>`,
+    buildSectionLabel(t('labels.skipped', lang)),
+    `<div style="font-size:0.9em">${list(skipped)}</div>`,
+    `<div style="font-size:0.85em">${escapeForChat(t(master.options.skip ? 'messages.listOwn' : 'messages.skipDefault', lang))}</div>`,
+    buildDivider(),
+    buildButtonGrid([
+      buildSecondaryButton(t('buttons.rows', lang), `${COMMAND} rows --master ${ref}`),
+      buildSecondaryButton(
+        t('buttons.preview', lang),
+        `${COMMAND} reapply --master ${ref} --preview`
+      ),
+      buildButton(t('buttons.reapplyAll', lang), `${COMMAND} reapply --master ${ref}`),
+      buildSecondaryButton(t('buttons.menu', lang), COMMAND),
+    ])
+  );
+  whisper(playerId, t('titles.master', lang, { name: master.name }), body);
+}
+
+/**
+ * Shows the rows made from masters, with their buttons.
+ *
+ * @param {string} playerId Who asked.
+ * @param {import('./forge.js').Master} [master] Only this master's rows.
+ * @returns {void}
+ */
+export function showRows(playerId, master) {
+  const lang = getLang();
+  const rows = trackedRows(master);
+  const candidates = nameCandidates();
+  const body = [];
+  if (rows.length === 0) {
+    body.push(`<div>${escapeForChat(t('messages.noRows', lang))}</div>`);
+  }
+  const groups = new Map();
+  for (const item of rows) {
+    const ref = item.tracking.master;
+    const key = `${ref.name} (${ref.character} · ${ref.section})`;
+    if (!groups.has(key)) {
+      groups.set(key, []);
+    }
+    groups.get(key).push(item);
+  }
+  let shown = 0;
+  for (const [title, items] of groups) {
+    body.push(buildSectionLabel(title));
+    if (!masterOf(items[0].tracking)) {
+      body.push(
+        `<div style="font-size:0.85em">${escapeForChat(t('messages.masterGone', lang))}</div>`
+      );
+    }
+    for (const { character, row, tracking } of items) {
+      if (shown >= LIST_LIMIT) {
+        continue;
+      }
+      shown += 1;
+      const ref = refOf(character, row);
+      const buttons = [
+        buildSecondaryButton(t('buttons.reapply', lang), `${COMMAND} reapply --row ${ref}`),
+        buildSecondaryButton(t('buttons.forget', lang), `${COMMAND} forget --row ${ref}`),
+      ];
+      if (!tracking.attached) {
+        buttons.push(
+          buildSecondaryButton(
+            t('buttons.delete', lang),
+            `${COMMAND} delete --row ${ref} --confirm ?{${queryText(t('prompts.delete', lang))}|${t('prompts.no', lang)},no|${t('prompts.yes', lang)},yes}`
+          )
+        );
+      }
+      body.push(
+        buildRow(
+          `${character.get('name')}: ${rowName(row, candidates) || row.id}`,
+          buttons.join(''),
+          true
+        )
+      );
+    }
+  }
+  if (rows.length > shown) {
+    body.push(
+      `<div>${escapeForChat(t('messages.more', lang, { count: rows.length - shown }))}</div>`
+    );
+  }
+  body.push(
+    buildDivider(),
+    buildButtonGrid([
+      buildSecondaryButton(t('buttons.previewAll', lang), `${COMMAND} reapply --all --preview`),
+      buildSecondaryButton(t('buttons.menu', lang), COMMAND),
+    ])
+  );
+  whisper(playerId, t('titles.rows', lang), body);
+}
+
+/**
+ * Shows the settings.
+ *
+ * @param {string} playerId Who asked.
+ * @returns {void}
+ */
+export function showSettings(playerId) {
+  const lang = getLang();
+  const settings = getSettings();
+  const body = [];
+  for (const key of Object.keys(DEFAULT_SETTINGS)) {
+    if (key === 'language') {
+      continue;
+    }
+    const label = t(`settings.${key}.label`, lang);
+    body.push(
+      buildRow(
+        `${label}: ${settings[key] || '—'}`,
+        buildSecondaryButton(
+          t('buttons.change', lang),
+          `${COMMAND} set ${key} ?{${queryText(label)}|${queryText(settings[key])}}`
+        ),
+        true
+      ),
+      `<div style="font-size:0.85em;margin-bottom:4px">${escapeForChat(t(`settings.${key}.help`, lang))}</div>`
+    );
+  }
+  body.push(
+    buildDivider(),
+    buildButtonGrid([
+      buildSecondaryButton(t('buttons.useSelected', lang), `${COMMAND} set template selected`),
+      buildSecondaryButton(t('buttons.menu', lang), COMMAND),
+    ])
+  );
+  whisper(playerId, t('titles.settings', lang), body);
+}
+
+/**
+ * Shows the list of commands and where the Help handout is.
+ *
+ * @param {string} playerId Who asked.
+ * @returns {void}
+ */
+export function showHelp(playerId) {
+  const lang = getLang();
+  const lines = COMMAND_LIST.map(
+    ([cmd, key]) =>
+      `<div style="margin:2px 0"><code>${escapeForChat(`${COMMAND} ${cmd}`.trim())}</code><br><span style="font-size:0.85em">${escapeForChat(t(`help.${key}`, lang))}</span></div>`
+  );
+  const handout = findObjs({ _type: 'handout', name: HANDOUT_HELP_NAME })[0];
+  const link = handout
+    ? buildButtonGrid(
+        [
+          buildButton(
+            t('buttons.openHelp', lang),
+            `http://journal.roll20.net/handout/${handout.id}`
+          ),
+        ],
+        1
+      )
+    : '';
+  whisper(playerId, t('titles.help', lang), [
+    `<div>${escapeForChat(t('messages.refHint', lang))}</div>`,
+    buildDivider(),
+    ...lines,
+    link,
+  ]);
+}
