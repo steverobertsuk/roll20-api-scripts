@@ -1,0 +1,3831 @@
+/**
+ * NOTE: GENERATED FILE - DO NOT EDIT DIRECTLY.
+ * NOTE: Source files live under src/ and are bundled with `npm run build`.
+ * ------------------------------------------------
+ * Name: RowForge
+ * Script: RowForge.js
+ * Version: 1.0.0
+ * Built: 2026-11-11T02:43:24.303Z
+ */
+const RowForgeMod = (() => {
+  'use strict';
+
+  // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
+  const SCRIPT_NAME = 'RowForge';
+  const SCRIPT_VERSION = '1.0.0';
+  const SCRIPT_LAST_UPDATED = '2026-11-11T02:43:24.303Z';
+
+  const STATE_KEY = SCRIPT_NAME;
+  const SCHEMA_VERSION = 1;
+
+  // One command word only, so no other Mod's command is taken. Derived from the
+  // Mod's name so a rename is made in script.json alone.
+  const COMMAND = `!${SCRIPT_NAME.toLowerCase()}`;
+
+  // The player ID Roll20 gives chat messages sent by Mods with sendChat.
+  const API_PLAYER_ID = 'API';
+
+  const HANDOUT_HELP_NAME = `${SCRIPT_NAME} - Help`;
+
+  const AUTHOR_LINKS = {
+    maintainer: {
+      name: 'MidNiteShadow7',
+      profile: 'https://app.roll20.net/users/16506286/midniteshadow7',
+      github: 'https://github.com/steverobertsuk',
+    },
+  };
+
+  // The template format (TEMPLATE_FORMAT.md). The attribute names are fixed by
+  // the format, whatever the Mod is called, so rows made by one Mod can be
+  // re-applied by another.
+  const FORMAT_VERSION = 1;
+  const TRACK_FIELD = 'rowforge';
+  const MASTER_FIELD = 'rowforge_master';
+  const RESERVED_FIELD_PREFIX = 'rowforge';
+  const DEFAULT_NAME_PATTERN = '%%ask:Name%%';
+
+  // How long one character's attributes are kept in memory between reads.
+  const ATTR_CACHE_MS = 1500;
+  // How many rows a list shows before it says how many more there are.
+  const LIST_LIMIT = 40;
+
+  const DEFAULT_SETTINGS = {
+    language: 'en-US',
+    // The character that holds the masters: a name or an ID. Empty until chosen.
+    template: '',
+    // Rows on the template character are listed as masters when their name
+    // starts with this. Empty lists every row.
+    masterPrefix: 'Master',
+    // Fields that hold a row's name, first match wins. * stands for any run of characters.
+    nameFields: 'name, weapon, spellname, itemname, atkname, title, label, *_name, *_item',
+    // Fields that are never copied, unless a master has its own list. * stands for
+    // any run of characters. Empty by default: on some sheets the workers do not
+    // run for changes made by a Mod, so a row must arrive complete.
+    skipFields: '',
+    // Fields written when a row is made and never by a re-apply: what the sheet
+    // goes on to calculate for itself. A master can have its own list.
+    onceFields: '',
+  };
+
+  const COLOR_HEADER_BG = '#1f1a17';
+  const COLOR_HEADER_TEXT = '#fff4e6';
+  const COLOR_CARD_BG_TOP = '#3a2c24';
+  const COLOR_CARD_BG_BOTTOM = '#1c1613';
+  const COLOR_BORDER = '#7a4a2a';
+  const COLOR_TEXT = '#f3e9df';
+  const COLOR_MUTED = '#c4ad9a';
+  const COLOR_ACCENT = '#ff8a3d';
+  const COLOR_BUTTON_BG = '#c2410c';
+  const COLOR_BUTTON_TEXT = '#ffffff';
+  const COLOR_BUTTON2_BG = '#3b2a20';
+  const COLOR_BUTTON2_BORDER = '#8a5a3a';
+  const COLOR_ERROR_BG = '#fee2e2';
+  const COLOR_ERROR_BORDER = '#991b1b';
+  const COLOR_ERROR_TEXT = '#991b1b';
+
+  /**
+   * Returns true when a value is a plain non-null, non-array object.
+   *
+   * @param {*} value Value to test.
+   * @returns {boolean} True when the value is a record.
+   */
+  function isRecord(value) {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  /**
+   * Converts a value to trimmed text, treating null and undefined as empty.
+   *
+   * @param {*} value Value to convert.
+   * @returns {string} Trimmed string.
+   */
+  function toText(value) {
+    return value === null || value === undefined ? '' : String(value).trim();
+  }
+
+  /**
+   * Escapes HTML special characters.
+   *
+   * @param {*} text Text to escape.
+   * @returns {string} Escaped text.
+   */
+  function escapeHtml(text) {
+    return String(text)
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#039;');
+  }
+
+  // Characters Roll20's chat would act on: rolls, attribute and ability calls,
+  // queries and macros. Sheet values shown in menus go through this.
+  const CHAT_ENTITIES = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#039;',
+    '[': '&#91;',
+    ']': '&#93;',
+    '{': '&#123;',
+    '}': '&#125;',
+    '@': '&#64;',
+    '%': '&#37;',
+    '?': '&#63;',
+    '#': '&#35;',
+    '|': '&#124;',
+    '`': '&#96;',
+    '~': '&#126;',
+    // Roll20 reads *text* as italics.
+    '*': '&#42;',
+  };
+
+  /**
+   * Escapes text so Roll20's chat shows it as written instead of running it.
+   *
+   * @param {*} text Text to escape.
+   * @returns {string} Escaped text.
+   */
+  function escapeForChat(text) {
+    return String(text).replaceAll(/[&<>"'[\]{}@%?#|`~*]/g, (c) => CHAT_ENTITIES[c]);
+  }
+
+  /**
+   * Escapes text for use as an option label inside a roll query. The characters
+   * that would end the option or the query become HTML entities, which Roll20
+   * shows as the characters themselves.
+   *
+   * @param {*} text Label text.
+   * @returns {string} Safe label.
+   */
+  function escapeQueryLabel(text) {
+    return String(text).replaceAll(/[|,{}&()]/g, (c) => `&#${c.charCodeAt(0)};`);
+  }
+
+  /**
+   * Shortens text to a maximum length.
+   *
+   * @param {*} text Text.
+   * @param {number} max Maximum length.
+   * @returns {string} Text, cut with an ellipsis when too long.
+   */
+  function truncate(text, max) {
+    const s = toText(text);
+    return s.length > max ? `${s.slice(0, max - 1)}…` : s;
+  }
+
+  /**
+   * Makes a short, stable hash of a piece of text (TEMPLATE_FORMAT.md, section 8).
+   *
+   * @param {string} text Text to hash.
+   * @returns {string} Hash such as "q1x9f3a".
+   */
+  function hashKey(text) {
+    const s = String(text ?? '');
+    let h = 5381;
+    for (let i = 0; i < s.length; i += 1) {
+      h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+    }
+    return `q${h.toString(36)}`;
+  }
+
+  /**
+   * Splits a comma-separated list into trimmed, non-empty items.
+   *
+   * @param {*} text List text, or an array.
+   * @returns {string[]} Items.
+   */
+  function splitList(text) {
+    const parts = Array.isArray(text) ? text : String(text ?? '').split(',');
+    return parts.map((item) => toText(item)).filter(Boolean);
+  }
+
+  /**
+   * Builds a test for field names from patterns in which * stands for any run
+   * of characters. Case is ignored.
+   *
+   * @param {string[]} patterns Patterns.
+   * @returns {(name: string) => boolean} True when a name matches any pattern.
+   */
+  function globMatcher(patterns) {
+    const tests = patterns.map(
+      (pattern) =>
+        new RegExp(
+          `^${pattern
+            .split('*')
+            .map((part) => part.replaceAll(/[.+?^${}()|[\]\\]/g, '\\$&'))
+            .join('.*')}$`,
+          'i'
+        )
+    );
+    return (name) => tests.some((re) => re.test(name));
+  }
+
+  /**
+   * Reads JSON without throwing.
+   *
+   * @param {*} text JSON text.
+   * @returns {object|null} The record, or null when the text is not a JSON object.
+   */
+  function parseRecord(text) {
+    try {
+      const value = JSON.parse(String(text ?? ''));
+      return isRecord(value) ? value : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  const CHAT_CARD_STYLE = [
+    'width:100%',
+    'border-radius:4px',
+    'box-shadow:1px 1px 3px rgba(0,0,0,0.4)',
+    'text-align:left',
+    'margin:2px auto',
+    `border:1px solid ${COLOR_BORDER}`,
+    `color:${COLOR_TEXT}`,
+    `background-image:-webkit-linear-gradient(135deg,${COLOR_CARD_BG_TOP} 0%,${COLOR_CARD_BG_BOTTOM} 100%)`,
+    `background-color:${COLOR_CARD_BG_BOTTOM}`,
+    'overflow:hidden',
+  ].join(';');
+
+  const CHAT_HEADER_STYLE = [
+    `background:${COLOR_HEADER_BG}`,
+    `color:${COLOR_HEADER_TEXT}`,
+    'padding:4px 8px',
+    `border-bottom:2px solid ${COLOR_ACCENT}`,
+    'font-variant:small-caps',
+    'font-weight:bold',
+    'font-size:1.05em',
+    'text-align:center',
+    'letter-spacing:0.05em',
+  ].join(';');
+
+  const CHAT_CONTENT_STYLE = 'padding:5px 8px;line-height:1.5';
+
+  // How a button sits in a line of text, and how it fills a cell of a button grid.
+  const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
+  const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
+
+  const BUTTON_STYLE = [
+    `background:${COLOR_BUTTON_BG}`,
+    `color:${COLOR_BUTTON_TEXT}`,
+    // Same width of border as the secondary button, so both are the same height.
+    `border:1px solid ${COLOR_BUTTON_BG}`,
+    'padding:2px 7px',
+    'border-radius:3px',
+    'text-decoration:none',
+    'font-size:0.9em',
+    BUTTON_INLINE_LAYOUT,
+  ].join(';');
+
+  const BUTTON_SECONDARY_STYLE = [
+    `background:${COLOR_BUTTON2_BG}`,
+    `color:${COLOR_TEXT}`,
+    `border:1px solid ${COLOR_BUTTON2_BORDER}`,
+    'padding:2px 7px',
+    'border-radius:3px',
+    'text-decoration:none',
+    'font-size:0.9em',
+    BUTTON_INLINE_LAYOUT,
+  ].join(';');
+
+  const SECTION_LABEL_STYLE = [
+    `background:${COLOR_HEADER_BG}`,
+    `color:${COLOR_ACCENT}`,
+    `border-left:3px solid ${COLOR_ACCENT}`,
+    'padding:2px 8px',
+    'font-variant:small-caps',
+    'font-weight:bold',
+    'letter-spacing:0.05em',
+    'margin:8px 0 3px 0',
+  ].join(';');
+
+  const DIVIDER_STYLE = `border:none;border-top:1px solid ${COLOR_BORDER};margin:4px 0`;
+
+  /**
+   * Returns the whisper target for a player, falling back to all GMs.
+   *
+   * Double quotes are stripped so the name is safe inside /w "name".
+   *
+   * @param {string} [playerId] Roll20 player ID.
+   * @returns {string} Whisper target text.
+   */
+  function whisperTarget(playerId) {
+    const player = playerId ? getObj('player', playerId) : null;
+    if (!player) {
+      return 'gm';
+    }
+    return `"${String(player.get('displayname') || playerId).replaceAll('"', '')}"`;
+  }
+
+  /**
+   * Sends a styled card whispered to a player, or to every GM when no player is given.
+   *
+   * @param {string|null} playerId Roll20 player ID.
+   * @param {string} title Card header text.
+   * @param {string|string[]} content HTML body content.
+   * @returns {void}
+   */
+  function whisper(playerId, title, content) {
+    const body = Array.isArray(content) ? content.join('') : content;
+    sendChat(SCRIPT_NAME, `/w ${whisperTarget(playerId)} ${buildCard(title, body)}`, null, {
+      noarchive: true,
+    });
+  }
+
+  /**
+   * Sends an error whispered to a player (or every GM).
+   *
+   * @param {string|null} playerId Roll20 player ID.
+   * @param {string} message What went wrong.
+   * @param {string} [hint] How to fix it.
+   * @returns {void}
+   */
+  function whisperError(playerId, message, hint) {
+    const style = [
+      `background:${COLOR_ERROR_BG}`,
+      `color:${COLOR_ERROR_TEXT}`,
+      `border:1px solid ${COLOR_ERROR_BORDER}`,
+      'padding:4px 8px',
+      'border-radius:4px',
+      'font-size:0.95em',
+    ].join(';');
+    const hintHtml = hint
+      ? `<div style="margin-top:3px;font-size:0.9em">${escapeHtml(hint)}</div>`
+      : '';
+    const html = `<div style="${style}"><strong>${escapeHtml(message)}</strong>${hintHtml}</div>`;
+    sendChat(SCRIPT_NAME, `/w ${whisperTarget(playerId)} ${html}`, null, { noarchive: true });
+  }
+
+  /**
+   * Builds a styled chat card.
+   *
+   * @param {string} title Header text (escaped).
+   * @param {string} body Body HTML (trusted).
+   * @returns {string} HTML string.
+   */
+  function buildCard(title, body) {
+    return [
+      `<div style="${CHAT_CARD_STYLE}">`,
+      `<div style="${CHAT_HEADER_STYLE}">${escapeHtml(title)}</div>`,
+      `<div style="${CHAT_CONTENT_STYLE}">${body}</div>`,
+      '</div>',
+    ].join('');
+  }
+
+  /**
+   * Builds a primary action button.
+   *
+   * @param {string} label Button label.
+   * @param {string} command Chat command the button runs.
+   * @returns {string} HTML anchor.
+   */
+  function buildButton(label, command) {
+    return `<a href="${escapeHtml(command)}" style="${BUTTON_STYLE}">${escapeHtml(label)}</a>`;
+  }
+
+  /**
+   * Builds a secondary action button.
+   *
+   * @param {string} label Button label.
+   * @param {string} command Chat command the button runs.
+   * @param {string} [prefixHtml=''] Trusted HTML shown before the label, such as a flag.
+   * @returns {string} HTML anchor.
+   */
+  function buildSecondaryButton(label, command, prefixHtml = '') {
+    return `<a href="${escapeHtml(command)}" style="${BUTTON_SECONDARY_STYLE}">${prefixHtml}${escapeHtml(label)}</a>`;
+  }
+
+  /**
+   * Lays buttons out in equal columns, each button filling its cell, so a set
+   * of buttons lines up instead of wrapping wherever the labels happen to end.
+   * A button left over on the last row takes the whole row.
+   *
+   * @param {string[]} buttons Button HTML from buildButton or buildSecondaryButton; empty items are skipped.
+   * @param {number} [columns=2] Buttons per row.
+   * @returns {string} HTML table, or an empty string when there are no buttons.
+   */
+  function buildButtonGrid(buttons, columns = 2) {
+    const list = buttons.filter(Boolean);
+    if (list.length === 0) {
+      return '';
+    }
+    const width = Math.floor(100 / columns);
+    const rows = [];
+    for (let i = 0; i < list.length; i += columns) {
+      const row = list.slice(i, i + columns);
+      const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
+      rows.push(
+        `<tr>${row
+          .map(
+            (button) =>
+              `<td${span} style="width:${span ? 100 : width}%;padding:2px">${button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT)}</td>`
+          )
+          .join('')}</tr>`
+      );
+    }
+    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+  }
+
+  /**
+   * Builds a section label.
+   *
+   * @param {string} text Label text.
+   * @returns {string} HTML string.
+   */
+  function buildSectionLabel(text) {
+    return `<div style="${SECTION_LABEL_STYLE}">${escapeHtml(text)}</div>`;
+  }
+
+  /**
+   * Builds a horizontal divider.
+   *
+   * @returns {string} HTML string.
+   */
+  function buildDivider() {
+    return `<hr style="${DIVIDER_STYLE}">`;
+  }
+
+  /**
+   * Builds a label/value row. The value may be trusted HTML (e.g. a button).
+   * The label is shown as written, so sheet text in it cannot run as chat
+   * commands.
+   *
+   * @param {string} label Label text (escaped).
+   * @param {string} valueHtml Value HTML.
+   * @param {boolean} [keepTogether=false] Keeps the value on one line and lets the label take what is left, for a row of buttons.
+   * @returns {string} HTML string.
+   */
+  function buildRow(label, valueHtml, keepTogether = false) {
+    const labelWidth = keepTogether ? '' : 'width:50%;';
+    const valueWidth = keepTogether ? 'white-space:nowrap;' : 'width:50%;';
+    return [
+      '<table style="width:100%;border-collapse:collapse;margin:1px 0"><tr>',
+      `<td style="color:${COLOR_MUTED};${labelWidth}font-size:0.9em;vertical-align:middle">${escapeForChat(label)}</td>`,
+      `<td style="text-align:right;${valueWidth}vertical-align:middle">${valueHtml}</td>`,
+      '</tr></table>',
+    ].join('');
+  }
+
+  // Reading and writing character sheets: attributes and repeating rows.
+  // Nothing here knows about any game system.
+
+  // repeating_<section>_<row id>_<field>. Row IDs are 20 characters, start with
+  // "-" and can themselves hold "_" and "-".
+  const ROW_ATTR = /^repeating_([^_]+)_(-[A-Za-z0-9_-]{19})_(.+)$/;
+
+  const cache = new Map();
+
+  /**
+   * @typedef {object} Row
+   * @property {string} section Section name as the attributes spell it.
+   * @property {string} id Row ID as the attributes spell it.
+   * @property {Map<string, object>} fields Roll20 attributes by field name, in the order Roll20 lists them.
+   */
+
+  /**
+   * Reads every attribute of a character once and sorts the repeating ones into
+   * rows. Kept for a moment so one command does one read.
+   *
+   * @param {string} charId Character ID.
+   * @returns {{byName: Map<string, object>, sections: Map<string, Map<string, Row>>}} Index.
+   */
+  function attrIndex(charId) {
+    const hit = cache.get(charId);
+    if (hit && Date.now() - hit.at < ATTR_CACHE_MS) {
+      return hit;
+    }
+    const byName = new Map();
+    const sections = new Map();
+    for (const attr of findObjs({ _type: 'attribute', _characterid: charId })) {
+      const name = String(attr.get('name') || '');
+      if (!byName.has(name.toLowerCase())) {
+        byName.set(name.toLowerCase(), attr);
+      }
+      const m = ROW_ATTR.exec(name);
+      if (!m) {
+        continue;
+      }
+      const sectionKey = m[1].toLowerCase();
+      if (!sections.has(sectionKey)) {
+        sections.set(sectionKey, new Map());
+      }
+      const rows = sections.get(sectionKey);
+      const rowKey = m[2].toLowerCase();
+      if (!rows.has(rowKey)) {
+        rows.set(rowKey, { section: m[1], id: m[2], fields: new Map() });
+      }
+      const { fields } = rows.get(rowKey);
+      if (!fields.has(m[3])) {
+        fields.set(m[3], attr);
+      }
+    }
+    const entry = { byName, sections, at: Date.now() };
+    cache.set(charId, entry);
+    return entry;
+  }
+
+  /**
+   * Forgets what is remembered about a character's attributes.
+   *
+   * @param {string} [charId] Character ID; every character when omitted.
+   * @returns {void}
+   */
+  function forgetAttrs(charId) {
+    if (charId) {
+      cache.delete(charId);
+    } else {
+      cache.clear();
+    }
+  }
+
+  /**
+   * Splits a repeating attribute name into its parts.
+   *
+   * @param {string} name Attribute name.
+   * @returns {{section: string, rowId: string, field: string}|null} Parts, or null.
+   */
+  function parseRowAttr(name) {
+    const m = ROW_ATTR.exec(String(name || ''));
+    return m ? { section: m[1], rowId: m[2], field: m[3] } : null;
+  }
+
+  /**
+   * Lists the rows of a repeating section in the order the sheet shows them:
+   * the saved order first, then the rest as created.
+   *
+   * @param {string} charId Character ID.
+   * @param {string} section Section name without "repeating_".
+   * @returns {Row[]} Rows.
+   */
+  function listRows(charId, section) {
+    const index = attrIndex(charId);
+    const rows = new Map(index.sections.get(String(section).toLowerCase()) || []);
+    const orderAttr = index.byName.get(`_reporder_repeating_${String(section).toLowerCase()}`);
+    const ordered = [];
+    for (const id of toText(orderAttr?.get('current')).split(',')) {
+      const key = id.trim().toLowerCase();
+      if (rows.has(key)) {
+        ordered.push(rows.get(key));
+        rows.delete(key);
+      }
+    }
+    return [...ordered, ...rows.values()];
+  }
+
+  /**
+   * Returns one row.
+   *
+   * @param {string} charId Character ID.
+   * @param {string} section Section name.
+   * @param {string} rowId Row ID.
+   * @returns {Row|undefined} Row.
+   */
+  function getRow(charId, section, rowId) {
+    return attrIndex(charId)
+      .sections.get(String(section).toLowerCase())
+      ?.get(String(rowId).toLowerCase());
+  }
+
+  /**
+   * Returns a row field's current value.
+   *
+   * @param {Row} row Row.
+   * @param {string} field Field name.
+   * @param {'current'|'max'} [which='current'] Which value.
+   * @returns {string|undefined} Value, or undefined when the row has no such field.
+   */
+  function fieldValue(row, field, which = 'current') {
+    let attr = row?.fields.get(field);
+    if (!attr && row) {
+      const wanted = String(field).toLowerCase();
+      for (const [name, candidate] of row.fields) {
+        if (name.toLowerCase() === wanted) {
+          attr = candidate;
+          break;
+        }
+      }
+    }
+    if (!attr) {
+      return undefined;
+    }
+    const value = attr.get(which);
+    return value === null || value === undefined ? '' : String(value);
+  }
+
+  /**
+   * Returns an attribute of a character as text, falling back to the sheet's
+   * default when the character has not stored it.
+   *
+   * @param {string} charId Character ID.
+   * @param {string} name Attribute name.
+   * @param {'current'|'max'} [which='current'] Which value.
+   * @returns {string|undefined} Value, or undefined when there is none.
+   */
+  function attrValue(charId, name, which = 'current') {
+    const attr = attrIndex(charId).byName.get(String(name).toLowerCase());
+    if (attr) {
+      const value = attr.get(which);
+      return value === null || value === undefined ? '' : String(value);
+    }
+    if (!String(name).toLowerCase().startsWith('repeating_')) {
+      try {
+        const value = getAttrByName(charId, name, which);
+        if (value !== undefined && value !== null && value !== '') {
+          return String(value);
+        }
+      } catch (e) {
+        // No sheet default: fall through.
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * Works out which field holds a row's name: the first of the candidates the
+   * row has.
+   *
+   * @param {Row} row Row.
+   * @param {string[]} candidates Field names or patterns (* for any run of characters), most likely first.
+   * @returns {string} Field name as the row spells it, or an empty string.
+   */
+  function nameFieldOf(row, candidates) {
+    for (const candidate of candidates) {
+      const matches = globMatcher([candidate]);
+      for (const name of row.fields.keys()) {
+        if (matches(name)) {
+          return name;
+        }
+      }
+    }
+    return '';
+  }
+
+  /**
+   * Returns a row's name.
+   *
+   * @param {Row} row Row.
+   * @param {string[]} candidates Name field candidates.
+   * @returns {string} Name, or an empty string.
+   */
+  function rowName(row, candidates) {
+    const field = nameFieldOf(row, candidates);
+    return field ? toText(fieldValue(row, field)) : '';
+  }
+
+  /**
+   * Finds a row by its ID or its name.
+   *
+   * @param {string} charId Character ID.
+   * @param {string} section Section name.
+   * @param {string} ref Row ID or row name.
+   * @param {string[]} candidates Name field candidates.
+   * @returns {Row|undefined} Row.
+   */
+  function findRow(charId, section, ref, candidates) {
+    const text = toText(ref);
+    if (!text) {
+      return undefined;
+    }
+    const wanted = text.toLowerCase();
+    return (
+      getRow(charId, section, text) ||
+      listRows(charId, section).find((row) => rowName(row, candidates).toLowerCase() === wanted)
+    );
+  }
+
+  /**
+   * Makes a new row ID in Roll20's time-ordered form, with no "_" in it.
+   *
+   * @returns {string} Row ID.
+   */
+  const newRowId = (() => {
+    const CHARS = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
+    let lastTime = 0;
+    let lastRandom = [];
+    return () => {
+      let now = Date.now();
+      const repeat = now === lastTime;
+      lastTime = now;
+      const stamp = new Array(8);
+      for (let i = 7; i >= 0; i -= 1) {
+        stamp[i] = CHARS.charAt(now % 64);
+        now = Math.floor(now / 64);
+      }
+      if (repeat) {
+        let i = 11;
+        while (i >= 0 && lastRandom[i] === 63) {
+          lastRandom[i] = 0;
+          i -= 1;
+        }
+        if (i >= 0) {
+          lastRandom[i] += 1;
+        }
+      } else {
+        lastRandom = Array.from({ length: 12 }, () => Math.floor(Math.random() * 64));
+      }
+      const id = `${stamp.join('')}${lastRandom.map((n) => CHARS.charAt(n)).join('')}`;
+      return `-${id.slice(1)}`.replaceAll('_', 'Z');
+    };
+  })();
+
+  /**
+   * Deletes a row: every attribute it has, and its place in the saved order.
+   *
+   * @param {string} charId Character ID.
+   * @param {string} section Section name.
+   * @param {string} rowId Row ID.
+   * @returns {number} How many attributes were removed.
+   */
+  function removeRow(charId, section, rowId) {
+    const row = getRow(charId, section, rowId);
+    if (!row) {
+      return 0;
+    }
+    let count = 0;
+    for (const attr of row.fields.values()) {
+      attr.remove();
+      count += 1;
+    }
+    const orderAttr = attrIndex(charId).byName.get(
+      `_reporder_repeating_${String(section).toLowerCase()}`
+    );
+    if (orderAttr) {
+      const kept = toText(orderAttr.get('current'))
+        .split(',')
+        .filter((id) => id.trim() && id.trim().toLowerCase() !== String(rowId).toLowerCase());
+      orderAttr.set('current', kept.join(','));
+    }
+    forgetAttrs(charId);
+    return count;
+  }
+
+  /**
+   * Finds a character by ID or by exact name.
+   *
+   * @param {string} ref Character ID or name.
+   * @returns {object|undefined} Roll20 character.
+   */
+  function findCharacter(ref) {
+    const text = toText(ref);
+    if (!text) {
+      return undefined;
+    }
+    return getObj('character', text) || findObjs({ _type: 'character', name: text })[0];
+  }
+
+  /**
+   * Returns the characters represented by the selected tokens.
+   *
+   * @param {object} msg Chat message.
+   * @returns {object[]} Characters, without repeats.
+   */
+  function selectedCharacters(msg) {
+    const found = new Map();
+    for (const sel of msg.selected || []) {
+      const token = getObj('graphic', sel._id);
+      const character = token && getObj('character', token.get('represents'));
+      if (character) {
+        found.set(character.id, character);
+      }
+    }
+    return [...found.values()];
+  }
+
+  // English. The source for every other language.
+  var localeEnUS = {
+    titles: {
+      ready: 'RowForge is ready',
+      master: 'Master: {name}',
+      rows: 'Rows made from masters',
+      settings: 'RowForge settings',
+      help: 'RowForge commands',
+      created: 'Row created',
+      reapply: 'Masters re-applied',
+      preview: 'Preview: nothing changed yet',
+      adopted: 'Master created',
+    },
+    labels: {
+      section: 'Section: {section}',
+      template: 'Template character',
+      createOn: 'Create on {character}',
+      sectionName: 'Section',
+      fieldsCopied: 'Fields copied',
+      rowsMade: 'Rows made from it',
+      asks: 'What it asks',
+      askList: 'Typed answers',
+      pickList: 'Rows to choose',
+      naming: 'How new rows are named',
+      skipped: 'Fields never copied',
+      once: 'Fields written once, never re-applied',
+    },
+    buttons: {
+      details: 'Details',
+      create: 'Create',
+      useSelected: 'Use the selected token as the template character',
+      rows: 'Rows made',
+      settings: 'Settings',
+      refresh: 'Refresh',
+      help: 'Help',
+      nameAsk: 'Ask for a name each time',
+      nameFromPick: 'Name it after the chosen {section} row',
+      preview: 'Preview re-apply',
+      reapplyAll: 'Re-apply to all',
+      menu: 'Menu',
+      reapply: 'Re-apply',
+      forget: 'Forget',
+      delete: 'Delete',
+      previewAll: 'Preview re-apply to all',
+      change: 'Change',
+      openHelp: 'Open the Help handout',
+      undo: 'Undo: delete this row',
+      reapplyNow: 'Re-apply now',
+      overwrite: 'Overwrite hand-made changes too',
+    },
+    prompts: {
+      pick: 'Which {section} row',
+      delete: 'Delete this row from the sheet',
+      no: 'No',
+      yes: 'Yes',
+    },
+    messages: {
+      readyHint:
+        'Type <b>{command}</b> for the menu. The Help handout in the journal explains masters and placeholders.',
+      noTemplate:
+        'No template character is chosen yet. That is the character whose sheet holds your master rows. Select its token and press the button, or set its name in Settings.',
+      noMasters:
+        '{character} has no rows whose name starts with "{prefix}". Add a row to its sheet, name it for example "{prefix} Bomb", and press Refresh.',
+      selectTarget:
+        'Select the token of the character that should get a new row, then press Refresh.',
+      noRowsToPick: 'no {section} rows to choose from',
+      unknown: 'Not understood and left as typed:',
+      listOwn: 'This master has its own list.',
+      onceDefault: 'From the onceFields setting.',
+      skipDefault: 'From the skipFields setting.',
+      noRows: 'No rows have been made from masters yet.',
+      masterGone: 'This master can no longer be found, so these rows cannot be re-applied.',
+      more: '...and {count} more.',
+      refHint:
+        'A master or row is written Character|section|Row name, for example Actions mule|ranged-strikes|Master Bomb. The menu buttons fill this in for you.',
+      created: '<b>{name}</b> was added to {character} from {master}. {count} fields written.',
+      wouldChange: 'Would change {count}',
+      changed: 'Changed {count}',
+      kept: 'Changed on the sheet since, left alone ({count})',
+      upToDate: 'Already up to date.',
+      keptHint:
+        'Fields changed on the sheet since the row was made are left alone, so your own edits and the sheet\u2019s own sums are safe.',
+      adopted: '<b>{name}</b> was added to {character}. {count} fields copied.',
+      adoptSelf: 'References to the row itself swapped: {count}.',
+      adoptLinked: 'References to linked rows swapped: {list}.',
+      adoptLeft: 'References by position left as they were:',
+      attached:
+        '{name} on {character} is now linked to {master}. Nothing on the row was changed. Preview a re-apply to see what differs.',
+      forgotten:
+        '{name} on {character} is no longer linked to its master. The row itself is unchanged.',
+      notDeleted: '{name} on {character} was not deleted.',
+      deleted: '{name} was deleted from {character}.',
+      settingSaved: '{setting} is now: {value}',
+    },
+    errors: {
+      gmOnly: 'Only the GM can use RowForge.',
+      unknownCommand: 'RowForge does not know the command "{sub}".',
+      unknownCommandHint: 'Type {command} help for the list.',
+      badRef: 'That is not a full reference.',
+      badRefHint: 'Write it as Character|section|Row name.',
+      noCharacter: 'No character with that name or ID was found.',
+      noCharacterHint: 'Check the spelling: the name must match exactly.',
+      noRow: 'That character has no such row in that section.',
+      noMaster: 'That master was not found.',
+      noMasterHint: 'Check the character, the section and the row name.',
+      noNameField: 'RowForge cannot tell which field holds that row’s name.',
+      noNameFieldHint: 'Add the field to the nameFields setting.',
+      noTarget: 'No character was chosen.',
+      noTargetHint: 'Select a token that represents a character, or add --to and its name.',
+      missing: 'The master needs answers that were not given: {missing}',
+      missingHint: 'Use the Create button in the {command} menu: it asks for each one.',
+      badPick: 'The row chosen for {picks} is not on {character}.',
+      badCalc: 'A calculation in the master could not be worked out: {problems}',
+      badCalcHint:
+        'Check the names inside the calculation against the sheet. A name must hold a plain number.',
+      noName: 'The new row has no name.',
+      noNameHint: 'Add --name and the name.',
+      notTracked: 'That row was not made from a master.',
+      attached:
+        'That row existed before it was linked to a master, so RowForge will not delete it.',
+      wrongSection: 'The row and the master are in different sections.',
+      masterExists: 'The template character already has a row called {name} in that section.',
+      noTemplate: 'No template character is chosen.',
+      noTemplateHint: 'Choose one in {command} settings, or add --to and its name.',
+      noAs: 'The new master needs a name.',
+      noAsHint: 'Add --as and the name, for example --as Master Bomb.',
+      reapplyWhat: 'Say what to re-apply.',
+      reapplyWhatHint: 'Add --master and a master, --row and a row, or --all.',
+      badSkip:
+        'A skip list is field names separated by commas. * stands for any run of characters.',
+      badSetting: 'There is no such setting. The settings are: {settings}',
+      badValue: 'That value cannot be used for {setting}.',
+    },
+    help: {
+      menu: 'The menu. Select a token first to get a Create button for each master.',
+      masters: 'The same menu for a named character, with no token selected.',
+      master:
+        'One master: what it copies and asks. Add --name and a pattern to change how new rows are named, --once and a list of fields a re-apply must never touch, or --skip and a list of fields never to copy (default goes back to the setting, none empties the list).',
+      create:
+        'Makes a row. Add --name for its name, --a Label|answer for each typed answer and --p section|row for each chosen row. The menu button does all of this.',
+      rows: 'Lists every row made from a master. Add --master to list one master’s rows.',
+      reapply: 'Pushes a changed master to every row made from it.',
+      reapplyPreview: 'Shows what a re-apply would change, without changing anything.',
+      reapplyForce:
+        'Re-applies every master, overwriting fields that were changed by hand as well.',
+      adopt:
+        'Copies an existing row to the template character as a new master, swapping its references by position for placeholders.',
+      attach:
+        'Links a row that already exists to a master, so the master can be re-applied to it. Give --a and --p as for create.',
+      forget: 'Unlinks a row from its master. The row is not changed.',
+      delete: 'Deletes a row that RowForge made.',
+      settings: 'Shows the settings.',
+      set: 'Changes a setting.',
+      help: 'This list.',
+    },
+    settings: {
+      language: { label: 'Language', help: 'The language of menus and the Help handout.' },
+      template: {
+        label: 'Template character',
+        help: 'The character whose sheet holds your master rows.',
+      },
+      masterPrefix: {
+        label: 'Master name prefix',
+        help: 'Rows on the template character are listed as masters when their name starts with this. Leave it empty to list every row.',
+      },
+      nameFields: {
+        label: 'Name fields',
+        help: 'The fields that can hold a row’s name, most likely first.',
+      },
+      skipFields: {
+        label: 'Fields never copied',
+        help: 'Fields that are never copied from a master. * stands for any run of characters. Type none for an empty list. Leave it empty unless you know the sheet fills these fields in by itself when a Mod makes a row.',
+      },
+      onceFields: {
+        label: 'Fields written once',
+        help: 'Fields written when a row is made and never by a re-apply: numbers the sheet goes on to work out for itself, such as a total attack bonus. * stands for any run of characters. Type none for an empty list.',
+      },
+    },
+    handout: {
+      versionLabel: 'Version',
+      subtitle: 'Build a row once, make it anywhere',
+      overview: {
+        heading: 'What RowForge does',
+        body: 'You build a master row once, on the sheet of a template character, typing into the sheet exactly as you always do. One button then copies that master to any other character as a new row and asks only for what differs.',
+        points: [
+          'Everything you typed arrives unchanged, including Roll20 codes such as }} {{, @{...}, [[...]], > and %NEWLINE%. RowForge reads the sheet directly and the text never passes through chat, so nothing needs escaping.',
+          'Fix a mistake in the master and re-apply it: every row made from it is corrected in one go.',
+          'It works in any repeating section of any character sheet that keeps its rows as attributes.',
+        ],
+      },
+      quickStart: {
+        heading: 'Quick start',
+        steps: [
+          'Choose a template character: a character that exists only to hold masters. Select its token, type !rowforge and press "Use the selected token as the template character".',
+          'Open the template character’s sheet and add a row where the new rows should go, for example an attack. Give it a name that starts with Master, such as Master Melee, and fill in every field the way you want new rows to start.',
+          'Select the token of the character that needs the row and type !rowforge.',
+          'Press Create beside the master. Roll20 asks for the new row’s name, and for anything else the master asks.',
+          'The row is on the character’s sheet. Made one by mistake? Press "Undo: delete this row".',
+        ],
+      },
+      placeholders: {
+        heading: 'Placeholders',
+        intro:
+          'A placeholder is a marker you type into any field of a master. When a row is made, RowForge swaps it for the real thing.',
+        colWrite: 'You type',
+        colGet: 'The new row gets',
+        rows: [
+          ['%%row%%', 'Its own row ID. Use it where a row has to refer to itself.'],
+          ['%%name%%', 'Its own name.'],
+          ['%%character%%', 'The name of the character it is made on.'],
+          ['%%characterid%%', 'The ID of the character it is made on.'],
+          [
+            '%%ask:Label%%',
+            'What you type when asked "Label". Asked once, however many fields use it.',
+          ],
+          ['%%ask:Label|20%%', 'The same, with 20 already filled in.'],
+          ['%%ask:Label|a|b|c%%', 'What you choose from the list a, b, c.'],
+          [
+            '%%pick:bombs%%',
+            'The ID of a row you choose by name from that character’s bombs section.',
+          ],
+          ['%%pick:bombs|traits%%', 'What the traits field of that chosen row holds.'],
+          ['%%pick:bombs|name%%', 'The name of that chosen row.'],
+          [
+            '%%attr:level%%',
+            'What the character\u2019s level attribute holds when the row is made.',
+          ],
+          [
+            '%%calc:@{level}+@{weapon_rank}%%',
+            'The answer to a sum. @{name} is a field of the new row itself or, failing that, an attribute of the character.',
+          ],
+        ],
+        points: [
+          'A row ID does the same job as $0, $1 and so on, and does not break when rows are moved or deleted.',
+          'The answers you give are sent through chat, so keep them to plain words and numbers.',
+          'For a second, separate choice from the same section write %%pick:bombs#2%%.',
+          'A calculation can use + - * / and brackets, the comparisons < > <= >= == != (which give 1 or 0), and floor, ceil, round, abs, min and max. A name that is not stored counts as 0.',
+        ],
+      },
+      example: {
+        heading: 'Worked example: a bomb attack',
+        intro:
+          'In Pathfinder Second Edition by Roll20, a bomb is thrown with a ranged strike whose fields point at the bomb’s own row. Typed by hand, each attack points at its bomb by position.',
+        before: 'Traits, as typed by hand for the second bomb on the sheet:',
+        beforeText: '}} {{info10_name=Traits}} {{info10=@{repeating_bombs_$1_traits}',
+        after: 'The same field in the master, with a placeholder where the position was:',
+        afterText: '}} {{info10_name=Traits}} {{info10=@{repeating_bombs_%%pick:bombs%%_traits}',
+        steps: [
+          'On the template character add a ranged strike called Master Bomb and fill in every field as you would for a bomb.',
+          'Wherever a field points at the bomb (repeating_bombs_$1_...), type %%pick:bombs%% in place of $1.',
+          'Where the Attack #2 and Attack #3 buttons point at the strike itself (repeating_ranged-strikes_$2_...), type %%row%% in place of $2.',
+          'Type !rowforge, press Details beside Master Bomb, then "Name it after the chosen bombs row".',
+          'Add the bomb to the character’s sheet in the usual way. Select the character’s token, type !rowforge and press Create beside Master Bomb. Choose the bomb from the list.',
+        ],
+        result: 'The new attack carries the bomb’s name, and its Traits field reads, for example:',
+        resultText:
+          '}} {{info10_name=Traits}} {{info10=@{repeating_bombs_-P-SbnGXnZsSHj6QiZWq_traits}',
+      },
+      reapply: {
+        heading: 'Changing a master later',
+        points: [
+          'Every row RowForge makes remembers its master and the answers it was given.',
+          'Change the master on the template character, then press Details and "Re-apply to all". Every row made from it gets the new text. Nothing is asked again.',
+          '"Preview re-apply" shows what would change without changing anything.',
+          'A field you changed by hand on a row since it was made is left alone and listed, so your own edits are safe. "Overwrite hand-made changes too" replaces those as well.',
+          '"Rows made" lists every row with its own Re-apply, Forget and Delete buttons. Forget unlinks a row from its master and leaves the row as it is.',
+          'Rows you typed by hand before RowForge can be linked to a master with the attach command, and then corrected by a re-apply.',
+        ],
+      },
+      adopt: {
+        heading: 'Making a master from a row you already have',
+        intro:
+          'If a character already has a row that works, RowForge can copy it to the template character and put the placeholders in for you:',
+        command: 'adopt --row Ophilia|ranged-strikes|Glue Bomb --as Master Bomb --link bombs',
+        points: [
+          'References to the row itself by position ($2) become %%row%%.',
+          'References by position to rows in the sections named after --link become %%pick:section%%. Name several sections with commas between them.',
+          'Other references by position are left as they are and listed, because some are meant, such as "the first condition".',
+          'The original row is not changed. Check the new master on the template character’s sheet before using it.',
+        ],
+      },
+      skipped: {
+        heading: 'Fields the sheet calculates',
+        points: [
+          'RowForge copies every field of a master, including the ones the sheet filled in itself, such as the text of a roll. That way a new row rolls exactly as the master would, straight away.',
+          'Some of those fields are numbers the sheet works out for each character, such as a total attack bonus. They arrive as they stand in the master. The sheet works them out again the next time you change the row on the sheet, for example its proficiency. Check them on a new row.',
+          'A master can work such a number out itself when the row is made. Type a calculation in the field, for example %%calc:@{weapon_ability}+@{weapon_proficiency}+@{weapon_item}+@{weapon_temporary}%% for a Pathfinder attack total. The new row then starts with the right number for that character.',
+          'List such fields in the onceFields setting, or for one master with !rowforge master --master <master> --once field1, field2. They are written when the row is made and a re-apply never touches them again.',
+          'The skipFields setting, or --skip for one master, lists fields that are never copied at all. Use it only on a sheet that fills those fields in by itself when a Mod makes a row.',
+          '* stands for any run of characters, so *_display means every field whose name ends in _display.',
+        ],
+      },
+      commands: {
+        heading: 'Commands',
+        intro:
+          'The menu does everything. The commands are here for macros and for other Mods. A master or row is written Character|section|Row name.',
+        colCommand: 'Command',
+        colDesc: 'What it does',
+      },
+      settings: {
+        heading: 'Settings',
+        intro: 'Change these from the Settings button in the menu.',
+        colKey: 'Setting',
+        colDesc: 'What it does',
+        colDefault: 'Starts as',
+      },
+      limits: {
+        heading: 'Good to know',
+        points: [
+          'Only the GM can use RowForge.',
+          'A new row goes at the end of its section.',
+          'Sheets built for Roll20’s newer Beacon system, such as the D&D 2024 sheet, do not keep their rows where a Mod can write them. RowForge cannot make rows on those.',
+          'Deleting a row on the sheet in the usual way also removes what RowForge remembers about it.',
+        ],
+      },
+      credits: {
+        heading: 'Credits',
+        maintainer: 'Written and maintained by',
+      },
+    },
+  };
+
+  const DEFAULT_LOCALE = 'en-US';
+
+  // English only for now. To add a language, add its definition here, its file
+  // under locale/ and its import in index.js.
+  const LOCALE_DEFINITIONS = Object.freeze([
+    {
+      code: 'en-US',
+      name: 'English',
+      nativeName: 'English',
+      direction: 'ltr',
+      translationFile: 'locale/en-US.js',
+      aliases: ['en'],
+      flag: '🇺🇸',
+      flagLabel: 'Flag of the United States',
+    },
+  ]);
+
+  const SUPPORTED_LOCALES = Object.freeze(LOCALE_DEFINITIONS.map(({ code }) => code));
+  const VALID_LOCALES = new Set(SUPPORTED_LOCALES);
+  const LOCALE_ALIASES = Object.freeze(
+    LOCALE_DEFINITIONS.reduce((aliases, locale) => {
+      for (const alias of locale.aliases || []) {
+        aliases[alias] = locale.code;
+      }
+      return aliases;
+    }, {})
+  );
+  const LOCALE_LABELS = Object.freeze(
+    LOCALE_DEFINITIONS.reduce((labels, locale) => {
+      const displayName = locale.nativeName
+        ? `${locale.code} - ${locale.name} (${locale.nativeName})`
+        : `${locale.code} - ${locale.name}`;
+      labels[locale.code] = displayName;
+      return labels;
+    }, {})
+  );
+  SUPPORTED_LOCALES.map((code) => LOCALE_LABELS[code]).join(' / ');
+
+  const TRANSLATIONS = {
+    'en-US': localeEnUS,
+  };
+
+  /**
+   * Returns the canonical locale for a supported locale string or alias.
+   * Matching is case-insensitive after exact matches are checked.
+   *
+   * @param {string} lang Locale string or alias (e.g. 'en', 'fr', 'zh-TW').
+   * @returns {string} Canonical locale code, or an empty string when unsupported.
+   */
+  function normalizeLocale(lang) {
+    const s = typeof lang === 'string' ? lang.trim() : '';
+    if (VALID_LOCALES.has(s)) {
+      return s;
+    }
+    if (LOCALE_ALIASES[s]) {
+      return LOCALE_ALIASES[s];
+    }
+    const normalized = s.toLowerCase();
+    const found = Array.from(VALID_LOCALES).find((locale) => locale.toLowerCase() === normalized);
+    return (
+      found ||
+      Object.entries(LOCALE_ALIASES).find(([alias]) => alias.toLowerCase() === normalized)?.[1] ||
+      ''
+    );
+  }
+
+  /**
+   * Returns a valid canonical locale, falling back to the default when unsupported.
+   *
+   * @param {string} lang Locale string to validate.
+   * @returns {string} Validated canonical locale.
+   */
+  function getLocale(lang) {
+    return normalizeLocale(lang) || DEFAULT_LOCALE;
+  }
+
+  /**
+   * Navigates a nested object following dot-separated key path segments.
+   *
+   * @param {object} obj Root object.
+   * @param {string[]} parts Key path segments.
+   * @returns {*} Value at the path, or undefined.
+   */
+  function getNestedValue(obj, parts) {
+    let current = obj;
+    for (const part of parts) {
+      if (current == null || typeof current !== 'object') {
+        return undefined;
+      }
+      current = current[part];
+    }
+    return current;
+  }
+
+  /**
+   * Returns the raw translated value (string, array or object) for a key,
+   * falling back to en-US when the key is missing in the requested locale.
+   *
+   * @param {string} key Dot-separated translation key.
+   * @param {string} locale Locale code.
+   * @returns {*} Raw value, or undefined when not found.
+   */
+  function tRaw(key, locale) {
+    const lang = getLocale(locale);
+    const parts = key.split('.');
+    const value = getNestedValue(TRANSLATIONS[lang], parts);
+    return value === undefined && lang !== DEFAULT_LOCALE
+      ? getNestedValue(TRANSLATIONS[DEFAULT_LOCALE], parts)
+      : value;
+  }
+
+  /**
+   * Returns the text direction CSS for a locale.
+   *
+   * @param {string} locale Locale code.
+   * @returns {string} CSS declarations, empty for left-to-right locales.
+   */
+  function getDirectionStyle(locale) {
+    const lang = getLocale(locale);
+    const def = LOCALE_DEFINITIONS.find((d) => d.code === lang);
+    return def?.direction === 'rtl' ? 'direction:rtl;text-align:right;' : '';
+  }
+
+  /**
+   * Returns the translated string for a dot-separated key, interpolating {placeholder} vars.
+   * Falls back to en-US when the key is missing in the requested locale.
+   * No HTML escaping is performed — callers must pre-escape HTML-unsafe values.
+   *
+   * @param {string} key Dot-separated translation key (e.g. 'errors.noTokensSelected').
+   * @param {string} locale Locale code.
+   * @param {object} [vars] Interpolation variables mapped to {placeholder} names.
+   * @returns {string} Translated and interpolated string. Returns the key when not found.
+   */
+  function t(key, locale, vars = {}) {
+    const lang = getLocale(locale);
+    const parts = key.split('.');
+    let value = getNestedValue(TRANSLATIONS[lang], parts);
+
+    if (value === undefined && lang !== DEFAULT_LOCALE) {
+      value = getNestedValue(TRANSLATIONS[DEFAULT_LOCALE], parts);
+    }
+
+    if (typeof value !== 'string') {
+      return key;
+    }
+
+    return value.replaceAll(/\{(\w+)\}/g, (_, k) => (k in vars ? String(vars[k]) : `{${k}}`));
+  }
+
+  // Persistent state: the settings only. Masters, their options and what made
+  // each row are kept on the character sheets themselves (TEMPLATE_FORMAT.md),
+  // so they survive a game copy and travel with a character.
+
+  /**
+   * Returns a fresh state.
+   *
+   * @returns {object} State.
+   */
+  function createDefaultState() {
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      version: SCRIPT_VERSION,
+      settings: { ...DEFAULT_SETTINGS },
+    };
+  }
+
+  /**
+   * Checks a value for a setting.
+   *
+   * @param {string} key Setting name.
+   * @param {*} value Proposed value.
+   * @returns {{ok: boolean, value?: string}} Result with the cleaned value.
+   */
+  function checkSetting(key, value) {
+    if (!(key in DEFAULT_SETTINGS)) {
+      return { ok: false };
+    }
+    const text = toText(value);
+    if (key === 'language') {
+      const locale = normalizeLocale(text);
+      return locale ? { ok: true, value: locale } : { ok: false };
+    }
+    if (key === 'template') {
+      return text.length <= 200 ? { ok: true, value: text } : { ok: false };
+    }
+    if (key === 'masterPrefix') {
+      return text.length <= 40 ? { ok: true, value: text } : { ok: false };
+    }
+    // The two lists: field names or patterns separated by commas. "none" empties a list.
+    if (text.toLowerCase() === 'none') {
+      return key === 'nameFields' ? { ok: false } : { ok: true, value: '' };
+    }
+    const items = splitList(text);
+    const valid = items.every((item) => /^[\w*-]+$/.test(item));
+    if (!valid || (key === 'nameFields' && items.length === 0)) {
+      return { ok: false };
+    }
+    return { ok: true, value: items.join(', ') };
+  }
+
+  /**
+   * Brings stored state up to date, keeping what is valid.
+   *
+   * @param {*} raw Stored state.
+   * @returns {object} Clean state.
+   */
+  function migrateState(raw) {
+    const clean = createDefaultState();
+    if (isRecord(raw) && isRecord(raw.settings)) {
+      for (const key of Object.keys(DEFAULT_SETTINGS)) {
+        // A setting added by a newer version is not in older state: it keeps its default.
+        if (!(key in raw.settings)) {
+          continue;
+        }
+        const checked = checkSetting(key, raw.settings[key]);
+        if (checked.ok) {
+          clean.settings[key] = checked.value;
+        }
+      }
+    }
+    return clean;
+  }
+
+  /**
+   * Loads state at start-up.
+   *
+   * @returns {{fresh: boolean}} Whether this is the first run.
+   */
+  function initialiseState() {
+    const fresh = !isRecord(state[STATE_KEY]);
+    state[STATE_KEY] = migrateState(state[STATE_KEY]);
+    return { fresh };
+  }
+
+  /**
+   * Returns the live state object.
+   *
+   * @returns {object} State.
+   */
+  function getState() {
+    if (!isRecord(state[STATE_KEY])) {
+      state[STATE_KEY] = createDefaultState();
+    }
+    return state[STATE_KEY];
+  }
+
+  /**
+   * Returns the settings.
+   *
+   * @returns {object} Settings.
+   */
+  function getSettings() {
+    return getState().settings;
+  }
+
+  /**
+   * Returns the language menus and handouts are written in.
+   *
+   * @returns {string} Locale code.
+   */
+  function getLang() {
+    return getLocale(getSettings().language);
+  }
+
+  /**
+   * Changes a setting.
+   *
+   * @param {string} key Setting name.
+   * @param {*} value New value.
+   * @returns {boolean} True when it was accepted.
+   */
+  function setSetting(key, value) {
+    const checked = checkSetting(key, value);
+    if (checked.ok) {
+      getSettings()[key] = checked.value;
+    }
+    return checked.ok;
+  }
+
+  // The template format (TEMPLATE_FORMAT.md): finding and replacing %%…%%
+  // placeholders, and swapping a hand-typed row's references for placeholders.
+  // Pure text work: nothing here touches Roll20.
+
+  // %%word%% or %%word:body%%. The word must start straight after %%, so
+  // "%NEWLINE%%%row%%" is read as %NEWLINE% followed by %%row%%.
+  const PLACEHOLDER = /%%([a-z]+)(?::([^%]*))?%%/gi;
+  const SIMPLE = new Set(['row', 'name', 'character', 'characterid']);
+  const BAD_LABEL = /[%|{},]/;
+
+  /**
+   * @typedef {object} Placeholder
+   * @property {'row'|'name'|'character'|'characterid'|'ask'|'pick'|'attr'|'calc'} kind What it is.
+   * @property {string} [label] ask: the label.
+   * @property {string[]} [options] ask: the options (one is a starting value, more a list).
+   * @property {string} [key] pick: "section" or "section#tag".
+   * @property {string} [section] pick: the section.
+   * @property {string} [field] pick: the field to read, when the value is wanted and not the ID.
+   * @property {string} [attr] attr: the attribute of the target character.
+   * @property {'current'|'max'} [which] attr: which value.
+   * @property {object} [tree] calc: the calculation, read into a tree.
+   */
+
+  // --- Calculations: %%calc:…%% -------------------------------------------
+
+  const CALC_FUNCTIONS = {
+    floor: Math.floor,
+    ceil: Math.ceil,
+    round: Math.round,
+    abs: Math.abs,
+    min: Math.min,
+    max: Math.max,
+  };
+  const CALC_TOKEN =
+    /\s*(?:(\d+(?:\.\d+)?|\.\d+)|@\{([^}|]+)(?:\|(max))?\}|([a-z]+)|(<=|>=|==|!=|[-+*/(),<>]))/giy;
+  // How many times a value that is itself one reference is followed.
+  const CALC_FOLLOW = 5;
+
+  /**
+   * Reads a calculation into a tree. Numbers, + - * /, brackets, comparisons
+   * (which give 1 or 0), the functions floor, ceil, round, abs, min and max, and
+   * @{name} references.
+   *
+   * @param {string} text The calculation.
+   * @returns {object|null} The tree, or null when the text is not a calculation.
+   */
+  function parseCalc(text) {
+    const tokens = [];
+    CALC_TOKEN.lastIndex = 0;
+    let at = 0;
+    const source = String(text ?? '');
+    while (at < source.length) {
+      if (/^\s*$/.test(source.slice(at))) {
+        break;
+      }
+      CALC_TOKEN.lastIndex = at;
+      const m = CALC_TOKEN.exec(source);
+      if (!m) {
+        return null;
+      }
+      at = CALC_TOKEN.lastIndex;
+      if (m[1] !== undefined) {
+        tokens.push({ type: 'num', value: Number(m[1]) });
+      } else if (m[2] !== undefined) {
+        tokens.push({ type: 'ref', name: m[2].trim(), which: m[3] ? 'max' : 'current' });
+      } else if (m[4] !== undefined) {
+        tokens.push({ type: 'id', value: m[4].toLowerCase() });
+      } else {
+        tokens.push({ type: 'op', value: m[5] });
+      }
+    }
+    let pos = 0;
+    const peek = (value) => tokens[pos]?.type === 'op' && tokens[pos].value === value;
+    const take = (value) => (peek(value) ? ((pos += 1), true) : false);
+    const fail = () => {
+      throw new Error('syntax');
+    };
+    let additive;
+    const primary = () => {
+      const token = tokens[pos];
+      if (!token) {
+        fail();
+      }
+      pos += 1;
+      if (token.type === 'num') {
+        return { num: token.value };
+      }
+      if (token.type === 'ref') {
+        return { ref: token.name, which: token.which };
+      }
+      if (token.type === 'id') {
+        if (!Object.hasOwn(CALC_FUNCTIONS, token.value) || !take('(')) {
+          fail();
+        }
+        const args = [];
+        do {
+          args.push(additive());
+        } while (take(','));
+        if (!take(')')) {
+          fail();
+        }
+        return { fn: token.value, args };
+      }
+      if (token.value === '(') {
+        const inner = additive();
+        if (!take(')')) {
+          fail();
+        }
+        return inner;
+      }
+      if (token.value === '-' || token.value === '+') {
+        const operand = primary();
+        return token.value === '-' ? { op: '*', left: { num: -1 }, right: operand } : operand;
+      }
+      return fail();
+    };
+    const binary = (next, ops) => () => {
+      let left = next();
+      while (tokens[pos]?.type === 'op' && ops.includes(tokens[pos].value)) {
+        const op = tokens[pos].value;
+        pos += 1;
+        left = { op, left, right: next() };
+      }
+      return left;
+    };
+    const multiplicative = binary(primary, ['*', '/']);
+    const sum = binary(multiplicative, ['+', '-']);
+    additive = binary(sum, ['<', '>', '<=', '>=', '==', '!=']);
+    try {
+      const tree = additive();
+      return pos === tokens.length ? tree : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /**
+   * Turns a looked-up value into a number. Nothing and an empty value count as
+   * 0. A value that is itself one @{reference} is followed.
+   *
+   * @param {string} name The name looked up.
+   * @param {'current'|'max'} which Which value.
+   * @param {(name: string, which: string) => string|undefined} lookup Finds a value.
+   * @returns {number} The number.
+   */
+  function calcNumber(name, which, lookup) {
+    let value = lookup(name, which);
+    for (let i = 0; i < CALC_FOLLOW; i += 1) {
+      const text = String(value ?? '').trim();
+      if (text === '') {
+        return 0;
+      }
+      if (/^[-+]?(\d+\.?\d*|\.\d+)$/.test(text)) {
+        return Number(text);
+      }
+      const again = /^@\{([^}|]+)(?:\|(max))?\}$/.exec(text);
+      if (!again) {
+        break;
+      }
+      value = lookup(again[1].trim(), again[2] ? 'max' : 'current');
+    }
+    throw new Error(`"${name}" is not a number`);
+  }
+
+  /**
+   * Works out a calculation tree.
+   *
+   * @param {object} tree Tree from parseCalc.
+   * @param {(name: string, which: string) => string|undefined} lookup Finds the value of a reference.
+   * @returns {number} The result.
+   */
+  function evaluateCalc(tree, lookup) {
+    if ('num' in tree) {
+      return tree.num;
+    }
+    if ('ref' in tree) {
+      return calcNumber(tree.ref, tree.which, lookup);
+    }
+    if ('fn' in tree) {
+      return CALC_FUNCTIONS[tree.fn](...tree.args.map((arg) => evaluateCalc(arg, lookup)));
+    }
+    const a = evaluateCalc(tree.left, lookup);
+    const b = evaluateCalc(tree.right, lookup);
+    switch (tree.op) {
+      case '+':
+        return a + b;
+      case '-':
+        return a - b;
+      case '*':
+        return a * b;
+      case '/':
+        if (b === 0) {
+          throw new Error('cannot divide by zero');
+        }
+        return a / b;
+      case '<':
+        return a < b ? 1 : 0;
+      case '>':
+        return a > b ? 1 : 0;
+      case '<=':
+        return a <= b ? 1 : 0;
+      case '>=':
+        return a >= b ? 1 : 0;
+      case '==':
+        return a === b ? 1 : 0;
+      default:
+        return a !== b ? 1 : 0;
+    }
+  }
+
+  /**
+   * Writes a calculated number as text: whole numbers plainly, others to four places.
+   *
+   * @param {number} value The number.
+   * @returns {string} Text.
+   */
+  function calcText(value) {
+    return String(Number.isInteger(value) ? value : Math.round(value * 1e4) / 1e4);
+  }
+
+  /**
+   * Reads one placeholder.
+   *
+   * @param {string} word The word after %%.
+   * @param {string|undefined} body The text after the colon.
+   * @returns {Placeholder|null} What it is, or null when it is not a placeholder.
+   */
+  function readPlaceholder(word, body) {
+    const kind = word.toLowerCase();
+    if (SIMPLE.has(kind)) {
+      return body === undefined ? { kind } : null;
+    }
+    if (body === undefined) {
+      return null;
+    }
+    if (kind === 'calc') {
+      const tree = parseCalc(body);
+      return tree ? { kind, tree } : null;
+    }
+    if (kind === 'attr') {
+      const m = /^([^|{}]+?)\s*(?:\|\s*(max)\s*)?$/i.exec(body.trim());
+      return m ? { kind, attr: m[1].trim(), which: m[2] ? 'max' : 'current' } : null;
+    }
+    const [head, ...rest] = body.split('|');
+    const first = head.trim();
+    if (!first || BAD_LABEL.test(first)) {
+      return null;
+    }
+    if (kind === 'ask') {
+      return { kind, label: first, options: rest };
+    }
+    if (kind === 'pick') {
+      const field = (rest[0] || '').trim();
+      if (rest.length > 1 || !/^[^_#\s]+(#\w+)?$/.test(first) || (rest.length === 1 && !field)) {
+        return null;
+      }
+      const [section, tag] = first.split('#');
+      const key = tag ? `${section.toLowerCase()}#${tag}` : section.toLowerCase();
+      return { kind, key, section, field };
+    }
+    return null;
+  }
+
+  /**
+   * Lists what a set of values asks for.
+   *
+   * @param {string[]} values Field values, in order.
+   * @returns {{asks: {label: string, options: string[]}[], picks: {key: string, section: string}[], unknown: string[]}} What is needed and what was not understood.
+   */
+  function scanValues(values) {
+    const asks = new Map();
+    const picks = new Map();
+    const unknown = new Set();
+    for (const value of values) {
+      for (const m of String(value ?? '').matchAll(PLACEHOLDER)) {
+        const found = readPlaceholder(m[1], m[2]);
+        if (!found) {
+          unknown.add(m[0]);
+        } else if (found.kind === 'ask') {
+          // The first use of a label that gives options supplies them.
+          const known = asks.get(found.label);
+          if (!known || (known.options.length === 0 && found.options.length > 0)) {
+            asks.set(found.label, { label: found.label, options: found.options });
+          }
+        } else if (found.kind === 'pick' && !picks.has(found.key)) {
+          picks.set(found.key, { key: found.key, section: found.section });
+        }
+      }
+    }
+    return { asks: [...asks.values()], picks: [...picks.values()], unknown: [...unknown] };
+  }
+
+  /**
+   * @typedef {object} RenderContext
+   * @property {string} row The new row's ID.
+   * @property {string} name The new row's name.
+   * @property {string} character The target character's name.
+   * @property {string} characterId The target character's ID.
+   * @property {Record<string, string>} ask Answers by label.
+   * @property {Record<string, string>} pick Chosen row IDs by key.
+   * @property {(section: string, rowId: string, field: string) => string|undefined} [readField] Reads a field of a chosen row.
+   * @property {(name: string, which: string) => string|undefined} [readAttr] Reads an attribute of the target character.
+   * @property {(name: string, which: string) => string|undefined} [lookup] Finds what a reference in a calculation stands for.
+   */
+
+  /**
+   * Replaces the placeholders in a value. Text that is not a placeholder, and
+   * placeholders with no answer, are left as they are.
+   *
+   * @param {string} value Field value.
+   * @param {RenderContext} ctx What to replace them with.
+   * @param {Set<string>} [missing] Gathers what had no answer: "ask:Label" or "pick:key".
+   * @param {Set<string>} [problems] Gathers why a calculation could not be worked out.
+   * @returns {string} The value with placeholders replaced.
+   */
+  function renderValue(value, ctx, missing, problems) {
+    return String(value ?? '').replaceAll(PLACEHOLDER, (whole, word, body) => {
+      const found = readPlaceholder(word, body);
+      if (!found) {
+        return whole;
+      }
+      if (found.kind === 'ask') {
+        if (ctx.ask && Object.hasOwn(ctx.ask, found.label)) {
+          return String(ctx.ask[found.label]);
+        }
+        missing?.add(`ask:${found.label}`);
+        return whole;
+      }
+      if (found.kind === 'pick') {
+        const rowId = ctx.pick?.[found.key];
+        if (!rowId) {
+          missing?.add(`pick:${found.key}`);
+          return whole;
+        }
+        if (!found.field) {
+          return rowId;
+        }
+        return ctx.readField?.(found.section, rowId, found.field) ?? '';
+      }
+      if (found.kind === 'attr') {
+        return ctx.readAttr?.(found.attr, found.which) ?? '';
+      }
+      if (found.kind === 'calc') {
+        try {
+          return calcText(evaluateCalc(found.tree, ctx.lookup || (() => undefined)));
+        } catch (e) {
+          problems?.add(e.message);
+          return whole;
+        }
+      }
+      if (found.kind === 'characterid') {
+        return ctx.characterId ?? '';
+      }
+      return ctx[found.kind] ?? '';
+    });
+  }
+
+  /**
+   * Escapes text for use inside a regular expression.
+   *
+   * @param {string} text Text.
+   * @returns {string} Escaped text.
+   */
+  function escapeRegExp(text) {
+    return text.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  /**
+   * @typedef {object} AdoptSource
+   * @property {string} section The row's own section.
+   * @property {string} rowId The row's own ID.
+   * @property {number} index The row's own position in its section.
+   * @property {string} name The row's own name.
+   * @property {{section: string, rowIds: string[]}[]} links Linked sections and the IDs of their rows, in sheet order.
+   */
+
+  /**
+   * Makes a swapper that turns a hand-typed row's references into placeholders
+   * (TEMPLATE_FORMAT.md, section 9). One swapper is used for all of a row's
+   * values so the same linked row always gets the same placeholder.
+   *
+   * @param {AdoptSource} source The row being turned into a master.
+   * @returns {{swap: (value: string, isNameField?: boolean) => string, report: () => {self: number, linked: Record<string, number>, named: number, left: string[]}}} The swapper and what it did.
+   */
+  function createAdopter(source) {
+    const counts = { self: 0, linked: {}, named: 0 };
+    const left = new Set();
+    // Per linked section: which row (by position or ID) got which pick key.
+    const keys = new Map();
+    const linkBySection = new Map(source.links.map((l) => [l.section.toLowerCase(), l]));
+
+    const pickFor = (link, rowKey) => {
+      const lower = link.section.toLowerCase();
+      if (!keys.has(lower)) {
+        keys.set(lower, new Map());
+      }
+      const known = keys.get(lower);
+      if (!known.has(rowKey)) {
+        known.set(rowKey, known.size === 0 ? link.section : `${link.section}#${known.size + 1}`);
+      }
+      counts.linked[lower] = (counts.linked[lower] || 0) + 1;
+      return `%%pick:${known.get(rowKey)}%%`;
+    };
+
+    // A linked row is one row whether a value names it by position or by ID.
+    const rowKeyOf = (link, position, rowId) => {
+      if (rowId) {
+        const at = link.rowIds.findIndex((id) => id.toLowerCase() === rowId.toLowerCase());
+        return at >= 0 ? `#${at}` : rowId.toLowerCase();
+      }
+      return `#${position}`;
+    };
+
+    const swap = (value, isNameField = false) => {
+      let text = String(value ?? '');
+      if (isNameField) {
+        return text;
+      }
+      // References by position: repeating_<section>_$<n>_
+      text = text.replaceAll(/repeating_([^_\s|{}@]+)_\$(\d+)_/gi, (whole, section, n) => {
+        const lower = section.toLowerCase();
+        if (lower === source.section.toLowerCase()) {
+          if (Number(n) === source.index) {
+            counts.self += 1;
+            return `repeating_${section}_%%row%%_`;
+          }
+          left.add(whole);
+          return whole;
+        }
+        const link = linkBySection.get(lower);
+        if (link) {
+          return `repeating_${section}_${pickFor(link, rowKeyOf(link, Number(n)))}_`;
+        }
+        left.add(whole);
+        return whole;
+      });
+      // The row's own ID.
+      text = text.replaceAll(new RegExp(escapeRegExp(source.rowId), 'gi'), () => {
+        counts.self += 1;
+        return '%%row%%';
+      });
+      // IDs of rows in linked sections.
+      for (const link of source.links) {
+        for (const rowId of link.rowIds) {
+          text = text.replaceAll(new RegExp(escapeRegExp(rowId), 'gi'), () =>
+            pickFor(link, rowKeyOf(link, -1, rowId))
+          );
+        }
+      }
+      // The row's own name.
+      if (source.name.length >= 3) {
+        text = text.replaceAll(source.name, () => {
+          counts.named += 1;
+          return '%%name%%';
+        });
+      }
+      return text;
+    };
+
+    return { swap, report: () => ({ ...counts, left: [...left] }) };
+  }
+
+  // What RowForge does to sheets: making a row from a master, re-applying a
+  // master, and turning an existing row into a master. Nothing here talks to
+  // chat; commands.js and the public RowForge object call it.
+
+  /**
+   * @typedef {object} Master
+   * @property {object} character Roll20 character that holds the master.
+   * @property {import('./sheet.js').Row} row The master row.
+   * @property {string} section Section name.
+   * @property {string} nameField The field that holds a row's name.
+   * @property {string} name The master's name.
+   * @property {{name: string, skip: string[]|null, once: string[]|null}} options The master's options.
+   */
+
+  /**
+   * Returns the fields that can hold a row's name, most likely first.
+   *
+   * @returns {string[]} Field names.
+   */
+  function nameCandidates() {
+    return splitList(getSettings().nameFields);
+  }
+
+  /**
+   * Says whether a field belongs to the template format and not to the sheet.
+   *
+   * @param {string} field Field name.
+   * @returns {boolean} True when it is never copied.
+   */
+  function isReserved(field) {
+    return field.toLowerCase().startsWith(RESERVED_FIELD_PREFIX);
+  }
+
+  /**
+   * Reads a master's options from its row.
+   *
+   * @param {import('./sheet.js').Row} row Master row.
+   * @returns {{name: string, skip: string[]|null, once: string[]|null}} Options, with defaults filled in.
+   */
+  function readMasterOptions(row) {
+    const raw = parseRecord(fieldValue(row, MASTER_FIELD)) || {};
+    return {
+      name:
+        typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : DEFAULT_NAME_PATTERN,
+      skip: Array.isArray(raw.skip) ? splitList(raw.skip) : null,
+      once: Array.isArray(raw.once) ? splitList(raw.once) : null,
+    };
+  }
+
+  /**
+   * Writes one attribute of a row. A new attribute is created empty first and
+   * then set, because the sheet's workers do not run for createObj.
+   *
+   * @param {string} charId Character ID.
+   * @param {import('./sheet.js').Row|{section: string, id: string, fields: Map}} row Row, or the outline of a new one.
+   * @param {string} field Field name.
+   * @param {{current?: string, max?: string}} values What to write.
+   * @param {boolean} [quiet=false] Write without running the sheet's workers.
+   * @returns {void}
+   */
+  function writeField(charId, row, field, values, quiet = false) {
+    let attr = row.fields.get(field);
+    if (!attr) {
+      attr = createObj('attribute', {
+        _characterid: charId,
+        name: `repeating_${row.section}_${row.id}_${field}`,
+        current: '',
+        max: '',
+      });
+      if (!attr) {
+        return;
+      }
+      row.fields.set(field, attr);
+    }
+    if (quiet || typeof attr.setWithWorker !== 'function') {
+      attr.set(values);
+    } else {
+      attr.setWithWorker(values);
+    }
+  }
+
+  /**
+   * Changes a master's options.
+   *
+   * @param {Master} master Master.
+   * @param {{name?: string, skip?: string[]|null, once?: string[]|null}} changes New values; a null list goes back to the Mod's own.
+   * @returns {void}
+   */
+  function writeMasterOptions(master, changes) {
+    const next = { ...master.options, ...changes };
+    const stored = { v: FORMAT_VERSION };
+    if (next.name && next.name !== DEFAULT_NAME_PATTERN) {
+      stored.name = next.name;
+    }
+    if (Array.isArray(next.skip)) {
+      stored.skip = next.skip;
+    }
+    if (Array.isArray(next.once)) {
+      stored.once = next.once;
+    }
+    writeField(
+      master.character.id,
+      master.row,
+      MASTER_FIELD,
+      { current: JSON.stringify(stored) },
+      true
+    );
+    forgetAttrs(master.character.id);
+    master.options = next;
+  }
+
+  /**
+   * Splits "Character|section|Row" into its parts.
+   *
+   * @param {string|object} ref Reference text, or an object with the parts.
+   * @returns {{character: string, section: string, row: string}} Parts (empty when missing).
+   */
+  function parseRowRef(ref) {
+    if (isRecord(ref)) {
+      return {
+        character: toText(ref.character),
+        section: toText(ref.section),
+        row: toText(ref.row),
+      };
+    }
+    const text = toText(ref);
+    const first = text.indexOf('|');
+    const second = first < 0 ? -1 : text.indexOf('|', first + 1);
+    if (second < 0) {
+      return { character: '', section: '', row: '' };
+    }
+    return {
+      character: text.slice(0, first).trim(),
+      section: text.slice(first + 1, second).trim(),
+      row: text.slice(second + 1).trim(),
+    };
+  }
+
+  /**
+   * Finds a row from a reference.
+   *
+   * @param {string|object} ref "Character|section|Row", by names or IDs.
+   * @returns {{character?: object, row?: import('./sheet.js').Row, error?: string}} The row, or which part was not found.
+   */
+  function resolveRow(ref) {
+    const parts = parseRowRef(ref);
+    if (!parts.character || !parts.section || !parts.row) {
+      return { error: 'badRef' };
+    }
+    const character = findCharacter(parts.character);
+    if (!character) {
+      return { error: 'noCharacter' };
+    }
+    const row = findRow(character.id, parts.section, parts.row, nameCandidates());
+    return row ? { character, row } : { character, error: 'noRow' };
+  }
+
+  /**
+   * Builds a master from its row.
+   *
+   * @param {object} character Roll20 character.
+   * @param {import('./sheet.js').Row} row Master row.
+   * @returns {Master} Master.
+   */
+  function toMaster(character, row) {
+    const nameField = nameFieldOf(row, nameCandidates());
+    return {
+      character,
+      row,
+      section: row.section,
+      nameField,
+      name: nameField ? toText(fieldValue(row, nameField)) : '',
+      options: readMasterOptions(row),
+    };
+  }
+
+  /**
+   * Finds a master from a reference.
+   *
+   * @param {string|object} ref "Character|section|Row", by names or IDs.
+   * @returns {{master?: Master, error?: string}} The master, or why not.
+   */
+  function resolveMaster(ref) {
+    const found = resolveRow(ref);
+    if (found.error) {
+      return { error: found.error };
+    }
+    const master = toMaster(found.character, found.row);
+    return master.nameField ? { master } : { error: 'noNameField' };
+  }
+
+  /**
+   * Lists the masters on the template character: its rows whose name starts
+   * with the master prefix.
+   *
+   * @returns {{character?: object, masters: Master[]}} The template character and its masters.
+   */
+  function listMasters() {
+    const settings = getSettings();
+    const character = findCharacter(settings.template);
+    if (!character) {
+      return { masters: [] };
+    }
+    const prefix = settings.masterPrefix.toLowerCase();
+    const candidates = nameCandidates();
+    const sections = new Set();
+    for (const attr of findObjs({ _type: 'attribute', _characterid: character.id })) {
+      const parts = parseRowAttr(attr.get('name'));
+      if (parts) {
+        sections.add(parts.section.toLowerCase());
+      }
+    }
+    const masters = [];
+    for (const section of [...sections].sort()) {
+      for (const row of listRows(character.id, section)) {
+        const name = rowName(row, candidates);
+        if (name && name.toLowerCase().startsWith(prefix)) {
+          masters.push(toMaster(character, row));
+        }
+      }
+    }
+    return { character, masters };
+  }
+
+  /**
+   * Returns the test for fields a master does not copy.
+   *
+   * @param {Master} master Master.
+   * @returns {(field: string) => boolean} True when a field is left to the sheet.
+   */
+  function skipTest(master) {
+    const matches = globMatcher(master.options.skip ?? splitList(getSettings().skipFields));
+    return (field) => isReserved(field) || (field !== master.nameField && matches(field));
+  }
+
+  /**
+   * Returns the test for fields a master writes when a row is made and never
+   * again: what the sheet goes on to calculate for itself.
+   *
+   * @param {Master} master Master.
+   * @returns {(field: string) => boolean} True when a field is written once only.
+   */
+  function onceTest(master) {
+    const matches = globMatcher(master.options.once ?? splitList(getSettings().onceFields));
+    return (field) => field !== master.nameField && matches(field);
+  }
+
+  /**
+   * Lists the fields of a master that are written once only.
+   *
+   * @param {Master} master Master.
+   * @returns {string[]} Field names.
+   */
+  function onceFields(master) {
+    const once = onceTest(master);
+    return masterFields(master)
+      .map(({ field }) => field)
+      .filter(once);
+  }
+
+  /**
+   * Lists the fields a master copies, as typed.
+   *
+   * @param {Master} master Master.
+   * @returns {{field: string, current: string, max: string}[]} Fields in sheet order.
+   */
+  function masterFields(master) {
+    const skipped = skipTest(master);
+    const fields = [];
+    for (const [field, attr] of master.row.fields) {
+      if (!skipped(field)) {
+        fields.push({
+          field,
+          current: String(attr.get('current') ?? ''),
+          max: String(attr.get('max') ?? ''),
+        });
+      }
+    }
+    return fields;
+  }
+
+  /**
+   * Lists the fields of a master that are left to the sheet.
+   *
+   * @param {Master} master Master.
+   * @returns {string[]} Field names.
+   */
+  function skippedFields(master) {
+    const skipped = skipTest(master);
+    return [...master.row.fields.keys()].filter((field) => !isReserved(field) && skipped(field));
+  }
+
+  /**
+   * Lists what must be answered before a master can make a row.
+   *
+   * @param {Master} master Master.
+   * @param {boolean} [named=false] The row's name is already given, so the name pattern asks nothing.
+   * @returns {{asks: {label: string, options: string[]}[], picks: {key: string, section: string}[], unknown: string[]}} What is needed.
+   */
+  function requirements(master, named = false) {
+    const values = [];
+    if (!named) {
+      values.push(master.options.name);
+    }
+    for (const { field, current, max } of masterFields(master)) {
+      if (field !== master.nameField) {
+        values.push(current, max);
+      }
+    }
+    return scanValues(values);
+  }
+
+  /**
+   * Builds what placeholders are replaced with for one target row.
+   *
+   * @param {object} target Target character.
+   * @param {string} rowId The row's ID.
+   * @param {{name?: string, ask?: Record<string, string>, pick?: Record<string, string>}} answers Answers.
+   * @returns {import('./template.js').RenderContext} Context.
+   */
+  function contextFor(target, rowId, answers) {
+    const candidates = nameCandidates();
+    const readAttr = (name, which) => attrValue(target.id, name, which);
+    return {
+      readAttr,
+      // Until the row's own fields are known (computeFields), a reference in a
+      // calculation is an attribute of the character.
+      lookup: readAttr,
+      row: rowId,
+      name: answers.name ?? '',
+      character: target.get('name') || '',
+      characterId: target.id,
+      ask: answers.ask || {},
+      pick: answers.pick || {},
+      readField: (section, pickedId, field) => {
+        const picked = getRow(target.id, section, pickedId);
+        if (!picked) {
+          return '';
+        }
+        const value = fieldValue(picked, field);
+        // "name" reads the row's name whatever its name field is called.
+        return value === undefined && field.toLowerCase() === 'name'
+          ? rowName(picked, candidates)
+          : (value ?? '');
+      },
+    };
+  }
+
+  /**
+   * Works out every field of a row from its master.
+   *
+   * @param {Master} master Master.
+   * @param {import('./template.js').RenderContext} ctx Context, with the row's name set.
+   * @param {import('./sheet.js').Row} [existing] The row as it is now, when re-applying.
+   * @returns {{fields: {field: string, current: string, max: string}[], missing: string[], problems: string[]}} Values to write, what had no answer, and calculations that failed.
+   */
+  function computeFields(master, ctx, existing) {
+    const missing = new Set();
+    const problems = new Set();
+    const source = masterFields(master);
+    // In a calculation @{name} is first a field of the row itself, as the sheet
+    // reads it: the row's present value when re-applying, otherwise what the
+    // master gives that field. Failing that it is an attribute of the character.
+    const byName = new Map(source.map((f) => [f.field.toLowerCase(), f]));
+    const worked = new Map();
+    const busy = new Set();
+    const rowField = (name) => {
+      const key = name.toLowerCase();
+      const present = existing ? fieldValue(existing, name) : undefined;
+      if (present !== undefined) {
+        return present;
+      }
+      const own = byName.get(key);
+      if (!own) {
+        return undefined;
+      }
+      if (own.field === master.nameField) {
+        return ctx.name;
+      }
+      if (!worked.has(key)) {
+        if (busy.has(key)) {
+          throw new Error(`"${name}" refers to itself`);
+        }
+        busy.add(key);
+        try {
+          worked.set(key, renderValue(own.current, ctx, missing, problems));
+        } finally {
+          busy.delete(key);
+        }
+      }
+      return worked.get(key);
+    };
+    const readAttr = ctx.readAttr || (() => undefined);
+    ctx.lookup = (name, which) => {
+      const own = which === 'max' ? undefined : rowField(name);
+      return own === undefined ? readAttr(name, which) : own;
+    };
+    const fields = source.map(({ field, current, max }) =>
+      field === master.nameField
+        ? { field, current: ctx.name, max: '' }
+        : {
+            field,
+            current: renderValue(current, ctx, missing, problems),
+            max: renderValue(max, ctx, missing, problems),
+          }
+    );
+    return { fields, missing: [...missing], problems: [...problems] };
+  }
+
+  /**
+   * Checks that every chosen row exists on the target.
+   *
+   * @param {object} target Target character.
+   * @param {{key: string, section: string}[]} picks Picks the master needs.
+   * @param {Record<string, string>} chosen Chosen row IDs by key.
+   * @returns {string[]} Keys whose row was not found.
+   */
+  function badPicks(target, picks, chosen) {
+    return picks
+      .filter(({ key, section }) => chosen[key] && !getRow(target.id, section, chosen[key]))
+      .map(({ key }) => key);
+  }
+
+  /**
+   * Builds the tracking record kept on a row.
+   *
+   * @param {Master} master Master.
+   * @param {{name: string, ask: Record<string, string>, pick: Record<string, string>}} answers Answers used.
+   * @param {Record<string, string>} applied Hashes of what was written.
+   * @param {boolean} attached Whether the row existed before.
+   * @returns {object} Tracking record.
+   */
+  function trackingRecord(master, answers, applied, attached) {
+    return {
+      v: FORMAT_VERSION,
+      by: `${SCRIPT_NAME} ${SCRIPT_VERSION}`,
+      master: {
+        character: master.character.get('name') || '',
+        characterId: master.character.id,
+        section: master.section,
+        row: master.row.id,
+        name: master.name,
+      },
+      name: answers.name,
+      ask: answers.ask,
+      pick: answers.pick,
+      applied,
+      attached,
+    };
+  }
+
+  /**
+   * Keeps only the answers a master uses, so stray ones are not stored.
+   *
+   * @param {{asks: {label: string}[], picks: {key: string}[]}} needs What the master needs.
+   * @param {{ask?: Record<string, string>, pick?: Record<string, string>}} answers Answers given.
+   * @returns {{ask: Record<string, string>, pick: Record<string, string>}} The answers used.
+   */
+  function usedAnswers(needs, answers) {
+    const ask = {};
+    const pick = {};
+    for (const { label } of needs.asks) {
+      if (answers.ask && Object.hasOwn(answers.ask, label)) {
+        ask[label] = String(answers.ask[label]);
+      }
+    }
+    for (const { key } of needs.picks) {
+      if (answers.pick?.[key]) {
+        pick[key] = String(answers.pick[key]);
+      }
+    }
+    return { ask, pick };
+  }
+
+  /**
+   * Makes a new row on a character from a master.
+   *
+   * @param {Master} master Master.
+   * @param {object} target Target character.
+   * @param {{name?: string, ask?: Record<string, string>, pick?: Record<string, string>}} [answers] Answers.
+   * @returns {{ok: boolean, error?: string, missing?: string[], badPicks?: string[], rowId?: string, name?: string, written?: number, unknown?: string[]}} Result.
+   */
+  function createRow(master, target, answers = {}) {
+    const given = toText(answers.name);
+    const needs = requirements(master, !!given);
+    const used = usedAnswers(needs, answers);
+    const bad = badPicks(target, needs.picks, used.pick);
+    if (bad.length) {
+      return { ok: false, error: 'badPick', badPicks: bad };
+    }
+    const rowId = newRowId();
+    const ctx = contextFor(target, rowId, { ...used, name: '' });
+    const nameMissing = new Set();
+    const nameProblems = new Set();
+    ctx.name = given || renderValue(master.options.name, ctx, nameMissing, nameProblems).trim();
+    const { fields, missing, problems } = computeFields(master, ctx);
+    const allMissing = [...new Set([...nameMissing, ...missing])];
+    if (allMissing.length) {
+      return { ok: false, error: 'missing', missing: allMissing };
+    }
+    const allProblems = [...new Set([...nameProblems, ...problems])];
+    if (allProblems.length) {
+      return { ok: false, error: 'badCalc', problems: allProblems };
+    }
+    if (!ctx.name) {
+      return { ok: false, error: 'noName' };
+    }
+    const row = { section: master.section, id: rowId, fields: new Map() };
+    const applied = {};
+    for (const { field, current, max } of fields) {
+      const values = { current };
+      applied[field] = hashKey(current);
+      if (max !== '') {
+        values.max = max;
+        applied[`${field}|max`] = hashKey(max);
+      }
+      writeField(target.id, row, field, values);
+    }
+    const record = trackingRecord(master, { ...used, name: ctx.name }, applied, false);
+    writeField(target.id, row, TRACK_FIELD, { current: JSON.stringify(record) }, true);
+    forgetAttrs(target.id);
+    return { ok: true, rowId, name: ctx.name, written: fields.length, unknown: needs.unknown };
+  }
+
+  /**
+   * Reads the tracking record of a row.
+   *
+   * @param {import('./sheet.js').Row} row Row.
+   * @returns {object|null} Tracking record, or null when the row was not made from a master.
+   */
+  function readTracking(row) {
+    const record = parseRecord(fieldValue(row, TRACK_FIELD));
+    return record && isRecord(record.master) ? record : null;
+  }
+
+  /**
+   * Finds the master a tracking record names: the character by ID then by name,
+   * the row by ID then by name.
+   *
+   * @param {object} tracking Tracking record.
+   * @returns {Master|null} Master, or null when it is gone.
+   */
+  function masterOf(tracking) {
+    const ref = tracking.master;
+    const character = findCharacter(ref.characterId) || findCharacter(ref.character);
+    if (!character) {
+      return null;
+    }
+    const candidates = nameCandidates();
+    const row =
+      findRow(character.id, ref.section, ref.row, candidates) ||
+      findRow(character.id, ref.section, ref.name, candidates);
+    const master = row ? toMaster(character, row) : null;
+    return master?.nameField ? master : null;
+  }
+
+  /**
+   * Lists every row made from a master, in the whole game.
+   *
+   * @param {Master} [master] Only rows made from this master.
+   * @returns {{character: object, row: import('./sheet.js').Row, tracking: object}[]} Rows.
+   */
+  function trackedRows(master) {
+    const suffix = `_${TRACK_FIELD}`;
+    const found = [];
+    for (const attr of findObjs({ _type: 'attribute' })) {
+      const name = String(attr.get('name') || '');
+      if (!name.toLowerCase().endsWith(suffix)) {
+        continue;
+      }
+      const parts = parseRowAttr(name);
+      const character = parts && getObj('character', attr.get('_characterid'));
+      const row = character && getRow(character.id, parts.section, parts.rowId);
+      const tracking = row && parts.field.toLowerCase() === TRACK_FIELD && readTracking(row);
+      if (!tracking) {
+        continue;
+      }
+      if (master) {
+        const ref = tracking.master;
+        const sameRow = toText(ref.row).toLowerCase() === master.row.id.toLowerCase();
+        const sameName =
+          toText(ref.name).toLowerCase() === master.name.toLowerCase() &&
+          toText(ref.section).toLowerCase() === master.section.toLowerCase() &&
+          (ref.characterId === master.character.id ||
+            toText(ref.character) === master.character.get('name'));
+        if (!sameRow && !sameName) {
+          continue;
+        }
+      }
+      found.push({ character, row, tracking });
+    }
+    return found;
+  }
+
+  /**
+   * Pushes a master's current text to a row made from it. Fields changed by
+   * hand since they were last written are left alone unless forced.
+   *
+   * @param {object} character The row's character.
+   * @param {import('./sheet.js').Row} row The row.
+   * @param {{preview?: boolean, force?: boolean}} [options] Preview only; overwrite hand-made changes.
+   * @returns {{ok: boolean, error?: string, missing?: string[], written?: string[], kept?: string[], same?: number, name?: string}} Result.
+   */
+  function reapplyRow(character, row, { preview = false, force = false } = {}) {
+    const tracking = readTracking(row);
+    if (!tracking) {
+      return { ok: false, error: 'notTracked' };
+    }
+    const master = masterOf(tracking);
+    if (!master) {
+      return { ok: false, error: 'noMaster', name: toText(tracking.name) };
+    }
+    const ctx = contextFor(character, row.id, {
+      name: toText(tracking.name),
+      ask: isRecord(tracking.ask) ? tracking.ask : {},
+      pick: isRecord(tracking.pick) ? tracking.pick : {},
+    });
+    const { fields, missing, problems } = computeFields(master, ctx, row);
+    if (missing.length) {
+      return { ok: false, error: 'missing', missing, name: ctx.name };
+    }
+    if (problems.length) {
+      return { ok: false, error: 'badCalc', problems, name: ctx.name };
+    }
+    const applied = isRecord(tracking.applied) ? { ...tracking.applied } : {};
+    const written = [];
+    const kept = [];
+    let same = 0;
+    const once = onceTest(master);
+    for (const { field, current, max } of fields) {
+      if (once(field)) {
+        continue;
+      }
+      const values = {};
+      for (const [which, value] of [
+        ['current', current],
+        ['max', max],
+      ]) {
+        const key = which === 'max' ? `${field}|max` : field;
+        const now = fieldValue(row, field, which);
+        if (which === 'max' && value === '' && !now) {
+          continue;
+        }
+        if (now === value) {
+          same += 1;
+          applied[key] = hashKey(value);
+        } else if (force || !now || (applied[key] && applied[key] === hashKey(now))) {
+          values[which] = value;
+          written.push(key);
+          applied[key] = hashKey(value);
+        } else {
+          kept.push(key);
+        }
+      }
+      if (!preview && Object.keys(values).length) {
+        writeField(character.id, row, field, values);
+      }
+    }
+    if (!preview) {
+      const record = { ...tracking, applied, by: `${SCRIPT_NAME} ${SCRIPT_VERSION}` };
+      record.master = trackingRecord(master, {}, {}, false).master;
+      writeField(character.id, row, TRACK_FIELD, { current: JSON.stringify(record) }, true);
+      forgetAttrs(character.id);
+    }
+    return { ok: true, written, kept, same, name: ctx.name };
+  }
+
+  /**
+   * Links an existing row to a master, so the master can be re-applied to it.
+   * Nothing but the tracking record is written.
+   *
+   * @param {Master} master Master.
+   * @param {object} character The row's character.
+   * @param {import('./sheet.js').Row} row The row.
+   * @param {{ask?: Record<string, string>, pick?: Record<string, string>}} [answers] Answers.
+   * @returns {{ok: boolean, error?: string, missing?: string[], badPicks?: string[], name?: string}} Result.
+   */
+  function attachRow(master, character, row, answers = {}) {
+    if (row.section.toLowerCase() !== master.section.toLowerCase()) {
+      return { ok: false, error: 'wrongSection' };
+    }
+    const name = rowName(row, nameCandidates());
+    const needs = requirements(master, true);
+    const used = usedAnswers(needs, answers);
+    const bad = badPicks(character, needs.picks, used.pick);
+    if (bad.length) {
+      return { ok: false, error: 'badPick', badPicks: bad };
+    }
+    const missing = [
+      ...needs.asks
+        .filter(({ label }) => !Object.hasOwn(used.ask, label))
+        .map((a) => `ask:${a.label}`),
+      ...needs.picks.filter(({ key }) => !used.pick[key]).map((p) => `pick:${p.key}`),
+    ];
+    if (missing.length) {
+      return { ok: false, error: 'missing', missing };
+    }
+    const record = trackingRecord(master, { ...used, name }, {}, true);
+    writeField(character.id, row, TRACK_FIELD, { current: JSON.stringify(record) }, true);
+    forgetAttrs(character.id);
+    return { ok: true, name };
+  }
+
+  /**
+   * Stops tracking a row. The row itself is left as it is.
+   *
+   * @param {object} character The row's character.
+   * @param {import('./sheet.js').Row} row The row.
+   * @returns {boolean} True when it was tracked.
+   */
+  function forgetRow(character, row) {
+    const attr = row.fields.get(TRACK_FIELD);
+    if (!attr) {
+      return false;
+    }
+    attr.remove();
+    forgetAttrs(character.id);
+    return true;
+  }
+
+  /**
+   * Deletes a row that was made from a master. Rows that were only linked, and
+   * rows RowForge knows nothing about, are never deleted.
+   *
+   * @param {object} character The row's character.
+   * @param {import('./sheet.js').Row} row The row.
+   * @returns {{ok: boolean, error?: string, name?: string}} Result.
+   */
+  function deleteRow(character, row) {
+    const tracking = readTracking(row);
+    if (!tracking) {
+      return { ok: false, error: 'notTracked' };
+    }
+    if (tracking.attached) {
+      return { ok: false, error: 'attached' };
+    }
+    const name = rowName(row, nameCandidates());
+    removeRow(character.id, row.section, row.id);
+    return { ok: true, name };
+  }
+
+  /**
+   * Turns an existing row into a master on the template character, swapping its
+   * references by position for placeholders (TEMPLATE_FORMAT.md, section 9).
+   *
+   * @param {object} sourceCharacter The row's character.
+   * @param {import('./sheet.js').Row} sourceRow The row to copy.
+   * @param {object} template The template character.
+   * @param {string} masterName The new master's name.
+   * @param {string[]} [links] Sections whose references become picks.
+   * @returns {{ok: boolean, error?: string, master?: Master, report?: object}} Result.
+   */
+  function adoptRow(sourceCharacter, sourceRow, template, masterName, links = []) {
+    const candidates = nameCandidates();
+    const nameField = nameFieldOf(sourceRow, candidates);
+    if (!nameField) {
+      return { ok: false, error: 'noNameField' };
+    }
+    if (findRow(template.id, sourceRow.section, masterName, candidates)) {
+      return { ok: false, error: 'masterExists' };
+    }
+    const index = listRows(sourceCharacter.id, sourceRow.section).findIndex(
+      (row) => row.id === sourceRow.id
+    );
+    const adopter = createAdopter({
+      section: sourceRow.section,
+      rowId: sourceRow.id,
+      index,
+      name: toText(fieldValue(sourceRow, nameField)),
+      links: links.map((section) => ({
+        section,
+        rowIds: listRows(sourceCharacter.id, section).map((row) => row.id),
+      })),
+    });
+    const skipped = globMatcher(splitList(getSettings().skipFields));
+    const row = { section: sourceRow.section, id: newRowId(), fields: new Map() };
+    let copied = 0;
+    for (const [field, attr] of sourceRow.fields) {
+      if (isReserved(field) || (field !== nameField && skipped(field))) {
+        continue;
+      }
+      const values =
+        field === nameField
+          ? { current: masterName }
+          : { current: adopter.swap(String(attr.get('current') ?? '')) };
+      const max = String(attr.get('max') ?? '');
+      if (max !== '' && field !== nameField) {
+        values.max = adopter.swap(max);
+      }
+      writeField(template.id, row, field, values);
+      copied += 1;
+    }
+    forgetAttrs(template.id);
+    const made = getRow(template.id, row.section, row.id);
+    return {
+      ok: true,
+      master: toMaster(template, made),
+      report: { ...adopter.report(), copied },
+    };
+  }
+
+  // Chat menus: the main menu, a master's page, the rows made and the settings.
+
+  // Every sub-command with its help key, for the menu's help and the handout.
+  const COMMAND_LIST = [
+    ['', 'menu'],
+    ['masters --to <character>', 'masters'],
+    ['master --master <master>', 'master'],
+    ['create --master <master> --to <character>', 'create'],
+    ['rows', 'rows'],
+    ['reapply --master <master>', 'reapply'],
+    ['reapply --row <row> --preview', 'reapplyPreview'],
+    ['reapply --all --force', 'reapplyForce'],
+    ['adopt --row <row> --as <name> --link <sections>', 'adopt'],
+    ['attach --master <master> --row <row>', 'attach'],
+    ['forget --row <row>', 'forget'],
+    ['delete --row <row> --confirm yes', 'delete'],
+    ['settings', 'settings'],
+    ['set <setting> <value>', 'set'],
+    ['help', 'help'],
+  ];
+
+  /**
+   * Writes a row reference by IDs, for use in a button.
+   *
+   * @param {object} character Roll20 character.
+   * @param {{section: string, id: string}} row Row.
+   * @returns {string} "characterId|section|rowId".
+   */
+  function refOf(character, row) {
+    return `${character.id}|${row.section}|${row.id}`;
+  }
+
+  /**
+   * Makes text safe inside a roll query that sits in a button link.
+   *
+   * @param {string} text Text.
+   * @returns {string} Safe text.
+   */
+  function queryText(text) {
+    return String(text).replaceAll(/[{}]/g, (c) => `&#${c.charCodeAt(0)};`);
+  }
+
+  /**
+   * Builds the command a master's Create button sends for one target, with a
+   * Roll20 prompt for each thing the master asks.
+   *
+   * @param {import('./forge.js').Master} master Master.
+   * @param {object} target Target character.
+   * @returns {{command?: string, blocked?: string}} The command, or the section the target has no rows in.
+   */
+  function createCommand(master, target) {
+    const lang = getLang();
+    const needs = requirements(master);
+    const candidates = nameCandidates();
+    let command = `${COMMAND} create --master ${refOf(master.character, master.row)} --to ${target.id}`;
+    for (const { label, options } of needs.asks) {
+      const list = options.length ? `|${options.map(queryText).join('|')}` : '';
+      command += ` --a ${label}|?{${queryText(label)}${list}}`;
+    }
+    for (const { key, section } of needs.picks) {
+      const rows = listRows(target.id, section);
+      if (rows.length === 0) {
+        return { blocked: section };
+      }
+      if (rows.length === 1) {
+        // Roll20 shows a one-option query as a text box, so the only row is used.
+        command += ` --p ${key}|${rows[0].id}`;
+        continue;
+      }
+      const choices = rows
+        .map((row) => `${escapeQueryLabel(rowName(row, candidates) || row.id)},${row.id}`)
+        .join('|');
+      const tag = key.includes('#') ? ` ${key.slice(key.indexOf('#'))}` : '';
+      command += ` --p ${key}|?{${queryText(t('prompts.pick', lang, { section }))}${tag}|${choices}}`;
+    }
+    return { command };
+  }
+
+  /**
+   * Builds the Create buttons of every master for one target.
+   *
+   * @param {import('./forge.js').Master[]} masters Masters.
+   * @param {object} target Target character.
+   * @returns {string} HTML.
+   */
+  function masterButtons(masters, target) {
+    const lang = getLang();
+    const parts = [];
+    let section = '';
+    for (const master of masters) {
+      if (master.section !== section) {
+        section = master.section;
+        parts.push(
+          `<div style="font-size:0.85em;margin-top:4px">${escapeForChat(t('labels.section', lang, { section }))}</div>`
+        );
+      }
+      const { command, blocked } = createCommand(master, target);
+      const details = buildSecondaryButton(
+        t('buttons.details', lang),
+        `${COMMAND} master --master ${refOf(master.character, master.row)}`
+      );
+      parts.push(
+        buildRow(
+          master.name,
+          blocked
+            ? `<span style="font-size:0.85em">${escapeForChat(t('messages.noRowsToPick', lang, { section: blocked }))}</span> ${details}`
+            : `${buildButton(t('buttons.create', lang), command)} ${details}`,
+          true
+        )
+      );
+    }
+    return parts.join('');
+  }
+
+  /**
+   * Shows the main menu: the masters, with a Create button for each target.
+   *
+   * @param {string} playerId Who asked.
+   * @param {object[]} targets Target characters (from --to or the selected tokens).
+   * @returns {void}
+   */
+  function showMenu(playerId, targets) {
+    const lang = getLang();
+    const { character, masters } = listMasters();
+    const body = [];
+    if (!character) {
+      body.push(
+        `<div>${escapeForChat(t('messages.noTemplate', lang))}</div>`,
+        buildButtonGrid(
+          [buildButton(t('buttons.useSelected', lang), `${COMMAND} set template selected`)],
+          1
+        )
+      );
+    } else {
+      body.push(buildRow(t('labels.template', lang), escapeForChat(character.get('name'))));
+      if (masters.length === 0) {
+        body.push(
+          `<div>${escapeForChat(t('messages.noMasters', lang, { character: character.get('name'), prefix: getSettings().masterPrefix }))}</div>`
+        );
+      } else if (targets.length === 0) {
+        body.push(`<div>${escapeForChat(t('messages.selectTarget', lang))}</div>`);
+        for (const master of masters) {
+          body.push(
+            buildRow(
+              `${master.name} (${master.section})`,
+              buildSecondaryButton(
+                t('buttons.details', lang),
+                `${COMMAND} master --master ${refOf(master.character, master.row)}`
+              ),
+              true
+            )
+          );
+        }
+      }
+      for (const target of targets) {
+        body.push(
+          buildSectionLabel(t('labels.createOn', lang, { character: target.get('name') })),
+          masterButtons(masters, target)
+        );
+      }
+    }
+    body.push(
+      buildDivider(),
+      buildButtonGrid([
+        buildSecondaryButton(t('buttons.rows', lang), `${COMMAND} rows`),
+        buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} settings`),
+        buildSecondaryButton(t('buttons.refresh', lang), COMMAND),
+        buildSecondaryButton(t('buttons.help', lang), `${COMMAND} help`),
+      ])
+    );
+    whisper(playerId, SCRIPT_NAME, body);
+  }
+
+  /**
+   * Shows one master: what it copies, what it asks, its options and its rows.
+   *
+   * @param {string} playerId Who asked.
+   * @param {import('./forge.js').Master} master Master.
+   * @returns {void}
+   */
+  function showMaster(playerId, master) {
+    const lang = getLang();
+    const ref = refOf(master.character, master.row);
+    const needs = requirements(master);
+    const skipped = skippedFields(master);
+    const made = trackedRows(master);
+    const list = (items) => (items.length ? escapeForChat(items.join(', ')) : '—');
+    const body = [
+      buildRow(t('labels.template', lang), escapeForChat(master.character.get('name'))),
+      buildRow(t('labels.sectionName', lang), escapeForChat(master.section)),
+      buildRow(t('labels.fieldsCopied', lang), String(masterFields(master).length)),
+      buildRow(t('labels.rowsMade', lang), String(made.length)),
+      buildSectionLabel(t('labels.asks', lang)),
+      `<div>${t('labels.askList', lang)}: ${list(needs.asks.map((a) => a.label))}</div>`,
+      `<div>${t('labels.pickList', lang)}: ${list(needs.picks.map((p) => p.key))}</div>`,
+    ];
+    if (needs.unknown.length) {
+      body.push(
+        `<div>${escapeForChat(t('messages.unknown', lang))} ${list(needs.unknown.map((u) => truncate(u, 40)))}</div>`
+      );
+    }
+    body.push(
+      buildSectionLabel(t('labels.naming', lang)),
+      `<div>${escapeForChat(master.options.name)}</div>`
+    );
+    const nameButtons = [
+      buildSecondaryButton(
+        t('buttons.nameAsk', lang),
+        `${COMMAND} master --master ${ref} --name ${DEFAULT_NAME_PATTERN}`
+      ),
+      ...needs.picks
+        .filter((p) => !p.key.includes('#'))
+        .map((p) =>
+          buildSecondaryButton(
+            t('buttons.nameFromPick', lang, { section: p.section }),
+            `${COMMAND} master --master ${ref} --name %%pick:${p.section}|name%%`
+          )
+        ),
+    ];
+    body.push(
+      buildButtonGrid(nameButtons, 1),
+      buildSectionLabel(t('labels.once', lang)),
+      `<div style="font-size:0.9em">${list(onceFields(master))}</div>`,
+      `<div style="font-size:0.85em">${escapeForChat(t(master.options.once ? 'messages.listOwn' : 'messages.onceDefault', lang))}</div>`,
+      buildSectionLabel(t('labels.skipped', lang)),
+      `<div style="font-size:0.9em">${list(skipped)}</div>`,
+      `<div style="font-size:0.85em">${escapeForChat(t(master.options.skip ? 'messages.listOwn' : 'messages.skipDefault', lang))}</div>`,
+      buildDivider(),
+      buildButtonGrid([
+        buildSecondaryButton(t('buttons.rows', lang), `${COMMAND} rows --master ${ref}`),
+        buildSecondaryButton(
+          t('buttons.preview', lang),
+          `${COMMAND} reapply --master ${ref} --preview`
+        ),
+        buildButton(t('buttons.reapplyAll', lang), `${COMMAND} reapply --master ${ref}`),
+        buildSecondaryButton(t('buttons.menu', lang), COMMAND),
+      ])
+    );
+    whisper(playerId, t('titles.master', lang, { name: master.name }), body);
+  }
+
+  /**
+   * Shows the rows made from masters, with their buttons.
+   *
+   * @param {string} playerId Who asked.
+   * @param {import('./forge.js').Master} [master] Only this master's rows.
+   * @returns {void}
+   */
+  function showRows(playerId, master) {
+    const lang = getLang();
+    const rows = trackedRows(master);
+    const candidates = nameCandidates();
+    const body = [];
+    if (rows.length === 0) {
+      body.push(`<div>${escapeForChat(t('messages.noRows', lang))}</div>`);
+    }
+    const groups = new Map();
+    for (const item of rows) {
+      const ref = item.tracking.master;
+      const key = `${ref.name} (${ref.character} · ${ref.section})`;
+      if (!groups.has(key)) {
+        groups.set(key, []);
+      }
+      groups.get(key).push(item);
+    }
+    let shown = 0;
+    for (const [title, items] of groups) {
+      body.push(buildSectionLabel(title));
+      if (!masterOf(items[0].tracking)) {
+        body.push(
+          `<div style="font-size:0.85em">${escapeForChat(t('messages.masterGone', lang))}</div>`
+        );
+      }
+      for (const { character, row, tracking } of items) {
+        if (shown >= LIST_LIMIT) {
+          continue;
+        }
+        shown += 1;
+        const ref = refOf(character, row);
+        const buttons = [
+          buildSecondaryButton(t('buttons.reapply', lang), `${COMMAND} reapply --row ${ref}`),
+          buildSecondaryButton(t('buttons.forget', lang), `${COMMAND} forget --row ${ref}`),
+        ];
+        if (!tracking.attached) {
+          buttons.push(
+            buildSecondaryButton(
+              t('buttons.delete', lang),
+              `${COMMAND} delete --row ${ref} --confirm ?{${queryText(t('prompts.delete', lang))}|${t('prompts.no', lang)},no|${t('prompts.yes', lang)},yes}`
+            )
+          );
+        }
+        body.push(
+          buildRow(
+            `${character.get('name')}: ${rowName(row, candidates) || row.id}`,
+            buttons.join(''),
+            true
+          )
+        );
+      }
+    }
+    if (rows.length > shown) {
+      body.push(
+        `<div>${escapeForChat(t('messages.more', lang, { count: rows.length - shown }))}</div>`
+      );
+    }
+    body.push(
+      buildDivider(),
+      buildButtonGrid([
+        buildSecondaryButton(t('buttons.previewAll', lang), `${COMMAND} reapply --all --preview`),
+        buildSecondaryButton(t('buttons.menu', lang), COMMAND),
+      ])
+    );
+    whisper(playerId, t('titles.rows', lang), body);
+  }
+
+  /**
+   * Shows the settings.
+   *
+   * @param {string} playerId Who asked.
+   * @returns {void}
+   */
+  function showSettings(playerId) {
+    const lang = getLang();
+    const settings = getSettings();
+    const body = [];
+    for (const key of Object.keys(DEFAULT_SETTINGS)) {
+      if (key === 'language') {
+        continue;
+      }
+      const label = t(`settings.${key}.label`, lang);
+      body.push(
+        buildRow(
+          `${label}: ${settings[key] || '—'}`,
+          buildSecondaryButton(
+            t('buttons.change', lang),
+            `${COMMAND} set ${key} ?{${queryText(label)}|${queryText(settings[key])}}`
+          ),
+          true
+        ),
+        `<div style="font-size:0.85em;margin-bottom:4px">${escapeForChat(t(`settings.${key}.help`, lang))}</div>`
+      );
+    }
+    body.push(
+      buildDivider(),
+      buildButtonGrid([
+        buildSecondaryButton(t('buttons.useSelected', lang), `${COMMAND} set template selected`),
+        buildSecondaryButton(t('buttons.menu', lang), COMMAND),
+      ])
+    );
+    whisper(playerId, t('titles.settings', lang), body);
+  }
+
+  /**
+   * Shows the list of commands and where the Help handout is.
+   *
+   * @param {string} playerId Who asked.
+   * @returns {void}
+   */
+  function showHelp(playerId) {
+    const lang = getLang();
+    const lines = COMMAND_LIST.map(
+      ([cmd, key]) =>
+        `<div style="margin:2px 0"><code>${escapeForChat(`${COMMAND} ${cmd}`.trim())}</code><br><span style="font-size:0.85em">${escapeForChat(t(`help.${key}`, lang))}</span></div>`
+    );
+    const handout = findObjs({ _type: 'handout', name: HANDOUT_HELP_NAME })[0];
+    const link = handout
+      ? buildButtonGrid(
+          [
+            buildButton(
+              t('buttons.openHelp', lang),
+              `http://journal.roll20.net/handout/${handout.id}`
+            ),
+          ],
+          1
+        )
+      : '';
+    whisper(playerId, t('titles.help', lang), [
+      `<div>${escapeForChat(t('messages.refHint', lang))}</div>`,
+      buildDivider(),
+      ...lines,
+      link,
+    ]);
+  }
+
+  // The Help handout, rebuilt on every start so it always matches the
+  // installed version.
+
+  const STYLE = {
+    outer: `background:${COLOR_CARD_BG_BOTTOM};color:${COLOR_TEXT};padding:14px 18px;border:1px solid ${COLOR_BORDER};border-radius:6px;font-family:Arial,sans-serif;line-height:1.5;`,
+    header: `background:${COLOR_HEADER_BG};padding:12px;border-radius:4px;text-align:center;border-bottom:3px solid ${COLOR_ACCENT};margin-bottom:12px;`,
+    h1: `color:${COLOR_HEADER_TEXT};margin:0;font-size:1.8em;letter-spacing:0.05em;`,
+    subtitle: `color:${COLOR_MUTED};margin:4px 0 0 0;font-size:0.9em;`,
+    h2: `color:${COLOR_ACCENT};border-bottom:1px solid ${COLOR_BORDER};padding-bottom:3px;margin:18px 0 8px 0;font-size:1.25em;`,
+    p: `color:${COLOR_TEXT};margin:6px 0;`,
+    li: `color:${COLOR_TEXT};margin:3px 0;`,
+    table: 'width:100%;border-collapse:collapse;margin:6px 0;font-size:0.92em;',
+    th: `background:${COLOR_HEADER_BG};color:${COLOR_HEADER_TEXT};padding:5px 8px;text-align:left;border:1px solid ${COLOR_BORDER};`,
+    td: `padding:5px 8px;border:1px solid ${COLOR_BORDER};vertical-align:top;color:${COLOR_TEXT};`,
+    code: 'font-family:monospace;color:#ffd0a8;',
+    pre: `font-family:monospace;color:#ffd0a8;background:${COLOR_HEADER_BG};border:1px solid ${COLOR_BORDER};border-radius:4px;padding:6px 8px;margin:6px 0;white-space:pre-wrap;word-break:break-all;font-size:0.9em;`,
+    link: `color:${COLOR_ACCENT};`,
+    footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:16px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
+  };
+
+  /**
+   * Builds a table.
+   *
+   * @param {string[]} headings Column headings (escaped here).
+   * @param {string[][]} rows Row cells (trusted HTML).
+   * @returns {string} HTML string.
+   */
+  function table(headings, rows) {
+    const head = headings.map((h) => `<th style="${STYLE.th}">${escapeHtml(h)}</th>`).join('');
+    const body = rows
+      .map((cells) => `<tr>${cells.map((c) => `<td style="${STYLE.td}">${c}</td>`).join('')}</tr>`)
+      .join('');
+    return `<table style="${STYLE.table}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  }
+
+  /**
+   * Builds a list from a translated array.
+   *
+   * @param {*} items Translated value (an array of strings).
+   * @param {boolean} [ordered=false] Use a numbered list.
+   * @returns {string} HTML string.
+   */
+  function list(items, ordered = false) {
+    const tag = ordered ? 'ol' : 'ul';
+    const lis = (Array.isArray(items) ? items : [])
+      .map((item) => `<li style="${STYLE.li}">${escapeHtml(item)}</li>`)
+      .join('');
+    return `<${tag}>${lis}</${tag}>`;
+  }
+
+  /**
+   * Builds the Help handout HTML.
+   *
+   * @param {string} locale Locale code.
+   * @returns {string} HTML string.
+   */
+  function buildHelpHtml(locale) {
+    const lang = getLocale(locale);
+    const h = (key, vars) => escapeHtml(t(`handout.${key}`, lang, vars));
+    const raw = (key) => tRaw(`handout.${key}`, lang);
+    const code = (text) => `<span style="${STYLE.code}">${escapeHtml(text)}</span>`;
+    const pre = (text) => `<div style="${STYLE.pre}">${escapeHtml(text)}</div>`;
+    const p = (key) => `<p style="${STYLE.p}">${h(key)}</p>`;
+    const section = (key, body) => `<h2 style="${STYLE.h2}">${h(`${key}.heading`)}</h2>${body}`;
+    const pairs = (key) =>
+      (Array.isArray(raw(key)) ? raw(key) : []).map(([a, b]) => [code(a), escapeHtml(b)]);
+    const commands = COMMAND_LIST.map(([cmd, key]) => [
+      code(`${COMMAND} ${cmd}`.trim()),
+      escapeHtml(t(`help.${key}`, lang)),
+    ]);
+    const settings = Object.keys(DEFAULT_SETTINGS)
+      .filter((key) => key !== 'language')
+      .map((key) => [
+        code(key),
+        escapeHtml(t(`settings.${key}.help`, lang)),
+        code(DEFAULT_SETTINGS[key] || '—'),
+      ]);
+    const { maintainer } = AUTHOR_LINKS;
+    const example = raw('example') || {};
+
+    return `<div style="${STYLE.outer}${getDirectionStyle(lang)}">
+    <div style="${STYLE.header}">
+      <h1 style="${STYLE.h1}">✦ ${SCRIPT_NAME} ✦</h1>
+      <p style="${STYLE.subtitle}">${h('versionLabel')} ${SCRIPT_VERSION} • ${h('subtitle')}</p>
+    </div>
+    ${section('overview', `${p('overview.body')}${list(raw('overview.points'))}`)}
+    ${section('quickStart', list(raw('quickStart.steps'), true))}
+    ${section('placeholders', `${p('placeholders.intro')}${table([t('handout.placeholders.colWrite', lang), t('handout.placeholders.colGet', lang)], pairs('placeholders.rows'))}${list(raw('placeholders.points'))}`)}
+    ${section(
+      'example',
+      `${p('example.intro')}${p('example.before')}${pre(example.beforeText || '')}${p('example.after')}${pre(example.afterText || '')}${list(example.steps, true)}${p('example.result')}${pre(example.resultText || '')}`
+    )}
+    ${section('reapply', list(raw('reapply.points')))}
+    ${section('adopt', `${p('adopt.intro')}${pre(`${COMMAND} ${t('handout.adopt.command', lang)}`)}${list(raw('adopt.points'))}`)}
+    ${section('skipped', list(raw('skipped.points')))}
+    ${section('commands', `${p('commands.intro')}${table([t('handout.commands.colCommand', lang), t('handout.commands.colDesc', lang)], commands)}`)}
+    ${section('settings', `${p('settings.intro')}${table([t('handout.settings.colKey', lang), t('handout.settings.colDesc', lang), t('handout.settings.colDefault', lang)], settings)}`)}
+    ${section('limits', list(raw('limits.points')))}
+    ${section(
+      'credits',
+      `<p style="${STYLE.p}">${h('credits.maintainer')} <a href="${escapeHtml(maintainer.profile)}" style="${STYLE.link}">${escapeHtml(maintainer.name)}</a> • <a href="${escapeHtml(maintainer.github)}" style="${STYLE.link}">GitHub</a></p>`
+    )}
+    <div style="${STYLE.footer}">${SCRIPT_NAME} ${SCRIPT_VERSION}</div>
+  </div>`;
+  }
+
+  /**
+   * Creates or refreshes the Help handout in the GM's language.
+   *
+   * @returns {void}
+   */
+  function installHandouts() {
+    const [primary, ...duplicates] = findObjs({ _type: 'handout', name: HANDOUT_HELP_NAME });
+    const handout = primary || createObj('handout', { name: HANDOUT_HELP_NAME });
+    if (!handout) {
+      return;
+    }
+    handout.set('notes', buildHelpHtml(getLang()));
+    for (const dup of duplicates) {
+      dup.remove();
+    }
+  }
+
+  // Chat commands: the one command word and its sub-commands.
+
+  /**
+   * Splits a command line into words and --flags. A flag's value runs to the
+   * next " --", so values can hold spaces. --a (an answer) and --p (a chosen
+   * row) may be given many times, each as key|value.
+   *
+   * @param {string} content Message text.
+   * @returns {{command: string, words: string[], flags: Record<string, string>, ask: Record<string, string>, pick: Record<string, string>}} Parts.
+   */
+  function parseCommand(content) {
+    const [head, ...rest] = String(content ?? '').split(/\s+--/);
+    const words = head.trim().split(/\s+/);
+    const command = (words.shift() || '').toLowerCase();
+    const flags = {};
+    const ask = {};
+    const pick = {};
+    for (const part of rest) {
+      const space = part.search(/\s/);
+      const name = (space < 0 ? part : part.slice(0, space)).toLowerCase();
+      const value = space < 0 ? '' : part.slice(space + 1).trim();
+      if (name === 'a' || name === 'p') {
+        const bar = value.indexOf('|');
+        if (bar > 0) {
+          const key = value.slice(0, bar).trim();
+          if (name === 'a') {
+            ask[key] = value.slice(bar + 1);
+          } else {
+            pick[key.toLowerCase()] = value.slice(bar + 1).trim();
+          }
+        }
+      } else if (name) {
+        flags[name] = value;
+      }
+    }
+    return { command, words, flags, ask, pick };
+  }
+
+  /**
+   * Turns what a placeholder lacked ("ask:Range", "pick:bombs") into words.
+   *
+   * @param {string[]} missing What had no answer.
+   * @returns {string} A list for a message.
+   */
+  function describeMissing(missing) {
+    return missing.map((m) => m.replace(/^ask:/, '--a ').replace(/^pick:/, '--p ')).join(', ');
+  }
+
+  /**
+   * Whispers why something could not be done.
+   *
+   * @param {object} msg Chat message.
+   * @param {{error?: string, missing?: string[], badPicks?: string[]}} result A failed result.
+   * @param {Record<string, string>} [vars] Extra words for the message.
+   * @returns {void}
+   */
+  function explain(msg, result, vars = {}) {
+    const lang = getLang();
+    const all = {
+      missing: describeMissing(result.missing || []),
+      picks: (result.badPicks || []).join(', '),
+      problems: (result.problems || []).join('; '),
+      command: COMMAND,
+      ...vars,
+    };
+    const key = `errors.${result.error}`;
+    const hintKey = `${key}Hint`;
+    const hint = t(hintKey, lang, all);
+    whisperError(msg.playerid, t(key, lang, all), hint === hintKey ? undefined : hint);
+  }
+
+  /**
+   * Finds the master a command names, whispering the reason when it cannot.
+   *
+   * @param {object} msg Chat message.
+   * @param {string} ref Master reference.
+   * @returns {import('./forge.js').Master|null} Master.
+   */
+  function masterFor(msg, ref) {
+    const found = resolveMaster(ref);
+    if (found.error) {
+      explain(msg, { error: found.error === 'noRow' ? 'noMaster' : found.error });
+      return null;
+    }
+    return found.master;
+  }
+
+  /**
+   * Finds the row a command names, whispering the reason when it cannot.
+   *
+   * @param {object} msg Chat message.
+   * @param {string} ref Row reference.
+   * @returns {{character: object, row: object}|null} The row and its character.
+   */
+  function rowFor(msg, ref) {
+    const found = resolveRow(ref);
+    if (found.error) {
+      explain(msg, found);
+      return null;
+    }
+    return found;
+  }
+
+  /**
+   * Works out which characters a command is for: --to, or the selected tokens.
+   *
+   * @param {object} msg Chat message.
+   * @param {Record<string, string>} flags Flags.
+   * @returns {object[]|null} Characters, or null when --to named one that does not exist.
+   */
+  function targetsFor(msg, flags) {
+    if (!toText(flags.to)) {
+      return selectedCharacters(msg);
+    }
+    const character = findCharacter(flags.to);
+    if (!character) {
+      explain(msg, { error: 'noCharacter' });
+      return null;
+    }
+    return [character];
+  }
+
+  /**
+   * Handles `create`: makes a row from a master on each target.
+   *
+   * @param {object} msg Chat message.
+   * @param {ReturnType<typeof parseCommand>} parsed Parsed command.
+   * @returns {void}
+   */
+  function handleCreate(msg, parsed) {
+    const lang = getLang();
+    const master = masterFor(msg, parsed.flags.master);
+    const targets = master && targetsFor(msg, parsed.flags);
+    if (!targets) {
+      return;
+    }
+    if (targets.length === 0) {
+      explain(msg, { error: 'noTarget' });
+      return;
+    }
+    for (const target of targets) {
+      const result = createRow(master, target, {
+        name: parsed.flags.name,
+        ask: parsed.ask,
+        pick: parsed.pick,
+      });
+      if (!result.ok) {
+        explain(msg, result, { character: target.get('name') });
+        continue;
+      }
+      const ref = `${target.id}|${master.section}|${result.rowId}`;
+      const vars = {
+        name: escapeForChat(result.name),
+        character: escapeForChat(target.get('name')),
+        master: escapeForChat(master.name),
+        count: result.written,
+      };
+      const body = [`<div>${t('messages.created', lang, vars)}</div>`];
+      if (result.unknown.length) {
+        body.push(
+          `<div style="font-size:0.85em">${escapeForChat(t('messages.unknown', lang))} ${escapeForChat(result.unknown.join(', '))}</div>`
+        );
+      }
+      body.push(
+        buildButtonGrid([
+          buildSecondaryButton(
+            t('buttons.undo', lang),
+            `${COMMAND} delete --row ${ref} --confirm yes`
+          ),
+          buildSecondaryButton(t('buttons.menu', lang), `${COMMAND} masters --to ${target.id}`),
+        ])
+      );
+      whisper(msg.playerid, t('titles.created', lang), body);
+    }
+  }
+
+  /**
+   * Handles `reapply`: pushes masters to the rows made from them.
+   *
+   * @param {object} msg Chat message.
+   * @param {ReturnType<typeof parseCommand>} parsed Parsed command.
+   * @returns {void}
+   */
+  function handleReapply(msg, parsed) {
+    const lang = getLang();
+    const { flags } = parsed;
+    const preview = 'preview' in flags;
+    const force = 'force' in flags;
+    let rows;
+    let again = '';
+    if (toText(flags.row)) {
+      const found = rowFor(msg, flags.row);
+      if (!found) {
+        return;
+      }
+      rows = [found];
+      again = `--row ${refOf(found.character, found.row)}`;
+    } else if (toText(flags.master)) {
+      const master = masterFor(msg, flags.master);
+      if (!master) {
+        return;
+      }
+      rows = trackedRows(master);
+      again = `--master ${refOf(master.character, master.row)}`;
+    } else if ('all' in flags) {
+      rows = trackedRows();
+      again = '--all';
+    } else {
+      explain(msg, { error: 'reapplyWhat' });
+      return;
+    }
+    if (rows.length === 0) {
+      whisper(msg.playerid, t('titles.reapply', lang), `<div>${t('messages.noRows', lang)}</div>`);
+      return;
+    }
+    const candidates = nameCandidates();
+    const lines = [];
+    let anyKept = false;
+    let anyWritten = false;
+    for (const { character, row } of rows) {
+      const result = reapplyRow(character, row, { preview, force });
+      const label = `<b>${escapeForChat(character.get('name'))}: ${escapeForChat(result.name || rowName(row, candidates) || row.id)}</b>`;
+      if (!result.ok) {
+        const reason = t(`errors.${result.error}`, lang, {
+          missing: describeMissing(result.missing || []),
+          problems: (result.problems || []).join('; '),
+          command: COMMAND,
+        });
+        lines.push(`<div>${label}<br>${escapeForChat(reason)}</div>`);
+        continue;
+      }
+      anyKept = anyKept || result.kept.length > 0;
+      anyWritten = anyWritten || result.written.length > 0;
+      const parts = [];
+      if (result.written.length) {
+        parts.push(
+          `${t(preview ? 'messages.wouldChange' : 'messages.changed', lang, { count: result.written.length })}: ${escapeForChat(result.written.join(', '))}`
+        );
+      }
+      if (result.kept.length) {
+        parts.push(
+          `${t('messages.kept', lang, { count: result.kept.length })}: ${escapeForChat(result.kept.join(', '))}`
+        );
+      }
+      if (parts.length === 0) {
+        parts.push(t('messages.upToDate', lang));
+      }
+      lines.push(`<div style="margin:3px 0">${label}<br>${parts.join('<br>')}</div>`);
+    }
+    const buttons = [];
+    if (preview && anyWritten) {
+      buttons.push(buildButton(t('buttons.reapplyNow', lang), `${COMMAND} reapply ${again}`));
+    }
+    if (anyKept) {
+      buttons.push(
+        buildSecondaryButton(
+          t('buttons.overwrite', lang),
+          `${COMMAND} reapply ${again} --force${preview ? ' --preview' : ''}`
+        )
+      );
+      lines.push(`<div style="font-size:0.85em">${t('messages.keptHint', lang)}</div>`);
+    }
+    whisper(msg.playerid, t(preview ? 'titles.preview' : 'titles.reapply', lang), [
+      ...lines,
+      buildButtonGrid(buttons),
+    ]);
+  }
+
+  /**
+   * Handles `master`: shows a master, or changes its options.
+   *
+   * @param {object} msg Chat message.
+   * @param {ReturnType<typeof parseCommand>} parsed Parsed command.
+   * @returns {void}
+   */
+  function handleMaster(msg, parsed) {
+    const master = masterFor(msg, parsed.flags.master);
+    if (!master) {
+      return;
+    }
+    const changes = {};
+    if (toText(parsed.flags.name)) {
+      changes.name = toText(parsed.flags.name);
+    }
+    // The two field lists: "default" goes back to the setting, "none" empties the list.
+    for (const key of ['skip', 'once']) {
+      if (!(key in parsed.flags)) {
+        continue;
+      }
+      const text = toText(parsed.flags[key]).toLowerCase();
+      if (text === 'default' || text === '') {
+        changes[key] = null;
+      } else if (text === 'none') {
+        changes[key] = [];
+      } else {
+        const items = splitList(parsed.flags[key]);
+        if (!items.every((item) => /^[\w*-]+$/.test(item))) {
+          explain(msg, { error: 'badSkip' });
+          return;
+        }
+        changes[key] = items;
+      }
+    }
+    if (Object.keys(changes).length) {
+      writeMasterOptions(master, changes);
+    }
+    showMaster(msg.playerid, master);
+  }
+
+  /**
+   * Handles `adopt`: turns an existing row into a master.
+   *
+   * @param {object} msg Chat message.
+   * @param {ReturnType<typeof parseCommand>} parsed Parsed command.
+   * @returns {void}
+   */
+  function handleAdopt(msg, parsed) {
+    const lang = getLang();
+    const source = rowFor(msg, parsed.flags.row);
+    if (!source) {
+      return;
+    }
+    const template = findCharacter(parsed.flags.to) || findCharacter(getSettings().template);
+    if (!template) {
+      explain(msg, { error: 'noTemplate' });
+      return;
+    }
+    const name = toText(parsed.flags.as);
+    if (!name) {
+      explain(msg, { error: 'noAs' });
+      return;
+    }
+    const result = adoptRow(
+      source.character,
+      source.row,
+      template,
+      name,
+      splitList(parsed.flags.link)
+    );
+    if (!result.ok) {
+      explain(msg, result, { name });
+      return;
+    }
+    const { report } = result;
+    const linked = Object.entries(report.linked)
+      .map(([section, count]) => `${section} × ${count}`)
+      .join(', ');
+    const body = [
+      `<div>${t('messages.adopted', lang, {
+        name: escapeForChat(name),
+        character: escapeForChat(template.get('name')),
+        count: report.copied,
+      })}</div>`,
+      `<div>${t('messages.adoptSelf', lang, { count: report.self })}</div>`,
+      `<div>${t('messages.adoptLinked', lang, { list: escapeForChat(linked || '—') })}</div>`,
+    ];
+    if (report.left.length) {
+      body.push(
+        `<div>${t('messages.adoptLeft', lang)} ${escapeForChat(report.left.join(', '))}</div>`
+      );
+    }
+    body.push(
+      buildButtonGrid(
+        [
+          buildButton(
+            t('buttons.details', lang),
+            `${COMMAND} master --master ${refOf(result.master.character, result.master.row)}`
+          ),
+        ],
+        1
+      )
+    );
+    whisper(msg.playerid, t('titles.adopted', lang), body);
+  }
+
+  /**
+   * Handles `attach`, `forget` and `delete`, which each act on one row.
+   *
+   * @param {object} msg Chat message.
+   * @param {string} sub Sub-command.
+   * @param {ReturnType<typeof parseCommand>} parsed Parsed command.
+   * @returns {void}
+   */
+  function handleRowAction(msg, sub, parsed) {
+    const lang = getLang();
+    const found = rowFor(msg, parsed.flags.row);
+    if (!found) {
+      return;
+    }
+    const { character, row } = found;
+    const vars = {
+      name: escapeForChat(rowName(row, nameCandidates()) || row.id),
+      character: escapeForChat(character.get('name')),
+    };
+    if (sub === 'attach') {
+      const master = masterFor(msg, parsed.flags.master);
+      if (!master) {
+        return;
+      }
+      const result = attachRow(master, character, row, { ask: parsed.ask, pick: parsed.pick });
+      if (!result.ok) {
+        explain(msg, result, vars);
+        return;
+      }
+      const ref = refOf(character, row);
+      whisper(msg.playerid, SCRIPT_NAME, [
+        `<div>${t('messages.attached', lang, { ...vars, master: escapeForChat(master.name) })}</div>`,
+        buildButtonGrid(
+          [buildButton(t('buttons.preview', lang), `${COMMAND} reapply --row ${ref} --preview`)],
+          1
+        ),
+      ]);
+      return;
+    }
+    if (sub === 'forget') {
+      const done = forgetRow(character, row);
+      whisper(
+        msg.playerid,
+        SCRIPT_NAME,
+        `<div>${t(done ? 'messages.forgotten' : 'errors.notTracked', lang, vars)}</div>`
+      );
+      return;
+    }
+    if (toText(parsed.flags.confirm).toLowerCase() !== 'yes') {
+      if (readTracking(row)) {
+        whisper(msg.playerid, SCRIPT_NAME, `<div>${t('messages.notDeleted', lang, vars)}</div>`);
+      } else {
+        explain(msg, { error: 'notTracked' });
+      }
+      return;
+    }
+    const result = deleteRow(character, row);
+    if (!result.ok) {
+      explain(msg, result, vars);
+      return;
+    }
+    whisper(msg.playerid, SCRIPT_NAME, `<div>${t('messages.deleted', lang, vars)}</div>`);
+  }
+
+  /**
+   * Handles `set`: changes a setting.
+   *
+   * @param {object} msg Chat message.
+   * @param {string[]} words Words after the sub-command.
+   * @returns {void}
+   */
+  function handleSet(msg, words) {
+    const lang = getLang();
+    const key = Object.keys(DEFAULT_SETTINGS).find(
+      (k) => k.toLowerCase() === toText(words[0]).toLowerCase()
+    );
+    let value = words.slice(1).join(' ');
+    if (!key) {
+      explain(msg, { error: 'badSetting' }, { settings: Object.keys(DEFAULT_SETTINGS).join(', ') });
+      return;
+    }
+    if (key === 'template') {
+      const character =
+        value.toLowerCase() === 'selected' ? selectedCharacters(msg)[0] : findCharacter(value);
+      if (!character && value !== '') {
+        explain(msg, { error: value.toLowerCase() === 'selected' ? 'noTarget' : 'noCharacter' });
+        return;
+      }
+      value = character ? character.get('name') : '';
+    }
+    if (!setSetting(key, value)) {
+      explain(msg, { error: 'badValue' }, { setting: key });
+      return;
+    }
+    whisper(
+      msg.playerid,
+      SCRIPT_NAME,
+      `<div>${t('messages.settingSaved', lang, {
+        setting: escapeForChat(t(`settings.${key}.label`, lang)),
+        value: escapeForChat(getSettings()[key] || '—'),
+      })}</div>`
+    );
+    if (key === 'language') {
+      installHandouts();
+    }
+    showSettings(msg.playerid);
+  }
+
+  /**
+   * Handles a chat message.
+   *
+   * @param {object} msg Chat message.
+   * @returns {void}
+   */
+  function handleChat(msg) {
+    if (msg.type !== 'api') {
+      return;
+    }
+    const parsed = parseCommand(msg.content);
+    if (parsed.command !== COMMAND) {
+      return;
+    }
+    // The GM, or another Mod sending the command.
+    if (msg.playerid !== API_PLAYER_ID && !playerIsGM(msg.playerid)) {
+      whisperError(msg.playerid, t('errors.gmOnly', getLang()));
+      return;
+    }
+    const sub = (parsed.words.shift() || '').toLowerCase();
+    switch (sub) {
+      case '':
+      case 'menu':
+      case 'masters': {
+        const targets = targetsFor(msg, parsed.flags);
+        if (targets) {
+          showMenu(msg.playerid, targets);
+        }
+        break;
+      }
+      case 'master':
+        handleMaster(msg, parsed);
+        break;
+      case 'create':
+        handleCreate(msg, parsed);
+        break;
+      case 'rows':
+      case 'list': {
+        const master = toText(parsed.flags.master)
+          ? masterFor(msg, parsed.flags.master)
+          : undefined;
+        if (master !== null) {
+          showRows(msg.playerid, master);
+        }
+        break;
+      }
+      case 'reapply':
+        handleReapply(msg, parsed);
+        break;
+      case 'adopt':
+        handleAdopt(msg, parsed);
+        break;
+      case 'attach':
+      case 'forget':
+      case 'delete':
+        handleRowAction(msg, sub, parsed);
+        break;
+      case 'settings':
+        showSettings(msg.playerid);
+        break;
+      case 'set':
+        handleSet(msg, parsed.words);
+        break;
+      case 'help':
+        showHelp(msg.playerid);
+        break;
+      default:
+        explain(msg, { error: 'unknownCommand' }, { sub: escapeForChat(sub) });
+    }
+  }
+
+  // RowForge: start-up, event wiring and the public RowForge object.
+
+  let started = false;
+
+  /**
+   * Wraps an event handler so one failure is logged instead of stopping the sandbox.
+   *
+   * @param {string} label Where the failure happened.
+   * @param {Function} fn Handler.
+   * @returns {Function} Wrapped handler.
+   */
+  function guarded(label, fn) {
+    return (...args) => {
+      try {
+        fn(...args);
+      } catch (e) {
+        log(`${SCRIPT_NAME}: ${label} failed: ${e?.stack || e}`);
+      }
+    };
+  }
+
+  /**
+   * Forgets what is remembered about a character when its sheet changes.
+   *
+   * @param {object} attr Roll20 attribute.
+   * @returns {void}
+   */
+  function handleAttribute(attr) {
+    forgetAttrs(attr.get('_characterid'));
+  }
+
+  /**
+   * Starts RowForge once Roll20 is ready.
+   *
+   * @returns {void}
+   */
+  function start() {
+    if (started) {
+      return;
+    }
+    started = true;
+    const { fresh } = initialiseState();
+    on('chat:message', guarded('chat:message', handleChat));
+    on('change:attribute', guarded('change:attribute', handleAttribute));
+    on('add:attribute', guarded('add:attribute', handleAttribute));
+    on('destroy:attribute', guarded('destroy:attribute', handleAttribute));
+    guarded('handouts', installHandouts)();
+
+    log(`-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] <=-`);
+    if (fresh) {
+      const lang = getLang();
+      whisper(
+        null,
+        t('titles.ready', lang),
+        `<div>${t('messages.readyHint', lang, { command: COMMAND })}</div>`
+      );
+    }
+  }
+
+  on('ready', start);
+
+  /** The public RowForge object, for other Mods. */
+  globalThis[SCRIPT_NAME] = {
+    version: SCRIPT_VERSION,
+    /** Lists what a piece of master text asks for. */
+    scan: (values) => scanValues(Array.isArray(values) ? values : [values]),
+    /** Replaces the placeholders in a piece of text. */
+    render: (value, context) => renderValue(value, context || {}),
+    /** Lists the masters on the template character: { character, section, row, name }. */
+    masters: () =>
+      listMasters().masters.map((m) => ({
+        character: m.character.id,
+        section: m.section,
+        row: m.row.id,
+        name: m.name,
+      })),
+    /** Lists what a master asks for before it can make a row. */
+    requirements: (masterRef) => {
+      const { master } = resolveMaster(masterRef);
+      return master ? requirements(master) : null;
+    },
+    /**
+     * Makes a row from a master. `masterRef` is "Character|section|Row" by
+     * names or IDs; `answers` is { name, ask: {Label: value}, pick: {section: rowId} }.
+     */
+    create: (masterRef, target, answers) => {
+      const found = resolveMaster(masterRef);
+      const character = findCharacter(target);
+      if (!found.master || !character) {
+        return { ok: false, error: found.error || 'noCharacter' };
+      }
+      return createRow(found.master, character, answers || {});
+    },
+    /** Re-applies its master to one row: "Character|section|Row". */
+    reapply: (rowRef, options) => {
+      const found = resolveRow(rowRef);
+      return found.error
+        ? { ok: false, error: found.error }
+        : reapplyRow(found.character, found.row, options || {});
+    },
+    /** Lists the rows made from masters: { character, section, row, master }. */
+    rows: () =>
+      trackedRows().map(({ character, row, tracking }) => ({
+        character: character.id,
+        section: row.section,
+        row: row.id,
+        master: tracking.master,
+      })),
+  };
+})();
