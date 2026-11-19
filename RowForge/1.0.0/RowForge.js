@@ -5,7 +5,7 @@
  * Name: RowForge
  * Script: RowForge.js
  * Version: 1.0.0
- * Built: 2026-11-19T02:25:16.163Z
+ * Built: 2026-11-19T02:48:25.336Z
  */
 const RowForgeMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const RowForgeMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'RowForge';
   const SCRIPT_VERSION = '1.0.0';
-  const SCRIPT_LAST_UPDATED = '2026-11-19T02:25:16.163Z';
+  const SCRIPT_LAST_UPDATED = '2026-11-19T02:48:25.336Z';
 
   const STATE_KEY = SCRIPT_NAME;
   const SCHEMA_VERSION = 1;
@@ -820,6 +820,7 @@ const RowForgeMod = (() => {
       naming: 'How new rows are named',
       skipped: 'Fields never copied',
       once: 'Fields written once, never re-applied',
+      calc: 'Fields the master works out',
     },
     buttons: {
       details: 'Details',
@@ -863,6 +864,8 @@ const RowForgeMod = (() => {
       unknown: 'Not understood and left as typed:',
       listOwn: 'This master has its own list.',
       onceDefault: 'From the onceFields setting.',
+      calcNone:
+        'None. Add one with --calc field|text, or copy another master\u2019s with --calc-from.',
       skipDefault: 'From the skipFields setting.',
       noRows: 'No rows have been made from masters yet.',
       masterGone: 'This master can no longer be found, so these rows cannot be re-applied.',
@@ -922,6 +925,9 @@ const RowForgeMod = (() => {
       noAsHint: 'Add --as and the name, for example --as Master Bomb.',
       reapplyWhat: 'Say what to re-apply.',
       reapplyWhatHint: 'Add --master and a master, --row and a row, or --all.',
+      badCalcOption:
+        'A --calc option is written field|text, for example --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
+      badCalcOptionHint: 'Type {command} help for the list.',
       badSkip:
         'A skip list is field names separated by commas. * stands for any run of characters.',
       badSetting: 'There is no such setting. The settings are: {settings}',
@@ -932,6 +938,8 @@ const RowForgeMod = (() => {
       masters: 'The same menu for a named character, with no token selected.',
       master:
         'One master: what it copies and asks. Add --name and a pattern to change how new rows are named, --once and a list of fields a re-apply must never touch, or --skip and a list of fields never to copy (default goes back to the setting, none empties the list).',
+      masterCalc:
+        'Gives a field a text the master works out for each new row, kept in the master\u2019s options where the sheet cannot overwrite it. Inside %%calc:…%% write names bare, such as level+2. An empty text removes it. --calc-from and another master copies that master\u2019s; --calc-store moves calculations typed in the row itself.',
       create:
         'Makes a row. Add --name for its name, --a Label|answer for each typed answer and --p section|row for each chosen row. The menu button does all of this.',
       rows: 'Lists every row made from a master. Add --master to list one master’s rows.',
@@ -1022,9 +1030,10 @@ const RowForgeMod = (() => {
             'What the character\u2019s level attribute holds when the row is made.',
           ],
           [
-            '%%calc:@{level}+@{weapon_rank}%%',
-            'The answer to a sum. @{name} is a field of the new row itself or, failing that, an attribute of the character.',
+            '%%calc:level+weapon_rank%%',
+            'The answer to a sum. A name is a field of the new row itself or, failing that, an attribute of the character.',
           ],
+          ['%%field:weapon_traits%%', 'What another field of the new row will hold.'],
         ],
         points: [
           'A row ID does the same job as $0, $1 and so on, and does not break when rows are moved or deleted.',
@@ -1080,7 +1089,9 @@ const RowForgeMod = (() => {
         points: [
           'RowForge copies every field of a master, including the ones the sheet filled in itself, such as the text of a roll. That way a new row rolls exactly as the master would, straight away.',
           'Some of those fields are numbers the sheet works out for each character, such as a total attack bonus. They arrive as they stand in the master. The sheet works them out again the next time you change the row on the sheet, for example its proficiency. Check them on a new row.',
-          'A master can work such a number out itself when the row is made. Type a calculation in the field, for example %%calc:@{weapon_ability}+@{weapon_proficiency}+@{weapon_item}+@{weapon_temporary}%% for a Pathfinder attack total. The new row then starts with the right number for that character.',
+          'A master can work such a number out itself when the row is made. Tell it which field with one command: !rowforge master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency+weapon_item+weapon_temporary%% for a Pathfinder attack total. The new row then starts with the right number for that character.',
+          'These calculations are kept in the master\u2019s options, not in its row, so the sheet cannot overwrite them and you can go on editing the master on the sheet. Its Details card lists them. --calc field| with nothing after the bar removes one, --calc-from <master> copies another master\u2019s, and --calc-store moves calculations typed straight into the row.',
+          'In a chat command write the names bare, such as level or weapon_item: Roll20 tries to fill in @{name} itself. %%field:weapon_traits%% brings in another field of the new row, for a display line such as T +%%calc:weapon_strike%% (%%field:weapon_traits%%).',
           'That number is right on the day the row is made. A Mod cannot make the sheet work it out again, so after a level-up either change one field of the row on the sheet and change it back (the sheet then recalculates the row), or delete the row and make it again.',
           'List such fields in the onceFields setting, or for one master with !rowforge master --master <master> --once field1, field2. They are written when the row is made and a re-apply never touches them again.',
           'The skipFields setting, or --skip for one master, lists fields that are never copied at all. Use it only on a sheet that fills those fields in by itself when a Mod makes a row.',
@@ -1408,13 +1419,14 @@ const RowForgeMod = (() => {
 
   /**
    * @typedef {object} Placeholder
-   * @property {'row'|'name'|'character'|'characterid'|'ask'|'pick'|'attr'|'calc'} kind What it is.
+   * @property {'row'|'name'|'character'|'characterid'|'ask'|'pick'|'attr'|'field'|'calc'} kind What it is.
    * @property {string} [label] ask: the label.
    * @property {string[]} [options] ask: the options (one is a starting value, more a list).
    * @property {string} [key] pick: "section" or "section#tag".
    * @property {string} [section] pick: the section.
    * @property {string} [field] pick: the field to read, when the value is wanted and not the ID.
    * @property {string} [attr] attr: the attribute of the target character.
+   * @property {string} [name] field: the field of the new row itself.
    * @property {'current'|'max'} [which] attr: which value.
    * @property {object} [tree] calc: the calculation, read into a tree.
    */
@@ -1430,14 +1442,15 @@ const RowForgeMod = (() => {
     max: Math.max,
   };
   const CALC_TOKEN =
-    /\s*(?:(\d+(?:\.\d+)?|\.\d+)|@\{([^}|]+)(?:\|(max))?\}|([a-z]+)|(<=|>=|==|!=|[-+*/(),<>]))/giy;
+    /\s*(?:(\d+(?:\.\d+)?|\.\d+)|@\{([^}|]+)(?:\|(max))?\}|([a-z_]\w*)|(<=|>=|==|!=|[-+*/(),<>]))/giy;
   // How many times a value that is itself one reference is followed.
   const CALC_FOLLOW = 5;
 
   /**
    * Reads a calculation into a tree. Numbers, + - * /, brackets, comparisons
    * (which give 1 or 0), the functions floor, ceil, round, abs, min and max, and
-   * @{name} references.
+   * references: @{name}, @{name|max}, or a bare name, which can be typed in a
+   * chat command where Roll20 would try to fill in @{name} itself.
    *
    * @param {string} text The calculation.
    * @returns {object|null} The tree, or null when the text is not a calculation.
@@ -1462,7 +1475,7 @@ const RowForgeMod = (() => {
       } else if (m[2] !== undefined) {
         tokens.push({ type: 'ref', name: m[2].trim(), which: m[3] ? 'max' : 'current' });
       } else if (m[4] !== undefined) {
-        tokens.push({ type: 'id', value: m[4].toLowerCase() });
+        tokens.push({ type: 'id', value: m[4] });
       } else {
         tokens.push({ type: 'op', value: m[5] });
       }
@@ -1487,8 +1500,10 @@ const RowForgeMod = (() => {
         return { ref: token.name, which: token.which };
       }
       if (token.type === 'id') {
-        if (!Object.hasOwn(CALC_FUNCTIONS, token.value) || !take('(')) {
-          fail();
+        const fn = token.value.toLowerCase();
+        // A name is a function only when a bracket follows; otherwise it is a reference.
+        if (!Object.hasOwn(CALC_FUNCTIONS, fn) || !take('(')) {
+          return { ref: token.value, which: 'current' };
         }
         const args = [];
         do {
@@ -1497,7 +1512,7 @@ const RowForgeMod = (() => {
         if (!take(')')) {
           fail();
         }
-        return { fn: token.value, args };
+        return { fn, args };
       }
       if (token.value === '(') {
         const inner = additive();
@@ -1635,6 +1650,10 @@ const RowForgeMod = (() => {
       const tree = parseCalc(body);
       return tree ? { kind, tree } : null;
     }
+    if (kind === 'field') {
+      const name = body.trim();
+      return /^[\w-]+$/.test(name) ? { kind, name } : null;
+    }
     if (kind === 'attr') {
       const m = /^([^|{}]+?)\s*(?:\|\s*(max)\s*)?$/i.exec(body.trim());
       return m ? { kind, attr: m[1].trim(), which: m[2] ? 'max' : 'current' } : null;
@@ -1699,6 +1718,7 @@ const RowForgeMod = (() => {
    * @property {(section: string, rowId: string, field: string) => string|undefined} [readField] Reads a field of a chosen row.
    * @property {(name: string, which: string) => string|undefined} [readAttr] Reads an attribute of the target character.
    * @property {(name: string, which: string) => string|undefined} [lookup] Finds what a reference in a calculation stands for.
+   * @property {(name: string) => string|undefined} [field] Reads a field of the new row itself, as it will be written.
    */
 
   /**
@@ -1737,6 +1757,14 @@ const RowForgeMod = (() => {
       }
       if (found.kind === 'attr') {
         return ctx.readAttr?.(found.attr, found.which) ?? '';
+      }
+      if (found.kind === 'field') {
+        try {
+          return ctx.field?.(found.name) ?? '';
+        } catch (e) {
+          problems?.add(e.message);
+          return whole;
+        }
       }
       if (found.kind === 'calc') {
         try {
@@ -1869,7 +1897,7 @@ const RowForgeMod = (() => {
    * @property {string} section Section name.
    * @property {string} nameField The field that holds a row's name.
    * @property {string} name The master's name.
-   * @property {{name: string, skip: string[]|null, once: string[]|null}} options The master's options.
+   * @property {{name: string, skip: string[]|null, once: string[]|null, calc: Record<string, string>}} options The master's options.
    */
 
   /**
@@ -1904,7 +1932,27 @@ const RowForgeMod = (() => {
         typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : DEFAULT_NAME_PATTERN,
       skip: Array.isArray(raw.skip) ? splitList(raw.skip) : null,
       once: Array.isArray(raw.once) ? splitList(raw.once) : null,
+      calc: readCalc(raw.calc),
     };
+  }
+
+  /**
+   * Reads the "calc" option: for each field named, the text the master gives it
+   * in place of what its row holds.
+   *
+   * @param {unknown} raw Stored value.
+   * @returns {Record<string, string>} Text by field name.
+   */
+  function readCalc(raw) {
+    const calc = {};
+    if (isRecord(raw)) {
+      for (const [field, text] of Object.entries(raw)) {
+        if (/^[\w-]+$/.test(field) && typeof text === 'string' && text !== '') {
+          calc[field] = text;
+        }
+      }
+    }
+    return calc;
   }
 
   /**
@@ -1943,7 +1991,7 @@ const RowForgeMod = (() => {
    * Changes a master's options.
    *
    * @param {Master} master Master.
-   * @param {{name?: string, skip?: string[]|null, once?: string[]|null}} changes New values; a null list goes back to the Mod's own.
+   * @param {{name?: string, skip?: string[]|null, once?: string[]|null, calc?: Record<string, string>}} changes New values; a null list goes back to the Mod's own.
    * @returns {void}
    */
   function writeMasterOptions(master, changes) {
@@ -1957,6 +2005,10 @@ const RowForgeMod = (() => {
     }
     if (Array.isArray(next.once)) {
       stored.once = next.once;
+    }
+    next.calc = readCalc(next.calc);
+    if (Object.keys(next.calc).length) {
+      stored.calc = next.calc;
     }
     writeField(
       master.character.id,
@@ -2136,7 +2188,42 @@ const RowForgeMod = (() => {
         });
       }
     }
+    // What the master's options give a field wins over what its row holds, so
+    // the sheet may overwrite the row's own copy without harm.
+    for (const [name, text] of Object.entries(master.options.calc || {})) {
+      const known = fields.find((f) => f.field.toLowerCase() === name.toLowerCase());
+      if (known) {
+        if (known.field !== master.nameField) {
+          known.current = text;
+        }
+      } else if (!skipped(name)) {
+        fields.push({ field: name, current: text, max: '' });
+      }
+    }
     return fields;
+  }
+
+  /**
+   * Moves every calculation typed into a field of the master's row into the
+   * master's options, where the sheet cannot overwrite it.
+   *
+   * @param {Master} master Master.
+   * @returns {string[]} The fields moved.
+   */
+  function storeCalcs(master) {
+    const calc = { ...master.options.calc };
+    const moved = [];
+    for (const [field, attr] of master.row.fields) {
+      const text = String(attr.get('current') ?? '');
+      if (field !== master.nameField && !isReserved(field) && /%%(calc|field):/i.test(text)) {
+        calc[field] = text;
+        moved.push(field);
+      }
+    }
+    if (moved.length) {
+      writeMasterOptions(master, { calc });
+    }
+    return moved;
   }
 
   /**
@@ -2251,6 +2338,7 @@ const RowForgeMod = (() => {
       return worked.get(key);
     };
     const readAttr = ctx.readAttr || (() => undefined);
+    ctx.field = (name) => rowField(name);
     ctx.lookup = (name, which) => {
       const own = which === 'max' ? undefined : rowField(name);
       return own === undefined ? readAttr(name, which) : own;
@@ -2666,6 +2754,7 @@ const RowForgeMod = (() => {
     ['', 'menu'],
     ['masters --to <character>', 'masters'],
     ['master --master <master>', 'master'],
+    ['master --master <master> --calc <field>|<text>', 'masterCalc'],
     ['create --master <master> --to <character>', 'create'],
     ['rows', 'rows'],
     ['reapply --master <master>', 'reapply'],
@@ -2880,6 +2969,13 @@ const RowForgeMod = (() => {
     ];
     body.push(
       buildButtonGrid(nameButtons, 1),
+      buildSectionLabel(t('labels.calc', lang)),
+      ...(Object.keys(master.options.calc).length
+        ? Object.entries(master.options.calc).map(
+            ([field, text]) =>
+              `<div style="font-size:0.9em"><b>${escapeForChat(field)}</b>: ${escapeForChat(truncate(text, 120))}</div>`
+          )
+        : [`<div style="font-size:0.85em">${escapeForChat(t('messages.calcNone', lang))}</div>`]),
       buildSectionLabel(t('labels.once', lang)),
       `<div style="font-size:0.9em">${list(onceFields(master))}</div>`,
       `<div style="font-size:0.85em">${escapeForChat(t(master.options.once ? 'messages.listOwn' : 'messages.onceDefault', lang))}</div>`,
@@ -3170,11 +3266,12 @@ const RowForgeMod = (() => {
 
   /**
    * Splits a command line into words and --flags. A flag's value runs to the
-   * next " --", so values can hold spaces. --a (an answer) and --p (a chosen
-   * row) may be given many times, each as key|value.
+   * next " --", so values can hold spaces. --a (an answer), --p (a chosen row)
+   * and --calc (a field the master works out) may be given many times, each as
+   * key|value.
    *
    * @param {string} content Message text.
-   * @returns {{command: string, words: string[], flags: Record<string, string>, ask: Record<string, string>, pick: Record<string, string>}} Parts.
+   * @returns {{command: string, words: string[], flags: Record<string, string>, ask: Record<string, string>, pick: Record<string, string>, calc: Record<string, string>, badCalc: boolean}} Parts.
    */
   function parseCommand(content) {
     const [head, ...rest] = String(content ?? '').split(/\s+--/);
@@ -3183,6 +3280,8 @@ const RowForgeMod = (() => {
     const flags = {};
     const ask = {};
     const pick = {};
+    const calc = {};
+    let badCalc = false;
     for (const part of rest) {
       const space = part.search(/\s/);
       const name = (space < 0 ? part : part.slice(0, space)).toLowerCase();
@@ -3197,11 +3296,19 @@ const RowForgeMod = (() => {
             pick[key.toLowerCase()] = value.slice(bar + 1).trim();
           }
         }
+      } else if (name === 'calc') {
+        const bar = value.indexOf('|');
+        const field = (bar < 0 ? value : value.slice(0, bar)).trim();
+        if (bar > 0 && /^[\w-]+$/.test(field)) {
+          calc[field] = value.slice(bar + 1).trim();
+        } else {
+          badCalc = true;
+        }
       } else if (name) {
         flags[name] = value;
       }
     }
-    return { command, words, flags, ask, pick };
+    return { command, words, flags, ask, pick, calc, badCalc };
   }
 
   /**
@@ -3469,8 +3576,38 @@ const RowForgeMod = (() => {
         changes[key] = items;
       }
     }
+    // Fields the master works out: copied from another master, set one at a
+    // time (an empty text removes one), or moved out of the row's own fields.
+    if (parsed.badCalc) {
+      explain(msg, { error: 'badCalcOption' }, { command: COMMAND });
+      return;
+    }
+    let calc = null;
+    if (toText(parsed.flags['calc-from'])) {
+      const from = masterFor(msg, parsed.flags['calc-from']);
+      if (!from) {
+        return;
+      }
+      calc = { ...from.options.calc };
+    }
+    for (const [field, text] of Object.entries(parsed.calc)) {
+      calc = calc || { ...master.options.calc };
+      const known = Object.keys(calc).find((k) => k.toLowerCase() === field.toLowerCase());
+      if (known) {
+        delete calc[known];
+      }
+      if (text) {
+        calc[field] = text;
+      }
+    }
+    if (calc) {
+      changes.calc = calc;
+    }
     if (Object.keys(changes).length) {
       writeMasterOptions(master, changes);
+    }
+    if ('calc-store' in parsed.flags) {
+      storeCalcs(master);
     }
     showMaster(msg.playerid, master);
   }
