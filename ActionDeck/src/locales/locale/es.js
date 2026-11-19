@@ -214,6 +214,8 @@ export default {
       'Crear una fila nueva en la hoja desde una maestra. Añade --name, --a Etiqueta|respuesta y --p sección|fila para lo que pide la maestra, y --deck yes para dar a la fila un botón de panel (DJ).',
     templateMaster:
       'Mostrar una maestra: qué copia, qué pide y qué omite. --name fija cómo se nombran las filas nuevas (ask, from <section> o un patrón), --skip los campos que se dejan a la hoja (DJ).',
+    templateMasterCalc:
+      'Da a un campo un texto que la maestra resuelve para cada fila nueva, guardado en las opciones de la maestra, donde la hoja no puede sobrescribirlo. Dentro de %%calc:…%% escribe los nombres sin más, por ejemplo level+2. Un texto vacío lo quita. --calc-from y otra maestra copia los de esa maestra; --calc-store traslada los cálculos escritos en la propia fila (DJ).',
     templateRows: 'Listar las filas creadas desde maestras (DJ).',
     templateReapply: 'Llevar una maestra cambiada a todas las filas creadas desde ella (DJ).',
     templatePreview: 'Mostrar qué cambiaría al reaplicar, sin cambiar nada (DJ).',
@@ -261,6 +263,9 @@ export default {
     askList: 'Escrito o elegido',
     pickList: 'Filas elegidas de',
     naming: 'Las filas nuevas se llaman',
+    calc: 'Campos que resuelve la maestra',
+    calcNone:
+      'Ninguno. Añade uno con --calc campo|texto, o copia los de otra maestra con --calc-from.',
     once: 'Se escribe una vez, nunca se reaplica',
     onceUsual:
       'La lista habitual de esta hoja de personaje. Dale a esta maestra su propia lista con --once.',
@@ -331,6 +336,8 @@ export default {
       badPick: 'La fila elegida para {picks} no está en {character}.',
       badCalc:
         'No se ha podido resolver un cálculo de la maestra: {problems}. Un nombre dentro de un cálculo debe contener un número simple.',
+      badCalcOption:
+        'Una opción --calc se escribe campo|texto, por ejemplo --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
       notTracked: 'Esa fila no se creó desde una maestra.',
       attached: 'Esa fila solo se enlazó a una maestra, así que no se elimina.',
       masterGone: 'Ya no se encuentra su fila maestra.',
@@ -470,6 +477,7 @@ export default {
         'template adopt copia una fila que ya tienes al personaje de plantillas como maestra, cambiando sus referencias por posición ($0, $1 ...) por marcadores.',
         'Una maestra puede resolver un número que la hoja calcularía normalmente, como el total de un ataque, con un cálculo: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Dentro de él, @{name} es un campo de la propia fila nueva o, si no existe, un atributo del personaje. Puede usar + - * / y paréntesis, comparaciones, y floor, ceil, round, abs, min y max.',
         'Una maestra puede listar campos que se escriben al crear una fila y nunca al reaplicar (--once), de modo que las sumas de la propia hoja están a salvo una vez que la fila existe.',
+        'Guarda los cálculos de una maestra en sus opciones, donde la hoja no puede sobrescribirlos: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. En un comando de chat escribe los nombres sin más, como aquí, porque Roll20 intenta rellenar @{name} por su cuenta. --calc campo| sin nada tras la barra quita uno, --calc-from <master> copia los de otra maestra, y --calc-store traslada los cálculos escritos en la fila. %%field:weapon_traits%% trae otro campo de la fila nueva. Detalles, en una maestra, los enumera.',
         'El formato se comparte con el Mod RowForge, así que las maestras y las filas creadas desde ellas funcionan en ambos.',
       ],
       colPlaceholder: 'En una maestra',
@@ -488,6 +496,7 @@ export default {
         ['%%pick:section|field%%', 'El valor de un campo de esa fila elegida.'],
         ['%%attr:name%%', 'El valor de ese atributo del personaje cuando se crea la fila.'],
         ['%%calc:@{level}+2%%', 'El resultado de una suma, resuelto cuando se crea la fila.'],
+        ['%%field:name%%', 'Lo que contendrá otro campo de la fila nueva.'],
       ],
     },
     commands: {

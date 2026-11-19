@@ -214,6 +214,8 @@ export default {
       'Criar uma linha nova na ficha a partir de uma matriz. Adicione --name, --a Rótulo|resposta e --p seção|linha para o que a matriz pede, e --deck yes para dar à linha um botão de painel (Mestre).',
     templateMaster:
       'Mostrar uma matriz: o que ela copia, pede e ignora. --name define como as linhas novas são nomeadas (ask, from <section>, ou um padrão), --skip os campos deixados para a ficha (Mestre).',
+    templateMasterCalc:
+      'Dá a um campo um texto que a matriz calcula para cada linha nova, guardado nas opções da matriz, onde a ficha não pode sobrescrevê-lo. Dentro de %%calc:…%% escreva os nomes sem nada em volta, como level+2. Um texto vazio o remove. --calc-from e outra matriz copia os daquela matriz; --calc-store move os cálculos digitados na própria linha (Mestre).',
     templateRows: 'Listar as linhas criadas a partir de matrizes (Mestre).',
     templateReapply: 'Levar uma matriz alterada a todas as linhas criadas a partir dela (Mestre).',
     templatePreview: 'Mostrar o que a reaplicação mudaria, sem mudar nada (Mestre).',
@@ -262,6 +264,9 @@ export default {
     askList: 'Digitado ou escolhido',
     pickList: 'Linhas escolhidas em',
     naming: 'Nome das linhas novas',
+    calc: 'Campos que a matriz calcula',
+    calcNone:
+      'Nenhum. Adicione um com --calc campo|texto, ou copie os de outra matriz com --calc-from.',
     once: 'Escritos uma vez, nunca reaplicados',
     onceUsual:
       'A lista habitual desta ficha de personagem. Dê a esta matriz uma lista própria com --once.',
@@ -332,6 +337,8 @@ export default {
       badPick: 'A linha escolhida para {picks} não está em {character}.',
       badCalc:
         'Não foi possível resolver um cálculo da matriz: {problems}. Um nome dentro de um cálculo deve conter um número simples.',
+      badCalcOption:
+        'Uma opção --calc se escreve campo|texto, por exemplo --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
       notTracked: 'Essa linha não foi criada a partir de uma matriz.',
       attached: 'Essa linha só foi vinculada a uma matriz, por isso não é excluída.',
       masterGone: 'A linha matriz dela não pode mais ser encontrada.',
@@ -471,6 +478,7 @@ export default {
         'template adopt copia uma linha que você já tem para o personagem de modelos como matriz, trocando as referências por posição ($0, $1 ...) por marcadores.',
         'Uma matriz pode calcular um número que a ficha normalmente calcularia, como o total de um ataque, com um cálculo: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Dentro dele, @{name} é um campo da própria linha nova ou, na falta dele, um atributo do personagem. Ele pode usar + - * / e parênteses, comparações, e floor, ceil, round, abs, min e max.',
         'Uma matriz pode listar campos que são escritos quando a linha é criada e nunca por uma reaplicação (--once), então as somas da própria ficha ficam seguras depois que a linha existe.',
+        'Guarde os cálculos de uma matriz nas opções dela, onde a ficha não pode sobrescrevê-los: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Em um comando de chat escreva os nomes sem nada em volta, como aqui, porque o Roll20 tenta preencher @{name} por conta própria. --calc campo| sem nada depois da barra remove um, --calc-from <master> copia os de outra matriz, e --calc-store move os cálculos digitados na linha. %%field:weapon_traits%% traz outro campo da linha nova. Detalhes, em uma matriz, lista todos.',
         'O formato é compartilhado com o Mod RowForge, então as matrizes e as linhas criadas a partir delas funcionam nos dois.',
       ],
       colPlaceholder: 'Em uma matriz',
@@ -489,6 +497,7 @@ export default {
         ['%%pick:section|field%%', 'O valor de um campo dessa linha escolhida.'],
         ['%%attr:name%%', 'O valor desse atributo do personagem quando a linha é criada.'],
         ['%%calc:@{level}+2%%', 'O resultado de uma conta, calculado quando a linha é criada.'],
+        ['%%field:name%%', 'O que outro campo da linha nova vai conter.'],
       ],
     },
     commands: {

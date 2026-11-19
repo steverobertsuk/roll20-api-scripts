@@ -214,6 +214,8 @@ export default {
       "Maak 'n nuwe bladry uit 'n meester. Voeg --name, --a Etiket|antwoord en --p afdeling|ry by vir wat die meester vra, en --deck yes om die ry 'n deck-knoppie te gee (GM).",
     templateMaster:
       "Wys 'n meester: wat dit kopieer, vra en oorslaan. --name stel hoe nuwe rye genoem word (ask, from <section>, of 'n patroon), --skip die velde wat aan die blad oorgelaat word (GM).",
+    templateMasterCalc:
+      "Gee 'n veld 'n teks wat die meester vir elke nuwe ry uitwerk, gebêre in die meester se opsies, waar die blad dit nie kan oorskryf nie. Skryf name binne %%calc:…%% sonder iets daarom, soos level+2. 'n Leë teks verwyder dit. --calc-from en 'n ander meester kopieer daardie meester s'n; --calc-store skuif berekeninge wat in die ry self getik is (GM).",
     templateRows: 'Lys die rye wat uit meesters gemaak is (GM).',
     templateReapply: "Stoot 'n veranderde meester deur na elke ry wat daaruit gemaak is (GM).",
     templatePreview: 'Wys wat weer toepas sou verander, sonder om iets te verander (GM).',
@@ -261,6 +263,9 @@ export default {
     askList: 'Getik of gekies',
     pickList: 'Rye gekies uit',
     naming: 'Nuwe rye word genoem',
+    calc: 'Velde wat die meester uitwerk',
+    calcNone:
+      "Geen. Voeg een by met --calc veld|teks, of kopieer 'n ander meester s'n met --calc-from.",
     once: 'Een keer geskryf, nooit weer toegepas nie',
     onceUsual:
       'Die gewone lys vir hierdie karakterblad. Gee hierdie meester sy eie lys met --once.',
@@ -330,6 +335,8 @@ export default {
       badPick: 'Die ry wat vir {picks} gekies is, is nie op {character} nie.',
       badCalc:
         "'n Berekening in die meester kon nie uitgewerk word nie: {problems}. 'n Naam binne 'n berekening moet 'n gewone getal bevat.",
+      badCalcOption:
+        "'n Opsie --calc word as veld|teks geskryf, byvoorbeeld --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.",
       notTracked: "Daardie ry is nie uit 'n meester gemaak nie.",
       attached: "Daardie ry is net aan 'n meester gekoppel, dus word dit nie geskrap nie.",
       masterGone: 'Sy meesterry kan nie meer gevind word nie.',
@@ -466,6 +473,7 @@ export default {
         "template adopt kopieer 'n ry wat jy reeds het as 'n meester na die sjabloonkarakter en vervang sy verwysings volgens posisie ($0, $1 ...) met plekhouers.",
         "'n Meester kan 'n getal uitwerk wat die blad gewoonlik sou bereken, soos 'n aanvalstotaal, met 'n berekening: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Daarbinne is @{name} 'n veld van die nuwe ry self of, as dit ontbreek, 'n attribuut van die karakter. Dit kan + - * / en hakies, vergelykings, en floor, ceil, round, abs, min en max gebruik.",
         "'n Meester kan velde lys wat geskryf word wanneer 'n ry gemaak word en nooit deur weer toepas nie (--once), sodat die blad se eie somme veilig is sodra die ry bestaan.",
+        "Bêre 'n meester se berekeninge in sy opsies, waar die blad hulle nie kan oorskryf nie: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Skryf die name in 'n kletsopdrag sonder iets daarom, soos hier, want Roll20 probeer @{name} self invul. --calc veld| met niks ná die streep nie verwyder een, --calc-from <master> kopieer 'n ander meester s'n, en --calc-store skuif berekeninge wat in die ry getik is. %%field:weapon_traits%% bring 'n ander veld van die nuwe ry in. Besonderhede by 'n meester lys hulle.",
         'Die formaat word met die RowForge-Mod gedeel, dus werk meesters en die rye wat daaruit gemaak is in albei.',
       ],
       colPlaceholder: "In 'n meester",
@@ -487,6 +495,7 @@ export default {
           'Die waarde van daardie attribuut van die karakter wanneer die ry gemaak word.',
         ],
         ['%%calc:@{level}+2%%', "Die antwoord op 'n som, uitgewerk wanneer die ry gemaak word."],
+        ['%%field:name%%', "Wat 'n ander veld van die nuwe ry sal bevat."],
       ],
     },
     commands: {

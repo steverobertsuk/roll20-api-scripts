@@ -214,6 +214,8 @@ export default {
       'Lav en ny arkrække fra en master. Tilføj --name, --a Etiket|svar og --p sektion|række til det, masteren spørger om, og --deck yes for at give rækken en deckknap (GM).',
     templateMaster:
       'Vis en master: hvad den kopierer, spørger om og springer over. --name bestemmer, hvordan nye rækker navngives (ask, from <section>, eller et mønster), --skip de felter, der overlades til arket (GM).',
+    templateMasterCalc:
+      'Giver et felt en tekst, som masteren regner ud for hver ny række; den gemmes i masterens indstillinger, hvor arket ikke kan overskrive den. Skriv navne inde i %%calc:…%% uden noget omkring, for eksempel level+2. En tom tekst fjerner den. --calc-from og en anden master kopierer den masters; --calc-store flytter beregninger, der er skrevet i selve rækken (GM).',
     templateRows: 'Vis de rækker, der er lavet fra mastere (GM).',
     templateReapply: 'Send en ændret master ud til alle rækker, der er lavet fra den (GM).',
     templatePreview: 'Vis, hvad en genanvendelse ville ændre, uden at ændre noget (GM).',
@@ -260,6 +262,9 @@ export default {
     askList: 'Skrevet eller valgt',
     pickList: 'Rækker vælges fra',
     naming: 'Nye rækker navngives',
+    calc: 'Felter, som masteren regner ud',
+    calcNone:
+      'Ingen. Tilføj et med --calc felt|tekst, eller kopiér en anden masters med --calc-from.',
     once: 'Skrives én gang, anvendes aldrig igen',
     onceUsual:
       'Den sædvanlige liste for dette karakterark. Giv denne master sin egen liste med --once.',
@@ -329,6 +334,8 @@ export default {
       badPick: 'Den række, der er valgt til {picks}, findes ikke på {character}.',
       badCalc:
         'En beregning i masteren kunne ikke regnes ud: {problems}. Et navn i en beregning skal indeholde et rent tal.',
+      badCalcOption:
+        'En indstilling --calc skrives felt|tekst, for eksempel --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
       notTracked: 'Den række er ikke lavet fra en master.',
       attached: 'Den række var kun knyttet til en master, så den slettes ikke.',
       masterGone: 'Dens masterrække kan ikke længere findes.',
@@ -466,6 +473,7 @@ export default {
         'template adopt kopierer en række, du allerede har, til skabelonkarakteren som master og udskifter dens henvisninger efter position ($0, $1 ...) med pladsholdere.',
         'En master kan regne et tal ud, som arket normalt ville beregne, såsom et angrebstotal, med en beregning: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Inde i den er @{name} et felt på selve den nye række eller, hvis det ikke findes, en attribut hos karakteren. Den kan bruge + - * / og parenteser, sammenligninger samt floor, ceil, round, abs, min og max.',
         'En master kan angive felter, der skrives, når en række laves, og aldrig ved en genanvendelse (--once), så arkets egne summer er sikre, når rækken først findes.',
+        'Gem en masters beregninger i dens indstillinger, hvor arket ikke kan overskrive dem: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Skriv navnene i en chatkommando uden noget omkring, som her, fordi Roll20 selv prøver at udfylde @{name}. --calc felt| uden noget efter stregen fjerner en, --calc-from <master> kopierer en anden masters, og --calc-store flytter beregninger, der er skrevet i rækken. %%field:weapon_traits%% henter et andet felt på den nye række. Detaljer ved en master viser dem.',
         "Formatet deles med Mod'en RowForge, så mastere og de rækker, der er lavet fra dem, virker i begge.",
       ],
       colPlaceholder: 'I en master',
@@ -481,6 +489,7 @@ export default {
         ['%%pick:section|field%%', 'Værdien af et felt i den valgte række.'],
         ['%%attr:name%%', 'Værdien af den attribut hos karakteren, når rækken laves.'],
         ['%%calc:@{level}+2%%', 'Resultatet af et regnestykke, regnet ud når rækken laves.'],
+        ['%%field:name%%', 'Det, et andet felt på den nye række kommer til at indeholde.'],
       ],
     },
     commands: {

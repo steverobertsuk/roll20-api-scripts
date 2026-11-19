@@ -207,6 +207,8 @@ export default {
       '從母版建立新的角色卡條目。依母版詢問的內容加上 --name、--a 標籤|答案 和 --p 分區|條目，加上 --deck yes 可為條目新增面板按鈕（GM）。',
     templateMaster:
       '顯示母版：它複製、詢問和略過的內容。--name 設定新條目的命名方式（ask、from <section> 或名稱樣式），--skip 設定留給角色卡處理的欄位（GM）。',
+    templateMasterCalc:
+      '為欄位指定一段文字，由母版在每次建立新條目時算出；這段文字存放在母版的選項中，角色卡無法覆寫。在 %%calc:…%% 中直接寫名稱，例如 level+2。文字留空即可移除。--calc-from 加上另一個母版會複製該母版的計算；--calc-store 會把寫在條目本身的計算移過去（GM）。',
     templateRows: '列出從母版建立的條目（GM）。',
     templateReapply: '把變更過的母版套用到所有由它建立的條目（GM）。',
     templatePreview: '顯示重新套用會變更什麼，但不做任何變更（GM）。',
@@ -249,6 +251,8 @@ export default {
     askList: '輸入或選擇',
     pickList: '選取條目的分區',
     naming: '新條目的命名方式',
+    calc: '由母版計算的欄位',
+    calcNone: '沒有。用 --calc 欄位|文字 新增一個，或用 --calc-from 複製另一個母版的計算。',
     once: '只寫入一次，不會重新套用',
     onceUsual: '這種角色卡的常用清單。用 --once 可為這個母版指定自己的清單。',
     onceOwn: '這個母版有自己的清單。--once default 會改回常用清單。',
@@ -312,6 +316,8 @@ export default {
       missing: '還需要：{missing}。',
       badPick: '為 {picks} 選擇的條目不在 {character} 上。',
       badCalc: '母版中的計算無法算出：{problems}。計算中的名稱必須是純數字。',
+      badCalcOption:
+        '--calc 選項的寫法是 欄位|文字，例如 --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%。',
       notTracked: '那個條目不是從母版建立的。',
       attached: '那個條目只是連結到母版，所以不會刪除。',
       masterGone: '已找不到它的母版條目。',
@@ -448,6 +454,7 @@ export default {
         'template adopt 會把你已有的條目複製到範本角色作為母版，並把其中依位置的參照（$0、$1 ...）換成預留位置。',
         '母版可以用計算式算出通常由角色卡計算的數字，例如攻擊總值：%%calc:@{weapon_ability}+@{weapon_proficiency}%%。其中的 @{name} 是新條目本身的欄位，若沒有則是角色的屬性。可以使用 + - * / 和括號、比較，以及 floor、ceil、round、abs、min 和 max。',
         '母版可以列出只在建立條目時寫入、重新套用時不再寫入的欄位（--once），這樣條目建立後角色卡本身的計算就不受影響。',
+        '請把母版的計算存放在它的選項中，角色卡就無法覆寫：!actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%。在聊天指令中，名稱要像這裡一樣直接寫，因為 Roll20 會試著自行填入 @{name}。--calc 欄位| 在直線後面不寫任何內容即可移除一個，--calc-from <master> 會複製另一個母版的計算，--calc-store 會把寫在條目中的計算移過去。%%field:weapon_traits%% 會帶入新條目的另一個欄位。母版的「詳細資料」會列出它們。',
         '這個格式與 RowForge Mod 共用，所以母版和由母版建立的條目在兩者中都能使用。',
       ],
       colPlaceholder: '母版中',
@@ -463,6 +470,7 @@ export default {
         ['%%pick:section|field%%', '所選條目中某個欄位的數值。'],
         ['%%attr:name%%', '建立條目時角色該屬性的數值。'],
         ['%%calc:@{level}+2%%', '建立條目時算出的計算結果。'],
+        ['%%field:name%%', '新條目的另一個欄位將包含的內容。'],
       ],
     },
     commands: {

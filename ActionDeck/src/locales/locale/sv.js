@@ -214,6 +214,8 @@ export default {
       'Skapa en ny formulärrad från en förlaga. Lägg till --name, --a Etikett|svar och --p sektion|rad för det förlagan frågar efter, och --deck yes för att ge raden en deckknapp (SL).',
     templateMaster:
       'Visa en förlaga: vad den kopierar, frågar efter och hoppar över. --name anger hur nya rader namnges (ask, from <section> eller ett mönster), --skip vilka fält som lämnas åt formuläret (SL).',
+    templateMasterCalc:
+      'Ger ett fält en text som förlagan räknar ut för varje ny rad; den sparas i förlagans alternativ, där formuläret inte kan skriva över den. Skriv namn i %%calc:…%% utan något runt om, till exempel level+2. En tom text tar bort den. --calc-from och en annan förlaga kopierar den förlagans; --calc-store flyttar beräkningar som skrivits i själva raden (SL).',
     templateRows: 'Lista de rader som skapats från förlagor (SL).',
     templateReapply: 'För över en ändrad förlaga till alla rader som skapats från den (SL).',
     templatePreview: 'Visa vad en ny tillämpning skulle ändra, utan att ändra något (SL).',
@@ -260,6 +262,9 @@ export default {
     askList: 'Skrivs eller väljs',
     pickList: 'Rader väljs från',
     naming: 'Nya rader namnges',
+    calc: 'Fält som förlagan räknar ut',
+    calcNone:
+      'Inga. Lägg till ett med --calc fält|text, eller kopiera en annan förlagas med --calc-from.',
     once: 'Skrivs en gång, tillämpas aldrig igen',
     onceUsual:
       'Den vanliga listan för det här rollformuläret. Ge förlagan en egen lista med --once.',
@@ -329,6 +334,8 @@ export default {
       badPick: 'Raden som valts för {picks} finns inte hos {character}.',
       badCalc:
         'En beräkning i förlagan gick inte att räkna ut: {problems}. Ett namn i en beräkning måste innehålla ett vanligt tal.',
+      badCalcOption:
+        'Ett alternativ --calc skrivs fält|text, till exempel --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
       notTracked: 'Den raden skapades inte från en förlaga.',
       attached: 'Den raden var bara länkad till en förlaga, så den tas inte bort.',
       masterGone: 'Dess förlagsrad går inte längre att hitta.',
@@ -469,6 +476,7 @@ export default {
         'template adopt kopierar en rad du redan har till mallrollpersonen som förlaga och byter dess positionsreferenser ($0, $1 ...) mot platshållare.',
         'En förlaga kan räkna ut ett tal som formuläret normalt skulle beräkna, till exempel en attacksumma, med en beräkning: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. I den är @{name} ett fält på den nya raden själv eller, om det inte finns, ett attribut hos rollpersonen. Den kan använda + - * / och parenteser, jämförelser samt floor, ceil, round, abs, min och max.',
         'En förlaga kan lista fält som skrivs när en rad skapas och aldrig vid en ny tillämpning (--once), så att formulärets egna summor är trygga när raden väl finns.',
+        'Spara en förlagas beräkningar i dess alternativ, där formuläret inte kan skriva över dem: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Skriv namnen i ett chattkommando utan något runt om, som här, eftersom Roll20 själv försöker fylla i @{name}. --calc fält| utan något efter strecket tar bort en, --calc-from <master> kopierar en annan förlagas, och --calc-store flyttar beräkningar som skrivits i raden. %%field:weapon_traits%% hämtar ett annat fält på den nya raden. Detaljer vid en förlaga listar dem.',
         'Formatet delas med Mod:en RowForge, så förlagor och raderna som skapats från dem fungerar i båda.',
       ],
       colPlaceholder: 'I en förlaga',
@@ -484,6 +492,7 @@ export default {
         ['%%pick:section|field%%', 'Värdet i ett fält på den valda raden.'],
         ['%%attr:name%%', 'Värdet på det attributet hos rollpersonen när raden skapas.'],
         ['%%calc:@{level}+2%%', 'Svaret på en uträkning, framräknat när raden skapas.'],
+        ['%%field:name%%', 'Det som ett annat fält på den nya raden kommer att innehålla.'],
       ],
     },
     commands: {

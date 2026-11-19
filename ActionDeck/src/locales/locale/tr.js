@@ -214,6 +214,8 @@ export default {
       'Bir ana satırdan yeni bir kâğıt satırı oluşturur. Ana satırın sordukları için --name, --a Etiket|yanıt ve --p bölüm|satır ekleyin; satıra panel düğmesi vermek için --deck yes ekleyin (GM).',
     templateMaster:
       'Bir ana satırı gösterir: neyi kopyaladığını, sorduğunu ve atladığını. --name yeni satırların nasıl adlandırılacağını (ask, from <section> veya bir kalıp), --skip kâğıda bırakılan alanları belirler (GM).',
+    templateMasterCalc:
+      'Bir alana, ana satırın her yeni satır için hesapladığı bir metin verir; metin ana satırın seçeneklerinde saklanır ve kâğıt onun üzerine yazamaz. %%calc:…%% içinde adları yalın yazın, örneğin level+2. Boş bir metin onu kaldırır. --calc-from ve başka bir ana satır, o ana satırın hesaplamalarını kopyalar; --calc-store satırın kendisine yazılmış hesaplamaları taşır (GM).',
     templateRows: 'Ana satırlardan oluşturulan satırları listeler (GM).',
     templateReapply: 'Değiştirilmiş bir ana satırı ondan oluşturulan her satıra aktarır (GM).',
     templatePreview:
@@ -262,6 +264,9 @@ export default {
     askList: 'Yazılan veya seçilen',
     pickList: 'Satır seçilen bölümler',
     naming: 'Yeni satırların adı',
+    calc: 'Ana satırın hesapladığı alanlar',
+    calcNone:
+      'Yok. --calc alan|metin ile bir tane ekleyin veya --calc-from ile başka bir ana satırınkileri kopyalayın.',
     once: 'Bir kez yazılır, yeniden uygulanmaz',
     onceUsual:
       'Bu karakter kâğıdı için olağan liste. Bu ana satıra --once ile kendi listesini verin.',
@@ -332,6 +337,8 @@ export default {
       badPick: '{picks} için seçilen satır {character} karakterinde değil.',
       badCalc:
         'Ana satırdaki bir hesaplama yapılamadı: {problems}. Hesaplama içindeki bir ad düz bir sayı içermelidir.',
+      badCalcOption:
+        'Bir --calc seçeneği alan|metin biçiminde yazılır, örneğin --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
       notTracked: 'O satır bir ana satırdan oluşturulmadı.',
       attached: 'O satır bir ana satıra yalnızca bağlanmıştı; bu yüzden silinmedi.',
       masterGone: 'Ana satırı artık bulunamıyor.',
@@ -469,6 +476,7 @@ export default {
         'template adopt, zaten sahip olduğunuz bir satırı şablon karakterine ana satır olarak kopyalar ve konuma göre başvurularını ($0, $1 ...) yer tutucularla değiştirir.',
         'Bir ana satır, kâğıdın normalde hesaplayacağı bir sayıyı, örneğin saldırı toplamını, bir hesaplamayla bulabilir: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. İçindeki @{name} yeni satırın kendi alanıdır, yoksa karakterin bir niteliğidir. + - * / ile parantezleri, karşılaştırmaları ve floor, ceil, round, abs, min ve max işlevlerini kullanabilir.',
         'Bir ana satır, satır oluşturulurken yazılan ve yeniden uygulamada hiç yazılmayan alanları listeleyebilir (--once); böylece satır var olduktan sonra kâğıdın kendi toplamları güvende olur.',
+        'Bir ana satırın hesaplamalarını, kâğıdın üzerine yazamayacağı seçeneklerinde saklayın: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Bir sohbet komutunda adları buradaki gibi yalın yazın, çünkü Roll20 @{name} ifadesini kendisi doldurmaya çalışır. Çizgiden sonra hiçbir şey olmadan --calc alan| birini kaldırır, --calc-from <master> başka bir ana satırınkileri kopyalar ve --calc-store satıra yazılmış hesaplamaları taşır. %%field:weapon_traits%% yeni satırın başka bir alanını getirir. Bir ana satırdaki Ayrıntılar bunları listeler.',
         "Biçim RowForge Mod'u ile ortaktır; bu yüzden ana satırlar ve onlardan oluşturulan satırlar ikisinde de çalışır.",
       ],
       colPlaceholder: 'Ana satırda',
@@ -484,6 +492,7 @@ export default {
         ['%%pick:section|field%%', 'Seçilen satırdaki bir alanın değeri.'],
         ['%%attr:name%%', 'Satır oluşturulurken karakterin o niteliğinin değeri.'],
         ['%%calc:@{level}+2%%', 'Satır oluşturulurken hesaplanan bir işlemin sonucu.'],
+        ['%%field:name%%', 'Yeni satırın başka bir alanının içereceği değer.'],
       ],
     },
     commands: {

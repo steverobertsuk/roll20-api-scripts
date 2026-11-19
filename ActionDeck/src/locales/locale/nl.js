@@ -214,6 +214,8 @@ export default {
       'Een nieuwe bladrij maken vanuit een master. Voeg --name, --a Label|answer en --p section|row toe voor wat de master vraagt, en --deck yes om de rij een deckknop te geven (GM).',
     templateMaster:
       'Een master tonen: wat hij kopieert, vraagt en overslaat. --name bepaalt hoe nieuwe rijen heten (ask, from <section> of een patroon), --skip welke velden aan het blad worden overgelaten (GM).',
+    templateMasterCalc:
+      'Geeft een veld een tekst die de master voor elke nieuwe rij uitrekent, bewaard in de opties van de master, waar het blad hem niet kan overschrijven. Schrijf namen binnen %%calc:…%% zonder iets eromheen, zoals level+2. Een lege tekst haalt hem weg. --calc-from en een andere master kopieert die van die master; --calc-store verplaatst berekeningen die in de rij zelf staan (GM).',
     templateRows: 'De rijen tonen die vanuit masters zijn gemaakt (GM).',
     templateReapply: 'Een gewijzigde master doorvoeren in elke rij die ervan is gemaakt (GM).',
     templatePreview: 'Tonen wat opnieuw toepassen zou wijzigen, zonder iets te wijzigen (GM).',
@@ -263,6 +265,9 @@ export default {
     askList: 'Getypt of gekozen',
     pickList: 'Rijen gekozen uit',
     naming: 'Nieuwe rijen heten',
+    calc: 'Velden die de master uitrekent',
+    calcNone:
+      'Geen. Voeg er een toe met --calc veld|tekst, of kopieer die van een andere master met --calc-from.',
     once: 'Eén keer geschreven, nooit opnieuw toegepast',
     onceUsual:
       'De gebruikelijke lijst voor dit karakterblad. Geef deze master een eigen lijst met --once.',
@@ -333,6 +338,8 @@ export default {
       badPick: 'De rij die voor {picks} is gekozen staat niet op {character}.',
       badCalc:
         'Een berekening in de master kon niet worden uitgerekend: {problems}. Een naam in een berekening moet een gewoon getal bevatten.',
+      badCalcOption:
+        'Een optie --calc schrijf je als veld|tekst, bijvoorbeeld --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
       notTracked: 'Die rij is niet vanuit een master gemaakt.',
       attached: 'Die rij was alleen aan een master gekoppeld en wordt dus niet verwijderd.',
       masterGone: 'De masterrij ervan is niet meer te vinden.',
@@ -471,6 +478,7 @@ export default {
         'template adopt kopieert een rij die je al hebt als master naar het sjabloonpersonage en vervangt de verwijzingen op positie ($0, $1 ...) door plaatshouders.',
         'Een master kan met een berekening een getal uitrekenen dat het blad normaal zelf berekent, zoals een aanvalstotaal: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Daarbinnen is @{name} een veld van de nieuwe rij zelf of, als dat er niet is, een attribuut van het personage. Je kunt + - * / en haakjes gebruiken, vergelijkingen, en floor, ceil, round, abs, min en max.',
         'Een master kan velden opgeven die worden geschreven wanneer een rij wordt gemaakt en nooit bij opnieuw toepassen (--once), zodat de eigen sommen van het blad veilig zijn zodra de rij bestaat.',
+        'Bewaar de berekeningen van een master in zijn opties, waar het blad ze niet kan overschrijven: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Schrijf de namen in een chatopdracht zonder iets eromheen, zoals hier, omdat Roll20 @{name} zelf probeert in te vullen. --calc veld| met niets na de streep haalt er een weg, --calc-from <master> kopieert die van een andere master, en --calc-store verplaatst berekeningen die in de rij staan. %%field:weapon_traits%% haalt een ander veld van de nieuwe rij erbij. Details bij een master somt ze op.',
         'De indeling wordt gedeeld met de Mod RowForge, dus masters en de rijen die ervan zijn gemaakt werken in beide.',
       ],
       colPlaceholder: 'In een master',
@@ -495,6 +503,7 @@ export default {
           '%%calc:@{level}+2%%',
           'De uitkomst van een som, uitgerekend wanneer de rij wordt gemaakt.',
         ],
+        ['%%field:name%%', 'Wat een ander veld van de nieuwe rij zal bevatten.'],
       ],
     },
     commands: {

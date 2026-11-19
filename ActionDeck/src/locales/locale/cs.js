@@ -214,6 +214,8 @@ export default {
       'Vytvoří nový řádek deníku ze vzoru. Přidej --name, --a Popisek|odpověď a --p sekce|řádek pro to, na co se vzor ptá, a --deck yes, aby řádek dostal tlačítko v decku (PJ).',
     templateMaster:
       'Ukáže vzor: co kopíruje, na co se ptá a co vynechává. --name určuje, jak se nové řádky jmenují (ask, from <section>, nebo předpis), --skip pole ponechaná deníku (PJ).',
+    templateMasterCalc:
+      'Dá poli text, který vzor vypočítá pro každý nový řádek; je uložen v nastavení vzoru, kde ho deník nemůže přepsat. Uvnitř %%calc:…%% piš názvy samotné, například level+2. Prázdný text ho odebere. --calc-from a jiný vzor zkopíruje výpočty toho vzoru; --calc-store přesune výpočty napsané přímo v řádku (PJ).',
     templateRows: 'Vypíše řádky vytvořené ze vzorů (PJ).',
     templateReapply: 'Promítne změněný vzor do všech řádků, které z něj vznikly (PJ).',
     templatePreview: 'Ukáže, co by opětovné použití změnilo, aniž by cokoli měnilo (PJ).',
@@ -260,6 +262,9 @@ export default {
     askList: 'Napsané nebo vybrané',
     pickList: 'Řádky vybírané z',
     naming: 'Nové řádky se jmenují',
+    calc: 'Pole, která vzor vypočítá',
+    calcNone:
+      'Žádná. Přidej jedno pomocí --calc pole|text, nebo zkopíruj výpočty jiného vzoru pomocí --calc-from.',
     once: 'Zapsáno jednou, znovu se nepoužije',
     onceUsual:
       'Obvyklý seznam pro tento deník postavy. Vlastní seznam dáš tomuto vzoru pomocí --once.',
@@ -330,6 +335,8 @@ export default {
       badPick: 'Řádek vybraný pro {picks} není u postavy {character}.',
       badCalc:
         'Výpočet ve vzoru se nepodařilo vyhodnotit: {problems}. Název uvnitř výpočtu musí obsahovat obyčejné číslo.',
+      badCalcOption:
+        'Volba --calc se píše jako pole|text, například --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
       notTracked: 'Tento řádek nebyl vytvořen ze vzoru.',
       attached: 'Tento řádek byl ke vzoru jen připojen, takže se nemaže.',
       masterGone: 'Jeho vzorový řádek už nelze najít.',
@@ -467,6 +474,7 @@ export default {
         'template adopt zkopíruje řádek, který už máš, k šablonové postavě jako vzor a jeho odkazy podle pozice ($0, $1 ...) nahradí zástupnými symboly.',
         'Vzor umí výpočtem zjistit číslo, které by deník normálně spočítal, třeba celkový útok: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Uvnitř je @{name} pole samotného nového řádku, a pokud takové není, atribut postavy. Lze použít + - * / a závorky, porovnání a floor, ceil, round, abs, min a max.',
         'Vzor může uvést pole, která se zapíšou při vytvoření řádku a nikdy při opětovném použití (--once), takže vlastní součty deníku jsou v bezpečí, jakmile řádek existuje.',
+        'Výpočty vzoru uchovávej v jeho nastavení, kde je deník nemůže přepsat: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. V příkazu v chatu piš názvy samotné, jako tady, protože Roll20 se snaží @{name} doplnit sám. --calc pole| bez ničeho za svislítkem jeden odebere, --calc-from <master> zkopíruje výpočty jiného vzoru a --calc-store přesune výpočty napsané v řádku. %%field:weapon_traits%% přenese jiné pole nového řádku. Podrobnosti u vzoru je vypíšou.',
         'Formát je společný s Modem RowForge, takže vzory i řádky z nich vytvořené fungují v obou.',
       ],
       colPlaceholder: 'Ve vzoru',
@@ -482,6 +490,7 @@ export default {
         ['%%pick:section|field%%', 'Hodnota pole ve vybraném řádku.'],
         ['%%attr:name%%', 'Hodnota tohoto atributu postavy ve chvíli, kdy řádek vzniká.'],
         ['%%calc:@{level}+2%%', 'Výsledek výpočtu, zjištěný ve chvíli, kdy řádek vzniká.'],
+        ['%%field:name%%', 'Co bude obsahovat jiné pole nového řádku.'],
       ],
     },
     commands: {

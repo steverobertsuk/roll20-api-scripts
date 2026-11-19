@@ -214,6 +214,8 @@ export default {
       'Criar uma linha nova na ficha a partir de uma matriz. Adiciona --name, --a Etiqueta|resposta e --p secção|linha para o que a matriz pede, e --deck yes para dar à linha um botão de painel (Mestre).',
     templateMaster:
       'Mostrar uma matriz: o que copia, pede e ignora. --name define como as linhas novas recebem o nome (ask, from <section>, ou um padrão), --skip os campos deixados para a ficha (Mestre).',
+    templateMasterCalc:
+      'Dá a um campo um texto que a matriz calcula para cada linha nova, guardado nas opções da matriz, onde a ficha não o pode substituir. Dentro de %%calc:…%% escreve os nomes sem mais nada, como level+2. Um texto vazio remove-o. --calc-from e outra matriz copia os dessa matriz; --calc-store move os cálculos escritos na própria linha (Mestre).',
     templateRows: 'Listar as linhas criadas a partir de matrizes (Mestre).',
     templateReapply: 'Levar uma matriz alterada a todas as linhas criadas a partir dela (Mestre).',
     templatePreview: 'Mostrar o que a reaplicação mudaria, sem mudar nada (Mestre).',
@@ -262,6 +264,9 @@ export default {
     askList: 'Escrito ou escolhido',
     pickList: 'Linhas escolhidas em',
     naming: 'Nome das linhas novas',
+    calc: 'Campos que a matriz calcula',
+    calcNone:
+      'Nenhum. Acrescenta um com --calc campo|texto, ou copia os de outra matriz com --calc-from.',
     once: 'Escritos uma vez, nunca reaplicados',
     onceUsual:
       'A lista habitual desta ficha de personagem. Dá a esta matriz uma lista própria com --once.',
@@ -332,6 +337,8 @@ export default {
       badPick: 'A linha escolhida para {picks} não está em {character}.',
       badCalc:
         'Não foi possível resolver um cálculo da matriz: {problems}. Um nome dentro de um cálculo tem de conter um número simples.',
+      badCalcOption:
+        'Uma opção --calc escreve-se campo|texto, por exemplo --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
       notTracked: 'Essa linha não foi criada a partir de uma matriz.',
       attached: 'Essa linha só foi ligada a uma matriz, por isso não é eliminada.',
       masterGone: 'A sua linha matriz já não pode ser encontrada.',
@@ -471,6 +478,7 @@ export default {
         'template adopt copia uma linha que já tens para a personagem de modelos como matriz, trocando as suas referências por posição ($0, $1 ...) por marcadores.',
         'Uma matriz pode calcular um número que a ficha normalmente calcularia, como o total de um ataque, com um cálculo: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Dentro dele, @{name} é um campo da própria linha nova ou, na falta dele, um atributo da personagem. Pode usar + - * / e parênteses, comparações, e floor, ceil, round, abs, min e max.',
         'Uma matriz pode listar campos que são escritos quando a linha é criada e nunca por uma reaplicação (--once), por isso as somas da própria ficha ficam seguras depois de a linha existir.',
+        'Guarda os cálculos de uma matriz nas opções dela, onde a ficha não os pode substituir: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Num comando de chat escreve os nomes sem mais nada, como aqui, porque o Roll20 tenta preencher @{name} por si. --calc campo| sem nada depois da barra remove um, --calc-from <master> copia os de outra matriz, e --calc-store move os cálculos escritos na linha. %%field:weapon_traits%% traz outro campo da linha nova. Detalhes, numa matriz, lista-os.',
         'O formato é partilhado com o Mod RowForge, por isso as matrizes e as linhas criadas a partir delas funcionam nos dois.',
       ],
       colPlaceholder: 'Numa matriz',
@@ -486,6 +494,7 @@ export default {
         ['%%pick:section|field%%', 'O valor de um campo dessa linha escolhida.'],
         ['%%attr:name%%', 'O valor desse atributo da personagem quando a linha é criada.'],
         ['%%calc:@{level}+2%%', 'O resultado de uma conta, calculado quando a linha é criada.'],
+        ['%%field:name%%', 'O que outro campo da linha nova vai conter.'],
       ],
     },
     commands: {

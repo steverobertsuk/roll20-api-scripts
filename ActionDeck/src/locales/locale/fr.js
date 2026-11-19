@@ -214,6 +214,8 @@ export default {
       'Créer une nouvelle ligne de fiche depuis une matrice. Ajoutez --name, --a Libellé|réponse et --p section|ligne pour ce que demande la matrice, et --deck yes pour donner à la ligne un bouton de panneau (MJ).',
     templateMaster:
       "Afficher une matrice : ce qu'elle copie, demande et ignore. --name définit le nom des nouvelles lignes (ask, from <section>, ou un motif), --skip les champs laissés à la fiche (MJ).",
+    templateMasterCalc:
+      "Donne à un champ un texte que la matrice calcule pour chaque nouvelle ligne, conservé dans les options de la matrice, là où la fiche ne peut pas l'écraser. Dans %%calc:…%%, écrivez les noms tels quels, par exemple level+2. Un texte vide le supprime. --calc-from suivi d'une autre matrice copie ceux de cette matrice ; --calc-store déplace les calculs saisis dans la ligne elle-même (MJ).",
     templateRows: 'Lister les lignes créées depuis des matrices (MJ).',
     templateReapply: 'Reporter une matrice modifiée sur toutes les lignes créées depuis elle (MJ).',
     templatePreview: "Montrer ce qu'une réapplication changerait, sans rien changer (MJ).",
@@ -262,6 +264,9 @@ export default {
     askList: 'Saisi ou choisi',
     pickList: 'Lignes choisies dans',
     naming: 'Nom des nouvelles lignes',
+    calc: 'Champs calculés par la matrice',
+    calcNone:
+      "Aucun. Ajoutez-en un avec --calc champ|texte, ou copiez ceux d'une autre matrice avec --calc-from.",
     once: 'Écrit une seule fois, jamais réappliqué',
     onceUsual:
       'La liste habituelle pour cette fiche de personnage. Donnez à cette matrice sa propre liste avec --once.',
@@ -331,6 +336,8 @@ export default {
       badPick: "La ligne choisie pour {picks} n'est pas sur {character}.",
       badCalc:
         "Un calcul de la matrice n'a pas pu être effectué : {problems}. Un nom dans un calcul doit contenir un simple nombre.",
+      badCalcOption:
+        "Une option --calc s'écrit champ|texte, par exemple --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.",
       notTracked: "Cette ligne n'a pas été créée depuis une matrice.",
       attached: "Cette ligne était seulement liée à une matrice : elle n'est donc pas supprimée.",
       masterGone: 'Sa matrice est introuvable.',
@@ -472,6 +479,7 @@ export default {
         'template adopt copie une ligne que vous avez déjà vers le personnage des matrices comme matrice, en remplaçant ses références par position ($0, $1 ...) par des balises.',
         "Une matrice peut calculer un nombre que la fiche calculerait normalement, comme un total d'attaque, avec un calcul : %%calc:@{weapon_ability}+@{weapon_proficiency}%%. À l'intérieur, @{name} est un champ de la nouvelle ligne elle-même ou, à défaut, un attribut du personnage. Il accepte + - * / et les parenthèses, les comparaisons, ainsi que floor, ceil, round, abs, min et max.",
         "Une matrice peut lister des champs qui sont écrits à la création d'une ligne et jamais lors d'une réapplication (--once) : les sommes de la fiche sont ainsi protégées une fois la ligne créée.",
+        "Conservez les calculs d'une matrice dans ses options, là où la fiche ne peut pas les écraser : !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Dans une commande de chat, écrivez les noms tels quels, comme ici, car Roll20 essaie de remplir @{name} lui-même. --calc champ| sans rien après la barre en supprime un, --calc-from <master> copie ceux d'une autre matrice, et --calc-store déplace les calculs saisis dans la ligne. %%field:weapon_traits%% reprend un autre champ de la nouvelle ligne. Détails, sur une matrice, les affiche.",
         'Le format est partagé avec le Mod RowForge : les matrices et les lignes créées depuis elles fonctionnent donc dans les deux.',
       ],
       colPlaceholder: 'Dans une matrice',
@@ -496,6 +504,7 @@ export default {
           '%%calc:@{level}+2%%',
           "Le résultat d'un calcul, effectué au moment où la ligne est créée.",
         ],
+        ['%%field:name%%', 'Ce que contiendra un autre champ de la nouvelle ligne.'],
       ],
     },
     commands: {

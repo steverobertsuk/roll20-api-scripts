@@ -214,6 +214,8 @@ export default {
       "Crea una fila nova del full a partir d'una mestra. Afegeix --name, --a Etiqueta|resposta i --p secció|fila per al que demana la mestra, i --deck yes per donar a la fila un botó de panell (DJ).",
     templateMaster:
       "Mostra una mestra: què copia, què demana i què omet. --name fixa com s'anomenen les files noves (ask, from <section>, o un patró), --skip els camps que es deixen al full (DJ).",
+    templateMasterCalc:
+      "Dona a un camp un text que la mestra calcula per a cada fila nova, desat a les opcions de la mestra, on el full no el pot sobreescriure. Dins de %%calc:…%% escriu els noms tal qual, per exemple level+2. Un text buit el treu. --calc-from i una altra mestra copia els d'aquella mestra; --calc-store trasllada els càlculs escrits a la mateixa fila (DJ).",
     templateRows: 'Llista les files fetes a partir de mestres (DJ).',
     templateReapply: "Aplica una mestra canviada a totes les files fetes a partir d'ella (DJ).",
     templatePreview: 'Mostra què canviaria en tornar a aplicar, sense canviar res (DJ).',
@@ -261,6 +263,9 @@ export default {
     askList: 'Escrit o triat',
     pickList: 'Files triades de',
     naming: "Les files noves s'anomenen",
+    calc: 'Camps que calcula la mestra',
+    calcNone:
+      "Cap. Afegeix-ne un amb --calc camp|text, o copia els d'una altra mestra amb --calc-from.",
     once: "S'escriu una vegada i no es torna a aplicar mai",
     onceUsual:
       "La llista habitual d'aquest full de personatge. Dona a aquesta mestra una llista pròpia amb --once.",
@@ -331,6 +336,8 @@ export default {
       badPick: 'La fila triada per a {picks} no és a {character}.',
       badCalc:
         "No s'ha pogut resoldre un càlcul de la mestra: {problems}. Un nom dins d'un càlcul ha de contenir un nombre simple.",
+      badCalcOption:
+        "Una opció --calc s'escriu camp|text, per exemple --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.",
       notTracked: "Aquesta fila no s'ha fet a partir d'una mestra.",
       attached: 'Aquesta fila només estava enllaçada a una mestra, de manera que no se suprimeix.',
       masterGone: 'Ja no es troba la seva fila mestra.',
@@ -472,6 +479,7 @@ export default {
         'template adopt copia una fila que ja tens al personatge de plantilles com a mestra, canviant les seves referències per posició ($0, $1 ...) per marcadors.',
         "Una mestra pot calcular un nombre que normalment calcularia el full, com el total d'un atac, amb un càlcul: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. A dins, @{name} és un camp de la mateixa fila nova o, si no n'hi ha, un atribut del personatge. Pot fer servir + - * / i parèntesis, comparacions, i floor, ceil, round, abs, min i max.",
         "Una mestra pot llistar camps que s'escriuen quan es crea una fila i mai en tornar a aplicar (--once), perquè les sumes del mateix full estiguin segures un cop la fila existeix.",
+        "Desa els càlculs d'una mestra a les seves opcions, on el full no els pot sobreescriure: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. En una ordre de xat escriu els noms tal qual, com aquí, perquè Roll20 intenta omplir @{name} pel seu compte. --calc camp| sense res després de la barra en treu un, --calc-from <master> copia els d'una altra mestra, i --calc-store trasllada els càlculs escrits a la fila. %%field:weapon_traits%% porta un altre camp de la fila nova. Detalls, en una mestra, els llista.",
         "El format es comparteix amb el Mod RowForge, de manera que les mestres i les files fetes a partir d'elles funcionen en tots dos.",
       ],
       colPlaceholder: 'En una mestra',
@@ -487,6 +495,7 @@ export default {
         ['%%pick:section|field%%', "El valor d'un camp d'aquesta fila triada."],
         ['%%attr:name%%', "El valor d'aquest atribut del personatge quan es crea la fila."],
         ['%%calc:@{level}+2%%', "El resultat d'una suma, calculat quan es crea la fila."],
+        ['%%field:name%%', 'El que contindrà un altre camp de la fila nova.'],
       ],
     },
     commands: {

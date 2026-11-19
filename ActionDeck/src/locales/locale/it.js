@@ -214,6 +214,8 @@ export default {
       'Crea una nuova riga di scheda da un master. Aggiungi --name, --a Etichetta|risposta e --p sezione|riga per ciò che il master chiede, e --deck yes per dare alla riga un pulsante del pannello (GM).',
     templateMaster:
       'Mostra un master: che cosa copia, chiede e salta. --name stabilisce come si chiamano le nuove righe (ask, from <section>, o uno schema), --skip i campi lasciati alla scheda (GM).',
+    templateMasterCalc:
+      'Assegna a un campo un testo che il master calcola per ogni nuova riga, conservato nelle opzioni del master, dove la scheda non può sovrascriverlo. Dentro %%calc:…%% scrivi i nomi così come sono, per esempio level+2. Un testo vuoto lo rimuove. --calc-from seguito da un altro master copia quelli di quel master; --calc-store sposta i calcoli scritti nella riga stessa (GM).',
     templateRows: 'Elenca le righe create dai master (GM).',
     templateReapply: 'Riporta un master modificato su ogni riga creata da esso (GM).',
     templatePreview: 'Mostra che cosa cambierebbe riapplicando, senza cambiare nulla (GM).',
@@ -261,6 +263,9 @@ export default {
     askList: 'Scritto o scelto',
     pickList: 'Righe scelte da',
     naming: 'Nome delle nuove righe',
+    calc: 'Campi calcolati dal master',
+    calcNone:
+      'Nessuno. Aggiungine uno con --calc campo|testo, oppure copia quelli di un altro master con --calc-from.',
     once: 'Scritto una volta, mai riapplicato',
     onceUsual:
       "L'elenco abituale per questa scheda del personaggio. Dai a questo master un elenco tutto suo con --once.",
@@ -330,6 +335,8 @@ export default {
       badPick: 'La riga scelta per {picks} non è su {character}.',
       badCalc:
         'Non è stato possibile eseguire un calcolo nel master: {problems}. Un nome dentro un calcolo deve contenere un numero semplice.',
+      badCalcOption:
+        "Un'opzione --calc si scrive campo|testo, per esempio --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.",
       notTracked: 'Quella riga non è stata creata da un master.',
       attached: 'Quella riga era solo collegata a un master, quindi non viene eliminata.',
       masterGone: 'La sua riga master non si trova più.',
@@ -471,6 +478,7 @@ export default {
         'template adopt copia una riga che hai già sul personaggio dei master come master, sostituendo i suoi riferimenti per posizione ($0, $1 ...) con segnaposto.',
         'Un master può calcolare un numero che normalmente calcolerebbe la scheda, come il totale di un attacco, con un calcolo: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Al suo interno @{name} è un campo della nuova riga stessa o, in mancanza, un attributo del personaggio. Può usare + - * / e parentesi, confronti, e floor, ceil, round, abs, min e max.',
         'Un master può elencare campi che vengono scritti quando la riga viene creata e mai da una riapplicazione (--once), così le somme della scheda sono al sicuro una volta che la riga esiste.',
+        'Conserva i calcoli di un master nelle sue opzioni, dove la scheda non può sovrascriverli: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. In un comando di chat scrivi i nomi così come sono, come qui, perché Roll20 cerca di riempire @{name} da solo. --calc campo| senza nulla dopo la barra ne rimuove uno, --calc-from <master> copia quelli di un altro master, e --calc-store sposta i calcoli scritti nella riga. %%field:weapon_traits%% riporta un altro campo della nuova riga. Dettagli, su un master, li elenca.',
         'Il formato è condiviso con il Mod RowForge, quindi i master e le righe create da essi funzionano in entrambi.',
       ],
       colPlaceholder: 'In un master',
@@ -495,6 +503,7 @@ export default {
           '%%calc:@{level}+2%%',
           'Il risultato di un calcolo, eseguito quando la riga viene creata.',
         ],
+        ['%%field:name%%', 'Ciò che conterrà un altro campo della nuova riga.'],
       ],
     },
     commands: {

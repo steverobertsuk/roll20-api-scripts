@@ -214,6 +214,8 @@ export default {
       'マスターからシートに新しい行を作ります。マスターが尋ねる内容には --name、--a Label|answer、--p section|row を付け、行にデッキのボタンを付けるには --deck yes を付けます（GM）。',
     templateMaster:
       'マスターを表示します：コピーするもの、尋ねるもの、飛ばすもの。--name は新しい行の名前の付け方（ask、from <section>、またはパターン）を、--skip はシートに任せる欄を設定します（GM）。',
+    templateMasterCalc:
+      'マスターが新しい行ごとに計算するテキストを欄に設定します。テキストはマスターのオプションに保存され、シートに上書きされません。%%calc:…%% の中では名前をそのまま書きます（例：level+2）。空のテキストを指定すると削除されます。--calc-from と別のマスターを指定すると、そのマスターの計算をコピーします。--calc-store は行そのものに書かれた計算を移します（GM）。',
     templateRows: 'マスターから作った行を一覧表示します（GM）。',
     templateReapply: '変更したマスターを、そこから作ったすべての行に反映します（GM）。',
     templatePreview: '再適用で変わる内容を、何も変更せずに表示します（GM）。',
@@ -260,6 +262,9 @@ export default {
     askList: '入力または選択',
     pickList: '行の選択元',
     naming: '新しい行の名前',
+    calc: 'マスターが計算する欄',
+    calcNone:
+      'ありません。--calc 欄|テキスト で追加するか、--calc-from で別のマスターのものをコピーしてください。',
     once: '一度だけ書き込み、再適用しない',
     onceUsual:
       'このキャラクターシートの通常のリストです。--once でこのマスター専用のリストを指定できます。',
@@ -330,6 +335,8 @@ export default {
       badPick: '{picks} に選んだ行は {character} にありません。',
       badCalc:
         'マスター内の計算を求められませんでした：{problems}。計算の中の名前は単純な数値を持っている必要があります。',
+      badCalcOption:
+        '--calc オプションは 欄|テキスト の形で書きます。例：--calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%。',
       notTracked: 'その行はマスターから作ったものではありません。',
       attached: 'その行はマスターにリンクされただけなので、削除されません。',
       masterGone: 'そのマスター行が見つからなくなりました。',
@@ -471,6 +478,7 @@ export default {
         'template adopt は、すでにある行をマスターとしてテンプレート用キャラクターにコピーし、位置による参照（$0, $1 ...）をプレースホルダーに置き換えます。',
         'マスターは、攻撃の合計値など、通常はシートが計算する数値を計算で求められます：%%calc:@{weapon_ability}+@{weapon_proficiency}%%。その中の @{name} は新しい行自身の欄で、なければキャラクターの属性です。+ - * / と括弧、比較、floor、ceil、round、abs、min、max が使えます。',
         'マスターには、行の作成時に書き込まれ、再適用では書き込まれない欄を指定できます（--once）。行ができたあとは、シート自身の計算結果が守られます。',
+        'マスターの計算はオプションに保存しておくと、シートに上書きされません：!actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%。チャットコマンドでは、この例のように名前をそのまま書きます。Roll20 が @{name} を自分で埋めようとするためです。--calc 欄| のように縦棒のあとに何も書かなければ削除され、--calc-from <master> は別のマスターのものをコピーし、--calc-store は行に書かれた計算を移します。%%field:weapon_traits%% は新しい行の別の欄を取り込みます。マスターの「詳細」に一覧が表示されます。',
         'この形式は RowForge Mod と共通なので、マスターとそこから作った行はどちらでも使えます。',
       ],
       colPlaceholder: 'マスター内',
@@ -486,6 +494,7 @@ export default {
         ['%%pick:section|field%%', '選んだその行にある欄の値。'],
         ['%%attr:name%%', '行の作成時点での、キャラクターのその属性の値。'],
         ['%%calc:@{level}+2%%', '行の作成時に求めた計算の答え。'],
+        ['%%field:name%%', '新しい行の別の欄に入る値。'],
       ],
     },
     commands: {

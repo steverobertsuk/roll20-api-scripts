@@ -214,6 +214,8 @@ export default {
       'Tee uusi lomakerivi pohjarivistä. Lisää --name, --a Otsikko|vastaus ja --p osio|rivi sen mukaan, mitä pohjarivi kysyy, ja --deck yes, jos haluat riville pakan painikkeen (PJ).',
     templateMaster:
       'Näytä pohjarivi: mitä se kopioi, kysyy ja ohittaa. --name määrää, miten uudet rivit nimetään (ask, from <section> tai kaava), --skip lomakkeelle jätettävät kentät (PJ).',
+    templateMasterCalc:
+      'Antaa kentälle tekstin, jonka pohjarivi laskee jokaiselle uudelle riville; se säilytetään pohjarivin asetuksissa, missä lomake ei voi korvata sitä. Kirjoita nimet %%calc:…%% sisällä sellaisenaan, esimerkiksi level+2. Tyhjä teksti poistaa sen. --calc-from ja toinen pohjarivi kopioi sen pohjarivin laskut; --calc-store siirtää itse riville kirjoitetut laskutoimitukset (PJ).',
     templateRows: 'Luettele pohjariveistä tehdyt rivit (PJ).',
     templateReapply: 'Vie muutettu pohjarivi jokaiselle siitä tehdylle riville (PJ).',
     templatePreview: 'Näytä, mitä päivitys muuttaisi, muuttamatta mitään (PJ).',
@@ -261,6 +263,9 @@ export default {
     askList: 'Kirjoitetaan tai valitaan',
     pickList: 'Rivi valitaan osiosta',
     naming: 'Uusien rivien nimi',
+    calc: 'Kentät, jotka pohjarivi laskee',
+    calcNone:
+      'Ei yhtään. Lisää sellainen valitsimella --calc kenttä|teksti tai kopioi toisen pohjarivin laskut valitsimella --calc-from.',
     once: 'Kirjoitetaan kerran, ei päivitetä koskaan',
     onceUsual:
       'Tämän hahmolomakkeen tavallinen luettelo. Anna tälle pohjariville oma luettelo valitsimella --once.',
@@ -331,6 +336,8 @@ export default {
       badPick: 'Kohtaan {picks} valittu rivi ei ole hahmolla {character}.',
       badCalc:
         'Pohjarivin laskutoimitusta ei voitu laskea: {problems}. Laskutoimituksessa olevan nimen on sisällettävä pelkkä luku.',
+      badCalcOption:
+        'Valitsin --calc kirjoitetaan muodossa kenttä|teksti, esimerkiksi --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
       notTracked: 'Tuota riviä ei ole tehty pohjarivistä.',
       attached: 'Tuo rivi on vain linkitetty pohjariviin, joten sitä ei poisteta.',
       masterGone: 'Sen pohjariviä ei enää löydy.',
@@ -471,6 +478,7 @@ export default {
         'template adopt kopioi sinulla jo olevan rivin mallihahmolle pohjariviksi ja vaihtaa sen sijaintiin perustuvat viittaukset ($0, $1 ...) paikkamerkeiksi.',
         'Pohjarivi voi laskea luvun, jonka lomake tavallisesti laskisi, esimerkiksi hyökkäyksen kokonaisarvon, laskutoimituksella: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Sen sisällä @{name} on uuden rivin oma kenttä tai, jos sellaista ei ole, hahmon attribuutti. Siinä voi käyttää merkkejä + - * / ja sulkeita, vertailuja sekä funktioita floor, ceil, round, abs, min ja max.',
         'Pohjarivi voi luetella kentät, jotka kirjoitetaan riviä tehtäessä mutta ei koskaan päivityksessä (--once), joten lomakkeen omat summat ovat turvassa, kun rivi on olemassa.',
+        'Säilytä pohjarivin laskutoimitukset sen asetuksissa, missä lomake ei voi korvata niitä: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Kirjoita nimet keskustelukomennossa sellaisenaan, kuten tässä, koska Roll20 yrittää täyttää @{name} itse. --calc kenttä| ilman mitään pystyviivan jälkeen poistaa yhden, --calc-from <master> kopioi toisen pohjarivin laskut, ja --calc-store siirtää riville kirjoitetut laskutoimitukset. %%field:weapon_traits%% tuo mukaan uuden rivin toisen kentän. Pohjarivin Tiedot luettelee ne.',
         'Muoto on yhteinen RowForge-Modin kanssa, joten pohjarivit ja niistä tehdyt rivit toimivat molemmissa.',
       ],
       colPlaceholder: 'Pohjarivissä',
@@ -489,6 +497,7 @@ export default {
         ['%%pick:section|field%%', 'Valitun rivin kentän arvo.'],
         ['%%attr:name%%', 'Hahmon kyseisen attribuutin arvo sillä hetkellä, kun rivi tehdään.'],
         ['%%calc:@{level}+2%%', 'Laskun tulos, joka lasketaan, kun rivi tehdään.'],
+        ['%%field:name%%', 'Se, mitä uuden rivin toinen kenttä tulee sisältämään.'],
       ],
     },
     commands: {

@@ -214,6 +214,8 @@ export default {
       'Eine neue Bogenzeile aus einem Master erstellen. Füge --name, --a Bezeichnung|Antwort und --p Abschnitt|Zeile für das hinzu, was der Master abfragt, und --deck yes, um der Zeile eine Decktaste zu geben (SL).',
     templateMaster:
       'Einen Master zeigen: was er kopiert, abfragt und auslässt. --name legt fest, wie neue Zeilen benannt werden (ask, from <section> oder ein Muster), --skip die Felder, die dem Bogen überlassen bleiben (SL).',
+    templateMasterCalc:
+      'Gibt einem Feld einen Text, den der Master für jede neue Zeile ausrechnet; er steht in den Optionen des Masters, wo der Bogen ihn nicht überschreiben kann. In %%calc:…%% werden Namen ohne Klammern geschrieben, etwa level+2. Ein leerer Text entfernt ihn. --calc-from und ein anderer Master kopiert dessen Berechnungen; --calc-store verschiebt Berechnungen, die in der Zeile selbst stehen (SL).',
     templateRows: 'Die aus Mastern erstellten Zeilen auflisten (SL).',
     templateReapply: 'Einen geänderten Master auf jede daraus erstellte Zeile übertragen (SL).',
     templatePreview: 'Zeigen, was erneutes Anwenden ändern würde, ohne etwas zu ändern (SL).',
@@ -262,6 +264,9 @@ export default {
     askList: 'Getippt oder gewählt',
     pickList: 'Zeilen gewählt aus',
     naming: 'Neue Zeilen heißen',
+    calc: 'Felder, die der Master ausrechnet',
+    calcNone:
+      'Keine. Füge eines mit --calc Feld|Text hinzu oder kopiere die eines anderen Masters mit --calc-from.',
     once: 'Einmal geschrieben, nie erneut angewendet',
     onceUsual:
       'Die übliche Liste für diesen Charakterbogen. Gib diesem Master mit --once eine eigene Liste.',
@@ -332,6 +337,8 @@ export default {
       badPick: 'Die für {picks} gewählte Zeile ist nicht auf {character}.',
       badCalc:
         'Eine Berechnung im Master konnte nicht ausgerechnet werden: {problems}. Ein Name in einer Berechnung muss eine einfache Zahl enthalten.',
+      badCalcOption:
+        'Eine Option --calc wird als Feld|Text geschrieben, zum Beispiel --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
       notTracked: 'Diese Zeile wurde nicht aus einem Master erstellt.',
       attached: 'Diese Zeile wurde nur mit einem Master verknüpft und wird daher nicht gelöscht.',
       masterGone: 'Ihre Masterzeile ist nicht mehr zu finden.',
@@ -473,6 +480,7 @@ export default {
         'template adopt kopiert eine Zeile, die du schon hast, als Master auf den Vorlagencharakter und ersetzt ihre Verweise nach Position ($0, $1 ...) durch Platzhalter.',
         'Ein Master kann eine Zahl ausrechnen, die der Bogen normalerweise berechnen würde, etwa eine Angriffssumme, mit einer Berechnung: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Darin ist @{name} ein Feld der neuen Zeile selbst oder, falls es das nicht gibt, ein Attribut des Charakters. Sie kann + - * / und Klammern, Vergleiche sowie floor, ceil, round, abs, min und max verwenden.',
         'Ein Master kann Felder auflisten, die beim Erstellen einer Zeile geschrieben werden und nie beim erneuten Anwenden (--once), sodass die eigenen Summen des Bogens sicher sind, sobald die Zeile existiert.',
+        'Bewahre die Berechnungen eines Masters in seinen Optionen auf, wo der Bogen sie nicht überschreiben kann: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. In einem Chatbefehl werden die Namen wie hier ohne Klammern geschrieben, weil Roll20 sonst versucht, @{name} selbst auszufüllen. --calc Feld| ohne etwas nach dem Strich entfernt eine, --calc-from <master> kopiert die eines anderen Masters, und --calc-store verschiebt Berechnungen, die in der Zeile stehen. %%field:weapon_traits%% holt ein anderes Feld der neuen Zeile herein. Details bei einem Master listet sie auf.',
         'Das Format wird mit dem Mod RowForge geteilt, daher funktionieren Master und die daraus erstellten Zeilen in beiden.',
       ],
       colPlaceholder: 'In einem Master',
@@ -497,6 +505,7 @@ export default {
           '%%calc:@{level}+2%%',
           'Das Ergebnis einer Rechnung, ausgerechnet, wenn die Zeile erstellt wird.',
         ],
+        ['%%field:name%%', 'Was ein anderes Feld der neuen Zeile enthalten wird.'],
       ],
     },
     commands: {

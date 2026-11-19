@@ -214,6 +214,8 @@ export default {
       'Tworzy nowy wiersz arkusza ze wzorca. Dodaj --name, --a Label|answer i --p section|row dla tego, o co pyta wzorzec, oraz --deck yes, aby dać wierszowi przycisk na panelu (MG).',
     templateMaster:
       'Pokazuje wzorzec: co kopiuje, o co pyta i co pomija. --name ustawia sposób nazywania nowych wierszy (ask, from <section> albo wzór), --skip pola pozostawione arkuszowi (MG).',
+    templateMasterCalc:
+      'Nadaje polu tekst, który wzorzec oblicza dla każdego nowego wiersza; jest przechowywany w opcjach wzorca, gdzie arkusz nie może go nadpisać. Wewnątrz %%calc:…%% wpisuj same nazwy, na przykład level+2. Pusty tekst go usuwa. --calc-from i inny wzorzec kopiuje obliczenia tamtego wzorca; --calc-store przenosi obliczenia wpisane w samym wierszu (MG).',
     templateRows: 'Wypisuje wiersze utworzone ze wzorców (MG).',
     templateReapply: 'Przenosi zmieniony wzorzec do każdego wiersza, który z niego utworzono (MG).',
     templatePreview: 'Pokazuje, co zmieniłoby ponowne zastosowanie, niczego nie zmieniając (MG).',
@@ -262,6 +264,9 @@ export default {
     askList: 'Wpisywane lub wybierane',
     pickList: 'Wiersze wybierane z',
     naming: 'Nazwy nowych wierszy',
+    calc: 'Pola obliczane przez wzorzec',
+    calcNone:
+      'Brak. Dodaj jedno przez --calc pole|tekst albo skopiuj obliczenia innego wzorca przez --calc-from.',
     once: 'Zapisywane raz, nigdy nie stosowane ponownie',
     onceUsual:
       'Zwykła lista dla tego arkusza postaci. Nadaj temu wzorcowi własną listę przez --once.',
@@ -332,6 +337,8 @@ export default {
       badPick: 'Wiersza wybranego dla {picks} nie ma na postaci {character}.',
       badCalc:
         'Nie udało się wykonać obliczenia we wzorcu: {problems}. Nazwa w obliczeniu musi zawierać zwykłą liczbę.',
+      badCalcOption:
+        'Opcję --calc zapisuje się jako pole|tekst, na przykład --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
       notTracked: 'Ten wiersz nie został utworzony ze wzorca.',
       attached: 'Ten wiersz był tylko powiązany ze wzorcem, więc nie zostaje usunięty.',
       masterGone: 'Nie można już znaleźć jego wiersza wzorcowego.',
@@ -472,6 +479,7 @@ export default {
         'template adopt kopiuje wiersz, który już masz, do postaci szablonowej jako wzorzec, zamieniając jego odwołania według pozycji ($0, $1 ...) na symbole zastępcze.',
         'Wzorzec może obliczyć liczbę, którą zwykle wylicza arkusz, na przykład sumę ataku, za pomocą obliczenia: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Wewnątrz niego @{name} to pole samego nowego wiersza, a gdy takiego nie ma, atrybut postaci. Można używać + - * / i nawiasów, porównań oraz floor, ceil, round, abs, min i max.',
         'Wzorzec może wymienić pola, które są zapisywane przy tworzeniu wiersza i nigdy przy ponownym zastosowaniu (--once), dzięki czemu własne sumy arkusza są bezpieczne, gdy wiersz już istnieje.',
+        'Trzymaj obliczenia wzorca w jego opcjach, gdzie arkusz nie może ich nadpisać: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. W poleceniu na czacie wpisuj same nazwy, tak jak tutaj, bo Roll20 próbuje sam wypełnić @{name}. --calc pole| bez niczego po kresce usuwa jedno, --calc-from <master> kopiuje obliczenia innego wzorca, a --calc-store przenosi obliczenia wpisane w wierszu. %%field:weapon_traits%% wstawia inne pole nowego wiersza. Szczegóły przy wzorcu wymieniają je.',
         'Format jest wspólny z Modem RowForge, więc wzorce i utworzone z nich wiersze działają w obu.',
       ],
       colPlaceholder: 'We wzorcu',
@@ -487,6 +495,7 @@ export default {
         ['%%pick:section|field%%', 'Wartość pola w tym wybranym wierszu.'],
         ['%%attr:name%%', 'Wartość tego atrybutu postaci w chwili tworzenia wiersza.'],
         ['%%calc:@{level}+2%%', 'Wynik działania obliczony przy tworzeniu wiersza.'],
+        ['%%field:name%%', 'To, co będzie zawierać inne pole nowego wiersza.'],
       ],
     },
     commands: {

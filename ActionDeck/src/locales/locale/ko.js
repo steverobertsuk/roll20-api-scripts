@@ -214,6 +214,8 @@ export default {
       '마스터로 시트에 새 행을 만듭니다. 마스터가 묻는 내용은 --name, --a Label|answer, --p section|row 로 주고, 행에 덱 버튼을 달려면 --deck yes 를 붙입니다 (GM).',
     templateMaster:
       '마스터를 표시합니다: 복사하는 것, 묻는 것, 건너뛰는 것. --name 은 새 행의 이름을 짓는 방식(ask, from <section>, 또는 패턴)을, --skip 은 시트에 맡기는 칸을 정합니다 (GM).',
+    templateMasterCalc:
+      '마스터가 새 행마다 계산하는 텍스트를 칸에 지정합니다. 이 텍스트는 마스터의 옵션에 보관되어 시트가 덮어쓸 수 없습니다. %%calc:…%% 안에서는 level+2 처럼 이름을 그대로 씁니다. 빈 텍스트를 주면 지워집니다. --calc-from 과 다른 마스터를 주면 그 마스터의 계산을 복사하고, --calc-store 는 행 자체에 적힌 계산을 옮깁니다 (GM).',
     templateRows: '마스터로 만든 행 목록을 표시합니다 (GM).',
     templateReapply: '바뀐 마스터를 그 마스터로 만든 모든 행에 반영합니다 (GM).',
     templatePreview: '다시 적용하면 바뀔 내용을 아무것도 바꾸지 않고 표시합니다 (GM).',
@@ -261,6 +263,9 @@ export default {
     askList: '입력 또는 선택',
     pickList: '행을 고르는 구역',
     naming: '새 행의 이름',
+    calc: '마스터가 계산하는 칸',
+    calcNone:
+      '없습니다. --calc 칸|텍스트 로 추가하거나 --calc-from 으로 다른 마스터의 것을 복사하세요.',
     once: '한 번만 쓰고 다시 적용하지 않음',
     onceUsual: '이 캐릭터 시트의 기본 목록입니다. --once 로 이 마스터만의 목록을 줄 수 있습니다.',
     onceOwn: '이 마스터에는 자체 목록이 있습니다. --once default 로 기본 목록으로 돌아갑니다.',
@@ -327,6 +332,8 @@ export default {
       badPick: '{picks} 에 고른 행이 {character} 캐릭터에 없습니다.',
       badCalc:
         '마스터의 계산을 풀 수 없습니다: {problems}. 계산 안의 이름은 단순한 숫자를 담고 있어야 합니다.',
+      badCalcOption:
+        '--calc 옵션은 칸|텍스트 형식으로 씁니다. 예: --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
       notTracked: '그 행은 마스터로 만든 것이 아닙니다.',
       attached: '그 행은 마스터에 연결만 된 것이라 삭제하지 않습니다.',
       masterGone: '그 행의 마스터 행을 더 이상 찾을 수 없습니다.',
@@ -464,6 +471,7 @@ export default {
         'template adopt 는 이미 있는 행을 템플릿 캐릭터에 마스터로 복사하고, 위치로 가리키는 참조($0, $1 ...)를 자리표시자로 바꿉니다.',
         '마스터는 공격 합계처럼 보통은 시트가 계산하는 숫자를 계산식으로 구할 수 있습니다: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. 그 안의 @{name} 은 새 행 자체의 칸이고, 없으면 캐릭터의 속성입니다. + - * / 와 괄호, 비교, 그리고 floor, ceil, round, abs, min, max 를 쓸 수 있습니다.',
         '마스터는 행을 만들 때만 쓰고 다시 적용할 때는 쓰지 않는 칸을 지정할 수 있습니다 (--once). 그러면 행이 생긴 뒤에는 시트 자체의 계산 결과가 안전합니다.',
+        '마스터의 계산은 시트가 덮어쓸 수 없는 마스터의 옵션에 보관하세요: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. 채팅 명령에서는 여기처럼 이름을 그대로 씁니다. Roll20 이 @{name} 을 스스로 채우려 하기 때문입니다. --calc 칸| 처럼 세로선 뒤에 아무것도 없으면 하나를 지우고, --calc-from <master> 는 다른 마스터의 것을 복사하며, --calc-store 는 행에 적힌 계산을 옮깁니다. %%field:weapon_traits%% 는 새 행의 다른 칸을 가져옵니다. 마스터의 자세히 카드에 목록이 나옵니다.',
         '이 형식은 RowForge Mod와 공유하므로, 마스터와 마스터로 만든 행은 양쪽에서 모두 작동합니다.',
       ],
       colPlaceholder: '마스터에 쓴 것',
@@ -479,6 +487,7 @@ export default {
         ['%%pick:section|field%%', '고른 그 행에 있는 칸의 값.'],
         ['%%attr:name%%', '행을 만들 때 캐릭터의 그 속성 값.'],
         ['%%calc:@{level}+2%%', '행을 만들 때 계산한 식의 답.'],
+        ['%%field:name%%', '새 행의 다른 칸에 들어갈 값.'],
       ],
     },
     commands: {

@@ -214,6 +214,8 @@ export default {
       'Új sort készít a lapon egy mestersorból. Add meg a --name, a --a Címke|válasz és a --p szakasz|sor kapcsolót ahhoz, amit a mestersor kér, és a --deck yes kapcsolót, ha a sor pakligombot is kapjon (KM).',
     templateMaster:
       'Megmutat egy mestersort: mit másol, mit kér és mit hagy ki. A --name megadja, hogyan kapnak nevet az új sorok (ask, from <section>, vagy egy minta), a --skip pedig a lapra hagyott mezőket (KM).',
+    templateMasterCalc:
+      'Olyan szöveget ad egy mezőnek, amelyet a mestersor minden új sorhoz kiszámol; a mestersor beállításai őrzik, ahol a lap nem tudja felülírni. A %%calc:…%% belsejében a neveket önmagukban írd, például level+2. Az üres szöveg eltávolítja. A --calc-from és egy másik mestersor annak a számításait másolja; a --calc-store áthelyezi a magába a sorba írt számításokat (KM).',
     templateRows: 'Felsorolja a mestersorokból készült sorokat (KM).',
     templateReapply: 'A módosított mestersort átvezeti minden belőle készült sorra (KM).',
     templatePreview:
@@ -262,6 +264,9 @@ export default {
     askList: 'Beírt vagy választott',
     pickList: 'Sorválasztás innen',
     naming: 'Az új sorok neve',
+    calc: 'A mestersor által kiszámolt mezők',
+    calcNone:
+      'Nincs. Adj hozzá egyet így: --calc mező|szöveg, vagy másold át egy másik mestersorét a --calc-from kapcsolóval.',
     once: 'Egyszer íródik, újraalkalmazáskor soha',
     onceUsual:
       'A karakterlap szokásos listája. Ennek a mestersornak a --once kapcsolóval adhatsz saját listát.',
@@ -332,6 +337,8 @@ export default {
       badPick: 'A(z) {picks} helyére választott sor nincs ezen a lapon: {character}.',
       badCalc:
         'A mestersor egyik számítását nem sikerült elvégezni: {problems}. A számításban szereplő névnek sima számot kell tartalmaznia.',
+      badCalcOption:
+        'A --calc kapcsolót mező|szöveg alakban kell írni, például --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
       notTracked: 'Ez a sor nem mestersorból készült.',
       attached: 'Ez a sor csak össze volt kapcsolva egy mestersorral, ezért nem törlődik.',
       masterGone: 'A mestersora már nem található.',
@@ -472,6 +479,7 @@ export default {
         'A template adopt egy meglévő sorodat mestersorként a sablonkarakterre másolja, a pozíció szerinti hivatkozásait ($0, $1 ...) helyőrzőkre cserélve.',
         'A mestersor ki tud számolni egy olyan számot, amelyet rendesen a lap számolna, például a támadás összegét, egy számítással: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Ebben az @{name} magának az új sornak egy mezője, vagy ha ilyen nincs, a karakter egy attribútuma. Használható benne + - * / és zárójel, összehasonlítás, valamint floor, ceil, round, abs, min és max.',
         'A mestersor felsorolhat mezőket, amelyek a sor készítésekor íródnak, újraalkalmazáskor soha (--once), így a lap saját összegei biztonságban vannak, ha a sor már létezik.',
+        'A mestersor számításait a beállításaiban tartsd, ahol a lap nem tudja felülírni őket: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Csevegőparancsban a neveket önmagukban írd, ahogy itt, mert a Roll20 maga próbálja kitölteni az @{name} hivatkozást. A --calc mező| a vonal után semmivel eltávolít egyet, a --calc-from <master> egy másik mestersorét másolja, a --calc-store pedig áthelyezi a sorba írt számításokat. A %%field:weapon_traits%% az új sor egy másik mezőjét hozza be. A mestersor Részletek kártyája felsorolja őket.',
         'A formátum ugyanaz, mint a RowForge Mod esetében, így a mestersorok és a belőlük készült sorok mindkettőben működnek.',
       ],
       colPlaceholder: 'A mestersorban',
@@ -490,6 +498,7 @@ export default {
         ['%%pick:section|field%%', 'Egy mező értéke abban a választott sorban.'],
         ['%%attr:name%%', 'A karakter adott attribútumának értéke a sor készítésekor.'],
         ['%%calc:@{level}+2%%', 'Egy számítás eredménye, a sor készítésekor kiszámolva.'],
+        ['%%field:name%%', 'Amit az új sor egy másik mezője tartalmazni fog.'],
       ],
     },
     commands: {
