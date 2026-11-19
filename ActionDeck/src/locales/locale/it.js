@@ -10,6 +10,7 @@ export default {
     help: 'Guida di ActionDeck',
     macros: 'Macro di ActionDeck',
     packs: 'Pacchetti di ActionDeck',
+    shared: 'Pannelli condivisi',
   },
   buttons: {
     manage: 'Gestisci',
@@ -37,6 +38,10 @@ export default {
     remove: 'Rimuovi',
     createMacro: 'Crea una macro Action Deck',
     undo: 'Annulla rimozione',
+    copyDeck: 'Copia su...',
+    likeSection: 'Applica',
+    shared: 'Pannelli condivisi',
+    sharedCreate: 'Nuovo pannello condiviso',
     packs: 'Pacchetti',
     addAll: 'Aggiungi tutto',
     convert: 'Converti riga',
@@ -44,6 +49,8 @@ export default {
     packExport: 'Scrivi su handout',
     packLoad: 'Carica da handout',
     packLoadNew: 'Carica un altro pacchetto',
+    templates: 'Modelli di riga',
+    newRow: 'Nuova riga di scheda da un master',
   },
   menu: {
     selected: 'Token selezionati',
@@ -63,6 +70,8 @@ export default {
     command: 'Testo o comando da inviare in chat',
     group: 'Nome della sezione',
     packId: "ID del pacchetto come nel nome dell'handout",
+    copyTo: 'Copiare questo pannello su quale personaggio',
+    sharedName: 'Nome del pannello condiviso',
   },
   deck: {
     stale: 'non è più sulla scheda',
@@ -80,6 +89,7 @@ export default {
     commands: 'Comandi',
     noRows: 'La scheda non ha nulla in questa sezione.',
     noItems: 'La scheda non ha oggetti da contare.',
+    templates: 'Nuovo sulla scheda',
   },
   entry: {
     kind: 'Tipo',
@@ -96,6 +106,10 @@ export default {
     ammo: 'Usa munizioni',
     ammoNone: 'Nessuna',
     converted: 'Questa riga è stata convertita',
+    target: 'Chiedi un bersaglio',
+    targetOn: 'Sì',
+    targetOff: 'No',
+    likeSection: 'Usa queste impostazioni per tutta la sezione',
   },
   settings: {
     language: {
@@ -146,6 +160,11 @@ export default {
         all: 'Tutti i giocatori',
       },
     },
+    outcomes: {
+      label: "Chi viene informato dell'esito di un tiro con bersaglio",
+      help: 'Quando un pulsante chiede un bersaglio, ActionDeck confronta il tiro con la difesa del bersaglio. Informare il GM e chi ha tirato, tutti, o nessuno. La difesa non viene mai mostrata.',
+      options: { gm: 'Il GM e chi ha tirato', public: 'Tutti', off: 'Nessuno' },
+    },
     handoutEdit: {
       label: "Chi può modificare l'handout del pannello",
       help: "Le modifiche al testo dell'handout non cambiano il pannello e si perdono quando viene ridisegnato. Meglio lasciare Nessuno.",
@@ -154,6 +173,14 @@ export default {
     deckFolder: {
       label: 'Cartella del diario per i pannelli',
       help: 'La cartella del diario in cui tieni i pannelli. ActionDeck dice al GM quali pannelli ne sono fuori. Lascia vuoto per nessuna.',
+    },
+    templateCharacter: {
+      label: 'Personaggio che contiene le righe master',
+      help: "Modelli di riga: il nome o l'ID del personaggio le cui righe sono i master. Vuoto finché non ne scegli uno.",
+    },
+    masterPrefix: {
+      label: 'I nomi delle righe master iniziano con',
+      help: 'Modelli di riga: una riga di quel personaggio è elencata come master quando il suo nome inizia così. Lascia vuoto per elencare tutte le righe.',
     },
     deckName: {
       label: "Nome dell'handout del pannello",
@@ -179,6 +206,23 @@ export default {
       'Riscrive una riga della scheda con una ricetta del pacchetto, così il tiro della scheda pubblica la carta modificata (GM).',
     revert: "Riporta una riga convertita com'era (GM).",
     pack: 'Elenca i pacchetti, ne scrive uno su un handout, ne carica uno da un handout, o ne rimuove uno caricato (GM).',
+    copy: 'Copia i pulsanti di un pannello su un altro personaggio, abbinando le righe per nome.',
+    shared: 'Pannelli di pulsanti di comando che non appartengono a nessun personaggio (GM).',
+    templates:
+      'Modelli di riga: elenca le righe master, con un pulsante Crea per il personaggio indicato o i token selezionati (GM).',
+    templateCreate:
+      'Crea una nuova riga di scheda da un master. Aggiungi --name, --a Etichetta|risposta e --p sezione|riga per ciò che il master chiede, e --deck yes per dare alla riga un pulsante del pannello (GM).',
+    templateMaster:
+      'Mostra un master: che cosa copia, chiede e salta. --name stabilisce come si chiamano le nuove righe (ask, from <section>, o uno schema), --skip i campi lasciati alla scheda (GM).',
+    templateRows: 'Elenca le righe create dai master (GM).',
+    templateReapply: 'Riporta un master modificato su ogni riga creata da esso (GM).',
+    templatePreview: 'Mostra che cosa cambierebbe riapplicando, senza cambiare nulla (GM).',
+    templateForce: 'Riapplica a una sola riga, sovrascrivendo i campi modificati a mano (GM).',
+    templateAdopt:
+      'Copia una riga esistente sul personaggio dei master come master, sostituendo i suoi riferimenti $n con segnaposto (GM).',
+    templateDelete: 'Elimina una riga creata da un master, e il suo pulsante del pannello (GM).',
+    templateCharacter:
+      'Sceglie il personaggio che contiene le righe master; "selected" usa il token selezionato (GM).',
   },
   macro: {
     kindMacro: 'Macro',
@@ -187,11 +231,117 @@ export default {
     promptKind: 'Crea come',
     none: 'ActionDeck non ha ancora creato macro.',
   },
+  shared: {
+    intro:
+      'Un pannello condiviso è un handout di pulsanti di comando che non appartiene a nessun personaggio: un pannello del GM o un pannello del gruppo.',
+    empty:
+      'Questo pannello condiviso non ha ancora pulsanti. Il GM può aggiungerne con {command} shared.',
+    forGm: 'Visto da: solo il GM',
+    forAll: 'Visto da: tutti i giocatori',
+  },
   packs: {
     intro:
       'Un pacchetto descrive una scheda del personaggio. Scrivi un pacchetto su un handout per leggerlo o modificarlo, poi ricaricalo.',
     replaced: 'caricato da un handout al posto di quello integrato',
     loaded: 'caricato da un handout',
+  },
+  templates: {
+    title: 'Modelli di riga',
+    masterTitle: 'Master: {name}',
+    rowsTitle: 'Righe create dai master',
+    createdTitle: 'Riga creata',
+    reapplyTitle: 'Master riapplicati',
+    previewTitle: 'Anteprima della riapplicazione',
+    adoptedTitle: 'Master creato',
+    holder: 'I master sono su',
+    section: 'Sezione',
+    fieldsCopied: 'Campi copiati',
+    rowsMade: 'Righe create',
+    asks: 'Che cosa chiede',
+    askList: 'Scritto o scelto',
+    pickList: 'Righe scelte da',
+    naming: 'Nome delle nuove righe',
+    once: 'Scritto una volta, mai riapplicato',
+    onceUsual:
+      "L'elenco abituale per questa scheda del personaggio. Dai a questo master un elenco tutto suo con --once.",
+    onceOwn: 'Questo master ha un elenco tutto suo. --once default torna a quello abituale.',
+    skipped: 'Lasciato alla scheda',
+    skipUsual:
+      "L'elenco abituale per questa scheda del personaggio. Dai a questo master un elenco tutto suo con --skip.",
+    skipOwn: 'Questo master ha un elenco tutto suo. --skip default torna a quello abituale.',
+    unknown: "Lasciato com'è scritto (non è un segnaposto):",
+    noCharacter:
+      'Scegli il personaggio che contiene le tue righe master. Un master è una normale riga di quella scheda il cui nome inizia con Master.',
+    noMasters:
+      '{character} non ha ancora righe master. Aggiungi una riga sulla sua scheda e dalle un nome che inizia con {prefix}.',
+    selectTarget:
+      'Seleziona il token del personaggio che deve ricevere la nuova riga, poi premi di nuovo Modelli di riga.',
+    createOn: 'Nuova riga su {character}',
+    noRowsToPick: 'nessuna riga {section}',
+    noRows: 'Nessuna riga è ancora stata creata da un master.',
+    more: 'E altri {count}.',
+    created: '<b>{name}</b> è stato aggiunto a {character} da {master}. Campi scritti: {count}.',
+    deckAdded: 'Ha un pulsante sul pannello di {character}.',
+    deckNotAdded:
+      'Nessun pulsante del pannello aggiunto: {character} non ha un pannello, o il suo pacchetto non conosce questa sezione.',
+    changed: 'Modificati: {count}',
+    wouldChange: 'Da modificare: {count}',
+    kept: 'Modificati a mano e lasciati stare: {count}',
+    keptHint: 'Sovrascrivi sostituisce i campi che sono stati modificati a mano.',
+    upToDate: 'Già aggiornato.',
+    notDeleted: '{name} su {character} non è stato eliminato.',
+    deleted: '{name} è stato eliminato da {character}.',
+    adopted: '<b>{name}</b> è stato creato su {character}. Campi copiati: {count}.',
+    adoptSelf: 'Riferimenti alla riga stessa sostituiti: {count}.',
+    adoptLinked: 'Riferimenti a righe collegate sostituiti: {list}.',
+    adoptLeft: "Lasciato com'è scritto:",
+    useSelected: 'Usa il personaggio del token selezionato',
+    nameIt: 'Scrivi il nome di un personaggio',
+    details: 'Dettagli',
+    create: 'Crea',
+    menu: 'Menu principale',
+    back: 'Modelli di riga',
+    preview: 'Anteprima riapplicazione',
+    previewAll: 'Anteprima: riapplica tutto',
+    reapply: 'Riapplica',
+    reapplyAll: 'Riapplica a tutte le righe',
+    reapplyNow: 'Riapplica ora',
+    overwrite: 'Sovrascrivi le modifiche manuali',
+    delete: 'Elimina',
+    undo: 'Annulla (elimina la riga)',
+    another: "Un'altra riga",
+    nameAsk: 'Nome: chiedi ogni volta',
+    nameFromPick: 'Nome: dalla riga {section} scelta',
+    promptPick: 'Quale riga {section}',
+    promptDeck: 'Aggiungere un pulsante al pannello',
+    promptDelete: 'Eliminare questa riga dalla scheda',
+    promptCharacter: 'Nome del personaggio che contiene le righe master',
+    yes: 'Sì',
+    no: 'No',
+    errors: {
+      badRef: 'Indica una riga come Personaggio|sezione|Riga, con nomi o ID.',
+      noCharacter: 'Nessun personaggio trovato con quel nome o ID.',
+      noRow: 'Quel personaggio non ha una riga simile in quella sezione.',
+      noMaster: 'Nessuna riga master trovata. Indicala come Personaggio|sezione|Nome della riga.',
+      noNameField: 'Quella riga non ha un campo nome che questo Mod conosce.',
+      noTarget: 'Seleziona un token che rappresenta un personaggio, o indicane uno con --to.',
+      noName: 'La nuova riga ha bisogno di un nome. Aggiungi --name.',
+      missing: 'Manca ancora: {missing}.',
+      badPick: 'La riga scelta per {picks} non è su {character}.',
+      badCalc:
+        'Non è stato possibile eseguire un calcolo nel master: {problems}. Un nome dentro un calcolo deve contenere un numero semplice.',
+      notTracked: 'Quella riga non è stata creata da un master.',
+      attached: 'Quella riga era solo collegata a un master, quindi non viene eliminata.',
+      masterGone: 'La sua riga master non si trova più.',
+      masterExists: 'Il personaggio dei master ha già una riga chiamata {name} in quella sezione.',
+      noHolder:
+        'Scegli prima il personaggio che contiene le righe master, o indicane uno con --to.',
+      noAs: 'Dai un nome al nuovo master con --as.',
+      badSkip:
+        'Dai a --skip un elenco di nomi di campo separati da virgole, oppure default, oppure none.',
+      reapplyWhat: 'Indica che cosa riapplicare: --master, --row o --all.',
+      unknown: 'Comando di modello di riga sconosciuto. Scrivi {command} help.',
+    },
   },
   errors: {
     noEntry: 'Quel pulsante non è più sul pannello.',
@@ -236,6 +386,11 @@ export default {
     packLoaded: 'Pacchetto caricato: {name}.',
     rowAdded: 'Aggiunto al pannello di {character}: {name}.',
     rowFound: '{character} ha una nuova riga sulla scheda: {name}.',
+    sectionSet: 'Pulsanti modificati: {count}.',
+    copied: 'Copiati {count} pulsanti su {character}.',
+    copiedSome:
+      'Copiati {count} pulsanti su {character}. Nessuna riga con lo stesso nome per: {missing}.',
+    outcome: '{character} contro {target}: {result}',
   },
   handout: {
     versionLabel: 'Versione',
@@ -263,6 +418,9 @@ export default {
         'Comando: qualsiasi testo di chat, macro o comando di Mod.',
         'Un pulsante può usare una munizione a ogni pressione, o scalare il proprio oggetto, come fa una bomba.',
         'Hai rimosso un pulsante per errore? Usa Annulla rimozione nel menu del pannello.',
+        'Un pulsante di attacco può chiedere un bersaglio. ActionDeck dice allora se il colpo è andato a segno o è mancato, senza mostrare la difesa del bersaglio.',
+        'Copia su... copia un pannello su un altro personaggio, abbinando attacchi e incantesimi per nome.',
+        'I pannelli condivisi contengono pulsanti di comando per il GM o per tutto il gruppo.',
       ],
     },
     macros: {
@@ -297,6 +455,46 @@ export default {
         'Un pacchetto può contenere ricette che riscrivono i campi di una riga, così il pulsante di tiro della scheda pubblica una carta modificata.',
         'Apri un pulsante con Modifica e premi Converti riga (GM). Ripristina riga rimette i campi esattamente come erano.',
         'Le carte di ActionDeck non ne hanno bisogno. Serve a chi tira anche dalla scheda.',
+      ],
+    },
+    templates: {
+      heading: 'Modelli di riga',
+      points: [
+        'Un modello di riga crea una nuova riga su una scheda del personaggio a partire da una riga master, con ogni campo compilato. Costruisci un Colpo, un attacco con bomba o un incantesimo una volta sola, poi crealo su qualsiasi personaggio con un solo pulsante.',
+        'Un master è una normale riga, scritta nella scheda di un personaggio che tieni apposta, in qualsiasi sezione ripetibile. Dalle un nome che inizia con Master.',
+        'Scrivi !actiondeck templates (GM), scegli quel personaggio una volta, seleziona il token che deve ricevere la riga e premi Crea. Il menu di un pannello ha lo stesso pulsante: Nuova riga di scheda da un master.',
+        'I campi sono copiati dal Mod e non passano mai dalla chat, quindi i codici Roll20 al loro interno arrivano invariati: testo di template come }} {{info10_name=Traits}}, richiami di attributi, tiri in linea e il segno >.',
+        'Ogni campo è scritto in modo che i calcoli della scheda vengano eseguiti. Un pacchetto dice quali campi sono lasciati da compilare alla scheda. La scheda di Pathfinder Seconda Edizione non ricalcola una riga scritta da un Mod, quindi su quella scheda viene copiato ogni campo del master, formule di tiro comprese.',
+        'Un master può chiedere dei valori, e una riga a cui abbinarsi, come la bomba da cui legge un attacco con bomba. Ti viene chiesto una volta per ciascuno. Dettagli su un master mostra che cosa chiede e ti permette di dare alle nuove righe il nome della riga scelta.',
+        'Alla nuova riga si può dare subito un pulsante del pannello.',
+        'Ogni riga ricorda il suo master e le tue risposte. Modifica il master, poi usa Riapplica per riportare la modifica su ogni riga creata da esso. Un campo che nel frattempo hai modificato a mano viene lasciato stare, a meno che tu scelga di sovrascriverlo.',
+        'template adopt copia una riga che hai già sul personaggio dei master come master, sostituendo i suoi riferimenti per posizione ($0, $1 ...) con segnaposto.',
+        'Un master può calcolare un numero che normalmente calcolerebbe la scheda, come il totale di un attacco, con un calcolo: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Al suo interno @{name} è un campo della nuova riga stessa o, in mancanza, un attributo del personaggio. Può usare + - * / e parentesi, confronti, e floor, ceil, round, abs, min e max.',
+        'Un master può elencare campi che vengono scritti quando la riga viene creata e mai da una riapplicazione (--once), così le somme della scheda sono al sicuro una volta che la riga esiste.',
+        'Il formato è condiviso con il Mod RowForge, quindi i master e le righe create da essi funzionano in entrambi.',
+      ],
+      colPlaceholder: 'In un master',
+      colMeaning: 'Diventa',
+      placeholders: [
+        ['%%row%%', "L'ID della nuova riga."],
+        ['%%name%%', 'Il nome della nuova riga.'],
+        ['%%character%%', 'Il nome del personaggio.'],
+        ['%%characterid%%', "L'ID del personaggio."],
+        ['%%ask:Label%%', 'Un valore che scrivi tu. Chiesto una volta per etichetta.'],
+        ['%%ask:Label|a|b|c%%', 'Un valore che scegli da un elenco.'],
+        [
+          '%%pick:section%%',
+          "L'ID di una riga che scegli da quella sezione della scheda del personaggio.",
+        ],
+        ['%%pick:section|field%%', 'Il valore di un campo di quella riga scelta.'],
+        [
+          '%%attr:name%%',
+          "Il valore di quell'attributo del personaggio quando la riga viene creata.",
+        ],
+        [
+          '%%calc:@{level}+2%%',
+          'Il risultato di un calcolo, eseguito quando la riga viene creata.',
+        ],
       ],
     },
     commands: {

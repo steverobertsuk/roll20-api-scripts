@@ -10,6 +10,7 @@ export default {
     help: "Aide d'ActionDeck",
     macros: "Macros d'ActionDeck",
     packs: "Packs d'ActionDeck",
+    shared: 'Panneaux partagés',
   },
   buttons: {
     manage: 'Gérer',
@@ -37,6 +38,10 @@ export default {
     remove: 'Retirer',
     createMacro: 'Créer une macro Action Deck',
     undo: 'Annuler le retrait',
+    copyDeck: 'Copier vers...',
+    likeSection: 'Appliquer',
+    shared: 'Panneaux partagés',
+    sharedCreate: 'Nouveau panneau partagé',
     packs: 'Packs',
     addAll: 'Tout ajouter',
     convert: 'Convertir la ligne',
@@ -44,6 +49,8 @@ export default {
     packExport: 'Écrire dans une aide de jeu',
     packLoad: 'Charger une aide de jeu',
     packLoadNew: 'Charger un autre pack',
+    templates: 'Modèles de ligne',
+    newRow: 'Nouvelle ligne de fiche depuis une matrice',
   },
   menu: {
     selected: 'Jetons sélectionnés',
@@ -63,6 +70,8 @@ export default {
     command: 'Texte ou commande à envoyer dans le chat',
     group: 'Nom de la section',
     packId: "ID du pack tel qu'il figure dans le nom de l'aide de jeu",
+    copyTo: 'Copier ce panneau vers quel personnage',
+    sharedName: 'Nom du panneau partagé',
   },
   deck: {
     stale: "n'est plus sur la fiche",
@@ -80,6 +89,7 @@ export default {
     commands: 'Commandes',
     noRows: "La fiche n'a rien dans cette section.",
     noItems: "La fiche n'a aucun objet à compter.",
+    templates: 'Nouveau sur la fiche',
   },
   entry: {
     kind: 'Type',
@@ -96,6 +106,10 @@ export default {
     ammo: 'Utilise des munitions',
     ammoNone: 'Aucune',
     converted: 'Cette ligne a été convertie',
+    target: 'Demander une cible',
+    targetOn: 'Oui',
+    targetOff: 'Non',
+    likeSection: 'Utiliser ces réglages pour toute la section',
   },
   settings: {
     language: {
@@ -146,6 +160,11 @@ export default {
         all: 'Tous les joueurs',
       },
     },
+    outcomes: {
+      label: "Qui apprend le résultat d'un jet ciblé",
+      help: "Quand un bouton demande une cible, ActionDeck compare le jet à la défense de la cible. Informer le MJ et le lanceur, tout le monde, ou personne. La défense n'est jamais affichée.",
+      options: { gm: 'MJ et lanceur', public: 'Tout le monde', off: 'Personne' },
+    },
     handoutEdit: {
       label: "Qui peut modifier l'aide de jeu du panneau",
       help: "Les modifications du texte de l'aide de jeu ne changent pas le panneau et sont perdues quand il est redessiné. Mieux vaut laisser Personne.",
@@ -154,6 +173,14 @@ export default {
     deckFolder: {
       label: 'Dossier du journal pour les panneaux',
       help: 'Le dossier du journal où vous rangez les panneaux. ActionDeck indique au MJ quels panneaux sont en dehors. Laissez vide pour aucun.',
+    },
+    templateCharacter: {
+      label: 'Personnage qui porte les matrices',
+      help: "Modèles de ligne : le nom ou l'ID du personnage dont les lignes sont les matrices. Vide tant que vous n'en avez pas choisi un.",
+    },
+    masterPrefix: {
+      label: 'Les noms des matrices commencent par',
+      help: 'Modèles de ligne : une ligne de ce personnage est listée comme matrice quand son nom commence par ceci. Laissez vide pour lister toutes les lignes.',
     },
     deckName: {
       label: "Nom de l'aide de jeu du panneau",
@@ -179,6 +206,24 @@ export default {
       'Réécrire une ligne de la fiche avec une recette de pack, pour que le jet de la fiche publie la carte modifiée (MJ).',
     revert: "Rétablir une ligne convertie telle qu'elle était (MJ).",
     pack: 'Lister les packs, en écrire un dans une aide de jeu, en charger un depuis une aide de jeu, ou retirer un pack chargé (MJ).',
+    copy: "Copier les boutons d'un panneau vers un autre personnage, en associant les lignes par leur nom.",
+    shared: "Panneaux de boutons de commande qui n'appartiennent à aucun personnage (MJ).",
+    templates:
+      'Modèles de ligne : lister les matrices, avec un bouton Créer pour le personnage nommé ou les jetons sélectionnés (MJ).',
+    templateCreate:
+      'Créer une nouvelle ligne de fiche depuis une matrice. Ajoutez --name, --a Libellé|réponse et --p section|ligne pour ce que demande la matrice, et --deck yes pour donner à la ligne un bouton de panneau (MJ).',
+    templateMaster:
+      "Afficher une matrice : ce qu'elle copie, demande et ignore. --name définit le nom des nouvelles lignes (ask, from <section>, ou un motif), --skip les champs laissés à la fiche (MJ).",
+    templateRows: 'Lister les lignes créées depuis des matrices (MJ).',
+    templateReapply: 'Reporter une matrice modifiée sur toutes les lignes créées depuis elle (MJ).',
+    templatePreview: "Montrer ce qu'une réapplication changerait, sans rien changer (MJ).",
+    templateForce: 'Réappliquer à une seule ligne, en écrasant les champs modifiés à la main (MJ).',
+    templateAdopt:
+      'Copier une ligne existante vers le personnage des matrices comme matrice, en remplaçant ses références $n par des balises (MJ).',
+    templateDelete:
+      'Supprimer une ligne créée depuis une matrice, ainsi que son bouton de panneau (MJ).',
+    templateCharacter:
+      'Choisir le personnage qui porte les matrices ; "selected" utilise le jeton sélectionné (MJ).',
   },
   macro: {
     kindMacro: 'Macro',
@@ -187,11 +232,117 @@ export default {
     promptKind: 'Créer comme',
     none: "ActionDeck n'a encore créé aucune macro.",
   },
+  shared: {
+    intro:
+      "Un panneau partagé est une aide de jeu de boutons de commande qui n'appartient à aucun personnage : un panneau du MJ ou un panneau du groupe.",
+    empty:
+      "Ce panneau partagé n'a pas encore de bouton. Le MJ peut en ajouter avec {command} shared.",
+    forGm: 'Vu par : MJ seulement',
+    forAll: 'Vu par : tous les joueurs',
+  },
   packs: {
     intro:
       'Un pack décrit une fiche de personnage. Écrivez un pack dans une aide de jeu pour le lire ou le modifier, puis rechargez-le.',
     replaced: 'chargé depuis une aide de jeu à la place du pack intégré',
     loaded: 'chargé depuis une aide de jeu',
+  },
+  templates: {
+    title: 'Modèles de ligne',
+    masterTitle: 'Matrice : {name}',
+    rowsTitle: 'Lignes créées depuis des matrices',
+    createdTitle: 'Ligne créée',
+    reapplyTitle: 'Matrices réappliquées',
+    previewTitle: 'Aperçu de la réapplication',
+    adoptedTitle: 'Matrice créée',
+    holder: 'Les matrices sont sur',
+    section: 'Section',
+    fieldsCopied: 'Champs copiés',
+    rowsMade: 'Lignes créées',
+    asks: "Ce qu'elle demande",
+    askList: 'Saisi ou choisi',
+    pickList: 'Lignes choisies dans',
+    naming: 'Nom des nouvelles lignes',
+    once: 'Écrit une seule fois, jamais réappliqué',
+    onceUsual:
+      'La liste habituelle pour cette fiche de personnage. Donnez à cette matrice sa propre liste avec --once.',
+    onceOwn: 'Cette matrice a sa propre liste. --once default rétablit la liste habituelle.',
+    skipped: 'Laissé à la fiche',
+    skipUsual:
+      'La liste habituelle pour cette fiche de personnage. Donnez à cette matrice sa propre liste avec --skip.',
+    skipOwn: 'Cette matrice a sa propre liste. --skip default rétablit la liste habituelle.',
+    unknown: 'Laissé tel quel (pas une balise) :',
+    noCharacter:
+      'Choisissez le personnage qui porte vos matrices. Une matrice est une ligne ordinaire de cette fiche dont le nom commence par Master.',
+    noMasters:
+      "{character} n'a pas encore de matrice. Ajoutez une ligne sur sa fiche et donnez-lui un nom qui commence par {prefix}.",
+    selectTarget:
+      'Sélectionnez le jeton du personnage qui doit recevoir la nouvelle ligne, puis appuyez de nouveau sur Modèles de ligne.',
+    createOn: 'Nouvelle ligne sur {character}',
+    noRowsToPick: 'aucune ligne {section}',
+    noRows: "Aucune ligne n'a encore été créée depuis une matrice.",
+    more: 'Et {count} de plus.',
+    created: '<b>{name}</b> a été ajouté à {character} depuis {master}. Champs écrits : {count}.',
+    deckAdded: 'Un bouton lui correspond sur le panneau de {character}.',
+    deckNotAdded:
+      "Aucun bouton de panneau n'a été ajouté : {character} n'a pas de panneau, ou son pack ne connaît pas cette section.",
+    changed: 'Modifiés : {count}',
+    wouldChange: 'À modifier : {count}',
+    kept: 'Modifiés à la main et conservés : {count}',
+    keptHint: 'Écraser remplace les champs qui ont été modifiés à la main.',
+    upToDate: 'Déjà à jour.',
+    notDeleted: "{name} sur {character} n'a pas été supprimé.",
+    deleted: '{name} a été supprimé de {character}.',
+    adopted: '<b>{name}</b> a été créé sur {character}. Champs copiés : {count}.',
+    adoptSelf: 'Références à la ligne elle-même remplacées : {count}.',
+    adoptLinked: 'Références aux lignes liées remplacées : {list}.',
+    adoptLeft: 'Laissé tel quel :',
+    useSelected: 'Utiliser le personnage du jeton sélectionné',
+    nameIt: 'Saisir un nom de personnage',
+    details: 'Détails',
+    create: 'Créer',
+    menu: 'Menu principal',
+    back: 'Modèles de ligne',
+    preview: 'Aperçu de la réapplication',
+    previewAll: 'Aperçu : tout réappliquer',
+    reapply: 'Réappliquer',
+    reapplyAll: 'Réappliquer à toutes les lignes',
+    reapplyNow: 'Réappliquer maintenant',
+    overwrite: 'Écraser les changements manuels',
+    delete: 'Supprimer',
+    undo: 'Annuler (supprimer la ligne)',
+    another: 'Une autre ligne',
+    nameAsk: 'Nom : demander à chaque fois',
+    nameFromPick: 'Nom : celui de la ligne {section} choisie',
+    promptPick: 'Quelle ligne {section}',
+    promptDeck: 'Ajouter un bouton au panneau',
+    promptDelete: 'Supprimer cette ligne de la fiche',
+    promptCharacter: 'Nom du personnage qui porte les matrices',
+    yes: 'Oui',
+    no: 'Non',
+    errors: {
+      badRef: 'Désignez une ligne par Personnage|section|Ligne, avec des noms ou des ID.',
+      noCharacter: 'Aucun personnage trouvé avec ce nom ou cet ID.',
+      noRow: "Ce personnage n'a pas cette ligne dans cette section.",
+      noMaster: 'Aucune matrice trouvée. Désignez-la par Personnage|section|Nom de la ligne.',
+      noNameField: "Cette ligne n'a pas de champ de nom connu de ce Mod.",
+      noTarget: 'Sélectionnez un jeton qui représente un personnage, ou nommez-en un avec --to.',
+      noName: "La nouvelle ligne a besoin d'un nom. Ajoutez --name.",
+      missing: 'Il manque encore : {missing}.',
+      badPick: "La ligne choisie pour {picks} n'est pas sur {character}.",
+      badCalc:
+        "Un calcul de la matrice n'a pas pu être effectué : {problems}. Un nom dans un calcul doit contenir un simple nombre.",
+      notTracked: "Cette ligne n'a pas été créée depuis une matrice.",
+      attached: "Cette ligne était seulement liée à une matrice : elle n'est donc pas supprimée.",
+      masterGone: 'Sa matrice est introuvable.',
+      masterExists: 'Le personnage des matrices a déjà une ligne nommée {name} dans cette section.',
+      noHolder:
+        "Choisissez d'abord le personnage qui porte les matrices, ou nommez-en un avec --to.",
+      noAs: 'Donnez un nom à la nouvelle matrice avec --as.',
+      badSkip:
+        'Donnez à --skip une liste de noms de champs séparés par des virgules, ou default, ou none.',
+      reapplyWhat: 'Précisez quoi réappliquer : --master, --row ou --all.',
+      unknown: 'Commande de modèle de ligne inconnue. Tapez {command} help.',
+    },
   },
   errors: {
     noEntry: "Ce bouton n'est plus sur le panneau.",
@@ -236,6 +387,11 @@ export default {
     packLoaded: 'Pack chargé : {name}.',
     rowAdded: 'Ajout au panneau de {character} : {name}.',
     rowFound: '{character} a une nouvelle ligne sur la fiche : {name}.',
+    sectionSet: 'Boutons modifiés : {count}.',
+    copied: '{count} boutons copiés vers {character}.',
+    copiedSome:
+      '{count} boutons copiés vers {character}. Aucune ligne du même nom pour : {missing}.',
+    outcome: '{character} contre {target} : {result}',
   },
   handout: {
     versionLabel: 'Version',
@@ -263,6 +419,9 @@ export default {
         "Commande : n'importe quel texte de chat, macro ou commande de Mod.",
         'Un bouton peut utiliser une munition à chaque appui, ou décompter son propre objet, comme le fait une bombe.',
         'Un bouton retiré par erreur ? Utilisez Annuler le retrait dans le menu du panneau.',
+        "Un bouton d'attaque peut demander une cible. ActionDeck indique alors si l'attaque touche ou manque, sans montrer la défense de la cible.",
+        'Copier vers... copie un panneau vers un autre personnage, en associant les attaques et les sorts par leur nom.',
+        'Les panneaux partagés contiennent des boutons de commande pour le MJ ou pour tout le groupe.',
       ],
     },
     macros: {
@@ -297,6 +456,46 @@ export default {
         "Un pack peut contenir des recettes qui réécrivent les champs d'une ligne, pour que le bouton de jet de la fiche publie une carte modifiée.",
         "Ouvrez un bouton avec Modifier et appuyez sur Convertir la ligne (MJ). Rétablir la ligne restaure les champs à l'identique.",
         "Les cartes ActionDeck n'en ont pas besoin. C'est pour ceux qui lancent aussi les dés depuis la fiche.",
+      ],
+    },
+    templates: {
+      heading: 'Modèles de ligne',
+      points: [
+        "Un modèle de ligne crée une nouvelle ligne sur une fiche de personnage à partir d'une matrice, avec tous les champs remplis. Construisez une Frappe, une attaque de bombe ou un sort une seule fois, puis créez-le sur n'importe quel personnage avec un seul bouton.",
+        "Une matrice est une ligne ordinaire, saisie sur la fiche d'un personnage que vous gardez à cet effet, dans n'importe quelle section répétable. Donnez-lui un nom qui commence par Master.",
+        "Tapez !actiondeck templates (MJ), choisissez ce personnage une fois, sélectionnez le jeton qui doit recevoir la ligne et appuyez sur Créer. Le menu d'un panneau a le même bouton : Nouvelle ligne de fiche depuis une matrice.",
+        "Les champs sont copiés par le Mod et ne passent jamais par le chat : les codes Roll20 qu'ils contiennent arrivent donc inchangés, qu'il s'agisse de texte de modèle comme }} {{info10_name=Traits}}, d'appels d'attributs, de jets en ligne ou du signe >.",
+        "Chaque champ est écrit de façon que les calculs de la fiche s'exécutent. Un pack indique quels champs sont laissés à la fiche. La fiche Pathfinder Deuxième Édition ne recalcule pas une ligne écrite par un Mod : sur cette fiche, tous les champs de la matrice sont donc copiés, formules de jet comprises.",
+        "Une matrice peut demander des valeurs, ainsi qu'une ligne à laquelle s'associer, comme la bombe que lit une attaque de bombe. Chaque question vous est posée une fois. Détails sur une matrice montre ce qu'elle demande et permet de nommer les nouvelles lignes d'après la ligne choisie.",
+        'La nouvelle ligne peut recevoir tout de suite un bouton de panneau.',
+        "Chaque ligne se souvient de sa matrice et de vos réponses. Modifiez la matrice, puis utilisez Réappliquer pour reporter le changement sur toutes les lignes créées depuis elle. Un champ que vous avez modifié à la main entre-temps est conservé, sauf si vous choisissez de l'écraser.",
+        'template adopt copie une ligne que vous avez déjà vers le personnage des matrices comme matrice, en remplaçant ses références par position ($0, $1 ...) par des balises.',
+        "Une matrice peut calculer un nombre que la fiche calculerait normalement, comme un total d'attaque, avec un calcul : %%calc:@{weapon_ability}+@{weapon_proficiency}%%. À l'intérieur, @{name} est un champ de la nouvelle ligne elle-même ou, à défaut, un attribut du personnage. Il accepte + - * / et les parenthèses, les comparaisons, ainsi que floor, ceil, round, abs, min et max.",
+        "Une matrice peut lister des champs qui sont écrits à la création d'une ligne et jamais lors d'une réapplication (--once) : les sommes de la fiche sont ainsi protégées une fois la ligne créée.",
+        'Le format est partagé avec le Mod RowForge : les matrices et les lignes créées depuis elles fonctionnent donc dans les deux.',
+      ],
+      colPlaceholder: 'Dans une matrice',
+      colMeaning: 'Devient',
+      placeholders: [
+        ['%%row%%', "L'ID de la nouvelle ligne."],
+        ['%%name%%', 'Le nom de la nouvelle ligne.'],
+        ['%%character%%', 'Le nom du personnage.'],
+        ['%%characterid%%', "L'ID du personnage."],
+        ['%%ask:Label%%', 'Une valeur que vous saisissez. Demandée une fois par libellé.'],
+        ['%%ask:Label|a|b|c%%', 'Une valeur que vous choisissez dans une liste.'],
+        [
+          '%%pick:section%%',
+          "L'ID d'une ligne que vous choisissez dans cette section de la fiche du personnage.",
+        ],
+        ['%%pick:section|field%%', "La valeur d'un champ de cette ligne choisie."],
+        [
+          '%%attr:name%%',
+          'La valeur de cet attribut du personnage au moment où la ligne est créée.',
+        ],
+        [
+          '%%calc:@{level}+2%%',
+          "Le résultat d'un calcul, effectué au moment où la ligne est créée.",
+        ],
       ],
     },
     commands: {

@@ -10,6 +10,7 @@ export default {
     help: 'Ajuda do ActionDeck',
     macros: 'Macros do ActionDeck',
     packs: 'Pacotes do ActionDeck',
+    shared: 'Painéis compartilhados',
   },
   buttons: {
     manage: 'Gerenciar',
@@ -37,6 +38,10 @@ export default {
     remove: 'Remover',
     createMacro: 'Criar uma macro Action Deck',
     undo: 'Desfazer remoção',
+    copyDeck: 'Copiar para...',
+    likeSection: 'Aplicar',
+    shared: 'Painéis compartilhados',
+    sharedCreate: 'Novo painel compartilhado',
     packs: 'Pacotes',
     addAll: 'Adicionar tudo',
     convert: 'Converter linha',
@@ -44,6 +49,8 @@ export default {
     packExport: 'Gravar em handout',
     packLoad: 'Carregar de handout',
     packLoadNew: 'Carregar outro pacote',
+    templates: 'Modelos de linha',
+    newRow: 'Nova linha na ficha a partir de uma matriz',
   },
   menu: {
     selected: 'Tokens selecionados',
@@ -63,6 +70,8 @@ export default {
     command: 'Texto ou comando a enviar no chat',
     group: 'Nome da seção',
     packId: 'ID do pacote como está no nome do handout',
+    copyTo: 'Copiar este painel para qual personagem',
+    sharedName: 'Nome do painel compartilhado',
   },
   deck: {
     stale: 'não está mais na ficha',
@@ -80,6 +89,7 @@ export default {
     commands: 'Comandos',
     noRows: 'A ficha não tem nada nesta seção.',
     noItems: 'A ficha não tem itens para contar.',
+    templates: 'Novo na ficha',
   },
   entry: {
     kind: 'Tipo',
@@ -96,6 +106,10 @@ export default {
     ammo: 'Usa munição',
     ammoNone: 'Nenhuma',
     converted: 'Esta linha foi convertida',
+    target: 'Pedir um alvo',
+    targetOn: 'Sim',
+    targetOff: 'Não',
+    likeSection: 'Usar estas configurações na seção inteira',
   },
   settings: {
     language: {
@@ -146,6 +160,11 @@ export default {
         all: 'Todos os jogadores',
       },
     },
+    outcomes: {
+      label: 'Quem fica sabendo o resultado de uma rolagem com alvo',
+      help: 'Quando um botão pede um alvo, o ActionDeck compara a rolagem com a defesa do alvo. Avisar o Mestre e quem rolou, avisar todos, ou não avisar ninguém. A defesa nunca é mostrada.',
+      options: { gm: 'O Mestre e quem rolou', public: 'Todos', off: 'Ninguém' },
+    },
     handoutEdit: {
       label: 'Quem pode editar o handout do painel',
       help: 'As edições no texto do handout não mudam o painel e se perdem quando ele é redesenhado. É melhor deixar em Ninguém.',
@@ -154,6 +173,14 @@ export default {
     deckFolder: {
       label: 'Pasta do diário para os painéis',
       help: 'A pasta do diário onde você guarda os painéis. O ActionDeck avisa o Mestre quais painéis estão fora dela. Deixe vazio para não usar nenhuma.',
+    },
+    templateCharacter: {
+      label: 'Personagem que guarda as linhas matriz',
+      help: 'Modelos de linha: o nome ou o ID do personagem cujas linhas são as matrizes. Vazio até você escolher um.',
+    },
+    masterPrefix: {
+      label: 'Os nomes das linhas matriz começam com',
+      help: 'Modelos de linha: uma linha desse personagem é listada como matriz quando o nome dela começa com isto. Deixe vazio para listar todas as linhas.',
     },
     deckName: {
       label: 'Nome do handout do painel',
@@ -179,6 +206,24 @@ export default {
       'Reescrever uma linha da ficha com uma receita do pacote, para que a rolagem da própria ficha publique o cartão alterado (Mestre).',
     revert: 'Deixar uma linha convertida como estava (Mestre).',
     pack: 'Listar os pacotes, gravar um em um handout, carregar um de um handout, ou remover um carregado (Mestre).',
+    copy: 'Copiar os botões de um painel para outro personagem, casando as linhas pelo nome.',
+    shared: 'Painéis de botões de comando que não pertencem a nenhum personagem (Mestre).',
+    templates:
+      'Modelos de linha: listar as linhas matriz, com um botão Criar para o personagem indicado ou para os tokens selecionados (Mestre).',
+    templateCreate:
+      'Criar uma linha nova na ficha a partir de uma matriz. Adicione --name, --a Rótulo|resposta e --p seção|linha para o que a matriz pede, e --deck yes para dar à linha um botão de painel (Mestre).',
+    templateMaster:
+      'Mostrar uma matriz: o que ela copia, pede e ignora. --name define como as linhas novas são nomeadas (ask, from <section>, ou um padrão), --skip os campos deixados para a ficha (Mestre).',
+    templateRows: 'Listar as linhas criadas a partir de matrizes (Mestre).',
+    templateReapply: 'Levar uma matriz alterada a todas as linhas criadas a partir dela (Mestre).',
+    templatePreview: 'Mostrar o que a reaplicação mudaria, sem mudar nada (Mestre).',
+    templateForce: 'Reaplicar a uma linha, sobrescrevendo os campos alterados à mão (Mestre).',
+    templateAdopt:
+      'Copiar uma linha existente para o personagem de modelos como matriz, trocando as referências $n dela por marcadores (Mestre).',
+    templateDelete:
+      'Excluir uma linha criada a partir de uma matriz, e o botão de painel dela (Mestre).',
+    templateCharacter:
+      'Escolher o personagem que guarda as linhas matriz; "selected" usa o token selecionado (Mestre).',
   },
   macro: {
     kindMacro: 'Macro',
@@ -187,11 +232,118 @@ export default {
     promptKind: 'Criar como',
     none: 'O ActionDeck ainda não criou nenhuma macro.',
   },
+  shared: {
+    intro:
+      'Um painel compartilhado é um handout de botões de comando que não pertence a nenhum personagem: um painel do Mestre ou um painel do grupo.',
+    empty:
+      'Este painel compartilhado ainda não tem botões. O Mestre pode adicionar alguns com {command} shared.',
+    forGm: 'Visto por: só o Mestre',
+    forAll: 'Visto por: todos os jogadores',
+  },
   packs: {
     intro:
       'Um pacote descreve uma ficha de personagem. Grave um pacote em um handout para ler ou alterar, e depois carregue de volta.',
     replaced: 'carregado de um handout no lugar do embutido',
     loaded: 'carregado de um handout',
+  },
+  templates: {
+    title: 'Modelos de linha',
+    masterTitle: 'Matriz: {name}',
+    rowsTitle: 'Linhas criadas a partir de matrizes',
+    createdTitle: 'Linha criada',
+    reapplyTitle: 'Matrizes reaplicadas',
+    previewTitle: 'Prévia da reaplicação',
+    adoptedTitle: 'Matriz criada',
+    holder: 'As matrizes estão em',
+    section: 'Seção',
+    fieldsCopied: 'Campos copiados',
+    rowsMade: 'Linhas criadas',
+    asks: 'O que ela pede',
+    askList: 'Digitado ou escolhido',
+    pickList: 'Linhas escolhidas em',
+    naming: 'Nome das linhas novas',
+    once: 'Escritos uma vez, nunca reaplicados',
+    onceUsual:
+      'A lista habitual desta ficha de personagem. Dê a esta matriz uma lista própria com --once.',
+    onceOwn: 'Esta matriz tem uma lista própria. --once default volta à habitual.',
+    skipped: 'Deixados para a ficha',
+    skipUsual:
+      'A lista habitual desta ficha de personagem. Dê a esta matriz uma lista própria com --skip.',
+    skipOwn: 'Esta matriz tem uma lista própria. --skip default volta à habitual.',
+    unknown: 'Deixado como está escrito (não é um marcador):',
+    noCharacter:
+      'Escolha o personagem que guarda as suas linhas matriz. Uma matriz é uma linha comum dessa ficha cujo nome começa com Master.',
+    noMasters:
+      '{character} ainda não tem linhas matriz. Adicione uma linha na ficha dele e dê a ela um nome que comece com {prefix}.',
+    selectTarget:
+      'Selecione o token do personagem que deve receber a linha nova e pressione Modelos de linha de novo.',
+    createOn: 'Nova linha em {character}',
+    noRowsToPick: 'nenhuma linha em {section}',
+    noRows: 'Ainda não foi criada nenhuma linha a partir de matrizes.',
+    more: 'E mais {count}.',
+    created:
+      '<b>{name}</b> foi adicionada a {character} a partir de {master}. Campos escritos: {count}.',
+    deckAdded: 'Ela tem um botão no painel de {character}.',
+    deckNotAdded:
+      'Nenhum botão de painel foi adicionado: {character} não tem painel, ou o pacote dele não conhece esta seção.',
+    changed: 'Alterados: {count}',
+    wouldChange: 'Seriam alterados: {count}',
+    kept: 'Alterados à mão e mantidos: {count}',
+    keptHint: 'Sobrescrever substitui os campos que foram alterados à mão.',
+    upToDate: 'Já está atualizado.',
+    notDeleted: '{name} em {character} não foi excluída.',
+    deleted: '{name} foi excluída de {character}.',
+    adopted: '<b>{name}</b> foi criada em {character}. Campos copiados: {count}.',
+    adoptSelf: 'Referências à própria linha trocadas: {count}.',
+    adoptLinked: 'Referências a linhas vinculadas trocadas: {list}.',
+    adoptLeft: 'Deixado como está escrito:',
+    useSelected: 'Usar o personagem do token selecionado',
+    nameIt: 'Digitar o nome de um personagem',
+    details: 'Detalhes',
+    create: 'Criar',
+    menu: 'Menu principal',
+    back: 'Modelos de linha',
+    preview: 'Prévia da reaplicação',
+    previewAll: 'Prévia de reaplicar tudo',
+    reapply: 'Reaplicar',
+    reapplyAll: 'Reaplicar a todas as linhas',
+    reapplyNow: 'Reaplicar agora',
+    overwrite: 'Sobrescrever alterações manuais',
+    delete: 'Excluir',
+    undo: 'Desfazer (excluir a linha)',
+    another: 'Outra linha',
+    nameAsk: 'Nome: perguntar toda vez',
+    nameFromPick: 'Nome: o da linha escolhida em {section}',
+    promptPick: 'Qual linha de {section}',
+    promptDeck: 'Adicionar um botão ao painel',
+    promptDelete: 'Excluir esta linha da ficha',
+    promptCharacter: 'Nome do personagem que guarda as linhas matriz',
+    yes: 'Sim',
+    no: 'Não',
+    errors: {
+      badRef: 'Indique uma linha como Personagem|seção|Linha, por nomes ou IDs.',
+      noCharacter: 'Nenhum personagem encontrado com esse nome ou ID.',
+      noRow: 'Esse personagem não tem essa linha nessa seção.',
+      noMaster: 'Nenhuma linha matriz encontrada. Indique-a como Personagem|seção|Nome da linha.',
+      noNameField: 'Essa linha não tem um campo de nome que este Mod conheça.',
+      noTarget: 'Selecione um token que represente um personagem, ou indique um com --to.',
+      noName: 'A linha nova precisa de um nome. Adicione --name.',
+      missing: 'Ainda falta: {missing}.',
+      badPick: 'A linha escolhida para {picks} não está em {character}.',
+      badCalc:
+        'Não foi possível resolver um cálculo da matriz: {problems}. Um nome dentro de um cálculo deve conter um número simples.',
+      notTracked: 'Essa linha não foi criada a partir de uma matriz.',
+      attached: 'Essa linha só foi vinculada a uma matriz, por isso não é excluída.',
+      masterGone: 'A linha matriz dela não pode mais ser encontrada.',
+      masterExists: 'O personagem de modelos já tem uma linha chamada {name} nessa seção.',
+      noHolder:
+        'Escolha primeiro o personagem que guarda as linhas matriz, ou indique um com --to.',
+      noAs: 'Dê um nome à nova matriz com --as.',
+      badSkip:
+        'Dê a --skip uma lista de nomes de campo separados por vírgulas, ou default, ou none.',
+      reapplyWhat: 'Diga o que reaplicar: --master, --row ou --all.',
+      unknown: 'Comando de modelo de linha desconhecido. Digite {command} help.',
+    },
   },
   errors: {
     noEntry: 'Esse botão não está mais no painel.',
@@ -234,6 +386,11 @@ export default {
     packLoaded: 'Pacote carregado: {name}.',
     rowAdded: 'Adicionado ao painel de {character}: {name}.',
     rowFound: '{character} tem uma linha nova na ficha: {name}.',
+    sectionSet: 'Botões alterados: {count}.',
+    copied: '{count} botões copiados para {character}.',
+    copiedSome:
+      '{count} botões copiados para {character}. Nenhuma linha com o mesmo nome para: {missing}.',
+    outcome: '{character} contra {target}: {result}',
   },
   handout: {
     versionLabel: 'Versão',
@@ -261,6 +418,9 @@ export default {
         'Comando: qualquer texto de chat, macro ou comando de Mod.',
         'Um botão pode gastar uma munição a cada toque, ou descontar o próprio item, como faz uma bomba.',
         'Removeu um botão por engano? Use Desfazer remoção no menu do painel.',
+        'Um botão de ataque pode pedir um alvo. O ActionDeck diz então se foi um acerto ou um erro, sem mostrar a defesa do alvo.',
+        'Copiar para... copia um painel para outro personagem, casando ataques e magias pelo nome.',
+        'Os painéis compartilhados guardam botões de comando para o Mestre ou para o grupo inteiro.',
       ],
     },
     macros: {
@@ -295,6 +455,40 @@ export default {
         'Um pacote pode conter receitas que reescrevem os campos de uma linha, para que o botão de rolagem da própria ficha publique um cartão alterado.',
         'Abra um botão com Editar e pressione Converter linha (Mestre). Restaurar linha deixa os campos exatamente como estavam.',
         'Os cartões do ActionDeck não precisam disso. É para quem também rola pela ficha.',
+      ],
+    },
+    templates: {
+      heading: 'Modelos de linha',
+      points: [
+        'Um modelo de linha cria uma linha nova em uma ficha de personagem a partir de uma linha matriz, com todos os campos preenchidos. Monte um golpe, um ataque de bomba ou uma magia uma vez, e depois crie-o em qualquer personagem com um botão.',
+        'Uma matriz é uma linha comum, digitada na ficha de um personagem que você mantém para isso, em qualquer seção repetível. Dê a ela um nome que comece com Master.',
+        'Digite !actiondeck templates (Mestre), escolha esse personagem uma vez, selecione o token que deve receber a linha e pressione Criar. O menu de um painel tem o mesmo botão: Nova linha na ficha a partir de uma matriz.',
+        'Os campos são copiados pelo Mod e nunca passam pelo chat, então os códigos do Roll20 neles chegam intactos: texto de modelo como }} {{info10_name=Traits}}, chamadas de atributo, rolagens embutidas e o sinal >.',
+        'Cada campo é escrito de modo que os cálculos da própria ficha sejam executados. Um pacote diz quais campos ficam para a ficha preencher. A ficha de Pathfinder Segunda Edição não recalcula uma linha escrita por um Mod, então nessa ficha todos os campos da matriz são copiados, incluindo as fórmulas de rolagem.',
+        'Uma matriz pode pedir valores, e uma linha com a qual fazer par, como a bomba que um ataque de bomba lê. Você é perguntado uma vez para cada um. Detalhes em uma matriz mostra o que ela pede e permite nomear as linhas novas conforme a linha escolhida.',
+        'A linha nova pode receber um botão de painel na mesma hora.',
+        'Cada linha lembra a matriz dela e as suas respostas. Altere a matriz e use Reaplicar para levar a alteração a todas as linhas criadas a partir dela. Um campo que você alterou à mão desde então é mantido, a menos que você escolha sobrescrevê-lo.',
+        'template adopt copia uma linha que você já tem para o personagem de modelos como matriz, trocando as referências por posição ($0, $1 ...) por marcadores.',
+        'Uma matriz pode calcular um número que a ficha normalmente calcularia, como o total de um ataque, com um cálculo: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Dentro dele, @{name} é um campo da própria linha nova ou, na falta dele, um atributo do personagem. Ele pode usar + - * / e parênteses, comparações, e floor, ceil, round, abs, min e max.',
+        'Uma matriz pode listar campos que são escritos quando a linha é criada e nunca por uma reaplicação (--once), então as somas da própria ficha ficam seguras depois que a linha existe.',
+        'O formato é compartilhado com o Mod RowForge, então as matrizes e as linhas criadas a partir delas funcionam nos dois.',
+      ],
+      colPlaceholder: 'Em uma matriz',
+      colMeaning: 'Vira',
+      placeholders: [
+        ['%%row%%', 'O ID da linha nova.'],
+        ['%%name%%', 'O nome da linha nova.'],
+        ['%%character%%', 'O nome do personagem.'],
+        ['%%characterid%%', 'O ID do personagem.'],
+        ['%%ask:Label%%', 'Um valor que você digita. Perguntado uma vez por rótulo.'],
+        ['%%ask:Label|a|b|c%%', 'Um valor que você escolhe em uma lista.'],
+        [
+          '%%pick:section%%',
+          'O ID de uma linha que você escolhe nessa seção da ficha do personagem.',
+        ],
+        ['%%pick:section|field%%', 'O valor de um campo dessa linha escolhida.'],
+        ['%%attr:name%%', 'O valor desse atributo do personagem quando a linha é criada.'],
+        ['%%calc:@{level}+2%%', 'O resultado de uma conta, calculado quando a linha é criada.'],
       ],
     },
     commands: {

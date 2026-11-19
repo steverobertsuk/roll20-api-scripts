@@ -10,6 +10,7 @@ export default {
     help: 'ActionDeck-súgó',
     macros: 'ActionDeck-makrók',
     packs: 'ActionDeck-csomagok',
+    shared: 'Közös paklik',
   },
   buttons: {
     manage: 'Kezelés',
@@ -37,6 +38,10 @@ export default {
     remove: 'Eltávolítás',
     createMacro: 'Action Deck makró létrehozása',
     undo: 'Eltávolítás visszavonása',
+    copyDeck: 'Másolás ide...',
+    likeSection: 'Alkalmazás',
+    shared: 'Közös paklik',
+    sharedCreate: 'Új közös pakli',
     packs: 'Csomagok',
     addAll: 'Összes hozzáadása',
     convert: 'Sor átalakítása',
@@ -44,6 +49,8 @@ export default {
     packExport: 'Írás handoutba',
     packLoad: 'Betöltés handoutból',
     packLoadNew: 'Másik csomag betöltése',
+    templates: 'Sorsablonok',
+    newRow: 'Új sor a lapon mestersorból',
   },
   menu: {
     selected: 'Kijelölt tokenek',
@@ -63,6 +70,8 @@ export default {
     command: 'Elküldendő chatszöveg vagy parancs',
     group: 'A szakasz neve',
     packId: 'Csomagazonosító a handout neve szerint',
+    copyTo: 'Melyik karakterhez másolod ezt a paklit',
+    sharedName: 'A közös pakli neve',
   },
   deck: {
     stale: 'már nincs a lapon',
@@ -80,6 +89,7 @@ export default {
     commands: 'Parancsok',
     noRows: 'A lapon nincs semmi ebben a szakaszban.',
     noItems: 'A lapon nincs megszámolható tárgy.',
+    templates: 'Új a lapon',
   },
   entry: {
     kind: 'Fajta',
@@ -96,6 +106,10 @@ export default {
     ammo: 'Lőszert használ',
     ammoNone: 'Nincs',
     converted: 'Ez a sor át lett alakítva',
+    target: 'Célpontot kér',
+    targetOn: 'Igen',
+    targetOff: 'Nem',
+    likeSection: 'Ezek a beállítások az egész szakaszra',
   },
   settings: {
     language: {
@@ -146,6 +160,11 @@ export default {
         all: 'Minden játékos',
       },
     },
+    outcomes: {
+      label: 'Ki tudja meg a célzott dobás eredményét',
+      help: 'Ha egy gomb célpontot kér, az ActionDeck összeveti a dobást a célpont védelmével. Megmondja a KM-nek és a dobónak, mindenkinek, vagy senkinek. A védelem soha nem látszik.',
+      options: { gm: 'A KM és a dobó', public: 'Mindenki', off: 'Senki' },
+    },
     handoutEdit: {
       label: 'Ki szerkesztheti a pakli handoutját',
       help: 'A handout szövegének szerkesztése nem változtat a paklin, és a következő újrarajzoláskor elvész. Legjobb a Senki értéken hagyni.',
@@ -154,6 +173,14 @@ export default {
     deckFolder: {
       label: 'Naplómappa a pakliknak',
       help: 'A napló mappája, amelyben a paklikat tartod. Az ActionDeck megmondja a KM-nek, mely paklik vannak rajta kívül. Hagyd üresen, ha nincs ilyen.',
+    },
+    templateCharacter: {
+      label: 'A mestersorokat tartó karakter',
+      help: 'Sorsablonok: annak a karakternek a neve vagy azonosítója, amelynek a sorai a mestersorok. Üres, amíg nem választasz egyet.',
+    },
+    masterPrefix: {
+      label: 'A mestersorok nevének eleje',
+      help: 'Sorsablonok: a karakter egy sora akkor szerepel mestersorként, ha a neve ezzel kezdődik. Hagyd üresen, ha minden sort listázni szeretnél.',
     },
     deckName: {
       label: 'A pakli handoutjának neve',
@@ -179,6 +206,24 @@ export default {
       'Átírja a lap egy sorát a csomag egyik receptjével, így a lap saját dobása a módosított kártyát küldi (KM).',
     revert: 'Visszaállít egy átalakított sort az eredeti állapotába (KM).',
     pack: 'Felsorolja a csomagokat, handoutba ír egyet, handoutból betölt egyet, vagy eltávolít egy betöltöttet (KM).',
+    copy: 'Átmásolja egy pakli gombjait egy másik karakterhez, a sorokat név szerint párosítva.',
+    shared: 'Parancsgombokból álló paklik, amelyek egyik karakterhez sem tartoznak (KM).',
+    templates:
+      'Sorsablonok: felsorolja a mestersorokat, Létrehozás gombbal a megnevezett karakterhez vagy a kijelölt tokenekhez (KM).',
+    templateCreate:
+      'Új sort készít a lapon egy mestersorból. Add meg a --name, a --a Címke|válasz és a --p szakasz|sor kapcsolót ahhoz, amit a mestersor kér, és a --deck yes kapcsolót, ha a sor pakligombot is kapjon (KM).',
+    templateMaster:
+      'Megmutat egy mestersort: mit másol, mit kér és mit hagy ki. A --name megadja, hogyan kapnak nevet az új sorok (ask, from <section>, vagy egy minta), a --skip pedig a lapra hagyott mezőket (KM).',
+    templateRows: 'Felsorolja a mestersorokból készült sorokat (KM).',
+    templateReapply: 'A módosított mestersort átvezeti minden belőle készült sorra (KM).',
+    templatePreview:
+      'Megmutatja, mit változtatna az újraalkalmazás, anélkül hogy bármit módosítana (KM).',
+    templateForce: 'Újraalkalmazza egyetlen sorra, felülírva a kézzel módosított mezőket (KM).',
+    templateAdopt:
+      'Egy meglévő sort mestersorként a sablonkarakterre másol, a $n hivatkozásait helyőrzőkre cserélve (KM).',
+    templateDelete: 'Töröl egy mestersorból készült sort és a pakligombját (KM).',
+    templateCharacter:
+      'Kiválasztja a mestersorokat tartó karaktert; a "selected" a kijelölt tokent használja (KM).',
   },
   macro: {
     kindMacro: 'Makró',
@@ -187,11 +232,118 @@ export default {
     promptKind: 'Létrehozás módja',
     none: 'Az ActionDeck még nem készített makrót.',
   },
+  shared: {
+    intro:
+      'A közös pakli parancsgombokból álló handout, amely egyik karakterhez sem tartozik: KM-pakli vagy csapatpakli.',
+    empty:
+      'Ebben a közös pakliban még nincs gomb. A KM ezzel a paranccsal adhat hozzá: {command} shared.',
+    forGm: 'Látja: csak a KM',
+    forAll: 'Látja: minden játékos',
+  },
   packs: {
     intro:
       'Egy csomag egy karakterlapot ír le. Írd a csomagot handoutba, ha el akarod olvasni vagy módosítani szeretnéd, majd töltsd vissza.',
     replaced: 'handoutból betöltve a beépített helyett',
     loaded: 'handoutból betöltve',
+  },
+  templates: {
+    title: 'Sorsablonok',
+    masterTitle: 'Mestersor: {name}',
+    rowsTitle: 'Mestersorokból készült sorok',
+    createdTitle: 'Sor létrehozva',
+    reapplyTitle: 'Mestersorok újraalkalmazva',
+    previewTitle: 'Újraalkalmazás előnézete',
+    adoptedTitle: 'Mestersor létrehozva',
+    holder: 'A mestersorok itt vannak',
+    section: 'Szakasz',
+    fieldsCopied: 'Másolt mezők',
+    rowsMade: 'Készült sorok',
+    asks: 'Amit kér',
+    askList: 'Beírt vagy választott',
+    pickList: 'Sorválasztás innen',
+    naming: 'Az új sorok neve',
+    once: 'Egyszer íródik, újraalkalmazáskor soha',
+    onceUsual:
+      'A karakterlap szokásos listája. Ennek a mestersornak a --once kapcsolóval adhatsz saját listát.',
+    onceOwn: 'Ennek a mestersornak saját listája van. A --once default visszaállítja a szokásosat.',
+    skipped: 'A lapra hagyva',
+    skipUsual:
+      'A karakterlap szokásos listája. Ennek a mestersornak a --skip kapcsolóval adhatsz saját listát.',
+    skipOwn: 'Ennek a mestersornak saját listája van. A --skip default visszaállítja a szokásosat.',
+    unknown: 'Úgy maradt, ahogy írva van (nem helyőrző):',
+    noCharacter:
+      'Válaszd ki a karaktert, amely a mestersoraidat tartja. A mestersor egy közönséges sor azon a lapon, amelynek a neve így kezdődik: Master.',
+    noMasters:
+      '{character} lapján még nincs mestersor. Adj hozzá egy sort a lapján, és adj neki olyan nevet, amely így kezdődik: {prefix}.',
+    selectTarget:
+      'Jelöld ki annak a karakternek a tokenjét, amelyik az új sort kapja, majd nyomd meg újra a Sorsablonok gombot.',
+    createOn: 'Új sor ide: {character}',
+    noRowsToPick: 'nincs {section} sor',
+    noRows: 'Még nem készült sor mestersorból.',
+    more: 'És még {count}.',
+    created: '<b>{name}</b> hozzáadva ({character}), mestersor: {master}. Írt mezők: {count}.',
+    deckAdded: 'Gombja is van ebben a pakliban: {character}.',
+    deckNotAdded:
+      'Nem került hozzá pakligomb: {character} karakternek nincs paklija, vagy a csomagja nem ismeri ezt a szakaszt.',
+    changed: 'Módosítva: {count}',
+    wouldChange: 'Módosulna: {count}',
+    kept: 'Kézzel módosítva és érintetlenül hagyva: {count}',
+    keptHint: 'A felülírás lecseréli a kézzel módosított mezőket.',
+    upToDate: 'Már naprakész.',
+    notDeleted: 'Nem lett törölve: {name} ({character}).',
+    deleted: 'Törölve: {name} ({character}).',
+    adopted: '<b>{name}</b> elkészült ({character}). Másolt mezők: {count}.',
+    adoptSelf: 'Magára a sorra mutató hivatkozások cserélve: {count}.',
+    adoptLinked: 'Kapcsolt sorokra mutató hivatkozások cserélve: {list}.',
+    adoptLeft: 'Úgy maradt, ahogy írva van:',
+    useSelected: 'A kijelölt token karaktere',
+    nameIt: 'Karakternév beírása',
+    details: 'Részletek',
+    create: 'Létrehozás',
+    menu: 'Főmenü',
+    back: 'Sorsablonok',
+    preview: 'Újraalkalmazás előnézete',
+    previewAll: 'Előnézet az összesre',
+    reapply: 'Újraalkalmazás',
+    reapplyAll: 'Újraalkalmazás minden sorra',
+    reapplyNow: 'Újraalkalmazás most',
+    overwrite: 'Kézi módosítások felülírása',
+    delete: 'Törlés',
+    undo: 'Visszavonás (a sor törlése)',
+    another: 'Még egy sor',
+    nameAsk: 'Név: mindig megkérdezi',
+    nameFromPick: 'Név: a választott {section} sorból',
+    promptPick: 'Melyik {section} sor',
+    promptDeck: 'Gomb hozzáadása a paklihoz',
+    promptDelete: 'Törlöd ezt a sort a lapról',
+    promptCharacter: 'A mestersorokat tartó karakter neve',
+    yes: 'Igen',
+    no: 'Nem',
+    errors: {
+      badRef: 'A sort így add meg: Karakter|szakasz|Sor, nevekkel vagy azonosítókkal.',
+      noCharacter: 'Nem található karakter ezzel a névvel vagy azonosítóval.',
+      noRow: 'Ennek a karakternek nincs ilyen sora abban a szakaszban.',
+      noMaster: 'Nem található mestersor. Így add meg: Karakter|szakasz|Sor neve.',
+      noNameField: 'Ennek a sornak nincs olyan névmezője, amelyet ez a Mod ismer.',
+      noTarget:
+        'Jelölj ki egy tokent, amely egy karaktert képvisel, vagy nevezz meg egyet a --to kapcsolóval.',
+      noName: 'Az új sornak név kell. Add meg a --name kapcsolót.',
+      missing: 'Még szükséges: {missing}.',
+      badPick: 'A(z) {picks} helyére választott sor nincs ezen a lapon: {character}.',
+      badCalc:
+        'A mestersor egyik számítását nem sikerült elvégezni: {problems}. A számításban szereplő névnek sima számot kell tartalmaznia.',
+      notTracked: 'Ez a sor nem mestersorból készült.',
+      attached: 'Ez a sor csak össze volt kapcsolva egy mestersorral, ezért nem törlődik.',
+      masterGone: 'A mestersora már nem található.',
+      masterExists: 'A sablonkarakternek már van {name} nevű sora abban a szakaszban.',
+      noHolder:
+        'Előbb válaszd ki a mestersorokat tartó karaktert, vagy nevezz meg egyet a --to kapcsolóval.',
+      noAs: 'Adj nevet az új mestersornak a --as kapcsolóval.',
+      badSkip:
+        'A --skip után vesszővel elválasztott mezőneveket adj meg, vagy ezt: default, vagy ezt: none.',
+      reapplyWhat: 'Add meg, mit alkalmazzon újra: --master, --row vagy --all.',
+      unknown: 'Ismeretlen sorsablon-parancs. Írd be: {command} help.',
+    },
   },
   errors: {
     noEntry: 'Ez a gomb már nincs a pakliban.',
@@ -236,6 +388,10 @@ export default {
     packLoaded: 'Csomag betöltve: {name}.',
     rowAdded: '{name} bekerült {character} paklijába.',
     rowFound: '{character} lapján új sor van: {name}.',
+    sectionSet: 'Módosított gombok: {count}.',
+    copied: '{count} gomb átmásolva ide: {character}.',
+    copiedSome: '{count} gomb átmásolva ide: {character}. Nincs azonos nevű sor ehhez: {missing}.',
+    outcome: '{character} {target} ellen: {result}',
   },
   handout: {
     versionLabel: 'Verzió',
@@ -263,6 +419,9 @@ export default {
         'Parancs: bármilyen chatszöveg, makró vagy Mod-parancs.',
         'Egy gomb minden nyomásra felhasználhat egy lőszert, vagy csökkentheti a saját tárgya darabszámát, ahogy egy bomba teszi.',
         'Véletlenül eltávolítottál egy gombot? Használd a paklimenü Eltávolítás visszavonása gombját.',
+        'Egy támadásgomb célpontot kérhet. Az ActionDeck ekkor megmondja, hogy találat volt-e vagy tévesztés, a célpont védelmének felfedése nélkül.',
+        'A Másolás ide... gomb egy paklit másik karakterhez másol, a támadásokat és varázslatokat név szerint párosítva.',
+        'A közös paklik parancsgombokat tartalmaznak a KM-nek vagy az egész csapatnak.',
       ],
     },
     macros: {
@@ -297,6 +456,40 @@ export default {
         'Egy csomag tartalmazhat recepteket, amelyek átírják egy sor mezőit, így a lap saját dobógombja módosított kártyát küld.',
         'Nyiss meg egy gombot a Szerkesztés gombbal, és nyomd meg a Sor átalakítása gombot (KM). A Sor visszaállítása pontosan visszaállítja a mezőket.',
         'Az ActionDeck-kártyákhoz erre nincs szükség. Azoknak való, akik a lapról is dobnak.',
+      ],
+    },
+    templates: {
+      heading: 'Sorsablonok',
+      points: [
+        'A sorsablon egy mestersorból új sort készít a karakterlapon, minden mezőt kitöltve. Építs meg egyszer egy csapást, egy bombatámadást vagy egy varázslatot, aztán egyetlen gombbal bármelyik karakternél elkészítheted.',
+        'A mestersor egy közönséges sor, amelyet egy erre a célra tartott karakter lapjára írsz be, bármelyik ismétlődő szakaszba. Adj neki olyan nevet, amely így kezdődik: Master.',
+        'Írd be: !actiondeck templates (KM), válaszd ki egyszer azt a karaktert, jelöld ki a tokent, amelyik a sort kapja, és nyomd meg a Létrehozás gombot. A paklimenüben ugyanez a gomb megvan: Új sor a lapon mestersorból.',
+        'A mezőket a Mod másolja, és soha nem haladnak át a chaten, így a bennük lévő Roll20-kódok változatlanul érkeznek meg: sablonszöveg, például }} {{info10_name=Traits}}, attribútumhívások, beágyazott dobások és a > jel.',
+        'Minden mező úgy íródik, hogy a lap saját számításai lefussanak. A csomag mondja meg, mely mezők kitöltése marad a lapra. A Pathfinder Második Kiadás lapja nem számolja újra a Mod által írt sort, ezért azon a lapon a mestersor minden mezője átmásolódik, a dobásképletekkel együtt.',
+        'A mestersor kérhet értékeket, és egy párosítandó sort is, például azt a bombát, amelyből a bombatámadás olvas. Mindegyikre egyszer kérdez rá. A mestersor Részletek gombja megmutatja, mit kér, és beállíthatod vele, hogy az új sorok a választott sorról kapják a nevüket.',
+        'Az új sor azonnal kaphat pakligombot.',
+        'Minden sor megjegyzi a mestersorát és a válaszaidat. Módosítsd a mestersort, majd az Újraalkalmazás gombbal vezesd át a változást minden belőle készült sorra. Az azóta kézzel módosított mező érintetlen marad, hacsak nem a felülírást választod.',
+        'A template adopt egy meglévő sorodat mestersorként a sablonkarakterre másolja, a pozíció szerinti hivatkozásait ($0, $1 ...) helyőrzőkre cserélve.',
+        'A mestersor ki tud számolni egy olyan számot, amelyet rendesen a lap számolna, például a támadás összegét, egy számítással: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Ebben az @{name} magának az új sornak egy mezője, vagy ha ilyen nincs, a karakter egy attribútuma. Használható benne + - * / és zárójel, összehasonlítás, valamint floor, ceil, round, abs, min és max.',
+        'A mestersor felsorolhat mezőket, amelyek a sor készítésekor íródnak, újraalkalmazáskor soha (--once), így a lap saját összegei biztonságban vannak, ha a sor már létezik.',
+        'A formátum ugyanaz, mint a RowForge Mod esetében, így a mestersorok és a belőlük készült sorok mindkettőben működnek.',
+      ],
+      colPlaceholder: 'A mestersorban',
+      colMeaning: 'Ez lesz belőle',
+      placeholders: [
+        ['%%row%%', 'Az új sor azonosítója.'],
+        ['%%name%%', 'Az új sor neve.'],
+        ['%%character%%', 'A karakter neve.'],
+        ['%%characterid%%', 'A karakter azonosítója.'],
+        ['%%ask:Label%%', 'Egy érték, amelyet beírsz. Címkénként egyszer kérdezi.'],
+        ['%%ask:Label|a|b|c%%', 'Egy érték, amelyet listából választasz.'],
+        [
+          '%%pick:section%%',
+          'Egy sor azonosítója, amelyet a karakter lapjának abból a szakaszából választasz.',
+        ],
+        ['%%pick:section|field%%', 'Egy mező értéke abban a választott sorban.'],
+        ['%%attr:name%%', 'A karakter adott attribútumának értéke a sor készítésekor.'],
+        ['%%calc:@{level}+2%%', 'Egy számítás eredménye, a sor készítésekor kiszámolva.'],
       ],
     },
     commands: {

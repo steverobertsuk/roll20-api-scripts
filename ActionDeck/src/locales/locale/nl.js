@@ -10,6 +10,7 @@ export default {
     help: 'ActionDeck-hulp',
     macros: "ActionDeck-macro's",
     packs: 'ActionDeck-pakketten',
+    shared: 'Gedeelde decks',
   },
   buttons: {
     manage: 'Beheren',
@@ -37,6 +38,10 @@ export default {
     remove: 'Verwijderen',
     createMacro: 'Action Deck-macro maken',
     undo: 'Verwijderen herstellen',
+    copyDeck: 'Kopiëren naar...',
+    likeSection: 'Toepassen',
+    shared: 'Gedeelde decks',
+    sharedCreate: 'Nieuw gedeeld deck',
     packs: 'Pakketten',
     addAll: 'Alles toevoegen',
     convert: 'Rij omzetten',
@@ -44,6 +49,8 @@ export default {
     packExport: 'Naar hand-out schrijven',
     packLoad: 'Uit hand-out laden',
     packLoadNew: 'Ander pakket laden',
+    templates: 'Rijsjablonen',
+    newRow: 'Nieuwe bladrij vanuit een master',
   },
   menu: {
     selected: 'Geselecteerde tokens',
@@ -63,6 +70,8 @@ export default {
     command: 'Chattekst of opdracht om te versturen',
     group: 'Naam van de sectie',
     packId: 'Pakket-ID zoals in de naam van de hand-out',
+    copyTo: 'Dit deck kopiëren naar welk personage',
+    sharedName: 'Naam van het gedeelde deck',
   },
   deck: {
     stale: 'staat niet meer op het blad',
@@ -80,6 +89,7 @@ export default {
     commands: 'Opdrachten',
     noRows: 'Het blad heeft niets in deze sectie.',
     noItems: 'Het blad heeft geen voorwerpen om te tellen.',
+    templates: 'Nieuw op het blad',
   },
   entry: {
     kind: 'Soort',
@@ -96,6 +106,10 @@ export default {
     ammo: 'Gebruikt munitie',
     ammoNone: 'Geen',
     converted: 'Deze rij is omgezet',
+    target: 'Om een doelwit vragen',
+    targetOn: 'Ja',
+    targetOff: 'Nee',
+    likeSection: 'Deze instellingen voor de hele sectie gebruiken',
   },
   settings: {
     language: {
@@ -146,6 +160,11 @@ export default {
         all: 'Alle spelers',
       },
     },
+    outcomes: {
+      label: 'Wie hoort hoe een worp op een doelwit afliep',
+      help: 'Als een knop om een doelwit vraagt, vergelijkt ActionDeck de worp met de verdediging van het doelwit. Vertel het de GM en de werper, vertel het iedereen of vertel het niemand. De verdediging wordt nooit getoond.',
+      options: { gm: 'GM en de werper', public: 'Iedereen', off: 'Niemand' },
+    },
     handoutEdit: {
       label: 'Wie de deck-hand-out mag bewerken',
       help: 'Wijzigingen in de tekst van de hand-out veranderen het deck niet en gaan verloren bij de volgende hertekening. Laat dit het liefst op Niemand staan.',
@@ -154,6 +173,14 @@ export default {
     deckFolder: {
       label: 'Journaalmap voor decks',
       help: 'De journaalmap waarin je decks bewaart. ActionDeck vertelt de GM welke decks erbuiten staan. Laat leeg voor geen map.',
+    },
+    templateCharacter: {
+      label: 'Personage met de masterrijen',
+      help: 'Rijsjablonen: de naam of ID van het personage waarvan de rijen de masters zijn. Leeg totdat je er een kiest.',
+    },
+    masterPrefix: {
+      label: 'Namen van masterrijen beginnen met',
+      help: 'Rijsjablonen: een rij op dat personage wordt als master getoond wanneer de naam hiermee begint. Laat leeg om elke rij te tonen.',
     },
     deckName: {
       label: 'Naam van de deck-hand-out',
@@ -179,6 +206,25 @@ export default {
       'Een rij van het blad herschrijven met een recept uit een pakket, zodat de eigen worp van het blad de gewijzigde kaart plaatst (GM).',
     revert: 'Een omgezette rij terugzetten zoals die was (GM).',
     pack: 'Pakketten tonen, er een naar een hand-out schrijven, er een uit een hand-out laden of een geladen pakket verwijderen (GM).',
+    copy: 'De knoppen van een deck naar een ander personage kopiëren, waarbij rijen op naam worden gekoppeld.',
+    shared: 'Decks met opdrachtknoppen die bij geen enkel personage horen (GM).',
+    templates:
+      'Rijsjablonen: de masterrijen tonen, met een knop Maken voor het genoemde personage of de geselecteerde tokens (GM).',
+    templateCreate:
+      'Een nieuwe bladrij maken vanuit een master. Voeg --name, --a Label|answer en --p section|row toe voor wat de master vraagt, en --deck yes om de rij een deckknop te geven (GM).',
+    templateMaster:
+      'Een master tonen: wat hij kopieert, vraagt en overslaat. --name bepaalt hoe nieuwe rijen heten (ask, from <section> of een patroon), --skip welke velden aan het blad worden overgelaten (GM).',
+    templateRows: 'De rijen tonen die vanuit masters zijn gemaakt (GM).',
+    templateReapply: 'Een gewijzigde master doorvoeren in elke rij die ervan is gemaakt (GM).',
+    templatePreview: 'Tonen wat opnieuw toepassen zou wijzigen, zonder iets te wijzigen (GM).',
+    templateForce:
+      'Opnieuw toepassen op één rij en met de hand gewijzigde velden overschrijven (GM).',
+    templateAdopt:
+      'Een bestaande rij als master naar het sjabloonpersonage kopiëren en de verwijzingen met $n door plaatshouders vervangen (GM).',
+    templateDelete:
+      'Een rij die vanuit een master is gemaakt verwijderen, samen met de deckknop ervan (GM).',
+    templateCharacter:
+      'Het personage kiezen dat de masterrijen bevat; "selected" gebruikt het geselecteerde token (GM).',
   },
   macro: {
     kindMacro: 'Macro',
@@ -187,11 +233,116 @@ export default {
     promptKind: 'Maken als',
     none: "ActionDeck heeft nog geen macro's gemaakt.",
   },
+  shared: {
+    intro:
+      'Een gedeeld deck is een hand-out met opdrachtknoppen die bij geen enkel personage hoort: een deck voor de GM of voor de groep.',
+    empty:
+      'Dit gedeelde deck heeft nog geen knoppen. De GM kan er met {command} shared een paar toevoegen.',
+    forGm: 'Zichtbaar voor: alleen GM',
+    forAll: 'Zichtbaar voor: alle spelers',
+  },
   packs: {
     intro:
       'Een pakket beschrijft één karakterblad. Schrijf een pakket naar een hand-out om het te lezen of te wijzigen en laad het daarna weer.',
     replaced: 'geladen uit een hand-out in plaats van het ingebouwde pakket',
     loaded: 'geladen uit een hand-out',
+  },
+  templates: {
+    title: 'Rijsjablonen',
+    masterTitle: 'Master: {name}',
+    rowsTitle: 'Rijen gemaakt vanuit masters',
+    createdTitle: 'Rij gemaakt',
+    reapplyTitle: 'Masters opnieuw toegepast',
+    previewTitle: 'Voorbeeld van opnieuw toepassen',
+    adoptedTitle: 'Master gemaakt',
+    holder: 'Masters staan op',
+    section: 'Sectie',
+    fieldsCopied: 'Gekopieerde velden',
+    rowsMade: 'Gemaakte rijen',
+    asks: 'Wat hij vraagt',
+    askList: 'Getypt of gekozen',
+    pickList: 'Rijen gekozen uit',
+    naming: 'Nieuwe rijen heten',
+    once: 'Eén keer geschreven, nooit opnieuw toegepast',
+    onceUsual:
+      'De gebruikelijke lijst voor dit karakterblad. Geef deze master een eigen lijst met --once.',
+    onceOwn: 'Deze master heeft een eigen lijst. --once default gaat terug naar de gebruikelijke.',
+    skipped: 'Overgelaten aan het blad',
+    skipUsual:
+      'De gebruikelijke lijst voor dit karakterblad. Geef deze master een eigen lijst met --skip.',
+    skipOwn: 'Deze master heeft een eigen lijst. --skip default gaat terug naar de gebruikelijke.',
+    unknown: 'Gelaten zoals geschreven (geen plaatshouder):',
+    noCharacter:
+      'Kies het personage dat je masterrijen bevat. Een master is een gewone rij op dat blad waarvan de naam met Master begint.',
+    noMasters:
+      '{character} heeft nog geen masterrijen. Voeg een rij toe op het blad en geef die een naam die met {prefix} begint.',
+    selectTarget:
+      'Selecteer het token van het personage dat de nieuwe rij moet krijgen en druk dan opnieuw op Rijsjablonen.',
+    createOn: 'Nieuwe rij op {character}',
+    noRowsToPick: 'geen {section}-rijen',
+    noRows: 'Er zijn nog geen rijen vanuit masters gemaakt.',
+    more: 'En nog {count}.',
+    created:
+      '<b>{name}</b> is vanuit {master} toegevoegd aan {character}. Geschreven velden: {count}.',
+    deckAdded: 'De rij heeft een knop op het deck van {character}.',
+    deckNotAdded:
+      'Er is geen deckknop toegevoegd: {character} heeft geen deck, of het pakket kent deze sectie niet.',
+    changed: 'Gewijzigd {count}',
+    wouldChange: 'Zou wijzigen {count}',
+    kept: 'Met de hand gewijzigd en met rust gelaten {count}',
+    keptHint: 'Overschrijven vervangt de velden die met de hand zijn gewijzigd.',
+    upToDate: 'Al bijgewerkt.',
+    notDeleted: '{name} op {character} is niet verwijderd.',
+    deleted: '{name} is verwijderd van {character}.',
+    adopted: '<b>{name}</b> is gemaakt op {character}. Gekopieerde velden: {count}.',
+    adoptSelf: 'Verwijzingen naar de rij zelf vervangen: {count}.',
+    adoptLinked: 'Verwijzingen naar gekoppelde rijen vervangen: {list}.',
+    adoptLeft: 'Gelaten zoals geschreven:',
+    useSelected: 'Personage van het geselecteerde token gebruiken',
+    nameIt: 'Naam van een personage typen',
+    details: 'Details',
+    create: 'Maken',
+    menu: 'Hoofdmenu',
+    back: 'Rijsjablonen',
+    preview: 'Voorbeeld opnieuw toepassen',
+    previewAll: 'Voorbeeld alles opnieuw toepassen',
+    reapply: 'Opnieuw toepassen',
+    reapplyAll: 'Op alle rijen opnieuw toepassen',
+    reapplyNow: 'Nu opnieuw toepassen',
+    overwrite: 'Handmatige wijzigingen overschrijven',
+    delete: 'Verwijderen',
+    undo: 'Ongedaan maken (rij verwijderen)',
+    another: 'Nog een rij',
+    nameAsk: 'Naam: elke keer vragen',
+    nameFromPick: 'Naam: van de gekozen {section}-rij',
+    promptPick: 'Welke {section}-rij',
+    promptDeck: 'Een knop aan het deck toevoegen',
+    promptDelete: 'Deze rij van het blad verwijderen',
+    promptCharacter: 'Naam van het personage met de masterrijen',
+    yes: 'Ja',
+    no: 'Nee',
+    errors: {
+      badRef: "Geef een rij op als Personage|sectie|Rij, met namen of ID's.",
+      noCharacter: 'Geen personage gevonden met die naam of ID.',
+      noRow: "Dat personage heeft zo'n rij niet in die sectie.",
+      noMaster: 'Geen masterrij gevonden. Geef die op als Personage|sectie|Rijnaam.',
+      noNameField: 'Die rij heeft geen naamveld dat deze Mod kent.',
+      noTarget: 'Selecteer een token dat een personage voorstelt, of geef er een op met --to.',
+      noName: 'De nieuwe rij heeft een naam nodig. Voeg --name toe.',
+      missing: 'Nog nodig: {missing}.',
+      badPick: 'De rij die voor {picks} is gekozen staat niet op {character}.',
+      badCalc:
+        'Een berekening in de master kon niet worden uitgerekend: {problems}. Een naam in een berekening moet een gewoon getal bevatten.',
+      notTracked: 'Die rij is niet vanuit een master gemaakt.',
+      attached: 'Die rij was alleen aan een master gekoppeld en wordt dus niet verwijderd.',
+      masterGone: 'De masterrij ervan is niet meer te vinden.',
+      masterExists: 'Het sjabloonpersonage heeft in die sectie al een rij met de naam {name}.',
+      noHolder: 'Kies eerst het personage dat de masterrijen bevat, of geef er een op met --to.',
+      noAs: 'Geef de nieuwe master een naam met --as.',
+      badSkip: "Geef --skip een lijst met veldnamen gescheiden door komma's, of default, of none.",
+      reapplyWhat: 'Geef aan wat je opnieuw wilt toepassen: --master, --row of --all.',
+      unknown: 'Onbekende rijsjabloonopdracht. Typ {command} help.',
+    },
   },
   errors: {
     noEntry: 'Die knop staat niet meer op het deck.',
@@ -235,6 +386,11 @@ export default {
     packLoaded: 'Pakket geladen: {name}.',
     rowAdded: '{name} is toegevoegd aan het deck van {character}.',
     rowFound: '{character} heeft een nieuwe rij op het blad: {name}.',
+    sectionSet: 'Knoppen gewijzigd: {count}.',
+    copied: '{count} knoppen gekopieerd naar {character}.',
+    copiedSome:
+      '{count} knoppen gekopieerd naar {character}. Geen rij met dezelfde naam voor: {missing}.',
+    outcome: '{character} tegen {target}: {result}',
   },
   handout: {
     versionLabel: 'Versie',
@@ -262,6 +418,9 @@ export default {
         'Opdracht: elke chattekst, macro of Mod-opdracht.',
         'Een knop kan bij elke druk één stuk munitie gebruiken, of zijn eigen voorwerp aftellen, zoals een bom doet.',
         'Per ongeluk een knop verwijderd? Gebruik Verwijderen herstellen in het deckmenu.',
+        'Een aanvalsknop kan om een doelwit vragen. ActionDeck zegt dan of het raak of mis was, zonder de verdediging van het doelwit te tonen.',
+        'Kopiëren naar... kopieert een deck naar een ander personage en koppelt aanvallen en spreuken op naam.',
+        'Gedeelde decks bevatten opdrachtknoppen voor de GM of de hele groep.',
       ],
     },
     macros: {
@@ -296,6 +455,46 @@ export default {
         'Een pakket kan recepten bevatten die de velden van een rij herschrijven, zodat de eigen werpknop van het blad een gewijzigde kaart plaatst.',
         'Open een knop met Bewerken en druk op Rij omzetten (GM). Rij terugzetten herstelt de velden precies.',
         'ActionDeck-kaarten hebben dit niet nodig. Het is voor mensen die ook vanaf het blad werpen.',
+      ],
+    },
+    templates: {
+      heading: 'Rijsjablonen',
+      points: [
+        'Een rijsjabloon maakt vanuit een masterrij een nieuwe rij op een karakterblad, met elk veld ingevuld. Bouw een aanval, een bomaanval of een spreuk één keer en maak die daarna met één knop op elk personage.',
+        'Een master is een gewone rij, getypt op het blad van een personage dat je daarvoor aanhoudt, in een willekeurige herhalende sectie. Geef hem een naam die met Master begint.',
+        'Typ !actiondeck templates (GM), kies dat personage één keer, selecteer het token dat de rij moet krijgen en druk op Maken. Een deckmenu heeft dezelfde knop: Nieuwe bladrij vanuit een master.',
+        'Velden worden door de Mod gekopieerd en gaan nooit door de chat, dus Roll20-codes erin komen ongewijzigd aan: sjabloontekst zoals }} {{info10_name=Traits}}, attribuutaanroepen, inline worpen en het teken >.',
+        'Elk veld wordt zo geschreven dat de eigen berekeningen van het blad worden uitgevoerd. Een pakket bepaalt welke velden aan het blad worden overgelaten om in te vullen. Het blad van Pathfinder Second Edition rekent een rij die een Mod heeft geschreven niet opnieuw uit, dus op dat blad wordt elk veld van de master gekopieerd, inclusief de worpformules.',
+        'Een master kan om waarden vragen, en om een rij om mee te koppelen, zoals de bom waaruit een bomaanval leest. Je krijgt voor elk één keer een vraag. Details bij een master toont wat hij vraagt en laat je nieuwe rijen naar de gekozen rij noemen.',
+        'De nieuwe rij kan meteen een deckknop krijgen.',
+        'Elke rij onthoudt zijn master en jouw antwoorden. Wijzig de master en gebruik daarna Opnieuw toepassen om de wijziging door te voeren in elke rij die ervan is gemaakt. Een veld dat je sindsdien met de hand hebt gewijzigd blijft met rust, tenzij je ervoor kiest het te overschrijven.',
+        'template adopt kopieert een rij die je al hebt als master naar het sjabloonpersonage en vervangt de verwijzingen op positie ($0, $1 ...) door plaatshouders.',
+        'Een master kan met een berekening een getal uitrekenen dat het blad normaal zelf berekent, zoals een aanvalstotaal: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Daarbinnen is @{name} een veld van de nieuwe rij zelf of, als dat er niet is, een attribuut van het personage. Je kunt + - * / en haakjes gebruiken, vergelijkingen, en floor, ceil, round, abs, min en max.',
+        'Een master kan velden opgeven die worden geschreven wanneer een rij wordt gemaakt en nooit bij opnieuw toepassen (--once), zodat de eigen sommen van het blad veilig zijn zodra de rij bestaat.',
+        'De indeling wordt gedeeld met de Mod RowForge, dus masters en de rijen die ervan zijn gemaakt werken in beide.',
+      ],
+      colPlaceholder: 'In een master',
+      colMeaning: 'Wordt',
+      placeholders: [
+        ['%%row%%', 'De ID van de nieuwe rij.'],
+        ['%%name%%', 'De naam van de nieuwe rij.'],
+        ['%%character%%', 'De naam van het personage.'],
+        ['%%characterid%%', 'De ID van het personage.'],
+        ['%%ask:Label%%', 'Een waarde die je typt. Eén keer gevraagd per label.'],
+        ['%%ask:Label|a|b|c%%', 'Een waarde die je uit een lijst kiest.'],
+        [
+          '%%pick:section%%',
+          'De ID van een rij die je kiest uit die sectie van het blad van het personage.',
+        ],
+        ['%%pick:section|field%%', 'De waarde van een veld in die gekozen rij.'],
+        [
+          '%%attr:name%%',
+          'De waarde van dat attribuut van het personage op het moment dat de rij wordt gemaakt.',
+        ],
+        [
+          '%%calc:@{level}+2%%',
+          'De uitkomst van een som, uitgerekend wanneer de rij wordt gemaakt.',
+        ],
       ],
     },
     commands: {

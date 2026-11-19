@@ -10,6 +10,7 @@ export default {
     help: 'ActionDeck-Hilfe',
     macros: 'ActionDeck-Makros',
     packs: 'ActionDeck-Packs',
+    shared: 'Gemeinsame Decks',
   },
   buttons: {
     manage: 'Verwalten',
@@ -37,6 +38,10 @@ export default {
     remove: 'Entfernen',
     createMacro: 'Action Deck-Makro erstellen',
     undo: 'Entfernen rückgängig',
+    copyDeck: 'Kopieren nach...',
+    likeSection: 'Anwenden',
+    shared: 'Gemeinsame Decks',
+    sharedCreate: 'Neues gemeinsames Deck',
     packs: 'Packs',
     addAll: 'Alle hinzufügen',
     convert: 'Zeile umwandeln',
@@ -44,6 +49,8 @@ export default {
     packExport: 'In Handout schreiben',
     packLoad: 'Aus Handout laden',
     packLoadNew: 'Weiteres Pack laden',
+    templates: 'Zeilenvorlagen',
+    newRow: 'Neue Bogenzeile aus einem Master',
   },
   menu: {
     selected: 'Ausgewählte Token',
@@ -63,6 +70,8 @@ export default {
     command: 'Chattext oder Befehl zum Senden',
     group: 'Name des Abschnitts',
     packId: 'Pack-ID wie im Namen des Handouts',
+    copyTo: 'Dieses Deck auf welchen Charakter kopieren',
+    sharedName: 'Name des gemeinsamen Decks',
   },
   deck: {
     stale: 'nicht mehr auf dem Bogen',
@@ -80,6 +89,7 @@ export default {
     commands: 'Befehle',
     noRows: 'Der Bogen hat in diesem Abschnitt nichts.',
     noItems: 'Der Bogen hat keine Gegenstände zum Zählen.',
+    templates: 'Neu auf dem Bogen',
   },
   entry: {
     kind: 'Art',
@@ -96,6 +106,10 @@ export default {
     ammo: 'Verbraucht Munition',
     ammoNone: 'Keine',
     converted: 'Diese Zeile wurde umgewandelt',
+    target: 'Nach einem Ziel fragen',
+    targetOn: 'Ja',
+    targetOff: 'Nein',
+    likeSection: 'Diese Einstellungen für den ganzen Abschnitt verwenden',
   },
   settings: {
     language: {
@@ -146,6 +160,11 @@ export default {
         all: 'Alle Spieler',
       },
     },
+    outcomes: {
+      label: 'Wer das Ergebnis gezielter Würfe erfährt',
+      help: 'Wenn eine Taste nach einem Ziel fragt, vergleicht ActionDeck den Wurf mit der Verteidigung des Ziels. Sag es der SL und dem Würfelnden, allen oder niemandem. Die Verteidigung wird nie angezeigt.',
+      options: { gm: 'SL und Würfelnder', public: 'Alle', off: 'Niemand' },
+    },
     handoutEdit: {
       label: 'Wer das Deck-Handout bearbeiten darf',
       help: 'Änderungen am Text des Handouts ändern das Deck nicht und gehen beim nächsten Neuzeichnen verloren. Am besten bei Niemand belassen.',
@@ -154,6 +173,14 @@ export default {
     deckFolder: {
       label: 'Journalordner für Decks',
       help: 'Der Journalordner, in dem du Decks aufbewahrst. ActionDeck sagt der SL, welche Decks außerhalb liegen. Leer lassen für keinen.',
+    },
+    templateCharacter: {
+      label: 'Charakter mit den Masterzeilen',
+      help: 'Zeilenvorlagen: Name oder ID des Charakters, dessen Zeilen die Master sind. Leer, bis du einen wählst.',
+    },
+    masterPrefix: {
+      label: 'Namen von Masterzeilen beginnen mit',
+      help: 'Zeilenvorlagen: Eine Zeile dieses Charakters wird als Master aufgeführt, wenn ihr Name hiermit beginnt. Leer lassen, um jede Zeile aufzuführen.',
     },
     deckName: {
       label: 'Name des Deck-Handouts',
@@ -179,6 +206,24 @@ export default {
       'Eine Bogenzeile mit einem Pack-Rezept umschreiben, sodass der eigene Wurf des Bogens die geänderte Karte postet (SL).',
     revert: 'Eine umgewandelte Zeile wieder so herstellen, wie sie war (SL).',
     pack: 'Packs auflisten, eines in ein Handout schreiben, eines aus einem Handout laden oder ein geladenes entfernen (SL).',
+    copy: 'Die Tasten eines Decks auf einen anderen Charakter kopieren; Zeilen werden nach Namen zugeordnet.',
+    shared: 'Decks mit Befehlstasten, die zu keinem Charakter gehören (SL).',
+    templates:
+      'Zeilenvorlagen: die Masterzeilen auflisten, mit einer Taste Erstellen für den genannten Charakter oder die ausgewählten Token (SL).',
+    templateCreate:
+      'Eine neue Bogenzeile aus einem Master erstellen. Füge --name, --a Bezeichnung|Antwort und --p Abschnitt|Zeile für das hinzu, was der Master abfragt, und --deck yes, um der Zeile eine Decktaste zu geben (SL).',
+    templateMaster:
+      'Einen Master zeigen: was er kopiert, abfragt und auslässt. --name legt fest, wie neue Zeilen benannt werden (ask, from <section> oder ein Muster), --skip die Felder, die dem Bogen überlassen bleiben (SL).',
+    templateRows: 'Die aus Mastern erstellten Zeilen auflisten (SL).',
+    templateReapply: 'Einen geänderten Master auf jede daraus erstellte Zeile übertragen (SL).',
+    templatePreview: 'Zeigen, was erneutes Anwenden ändern würde, ohne etwas zu ändern (SL).',
+    templateForce:
+      'Auf eine Zeile erneut anwenden und von Hand geänderte Felder überschreiben (SL).',
+    templateAdopt:
+      'Eine vorhandene Zeile als Master auf den Vorlagencharakter kopieren und ihre $n-Verweise durch Platzhalter ersetzen (SL).',
+    templateDelete: 'Eine aus einem Master erstellte Zeile und ihre Decktaste löschen (SL).',
+    templateCharacter:
+      'Den Charakter wählen, der die Masterzeilen hält; "selected" nimmt das ausgewählte Token (SL).',
   },
   macro: {
     kindMacro: 'Makro',
@@ -187,11 +232,118 @@ export default {
     promptKind: 'Erstellen als',
     none: 'ActionDeck hat noch keine Makros erstellt.',
   },
+  shared: {
+    intro:
+      'Ein gemeinsames Deck ist ein Handout mit Befehlstasten, das zu keinem Charakter gehört: ein SL-Deck oder ein Gruppendeck.',
+    empty:
+      'Dieses gemeinsame Deck hat noch keine Tasten. Die SL kann mit {command} shared welche hinzufügen.',
+    forGm: 'Sichtbar für: nur SL',
+    forAll: 'Sichtbar für: alle Spieler',
+  },
   packs: {
     intro:
       'Ein Pack beschreibt einen Charakterbogen. Schreibe ein Pack in ein Handout, um es zu lesen oder zu ändern, und lade es dann wieder.',
     replaced: 'aus einem Handout geladen, anstelle des eingebauten',
     loaded: 'aus einem Handout geladen',
+  },
+  templates: {
+    title: 'Zeilenvorlagen',
+    masterTitle: 'Master: {name}',
+    rowsTitle: 'Aus Mastern erstellte Zeilen',
+    createdTitle: 'Zeile erstellt',
+    reapplyTitle: 'Master erneut angewendet',
+    previewTitle: 'Vorschau: erneut anwenden',
+    adoptedTitle: 'Master erstellt',
+    holder: 'Master liegen auf',
+    section: 'Abschnitt',
+    fieldsCopied: 'Kopierte Felder',
+    rowsMade: 'Erstellte Zeilen',
+    asks: 'Was er abfragt',
+    askList: 'Getippt oder gewählt',
+    pickList: 'Zeilen gewählt aus',
+    naming: 'Neue Zeilen heißen',
+    once: 'Einmal geschrieben, nie erneut angewendet',
+    onceUsual:
+      'Die übliche Liste für diesen Charakterbogen. Gib diesem Master mit --once eine eigene Liste.',
+    onceOwn: 'Dieser Master hat eine eigene Liste. --once default kehrt zur üblichen zurück.',
+    skipped: 'Dem Bogen überlassen',
+    skipUsual:
+      'Die übliche Liste für diesen Charakterbogen. Gib diesem Master mit --skip eine eigene Liste.',
+    skipOwn: 'Dieser Master hat eine eigene Liste. --skip default kehrt zur üblichen zurück.',
+    unknown: 'Unverändert gelassen (kein Platzhalter):',
+    noCharacter:
+      'Wähle den Charakter, der deine Masterzeilen hält. Ein Master ist eine gewöhnliche Zeile auf diesem Bogen, deren Name mit Master beginnt.',
+    noMasters:
+      '{character} hat noch keine Masterzeilen. Füge auf dem Bogen eine Zeile hinzu und gib ihr einen Namen, der mit {prefix} beginnt.',
+    selectTarget:
+      'Wähle das Token des Charakters aus, der die neue Zeile bekommen soll, und drücke dann erneut Zeilenvorlagen.',
+    createOn: 'Neue Zeile auf {character}',
+    noRowsToPick: 'keine {section}-Zeilen',
+    noRows: 'Es wurden noch keine Zeilen aus Mastern erstellt.',
+    more: 'Und {count} weitere.',
+    created:
+      '<b>{name}</b> wurde {character} aus {master} hinzugefügt. Geschriebene Felder: {count}.',
+    deckAdded: 'Sie hat eine Taste auf dem Deck von {character}.',
+    deckNotAdded:
+      'Es wurde keine Decktaste hinzugefügt: {character} hat kein Deck, oder sein Pack kennt diesen Abschnitt nicht.',
+    changed: 'Geändert {count}',
+    wouldChange: 'Würde ändern {count}',
+    kept: 'Von Hand geändert und belassen {count}',
+    keptHint: 'Überschreiben ersetzt die Felder, die von Hand geändert wurden.',
+    upToDate: 'Bereits aktuell.',
+    notDeleted: '{name} auf {character} wurde nicht gelöscht.',
+    deleted: '{name} wurde von {character} gelöscht.',
+    adopted: '<b>{name}</b> wurde auf {character} erstellt. Kopierte Felder: {count}.',
+    adoptSelf: 'Ersetzte Verweise auf die Zeile selbst: {count}.',
+    adoptLinked: 'Ersetzte Verweise auf verknüpfte Zeilen: {list}.',
+    adoptLeft: 'Unverändert gelassen:',
+    useSelected: 'Charakter des ausgewählten Tokens verwenden',
+    nameIt: 'Charakternamen eingeben',
+    details: 'Details',
+    create: 'Erstellen',
+    menu: 'Hauptmenü',
+    back: 'Zeilenvorlagen',
+    preview: 'Vorschau: erneut anwenden',
+    previewAll: 'Vorschau: alle erneut anwenden',
+    reapply: 'Erneut anwenden',
+    reapplyAll: 'Auf alle Zeilen erneut anwenden',
+    reapplyNow: 'Jetzt erneut anwenden',
+    overwrite: 'Handänderungen überschreiben',
+    delete: 'Löschen',
+    undo: 'Rückgängig (Zeile löschen)',
+    another: 'Weitere Zeile',
+    nameAsk: 'Name: jedes Mal fragen',
+    nameFromPick: 'Name: von der gewählten {section}-Zeile',
+    promptPick: 'Welche {section}-Zeile',
+    promptDeck: 'Dem Deck eine Taste hinzufügen',
+    promptDelete: 'Diese Zeile vom Bogen löschen',
+    promptCharacter: 'Name des Charakters mit den Masterzeilen',
+    yes: 'Ja',
+    no: 'Nein',
+    errors: {
+      badRef: 'Gib eine Zeile als Charakter|Abschnitt|Zeile an, mit Namen oder IDs.',
+      noCharacter: 'Kein Charakter mit diesem Namen oder dieser ID gefunden.',
+      noRow: 'Dieser Charakter hat keine solche Zeile in diesem Abschnitt.',
+      noMaster: 'Keine Masterzeile gefunden. Gib sie als Charakter|Abschnitt|Zeilenname an.',
+      noNameField: 'Diese Zeile hat kein Namensfeld, das dieser Mod kennt.',
+      noTarget: 'Wähle ein Token aus, das einen Charakter darstellt, oder nenne einen mit --to.',
+      noName: 'Die neue Zeile braucht einen Namen. Füge --name hinzu.',
+      missing: 'Noch benötigt: {missing}.',
+      badPick: 'Die für {picks} gewählte Zeile ist nicht auf {character}.',
+      badCalc:
+        'Eine Berechnung im Master konnte nicht ausgerechnet werden: {problems}. Ein Name in einer Berechnung muss eine einfache Zahl enthalten.',
+      notTracked: 'Diese Zeile wurde nicht aus einem Master erstellt.',
+      attached: 'Diese Zeile wurde nur mit einem Master verknüpft und wird daher nicht gelöscht.',
+      masterGone: 'Ihre Masterzeile ist nicht mehr zu finden.',
+      masterExists:
+        'Der Vorlagencharakter hat in diesem Abschnitt bereits eine Zeile namens {name}.',
+      noHolder: 'Wähle zuerst den Charakter, der die Masterzeilen hält, oder nenne einen mit --to.',
+      noAs: 'Gib dem neuen Master mit --as einen Namen.',
+      badSkip:
+        'Gib --skip eine Liste von Feldnamen, durch Kommas getrennt, oder default oder none.',
+      reapplyWhat: 'Sag, was erneut angewendet werden soll: --master, --row oder --all.',
+      unknown: 'Unbekannter Zeilenvorlagen-Befehl. Gib {command} help ein.',
+    },
   },
   errors: {
     noEntry: 'Diese Taste ist nicht mehr auf dem Deck.',
@@ -236,6 +388,11 @@ export default {
     packLoaded: 'Pack geladen: {name}.',
     rowAdded: '{name} wurde dem Deck von {character} hinzugefügt.',
     rowFound: '{character} hat eine neue Zeile auf dem Bogen: {name}.',
+    sectionSet: 'Geänderte Tasten: {count}.',
+    copied: '{count} Tasten auf {character} kopiert.',
+    copiedSome:
+      '{count} Tasten auf {character} kopiert. Keine Zeile mit demselben Namen für: {missing}.',
+    outcome: '{character} gegen {target}: {result}',
   },
   handout: {
     versionLabel: 'Version',
@@ -263,6 +420,9 @@ export default {
         'Befehl: beliebiger Chattext, ein Makro oder ein Mod-Befehl.',
         'Eine Taste kann bei jedem Druck ein Stück Munition verbrauchen oder ihren eigenen Gegenstand herunterzählen, wie es eine Bombe tut.',
         'Eine Taste versehentlich entfernt? Nutze Entfernen rückgängig im Deckmenü.',
+        'Eine Angriffstaste kann nach einem Ziel fragen. ActionDeck sagt dann, ob es ein Treffer oder ein Fehlschlag war, ohne die Verteidigung des Ziels zu zeigen.',
+        'Kopieren nach... kopiert ein Deck auf einen anderen Charakter und ordnet Angriffe und Zauber nach Namen zu.',
+        'Gemeinsame Decks enthalten Befehlstasten für die SL oder die ganze Gruppe.',
       ],
     },
     macros: {
@@ -297,6 +457,46 @@ export default {
         'Ein Pack kann Rezepte enthalten, die die Felder einer Zeile umschreiben, sodass die eigene Wurftaste des Bogens eine geänderte Karte postet.',
         'Öffne eine Taste mit Bearbeiten und drücke Zeile umwandeln (SL). Zeile zurücksetzen stellt die Felder exakt wieder her.',
         'ActionDeck-Karten brauchen das nicht. Es ist für Leute gedacht, die auch vom Bogen würfeln.',
+      ],
+    },
+    templates: {
+      heading: 'Zeilenvorlagen',
+      points: [
+        'Eine Zeilenvorlage erstellt aus einer Masterzeile eine neue Zeile auf einem Charakterbogen, bei der jedes Feld ausgefüllt ist. Baue einen Schlag, einen Bombenangriff oder einen Zauber einmal und erstelle ihn dann mit einer Taste auf jedem Charakter.',
+        'Ein Master ist eine gewöhnliche Zeile, die du in den Bogen eines eigens dafür angelegten Charakters tippst, in einem beliebigen wiederholbaren Abschnitt. Gib ihr einen Namen, der mit Master beginnt.',
+        'Gib !actiondeck templates (SL) ein, wähle diesen Charakter einmal, wähle das Token aus, das die Zeile bekommen soll, und drücke Erstellen. Ein Deckmenü hat dieselbe Taste: Neue Bogenzeile aus einem Master.',
+        'Felder werden vom Mod kopiert und laufen nie durch den Chat, daher kommen Roll20-Codes darin unverändert an: Vorlagentext wie }} {{info10_name=Traits}}, Attributaufrufe, Inline-Würfe und das Zeichen >.',
+        'Jedes Feld wird so geschrieben, dass die eigenen Berechnungen des Bogens laufen. Ein Pack legt fest, welche Felder dem Bogen zum Ausfüllen überlassen bleiben. Der Bogen für Pathfinder Zweite Edition berechnet eine Zeile nicht neu, die ein Mod geschrieben hat, daher wird auf diesem Bogen jedes Feld des Masters kopiert, einschließlich der Wurfformeln.',
+        'Ein Master kann Werte abfragen und eine Zeile, zu der er gehört, etwa die Bombe, aus der ein Bombenangriff liest. Du wirst für jedes einmal gefragt. Details zu einem Master zeigt, was er abfragt, und lässt dich neue Zeilen nach der gewählten Zeile benennen.',
+        'Die neue Zeile kann sofort eine Decktaste bekommen.',
+        'Jede Zeile merkt sich ihren Master und deine Antworten. Ändere den Master und nutze dann Erneut anwenden, um die Änderung auf jede daraus erstellte Zeile zu übertragen. Ein Feld, das du seither von Hand geändert hast, bleibt unberührt, sofern du es nicht überschreiben lässt.',
+        'template adopt kopiert eine Zeile, die du schon hast, als Master auf den Vorlagencharakter und ersetzt ihre Verweise nach Position ($0, $1 ...) durch Platzhalter.',
+        'Ein Master kann eine Zahl ausrechnen, die der Bogen normalerweise berechnen würde, etwa eine Angriffssumme, mit einer Berechnung: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Darin ist @{name} ein Feld der neuen Zeile selbst oder, falls es das nicht gibt, ein Attribut des Charakters. Sie kann + - * / und Klammern, Vergleiche sowie floor, ceil, round, abs, min und max verwenden.',
+        'Ein Master kann Felder auflisten, die beim Erstellen einer Zeile geschrieben werden und nie beim erneuten Anwenden (--once), sodass die eigenen Summen des Bogens sicher sind, sobald die Zeile existiert.',
+        'Das Format wird mit dem Mod RowForge geteilt, daher funktionieren Master und die daraus erstellten Zeilen in beiden.',
+      ],
+      colPlaceholder: 'In einem Master',
+      colMeaning: 'Wird zu',
+      placeholders: [
+        ['%%row%%', 'Die ID der neuen Zeile.'],
+        ['%%name%%', 'Der Name der neuen Zeile.'],
+        ['%%character%%', 'Der Name des Charakters.'],
+        ['%%characterid%%', 'Die ID des Charakters.'],
+        ['%%ask:Label%%', 'Ein Wert, den du eintippst. Wird pro Bezeichnung einmal abgefragt.'],
+        ['%%ask:Label|a|b|c%%', 'Ein Wert, den du aus einer Liste wählst.'],
+        [
+          '%%pick:section%%',
+          'Die ID einer Zeile, die du aus diesem Abschnitt des Charakterbogens wählst.',
+        ],
+        ['%%pick:section|field%%', 'Der Wert eines Feldes in dieser gewählten Zeile.'],
+        [
+          '%%attr:name%%',
+          'Der Wert dieses Attributs des Charakters, wenn die Zeile erstellt wird.',
+        ],
+        [
+          '%%calc:@{level}+2%%',
+          'Das Ergebnis einer Rechnung, ausgerechnet, wenn die Zeile erstellt wird.',
+        ],
       ],
     },
     commands: {
