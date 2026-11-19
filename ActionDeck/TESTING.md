@@ -39,7 +39,8 @@ These cannot be tested outside Roll20. Use a game on the Pathfinder Second Editi
 19. Row templates. On a spare character add a ranged strike named `Master Bomb` whose traits field holds `}} {{info10_name=Traits}} {{info10=@{repeating_bombs_%%pick:bombs%%_traits}`. Type `!actiondeck templates`, choose that character, select another character's token (one with bombs and a deck) and press **Create**: pick a bomb and answer Yes to the deck button. The new strike is on the sheet with the template text intact and the bomb's row ID in it, rolls from the sheet, and has a button on the deck.
 20. Change a field of the master, open **Details** and press **Preview re-apply**, then **Re-apply to all rows**: the row changes. Change a field of the row by hand, change the master again, and re-apply: the hand change is left alone until **Overwrite hand changes** is pressed.
 21. `!actiondeck template rows`, then **Delete** beside the row: it leaves the sheet and the deck.
-22. Check the Mod console for errors after each step.
+22. Give the master a calculation in its options: `!actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency+weapon_item%%`. **Details** lists it under **Fields the master works out**. Make a row on a character of another level: its attack total is that character's, not the template character's. Edit the master on the sheet, make another row: the total is still worked out. Make the same row with RowForge and compare the two.
+23. Check the Mod console for errors after each step.
 
 ### As the player
 

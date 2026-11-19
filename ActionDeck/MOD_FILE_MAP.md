@@ -40,4 +40,6 @@
 | `tests/kinds.test.mjs`               | Spells, alchemy, actions, checks, NPCs, undo, packs, conversion, sharing, sync, folders.      |
 | `tests/more.test.mjs`                | Copying a deck, section-wide settings, shared decks, targets and outcomes.                    |
 | `tests/templates.test.mjs`           | Row templates: placeholders, create, wizard, re-apply, delete, adopt, pack defaults.          |
+| `tests/templatecalc.test.mjs`        | Row templates: calculations, attributes, fields written once.                                 |
+| `tests/templateoptions.test.mjs`     | Row templates: calculations kept in a master's options, bare names, `%%field:name%%`.         |
 | `scripts/`                           | Build, version and translation tools.                                                         |

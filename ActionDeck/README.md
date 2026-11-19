@@ -128,8 +128,27 @@ Every field of the master is copied as typed, except that placeholders are repla
 | `%%pick:section#2%%`      | A second, separate choice from the same section.                       |
 | `%%attr:name%%`           | The value of that attribute of the character when the row is made.     |
 | `%%calc:@{level}+2%%`     | The answer to a sum, worked out when the row is made.                  |
+| `%%field:name%%`          | What another field of the new row will hold.                           |
 
-A calculation lets a master give a new row a number the sheet would normally work out, such as an attack total. Inside it `@{name}` is a field of the new row itself or, failing that, an attribute of the character. It can use `+ - * /` and brackets, the comparisons `< > <= >= == !=` (which give 1 or 0), and `floor`, `ceil`, `round`, `abs`, `min` and `max`. A name that is not stored counts as 0; a name that holds text stops the row being made and is named in the reply.
+A calculation lets a master give a new row a number the sheet would normally work out, such as an attack total. Inside it `@{name}`, or the name on its own (`level`), is a field of the new row itself or, failing that, an attribute of the character. It can use `+ - * /` and brackets, the comparisons `< > <= >= == !=` (which give 1 or 0), and `floor`, `ceil`, `round`, `abs`, `min` and `max`. A name that is not stored counts as 0; a name that holds text stops the row being made and is named in the reply.
+
+### Calculations kept in a master's options
+
+A calculation typed into a field of the master row is not safe on every sheet. The Pathfinder Second Edition by Roll20 sheet has no input box for a strike's attack total, and when a master is edited in the browser the sheet writes the template character's own numbers back into its calculated fields. So a master can keep such text in its options instead, where the sheet cannot reach it:
+
+```text
+!actiondeck template master --master Actions mule|ranged-strikes|Master Bomb --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency+weapon_item%% --calc weapon_display|T +%%calc:weapon_strike%% (%%field:weapon_traits%%)
+```
+
+- `--calc field|text` gives a field its text, and can be given several times in one command. When a row is made or re-applied, the field gets that text, with its placeholders replaced, in place of what the master row holds. A field the master row does not store is added to the new row. It is ignored for the name field and for fields left to the sheet.
+- `--calc field|` with nothing after the bar removes one.
+- `--calc-from <master>` copies another master's whole set.
+- `--calc-store` moves every calculation typed into the master row itself (a field holding `%%calc:` or `%%field:`) into the options.
+- **Details** on a master lists them under **Fields the master works out**.
+
+In a chat command write the names bare, as above: Roll20 tries to fill in `@{name}` itself before the Mod sees it. A function name with no bracket after it (`max`) is read as an ordinary name. `%%field:name%%` is the value another field of the new row itself will have, so a display line can repeat the traits without holding a second copy of them; when re-applying it is the value the row holds now.
+
+Calculations typed straight into a master's fields still work as before.
 
 A master can also list fields that are written when a row is made and never by a re-apply, so the sheet's own sums are safe once the row exists: `!actiondeck template master --master <master> --once field1, field2`.
 
@@ -183,36 +202,36 @@ The format is shared with the RowForge Mod, so a master, its options and the row
 
 One command word, `!actiondeck`. Everything can be done from the menu; the sub-commands are for macros.
 
-| Command                                                                                     | Use                                                               |
-| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `!actiondeck`                                                                               | Main menu.                                                        |
-| `!actiondeck help`                                                                          | Help.                                                             |
-| `!actiondeck settings`                                                                      | Settings (GM).                                                    |
-| `!actiondeck create [character]`                                                            | Create a deck for the named character or the selected tokens.     |
-| `!actiondeck deck <character>`                                                              | A character's deck menu.                                          |
-| `!actiondeck show <character>`                                                              | Show a deck's buttons in chat.                                    |
-| `!actiondeck scan <character> [section\|all]`                                               | Add a button for every strike, or every row of a section.         |
-| `!actiondeck add <character>`                                                               | Add a button.                                                     |
-| `!actiondeck undo <character>`                                                              | Put back the button most recently removed.                        |
-| `!actiondeck rebuild [character]`                                                           | Redraw deck handouts.                                             |
-| `!actiondeck use <character> <entry> [--v <button>]`                                        | Run a deck button.                                                |
-| `!actiondeck adjust <character> <entry> <+1\|-1\|=n>`                                       | Change a counter.                                                 |
-| `!actiondeck macro <character> <entry:button> <macro\|action>`                              | Create a macro or token action.                                   |
-| `!actiondeck macros`                                                                        | List the macros ActionDeck made (GM).                             |
-| `!actiondeck convert <character> <entry> <recipe>`                                          | Convert a sheet row (GM).                                         |
-| `!actiondeck revert <character> <entry>`                                                    | Put a converted row back (GM).                                    |
-| `!actiondeck pack list\|export\|load\|remove <id>`                                          | Manage packs (GM).                                                |
-| `!actiondeck copy <character> --to <character>`                                             | Copy a deck's buttons to another character.                       |
-| `!actiondeck shared`                                                                        | Shared decks (GM).                                                |
-| `!actiondeck templates [character]`                                                         | Row templates: masters, with Create buttons (GM).                 |
-| `!actiondeck template create --master <master> --to <character>`                            | Make a row from a master (GM).                                    |
-| `!actiondeck template master --master <master>`                                             | Show a master; `--name` and `--skip` change its options (GM).     |
-| `!actiondeck template rows [--master <master>]`                                             | List the rows made from masters (GM).                             |
-| `!actiondeck template reapply --master <master>`                                            | Push a changed master to its rows (GM).                           |
-| `!actiondeck template reapply --row <row>\|--all [--preview] [--force]`                     | Re-apply to one row or all; preview; overwrite hand changes (GM). |
-| `!actiondeck template adopt --row <row> --as <name> [--link <sections>] [--to <character>]` | Make a master from an existing row (GM).                          |
-| `!actiondeck template delete --row <row> --confirm yes`                                     | Delete a row a master made (GM).                                  |
-| `!actiondeck template character <character>\|selected`                                      | Choose the character that holds masters (GM).                     |
+| Command                                                                                     | Use                                                                                                              |
+| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `!actiondeck`                                                                               | Main menu.                                                                                                       |
+| `!actiondeck help`                                                                          | Help.                                                                                                            |
+| `!actiondeck settings`                                                                      | Settings (GM).                                                                                                   |
+| `!actiondeck create [character]`                                                            | Create a deck for the named character or the selected tokens.                                                    |
+| `!actiondeck deck <character>`                                                              | A character's deck menu.                                                                                         |
+| `!actiondeck show <character>`                                                              | Show a deck's buttons in chat.                                                                                   |
+| `!actiondeck scan <character> [section\|all]`                                               | Add a button for every strike, or every row of a section.                                                        |
+| `!actiondeck add <character>`                                                               | Add a button.                                                                                                    |
+| `!actiondeck undo <character>`                                                              | Put back the button most recently removed.                                                                       |
+| `!actiondeck rebuild [character]`                                                           | Redraw deck handouts.                                                                                            |
+| `!actiondeck use <character> <entry> [--v <button>]`                                        | Run a deck button.                                                                                               |
+| `!actiondeck adjust <character> <entry> <+1\|-1\|=n>`                                       | Change a counter.                                                                                                |
+| `!actiondeck macro <character> <entry:button> <macro\|action>`                              | Create a macro or token action.                                                                                  |
+| `!actiondeck macros`                                                                        | List the macros ActionDeck made (GM).                                                                            |
+| `!actiondeck convert <character> <entry> <recipe>`                                          | Convert a sheet row (GM).                                                                                        |
+| `!actiondeck revert <character> <entry>`                                                    | Put a converted row back (GM).                                                                                   |
+| `!actiondeck pack list\|export\|load\|remove <id>`                                          | Manage packs (GM).                                                                                               |
+| `!actiondeck copy <character> --to <character>`                                             | Copy a deck's buttons to another character.                                                                      |
+| `!actiondeck shared`                                                                        | Shared decks (GM).                                                                                               |
+| `!actiondeck templates [character]`                                                         | Row templates: masters, with Create buttons (GM).                                                                |
+| `!actiondeck template create --master <master> --to <character>`                            | Make a row from a master (GM).                                                                                   |
+| `!actiondeck template master --master <master>`                                             | Show a master; `--name`, `--skip`, `--once`, `--calc`, `--calc-from` and `--calc-store` change its options (GM). |
+| `!actiondeck template rows [--master <master>]`                                             | List the rows made from masters (GM).                                                                            |
+| `!actiondeck template reapply --master <master>`                                            | Push a changed master to its rows (GM).                                                                          |
+| `!actiondeck template reapply --row <row>\|--all [--preview] [--force]`                     | Re-apply to one row or all; preview; overwrite hand changes (GM).                                                |
+| `!actiondeck template adopt --row <row> --as <name> [--link <sections>] [--to <character>]` | Make a master from an existing row (GM).                                                                         |
+| `!actiondeck template delete --row <row> --confirm yes`                                     | Delete a row a master made (GM).                                                                                 |
+| `!actiondeck template character <character>\|selected`                                      | Choose the character that holds masters (GM).                                                                    |
 
 ## Settings
 

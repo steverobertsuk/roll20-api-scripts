@@ -73,6 +73,8 @@ A pack is a plain object. `src/packs/pf2e-roll20.js` is the model.
 
 `template.js` is the placeholder code and touches nothing in Roll20; `templates.js` reads and writes sheets; `templatecommands.js` is chat. The format is RowForge's (`RowForge/TEMPLATE_FORMAT.md` in that Mod's folder), and the attribute names are the format's whatever Mod wrote them: `repeating_<section>_<row>_rowforge` holds what made a row (master, name, answers, a hash of each value written) and `repeating_<section>_<master row>_rowforge_master` a master's options. Nothing is kept in `state.ActionDeck` except the two settings, so rows made by either Mod can be re-applied by the other.
 
+A master's calculations can live in its options (`calc`, field name to text) instead of its row: `masterFields()` in `templates.js` puts each one in place of what the row holds, so everything downstream (what a master asks, making a row, the preview, re-applying) sees one list of fields. They are kept out of the row because the Pathfinder sheet overwrites calculated fields with the template character's own numbers when a master is edited in the browser. `src/template.js` is RowForge's file under ActionDeck's own heading: when the format changes, copy the body again.
+
 Found by testing in a live game:
 
 - The Pathfinder Second Edition by Roll20 sheet does not recalculate a row a Mod has written, with `setWithWorker` or with ChatSetAttr; its worker throws in the sandbox (`TypeError ... reading 'trained'`). The roll formulas it stores in a row are not the ones in its HTML (the stored first attack includes the row's "other" modifier, the built-in one does not). So that pack's `templates.skip` is empty.
