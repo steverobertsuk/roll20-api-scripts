@@ -41,6 +41,8 @@ Do not rely on the workers. In live testing on the Pathfinder Second Edition by 
 
 ## Re-apply and hand-made changes
 
+A master's calculations live in its options (`calc`, field name to text), not in its row: `masterFields()` puts each one in place of what the row holds, so everything downstream (what a master asks, making a row, re-applying) sees one list of fields. They are kept out of the row because the sheet overwrites calculated fields with the template character's own numbers when a master is edited in the browser.
+
 `createRow()` stores a hash of every value it writes (`applied`). `reapplyRow()` writes a field only when the row's value is empty, or still has the stored hash; otherwise the field was changed on the sheet and is reported as kept. `--force` skips that check. Written-once fields are left out of a re-apply altogether.
 
 ## Row positions

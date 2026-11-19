@@ -39,7 +39,8 @@ A placeholder is a marker typed into any field of a master. When a row is made, 
 | `%%pick:bombs\|traits%%` | What the `traits` field of that chosen row holds.                         |
 | `%%pick:bombs\|name%%`   | The name of that chosen row.                                              |
 | `%%attr:level%%`         | What the character's `level` attribute holds when the row is made.        |
-| `%%calc:@{level}+2%%`    | The answer to a sum. See **Calculations** below.                          |
+| `%%calc:level+2%%`       | The answer to a sum. See **Calculations** below.                          |
+| `%%field:name%%`         | What another field of the new row will hold, such as its traits.          |
 
 - A row ID does the same job as `$0`, `$1` and so on, and does not break when rows are moved or deleted.
 - The answers you give are sent through chat, so keep them to plain words and numbers.
@@ -117,25 +118,32 @@ Some of those fields are numbers the sheet works out for each character, such as
 
 ### Calculations
 
-Type a calculation into the field of the master, in place of the number:
+Tell the master which fields it works out, with one command per field:
 
 ```text
-%%calc:@{weapon_ability}+@{weapon_proficiency}+@{weapon_item}+@{weapon_temporary}%%
+!rowforge master --master Actions mule|ranged-strikes|Master Bomb --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency+weapon_item+weapon_temporary%%
 ```
 
-When a row is made, RowForge works the sum out for that character and writes the answer.
+When a row is made, RowForge works the sum out for that character and writes the answer to that field, whatever the master's own row holds there.
 
-- `@{name}` is a field of the new row itself (as it will be once made), or failing that an attribute of the character, such as `@{level}`. `@{name|max}` is the attribute's max value.
+The calculations are kept in the master's options, not in its row. That matters: the sheet has no box to type an attack total into, and it puts the template character's own numbers back into those fields every time you edit the master. Kept in the options, the calculations are safe, and you can go on editing the master on the sheet as usual. The master's **Details** card lists them under **Fields the master works out**.
+
+- `--calc field|text` sets one field. Give it several times in one command for several fields. `--calc field|` with nothing after the bar removes it.
+- `--calc-from <master>` copies every calculation from another master, which is the quick way to set up a new master of the same kind.
+- `--calc-store` moves calculations that were typed straight into the master's row into its options.
+
+- A name such as `weapon_item` is a field of the new row itself (as it will be once made), or failing that an attribute of the character, such as `level`. Write names bare in a chat command: Roll20 tries to fill in `@{name}` itself when it is typed in chat. In a field on the sheet, `@{name}` works too, and `@{name|max}` is the attribute's max value.
 - You can use `+ - * /` and brackets, the comparisons `< > <= >= == !=` (which give 1 or 0), and `floor`, `ceil`, `round`, `abs`, `min` and `max`.
 - A name that is not stored counts as 0. A name that holds text which is not a number stops the row being made and says which name.
-- A calculation can sit inside other text: `T +%%calc:@{weapon_strike}%%`.
+- A calculation can sit inside other text, and `%%field:name%%` brings in another field of the new row: `T +%%calc:weapon_strike%% (%%field:weapon_traits%%)`.
 
-For a Pathfinder Second Edition by Roll20 strike, these three fields give a new row the right attack total:
+For a Pathfinder Second Edition by Roll20 strike, these four give a new row the right attack total and display line:
 
 ```text
-weapon_ability      %%calc:@{dexterity_modifier}%%
-weapon_proficiency  %%calc:min(1,@{weapon_rank})*@{level}+@{weapon_rank}%%
-weapon_strike       %%calc:@{weapon_ability}+@{weapon_proficiency}+@{weapon_item}+@{weapon_temporary}%%
+--calc weapon_ability|%%calc:dexterity_modifier%%
+--calc weapon_proficiency|%%calc:min(1,weapon_rank)*level+weapon_rank%%
+--calc weapon_strike|%%calc:weapon_ability+weapon_proficiency+weapon_item+weapon_temporary%%
+--calc weapon_display|T +%%calc:weapon_strike%% (%%field:weapon_traits%%)
 ```
 
 The answer is right on the day the row is made. Later changes, such as a new level, are the sheet's job, and a Mod cannot make the sheet do it: on the sheet this was tested with, the sheet's calculation fails whichever field a Mod changes. After a level-up, do one of these:
@@ -160,22 +168,22 @@ weapon_strike, weapon_proficiency, weapon_proficiency_display, weapon_ability, d
 
 The menu does everything. The commands are for macros and for other Mods. A master or a row is written `Character|section|Row name`, for example `Actions mule|ranged-strikes|Master Bomb`. IDs work in place of names.
 
-| Command                                                     | What it does                                                                                                               |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `!rowforge`                                                 | The menu. Select a token first to get a Create button for each master.                                                     |
-| `!rowforge masters --to <character>`                        | The same menu for a named character, with no token selected.                                                               |
-| `!rowforge master --master <master>`                        | One master: what it copies and asks. Add `--name <pattern>`, `--once <fields>` or `--skip <fields>` to change its options. |
-| `!rowforge create --master <master> --to <character>`       | Makes a row. Add `--name`, `--a Label\|answer` for each typed answer and `--p section\|row` for each chosen row.           |
-| `!rowforge rows`                                            | Lists every row made from a master. Add `--master` for one master's rows.                                                  |
-| `!rowforge reapply --master <master>`                       | Pushes a changed master to every row made from it. Also `--row <row>` or `--all`.                                          |
-| `!rowforge reapply ... --preview`                           | Shows what a re-apply would change, without changing anything.                                                             |
-| `!rowforge reapply ... --force`                             | Overwrites fields that were changed on the sheet as well.                                                                  |
-| `!rowforge adopt --row <row> --as <name> --link <sections>` | Copies an existing row to the template character as a new master, with placeholders.                                       |
-| `!rowforge attach --master <master> --row <row>`            | Links an existing row to a master. Give `--a` and `--p` as for create.                                                     |
-| `!rowforge forget --row <row>`                              | Unlinks a row from its master. The row is not changed.                                                                     |
-| `!rowforge delete --row <row> --confirm yes`                | Deletes a row that RowForge made.                                                                                          |
-| `!rowforge settings`, `!rowforge set <setting> <value>`     | Shows or changes the settings.                                                                                             |
-| `!rowforge help`                                            | The command list, with a link to the Help handout.                                                                         |
+| Command                                                     | What it does                                                                                                         |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `!rowforge`                                                 | The menu. Select a token first to get a Create button for each master.                                               |
+| `!rowforge masters --to <character>`                        | The same menu for a named character, with no token selected.                                                         |
+| `!rowforge master --master <master>`                        | One master: what it copies and asks. Add `--name <pattern>`, `--once <fields>`, `--skip <fields>` or `--calc <field> | <text>` to change its options. |
+| `!rowforge create --master <master> --to <character>`       | Makes a row. Add `--name`, `--a Label\|answer` for each typed answer and `--p section\|row` for each chosen row.     |
+| `!rowforge rows`                                            | Lists every row made from a master. Add `--master` for one master's rows.                                            |
+| `!rowforge reapply --master <master>`                       | Pushes a changed master to every row made from it. Also `--row <row>` or `--all`.                                    |
+| `!rowforge reapply ... --preview`                           | Shows what a re-apply would change, without changing anything.                                                       |
+| `!rowforge reapply ... --force`                             | Overwrites fields that were changed on the sheet as well.                                                            |
+| `!rowforge adopt --row <row> --as <name> --link <sections>` | Copies an existing row to the template character as a new master, with placeholders.                                 |
+| `!rowforge attach --master <master> --row <row>`            | Links an existing row to a master. Give `--a` and `--p` as for create.                                               |
+| `!rowforge forget --row <row>`                              | Unlinks a row from its master. The row is not changed.                                                               |
+| `!rowforge delete --row <row> --confirm yes`                | Deletes a row that RowForge made.                                                                                    |
+| `!rowforge settings`, `!rowforge set <setting> <value>`     | Shows or changes the settings.                                                                                       |
+| `!rowforge help`                                            | The command list, with a link to the Help handout.                                                                   |
 
 Only the GM can use RowForge. Other Mods can send its commands.
 

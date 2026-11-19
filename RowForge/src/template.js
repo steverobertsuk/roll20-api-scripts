@@ -10,13 +10,14 @@ const BAD_LABEL = /[%|{},]/;
 
 /**
  * @typedef {object} Placeholder
- * @property {'row'|'name'|'character'|'characterid'|'ask'|'pick'|'attr'|'calc'} kind What it is.
+ * @property {'row'|'name'|'character'|'characterid'|'ask'|'pick'|'attr'|'field'|'calc'} kind What it is.
  * @property {string} [label] ask: the label.
  * @property {string[]} [options] ask: the options (one is a starting value, more a list).
  * @property {string} [key] pick: "section" or "section#tag".
  * @property {string} [section] pick: the section.
  * @property {string} [field] pick: the field to read, when the value is wanted and not the ID.
  * @property {string} [attr] attr: the attribute of the target character.
+ * @property {string} [name] field: the field of the new row itself.
  * @property {'current'|'max'} [which] attr: which value.
  * @property {object} [tree] calc: the calculation, read into a tree.
  */
@@ -32,14 +33,15 @@ const CALC_FUNCTIONS = {
   max: Math.max,
 };
 const CALC_TOKEN =
-  /\s*(?:(\d+(?:\.\d+)?|\.\d+)|@\{([^}|]+)(?:\|(max))?\}|([a-z]+)|(<=|>=|==|!=|[-+*/(),<>]))/giy;
+  /\s*(?:(\d+(?:\.\d+)?|\.\d+)|@\{([^}|]+)(?:\|(max))?\}|([a-z_]\w*)|(<=|>=|==|!=|[-+*/(),<>]))/giy;
 // How many times a value that is itself one reference is followed.
 const CALC_FOLLOW = 5;
 
 /**
  * Reads a calculation into a tree. Numbers, + - * /, brackets, comparisons
  * (which give 1 or 0), the functions floor, ceil, round, abs, min and max, and
- * @{name} references.
+ * references: @{name}, @{name|max}, or a bare name, which can be typed in a
+ * chat command where Roll20 would try to fill in @{name} itself.
  *
  * @param {string} text The calculation.
  * @returns {object|null} The tree, or null when the text is not a calculation.
@@ -64,7 +66,7 @@ export function parseCalc(text) {
     } else if (m[2] !== undefined) {
       tokens.push({ type: 'ref', name: m[2].trim(), which: m[3] ? 'max' : 'current' });
     } else if (m[4] !== undefined) {
-      tokens.push({ type: 'id', value: m[4].toLowerCase() });
+      tokens.push({ type: 'id', value: m[4] });
     } else {
       tokens.push({ type: 'op', value: m[5] });
     }
@@ -89,8 +91,10 @@ export function parseCalc(text) {
       return { ref: token.name, which: token.which };
     }
     if (token.type === 'id') {
-      if (!Object.hasOwn(CALC_FUNCTIONS, token.value) || !take('(')) {
-        fail();
+      const fn = token.value.toLowerCase();
+      // A name is a function only when a bracket follows; otherwise it is a reference.
+      if (!Object.hasOwn(CALC_FUNCTIONS, fn) || !take('(')) {
+        return { ref: token.value, which: 'current' };
       }
       const args = [];
       do {
@@ -99,7 +103,7 @@ export function parseCalc(text) {
       if (!take(')')) {
         fail();
       }
-      return { fn: token.value, args };
+      return { fn, args };
     }
     if (token.value === '(') {
       const inner = additive();
@@ -237,6 +241,10 @@ export function readPlaceholder(word, body) {
     const tree = parseCalc(body);
     return tree ? { kind, tree } : null;
   }
+  if (kind === 'field') {
+    const name = body.trim();
+    return /^[\w-]+$/.test(name) ? { kind, name } : null;
+  }
   if (kind === 'attr') {
     const m = /^([^|{}]+?)\s*(?:\|\s*(max)\s*)?$/i.exec(body.trim());
     return m ? { kind, attr: m[1].trim(), which: m[2] ? 'max' : 'current' } : null;
@@ -301,6 +309,7 @@ export function scanValues(values) {
  * @property {(section: string, rowId: string, field: string) => string|undefined} [readField] Reads a field of a chosen row.
  * @property {(name: string, which: string) => string|undefined} [readAttr] Reads an attribute of the target character.
  * @property {(name: string, which: string) => string|undefined} [lookup] Finds what a reference in a calculation stands for.
+ * @property {(name: string) => string|undefined} [field] Reads a field of the new row itself, as it will be written.
  */
 
 /**
@@ -339,6 +348,14 @@ export function renderValue(value, ctx, missing, problems) {
     }
     if (found.kind === 'attr') {
       return ctx.readAttr?.(found.attr, found.which) ?? '';
+    }
+    if (found.kind === 'field') {
+      try {
+        return ctx.field?.(found.name) ?? '';
+      } catch (e) {
+        problems?.add(e.message);
+        return whole;
+      }
     }
     if (found.kind === 'calc') {
       try {

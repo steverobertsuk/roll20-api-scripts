@@ -19,6 +19,7 @@ import {
   readTracking,
   resolveMaster,
   resolveRow,
+  storeCalcs,
   trackedRows,
   writeMasterOptions,
 } from './forge.js';
@@ -31,11 +32,12 @@ import { escapeForChat, splitList, toText } from './utils.js';
 
 /**
  * Splits a command line into words and --flags. A flag's value runs to the
- * next " --", so values can hold spaces. --a (an answer) and --p (a chosen
- * row) may be given many times, each as key|value.
+ * next " --", so values can hold spaces. --a (an answer), --p (a chosen row)
+ * and --calc (a field the master works out) may be given many times, each as
+ * key|value.
  *
  * @param {string} content Message text.
- * @returns {{command: string, words: string[], flags: Record<string, string>, ask: Record<string, string>, pick: Record<string, string>}} Parts.
+ * @returns {{command: string, words: string[], flags: Record<string, string>, ask: Record<string, string>, pick: Record<string, string>, calc: Record<string, string>, badCalc: boolean}} Parts.
  */
 export function parseCommand(content) {
   const [head, ...rest] = String(content ?? '').split(/\s+--/);
@@ -44,6 +46,8 @@ export function parseCommand(content) {
   const flags = {};
   const ask = {};
   const pick = {};
+  const calc = {};
+  let badCalc = false;
   for (const part of rest) {
     const space = part.search(/\s/);
     const name = (space < 0 ? part : part.slice(0, space)).toLowerCase();
@@ -58,11 +62,19 @@ export function parseCommand(content) {
           pick[key.toLowerCase()] = value.slice(bar + 1).trim();
         }
       }
+    } else if (name === 'calc') {
+      const bar = value.indexOf('|');
+      const field = (bar < 0 ? value : value.slice(0, bar)).trim();
+      if (bar > 0 && /^[\w-]+$/.test(field)) {
+        calc[field] = value.slice(bar + 1).trim();
+      } else {
+        badCalc = true;
+      }
     } else if (name) {
       flags[name] = value;
     }
   }
-  return { command, words, flags, ask, pick };
+  return { command, words, flags, ask, pick, calc, badCalc };
 }
 
 /**
@@ -330,8 +342,38 @@ function handleMaster(msg, parsed) {
       changes[key] = items;
     }
   }
+  // Fields the master works out: copied from another master, set one at a
+  // time (an empty text removes one), or moved out of the row's own fields.
+  if (parsed.badCalc) {
+    explain(msg, { error: 'badCalcOption' }, { command: COMMAND });
+    return;
+  }
+  let calc = null;
+  if (toText(parsed.flags['calc-from'])) {
+    const from = masterFor(msg, parsed.flags['calc-from']);
+    if (!from) {
+      return;
+    }
+    calc = { ...from.options.calc };
+  }
+  for (const [field, text] of Object.entries(parsed.calc)) {
+    calc = calc || { ...master.options.calc };
+    const known = Object.keys(calc).find((k) => k.toLowerCase() === field.toLowerCase());
+    if (known) {
+      delete calc[known];
+    }
+    if (text) {
+      calc[field] = text;
+    }
+  }
+  if (calc) {
+    changes.calc = calc;
+  }
   if (Object.keys(changes).length) {
     writeMasterOptions(master, changes);
+  }
+  if ('calc-store' in parsed.flags) {
+    storeCalcs(master);
   }
   showMaster(msg.playerid, master);
 }

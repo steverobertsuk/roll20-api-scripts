@@ -24,20 +24,21 @@ A row's name is the value of its **name field**: the first of `name`, `weapon`, 
 
 Every other field of the master is copied to the new row as it is, except that placeholders are replaced. A placeholder is written `%%…%%`. That pair was chosen because `{{ }}`, `< >`, `@{ }`, `?{ }`, `[[ ]]`, `%{ }` and single `%NEWLINE%` all occur in real field values and `%%` followed by a letter does not.
 
-| Placeholder               | Replaced with                                                                                                                                    |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `%%row%%`                 | The new row's ID.                                                                                                                                |
-| `%%name%%`                | The new row's name.                                                                                                                              |
-| `%%character%%`           | The target character's name, as it is when the row is made or re-applied.                                                                        |
-| `%%characterid%%`         | The target character's ID.                                                                                                                       |
-| `%%ask:Label%%`           | A value typed by the GM. Asked once per label, however many fields use it.                                                                       |
-| `%%ask:Label\|default%%`  | The same, with a starting value.                                                                                                                 |
-| `%%ask:Label\|a\|b\|c%%`  | A value chosen from a list. An option may be written `shown,value` as in a Roll20 query.                                                         |
-| `%%pick:section%%`        | The ID of a row the GM chooses by name from the target character's `section`.                                                                    |
-| `%%pick:section\|field%%` | The value of `field` in that chosen row, read when the row is made or re-applied. `name` gives the row's name whatever its name field is called. |
-| `%%pick:section#tag%%`    | A second, separate choice from the same section. `#tag` is any letters or digits; it also works with `\|field`.                                  |
-| `%%attr:name%%`           | The value of the target character's attribute `name`, read when the row is made or re-applied. `%%attr:name\|max%%` gives its max value.         |
-| `%%calc:sum%%`            | The answer to a calculation (section 2.1).                                                                                                       |
+| Placeholder               | Replaced with                                                                                                                                                     |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `%%row%%`                 | The new row's ID.                                                                                                                                                 |
+| `%%name%%`                | The new row's name.                                                                                                                                               |
+| `%%character%%`           | The target character's name, as it is when the row is made or re-applied.                                                                                         |
+| `%%characterid%%`         | The target character's ID.                                                                                                                                        |
+| `%%ask:Label%%`           | A value typed by the GM. Asked once per label, however many fields use it.                                                                                        |
+| `%%ask:Label\|default%%`  | The same, with a starting value.                                                                                                                                  |
+| `%%ask:Label\|a\|b\|c%%`  | A value chosen from a list. An option may be written `shown,value` as in a Roll20 query.                                                                          |
+| `%%pick:section%%`        | The ID of a row the GM chooses by name from the target character's `section`.                                                                                     |
+| `%%pick:section\|field%%` | The value of `field` in that chosen row, read when the row is made or re-applied. `name` gives the row's name whatever its name field is called.                  |
+| `%%pick:section#tag%%`    | A second, separate choice from the same section. `#tag` is any letters or digits; it also works with `\|field`.                                                   |
+| `%%attr:name%%`           | The value of the target character's attribute `name`, read when the row is made or re-applied. `%%attr:name\|max%%` gives its max value.                          |
+| `%%field:name%%`          | The value another field of the new row itself will have, after its own placeholders. For building one field from another, such as a display line from the traits. |
+| `%%calc:sum%%`            | The answer to a calculation (section 2.1).                                                                                                                        |
 
 Rules:
 
@@ -55,14 +56,15 @@ Rules:
 
 A calculation is made of:
 
-| Part                               | Meaning                                                                                                    |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Numbers                            | `2`, `0.5`                                                                                                 |
-| `+ - * /` and brackets             | The usual sums. A minus sign in front of a value negates it. Dividing by zero is an error.                 |
-| `< > <= >= == !=`                  | Comparisons. They give `1` when true and `0` when false, and are worked out after the sums on either side. |
-| `floor( ) ceil( ) round( ) abs( )` | One value each.                                                                                            |
-| `min( , ) max( , )`                | Two or more values, with commas between them.                                                              |
-| `@{name}`, `@{name\|max}`          | A reference, as below.                                                                                     |
+| Part                               | Meaning                                                                                                                                                                                        |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Numbers                            | `2`, `0.5`                                                                                                                                                                                     |
+| `+ - * /` and brackets             | The usual sums. A minus sign in front of a value negates it. Dividing by zero is an error.                                                                                                     |
+| `< > <= >= == !=`                  | Comparisons. They give `1` when true and `0` when false, and are worked out after the sums on either side.                                                                                     |
+| `floor( ) ceil( ) round( ) abs( )` | One value each.                                                                                                                                                                                |
+| `min( , ) max( , )`                | Two or more values, with commas between them.                                                                                                                                                  |
+| `@{name}`, `@{name\|max}`          | A reference, as below.                                                                                                                                                                         |
+| `name`                             | The same as `@{name}`: a name of letters, digits and `_`, not followed by a bracket. Roll20 tries to fill in `@{name}` when it is typed in chat, so this is the form to use in a chat command. |
 
 What `@{name}` stands for, in this order:
 
@@ -82,6 +84,8 @@ weapon_display     = T +%%calc:@{weapon_strike}%% (…)
 ```
 
 Such fields normally belong in the `once` list (section 3) as well, so that the sheet's own sums take over once someone edits the row.
+
+**Where a calculation is kept.** A calculation may be typed into the field of the master row, but a sheet can make that impossible or unsafe: the field may have no input box, and the sheet may overwrite it with the template character's own number whenever the master is edited (the Pathfinder Second Edition by Roll20 sheet does both for a strike's attack total). So a calculation is normally kept in the master's `calc` option (section 3), which the sheet never touches.
 
 ### Example
 
@@ -115,14 +119,17 @@ repeating_<section>_<master row id>_rowforge_master
 
 Its value is JSON. Every key is optional.
 
-| Key    | Type            | Meaning                                                                                                                                                                                                |
-| ------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `v`    | number          | Format version: `1`.                                                                                                                                                                                   |
-| `name` | string          | How a new row is named. May hold `%%ask:…%%`, `%%pick:…%%`, `%%character%%`. Default `%%ask:Name%%`. `%%name%%` and `%%row%%` are empty here.                                                          |
-| `once` | array of string | Field patterns written when a row is made and **never by a re-apply**, instead of the Mod's own default list: numbers the sheet goes on to calculate for itself. `*` stands for any run of characters. |
-| `skip` | array of string | Field patterns that are never written for this master, instead of the Mod's own default list.                                                                                                          |
+| Key    | Type            | Meaning                                                                                                                                                                                                                                                                                                                                              |
+| ------ | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v`    | number          | Format version: `1`.                                                                                                                                                                                                                                                                                                                                 |
+| `name` | string          | How a new row is named. May hold `%%ask:…%%`, `%%pick:…%%`, `%%character%%`. Default `%%ask:Name%%`. `%%name%%` and `%%row%%` are empty here.                                                                                                                                                                                                        |
+| `once` | array of string | Field patterns written when a row is made and **never by a re-apply**, instead of the Mod's own default list: numbers the sheet goes on to calculate for itself. `*` stands for any run of characters.                                                                                                                                               |
+| `calc` | object          | Field name to text. When a row is made or re-applied, each field named is given this text (after its placeholders) **in place of what the master row holds** in that field. A field the master row does not store is added. The text may hold any placeholder, not only `%%calc:…%%`. Ignored for the name field and for a field in the `skip` list. |
+| `skip` | array of string | Field patterns that are never written for this master, instead of the Mod's own default list.                                                                                                                                                                                                                                                        |
 
 Example: `{"v":1,"name":"%%pick:bombs|name%%","once":["weapon_strike","*_display"]}` names each new attack after the chosen bomb, and lets the sheet keep its own attack total once the row exists.
+
+Example with calculations: `{"v":1,"calc":{"weapon_strike":"%%calc:weapon_ability+weapon_proficiency+weapon_item+weapon_temporary%%","weapon_display":"T +%%calc:weapon_strike%% (%%field:weapon_traits%%)"}}`. The master row's own `weapon_strike` and `weapon_display` can hold anything; new rows get the worked-out values.
 
 A name given when the row is made (`--name`) is used instead of the `name` option.
 

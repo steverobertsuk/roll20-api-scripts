@@ -36,7 +36,7 @@ import { globMatcher, hashKey, isRecord, parseRecord, splitList, toText } from '
  * @property {string} section Section name.
  * @property {string} nameField The field that holds a row's name.
  * @property {string} name The master's name.
- * @property {{name: string, skip: string[]|null, once: string[]|null}} options The master's options.
+ * @property {{name: string, skip: string[]|null, once: string[]|null, calc: Record<string, string>}} options The master's options.
  */
 
 /**
@@ -70,7 +70,27 @@ export function readMasterOptions(row) {
     name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : DEFAULT_NAME_PATTERN,
     skip: Array.isArray(raw.skip) ? splitList(raw.skip) : null,
     once: Array.isArray(raw.once) ? splitList(raw.once) : null,
+    calc: readCalc(raw.calc),
   };
+}
+
+/**
+ * Reads the "calc" option: for each field named, the text the master gives it
+ * in place of what its row holds.
+ *
+ * @param {unknown} raw Stored value.
+ * @returns {Record<string, string>} Text by field name.
+ */
+function readCalc(raw) {
+  const calc = {};
+  if (isRecord(raw)) {
+    for (const [field, text] of Object.entries(raw)) {
+      if (/^[\w-]+$/.test(field) && typeof text === 'string' && text !== '') {
+        calc[field] = text;
+      }
+    }
+  }
+  return calc;
 }
 
 /**
@@ -109,7 +129,7 @@ function writeField(charId, row, field, values, quiet = false) {
  * Changes a master's options.
  *
  * @param {Master} master Master.
- * @param {{name?: string, skip?: string[]|null, once?: string[]|null}} changes New values; a null list goes back to the Mod's own.
+ * @param {{name?: string, skip?: string[]|null, once?: string[]|null, calc?: Record<string, string>}} changes New values; a null list goes back to the Mod's own.
  * @returns {void}
  */
 export function writeMasterOptions(master, changes) {
@@ -123,6 +143,10 @@ export function writeMasterOptions(master, changes) {
   }
   if (Array.isArray(next.once)) {
     stored.once = next.once;
+  }
+  next.calc = readCalc(next.calc);
+  if (Object.keys(next.calc).length) {
+    stored.calc = next.calc;
   }
   writeField(
     master.character.id,
@@ -302,7 +326,42 @@ export function masterFields(master) {
       });
     }
   }
+  // What the master's options give a field wins over what its row holds, so
+  // the sheet may overwrite the row's own copy without harm.
+  for (const [name, text] of Object.entries(master.options.calc || {})) {
+    const known = fields.find((f) => f.field.toLowerCase() === name.toLowerCase());
+    if (known) {
+      if (known.field !== master.nameField) {
+        known.current = text;
+      }
+    } else if (!skipped(name)) {
+      fields.push({ field: name, current: text, max: '' });
+    }
+  }
   return fields;
+}
+
+/**
+ * Moves every calculation typed into a field of the master's row into the
+ * master's options, where the sheet cannot overwrite it.
+ *
+ * @param {Master} master Master.
+ * @returns {string[]} The fields moved.
+ */
+export function storeCalcs(master) {
+  const calc = { ...master.options.calc };
+  const moved = [];
+  for (const [field, attr] of master.row.fields) {
+    const text = String(attr.get('current') ?? '');
+    if (field !== master.nameField && !isReserved(field) && /%%(calc|field):/i.test(text)) {
+      calc[field] = text;
+      moved.push(field);
+    }
+  }
+  if (moved.length) {
+    writeMasterOptions(master, { calc });
+  }
+  return moved;
 }
 
 /**
@@ -417,6 +476,7 @@ function computeFields(master, ctx, existing) {
     return worked.get(key);
   };
   const readAttr = ctx.readAttr || (() => undefined);
+  ctx.field = (name) => rowField(name);
   ctx.lookup = (name, which) => {
     const own = which === 'max' ? undefined : rowField(name);
     return own === undefined ? readAttr(name, which) : own;

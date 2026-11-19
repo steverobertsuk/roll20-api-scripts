@@ -132,3 +132,139 @@ test('the public object works out a calculation', () => {
   const lookup = (name) => ({ level: '3' })[name];
   assert.equal(api.sandbox.RowForge.render('L%%calc:@{level}*2+1%%', { lookup }), 'L7');
 });
+
+// --- Calculations kept in the master's options --------------------------
+
+const MASTER_PLAIN = '-MASTERplain00000001';
+const REF_PLAIN = `mule|ranged-strikes|${MASTER_PLAIN}`;
+
+/**
+ * Starts a game with a master as the sheet leaves one: its calculated fields
+ * hold the template character's own numbers.
+ *
+ * @returns {object} Sandbox controls.
+ */
+function startPlain() {
+  const api = start();
+  addRow(api, 'mule', 'ranged-strikes', MASTER_PLAIN, {
+    weapon: 'Master Plain',
+    weapon_rank: '2',
+    weapon_item: '0',
+    weapon_traits: 'Thrown, %%ask:Traits%%',
+    weapon_ability: '1',
+    weapon_proficiency: '3',
+    weapon_strike: '4',
+    weapon_display: 'T +4 (Thrown)',
+  });
+  api.add('attribute', { _characterid: 'kon', name: 'level', current: '2', max: '20' });
+  api.add('attribute', { _characterid: 'kon', name: 'dexterity_modifier', current: 4 });
+  api.advance(5000);
+  return api;
+}
+
+const optionsOf = (api, master) =>
+  JSON.parse(
+    api
+      .ofType('attribute')
+      .find((a) => a.get('name') === `repeating_ranged-strikes_${master}_rowforge_master`)
+      .get('current')
+  );
+
+const madeFrom = (api, ref, name) => {
+  api.command(`!rowforge create --master ${ref} --to kon --name ${name} --a Traits|Agile`);
+  const rows = rowsOf(api, 'kon', 'ranged-strikes');
+  const id = Object.keys(rows).find((key) => value(rows[key], 'weapon') === name);
+  return { id, fields: rows[id] };
+};
+
+const CALC_OPTIONS = [
+  '--calc weapon_ability|%%calc:dexterity_modifier%%',
+  '--calc weapon_proficiency|%%calc:min(1,weapon_rank)*level+weapon_rank%%',
+  '--calc weapon_strike|%%calc:weapon_ability+weapon_proficiency+weapon_item%%',
+  '--calc weapon_display|T +%%calc:weapon_strike%% (%%field:weapon_traits%%)',
+].join(' ');
+
+test('a calculation can name things bare, as typed in a chat command', () => {
+  const api = startCalc({
+    a: '%%calc:level*2+1%%',
+    b: '%%calc:max(level, 1)+weapon_rank+MAX(0,-1)%%',
+    c: '%%calc:max+1%%',
+  });
+  const { fields } = make(api);
+  assert.equal(value(fields, 'a'), '5');
+  assert.equal(value(fields, 'b'), '4');
+  // A function name with no bracket is an ordinary name: not stored, so 0.
+  assert.equal(value(fields, 'c'), '1');
+});
+
+test('the master command keeps calculations in the options, and they win over the row', () => {
+  const api = startPlain();
+  api.command(`!rowforge master --master ${REF_PLAIN} ${CALC_OPTIONS}`);
+  assert.match(api.lastChat(), /Fields the master works out/);
+  assert.match(api.lastChat(), /weapon_strike/);
+  assert.deepEqual(Object.keys(optionsOf(api, MASTER_PLAIN).calc), [
+    'weapon_ability',
+    'weapon_proficiency',
+    'weapon_strike',
+    'weapon_display',
+  ]);
+  const row = madeFrom(api, REF_PLAIN, 'Dart');
+  assert.match(api.lastChat(), /Row created/);
+  assert.equal(value(row.fields, 'weapon_ability'), '4');
+  assert.equal(value(row.fields, 'weapon_proficiency'), '4');
+  assert.equal(value(row.fields, 'weapon_strike'), '8');
+  assert.equal(value(row.fields, 'weapon_display'), 'T +8 (Thrown, Agile)');
+  // The master's row still holds the sheet's own numbers.
+  const master = rowsOf(api, 'mule', 'ranged-strikes')[MASTER_PLAIN];
+  assert.equal(value(master, 'weapon_strike'), '4');
+});
+
+test('the sheet overwriting the master row does not lose its calculations', () => {
+  const api = startCalc();
+  api.command(`!rowforge master --master ${REF} --calc-store`);
+  const stored = optionsOf(api, MASTER).calc;
+  assert.deepEqual(Object.keys(stored).sort(), [
+    'weapon_ability',
+    'weapon_display',
+    'weapon_proficiency',
+    'weapon_strike',
+  ]);
+  // The sheet recalculates the master for the template character.
+  const master = rowsOf(api, 'mule', 'ranged-strikes')[MASTER];
+  master.weapon_strike.set('current', '3');
+  master.weapon_proficiency.set('current', '3');
+  master.weapon_display.set('current', 'T +3');
+  api.advance(5000);
+  const row = make(api);
+  assert.equal(value(row.fields, 'weapon_strike'), '9');
+  assert.equal(value(row.fields, 'weapon_display'), 'T +9 (level 2)');
+});
+
+test('calculations are copied from another master, and an empty text removes one', () => {
+  const api = startPlain();
+  api.command(`!rowforge master --master ${REF_PLAIN} ${CALC_OPTIONS}`);
+  const other = '-MASTERother00000001';
+  addRow(api, 'mule', 'ranged-strikes', other, {
+    weapon: 'Master Other',
+    weapon_rank: '4',
+    weapon_item: '1',
+    weapon_traits: '%%ask:Traits%%',
+    weapon_strike: '7',
+  });
+  api.advance(5000);
+  const ref = `mule|ranged-strikes|${other}`;
+  api.command(`!rowforge master --master ${ref} --calc-from ${REF_PLAIN}`);
+  assert.equal(Object.keys(optionsOf(api, other).calc).length, 4);
+  const row = madeFrom(api, ref, 'Javelin');
+  // Expert at level 2: 2 + 4, plus dexterity 4 and item 1.
+  assert.equal(value(row.fields, 'weapon_strike'), '11');
+  assert.equal(value(row.fields, 'weapon_display'), 'T +11 (Agile)');
+  api.command(`!rowforge master --master ${ref} --calc weapon_display|`);
+  assert.deepEqual(Object.keys(optionsOf(api, other).calc), [
+    'weapon_ability',
+    'weapon_proficiency',
+    'weapon_strike',
+  ]);
+  api.command(`!rowforge master --master ${ref} --calc weapon_strike`);
+  assert.match(api.lastChat(), /written field\|text/);
+});

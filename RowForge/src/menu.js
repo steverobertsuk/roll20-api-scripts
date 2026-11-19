@@ -37,6 +37,7 @@ export const COMMAND_LIST = [
   ['', 'menu'],
   ['masters --to <character>', 'masters'],
   ['master --master <master>', 'master'],
+  ['master --master <master> --calc <field>|<text>', 'masterCalc'],
   ['create --master <master> --to <character>', 'create'],
   ['rows', 'rows'],
   ['reapply --master <master>', 'reapply'],
@@ -251,6 +252,13 @@ export function showMaster(playerId, master) {
   ];
   body.push(
     buildButtonGrid(nameButtons, 1),
+    buildSectionLabel(t('labels.calc', lang)),
+    ...(Object.keys(master.options.calc).length
+      ? Object.entries(master.options.calc).map(
+          ([field, text]) =>
+            `<div style="font-size:0.9em"><b>${escapeForChat(field)}</b>: ${escapeForChat(truncate(text, 120))}</div>`
+        )
+      : [`<div style="font-size:0.85em">${escapeForChat(t('messages.calcNone', lang))}</div>`]),
     buildSectionLabel(t('labels.once', lang)),
     `<div style="font-size:0.9em">${list(onceFields(master))}</div>`,
     `<div style="font-size:0.85em">${escapeForChat(t(master.options.once ? 'messages.listOwn' : 'messages.onceDefault', lang))}</div>`,

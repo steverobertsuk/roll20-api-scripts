@@ -25,7 +25,7 @@ These cannot be tested outside Roll20. Use a game on a sheet that keeps its rows
 7. Change a field of the master on the sheet. **Details**, **Preview re-apply**: the field is listed and nothing changes. **Re-apply to all**: the row changes.
 8. Change a field of the row on the sheet and a different field of the master, then re-apply: the master's change arrives and the field changed on the row is listed as left alone. **Overwrite hand-made changes too** replaces it.
 9. Set a written-once list with `!rowforge master --master <master> --once <field>`, change that field in the master, re-apply with `--force`: the row's field is not touched.
-10. Put a calculation such as `%%calc:@{level}+2%%` in a master field and make a row: the field holds the number for that character. Put `%%calc:@{weapon}+1%%` (a name that holds text) in a field: the row is not made and the reply names the field.
+10. `!rowforge master --master <master> --calc <field>|%%calc:level+2%%` and make a row: the field holds the number for that character, and **Details** lists the calculation. Edit another field of the master on the sheet, make a second row: the calculation still works. Put `%%calc:@{weapon}+1%%` (a name that holds text) in a field: the row is not made and the reply names the field.
 11. `!rowforge rows`: the row is listed under its master. **Forget** unlinks it; **Delete** (on another row) removes it from the sheet.
 12. `!rowforge attach` an old hand-typed row to a master, preview a re-apply, and check that `delete` refuses it.
 13. As a player, type `!rowforge`: refused.

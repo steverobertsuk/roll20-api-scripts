@@ -24,6 +24,7 @@ export default {
     naming: 'How new rows are named',
     skipped: 'Fields never copied',
     once: 'Fields written once, never re-applied',
+    calc: 'Fields the master works out',
   },
   buttons: {
     details: 'Details',
@@ -67,6 +68,8 @@ export default {
     unknown: 'Not understood and left as typed:',
     listOwn: 'This master has its own list.',
     onceDefault: 'From the onceFields setting.',
+    calcNone:
+      'None. Add one with --calc field|text, or copy another master\u2019s with --calc-from.',
     skipDefault: 'From the skipFields setting.',
     noRows: 'No rows have been made from masters yet.',
     masterGone: 'This master can no longer be found, so these rows cannot be re-applied.',
@@ -125,6 +128,9 @@ export default {
     noAsHint: 'Add --as and the name, for example --as Master Bomb.',
     reapplyWhat: 'Say what to re-apply.',
     reapplyWhatHint: 'Add --master and a master, --row and a row, or --all.',
+    badCalcOption:
+      'A --calc option is written field|text, for example --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
+    badCalcOptionHint: 'Type {command} help for the list.',
     badSkip: 'A skip list is field names separated by commas. * stands for any run of characters.',
     badSetting: 'There is no such setting. The settings are: {settings}',
     badValue: 'That value cannot be used for {setting}.',
@@ -134,6 +140,8 @@ export default {
     masters: 'The same menu for a named character, with no token selected.',
     master:
       'One master: what it copies and asks. Add --name and a pattern to change how new rows are named, --once and a list of fields a re-apply must never touch, or --skip and a list of fields never to copy (default goes back to the setting, none empties the list).',
+    masterCalc:
+      'Gives a field a text the master works out for each new row, kept in the master\u2019s options where the sheet cannot overwrite it. Inside %%calc:…%% write names bare, such as level+2. An empty text removes it. --calc-from and another master copies that master\u2019s; --calc-store moves calculations typed in the row itself.',
     create:
       'Makes a row. Add --name for its name, --a Label|answer for each typed answer and --p section|row for each chosen row. The menu button does all of this.',
     rows: 'Lists every row made from a master. Add --master to list one master’s rows.',
@@ -220,9 +228,10 @@ export default {
         ['%%pick:bombs|name%%', 'The name of that chosen row.'],
         ['%%attr:level%%', 'What the character\u2019s level attribute holds when the row is made.'],
         [
-          '%%calc:@{level}+@{weapon_rank}%%',
-          'The answer to a sum. @{name} is a field of the new row itself or, failing that, an attribute of the character.',
+          '%%calc:level+weapon_rank%%',
+          'The answer to a sum. A name is a field of the new row itself or, failing that, an attribute of the character.',
         ],
+        ['%%field:weapon_traits%%', 'What another field of the new row will hold.'],
       ],
       points: [
         'A row ID does the same job as $0, $1 and so on, and does not break when rows are moved or deleted.',
@@ -278,7 +287,9 @@ export default {
       points: [
         'RowForge copies every field of a master, including the ones the sheet filled in itself, such as the text of a roll. That way a new row rolls exactly as the master would, straight away.',
         'Some of those fields are numbers the sheet works out for each character, such as a total attack bonus. They arrive as they stand in the master. The sheet works them out again the next time you change the row on the sheet, for example its proficiency. Check them on a new row.',
-        'A master can work such a number out itself when the row is made. Type a calculation in the field, for example %%calc:@{weapon_ability}+@{weapon_proficiency}+@{weapon_item}+@{weapon_temporary}%% for a Pathfinder attack total. The new row then starts with the right number for that character.',
+        'A master can work such a number out itself when the row is made. Tell it which field with one command: !rowforge master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency+weapon_item+weapon_temporary%% for a Pathfinder attack total. The new row then starts with the right number for that character.',
+        'These calculations are kept in the master\u2019s options, not in its row, so the sheet cannot overwrite them and you can go on editing the master on the sheet. Its Details card lists them. --calc field| with nothing after the bar removes one, --calc-from <master> copies another master\u2019s, and --calc-store moves calculations typed straight into the row.',
+        'In a chat command write the names bare, such as level or weapon_item: Roll20 tries to fill in @{name} itself. %%field:weapon_traits%% brings in another field of the new row, for a display line such as T +%%calc:weapon_strike%% (%%field:weapon_traits%%).',
         'That number is right on the day the row is made. A Mod cannot make the sheet work it out again, so after a level-up either change one field of the row on the sheet and change it back (the sheet then recalculates the row), or delete the row and make it again.',
         'List such fields in the onceFields setting, or for one master with !rowforge master --master <master> --once field1, field2. They are written when the row is made and a re-apply never touches them again.',
         'The skipFields setting, or --skip for one master, lists fields that are never copied at all. Use it only on a sheet that fills those fields in by itself when a Mod makes a row.',
