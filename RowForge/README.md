@@ -138,7 +138,12 @@ weapon_proficiency  %%calc:min(1,@{weapon_rank})*@{level}+@{weapon_rank}%%
 weapon_strike       %%calc:@{weapon_ability}+@{weapon_proficiency}+@{weapon_item}+@{weapon_temporary}%%
 ```
 
-The answer is right on the day the row is made. Later changes, such as a new level, are the sheet's job: it recalculates in the browser when the character or the row is edited there. That is what the next list is for.
+The answer is right on the day the row is made. Later changes, such as a new level, are the sheet's job, and a Mod cannot make the sheet do it: on the sheet this was tested with, the sheet's calculation fails whichever field a Mod changes. After a level-up, do one of these:
+
+- On the sheet, change one field of the row and change it back, for example its proficiency. The sheet recalculates the row in the browser.
+- Delete the row and make it again from its master.
+
+A re-apply does not help here, because the calculated fields are best kept on the written-once list:
 
 - **Written once.** List such fields in the `onceFields` setting, or for one master with `!rowforge master --master <master> --once field1, field2`. They are written when the row is made and a re-apply never touches them again, so the sheet's own sums are safe.
 - **Never copied.** The `skipFields` setting, or `--skip` for one master, lists fields that are not copied at all. Use it only on a sheet that fills those fields in by itself when a Mod makes a row.
