@@ -5,7 +5,7 @@
  * Name: ActionDeck
  * Script: ActionDeck.js
  * Version: 1.0.0
- * Built: 2026-11-12T02:33:32.016Z
+ * Built: 2026-11-19T02:41:38.972Z
  */
 const ActionDeckMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const ActionDeckMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'ActionDeck';
   const SCRIPT_VERSION = '1.0.0';
-  const SCRIPT_LAST_UPDATED = '2026-11-12T02:33:32.016Z';
+  const SCRIPT_LAST_UPDATED = '2026-11-19T02:41:38.972Z';
 
   const STATE_KEY = 'ActionDeck';
   const SCHEMA_VERSION = 1;
@@ -824,6 +824,73 @@ const ActionDeckMod = (() => {
   }
 
   /**
+   * Rebuilds the name index of a remembered character from its list, without
+   * reading the game again.
+   *
+   * @param {{byName: Map<string, object>, list: object[], sections?: Map}} entry Index.
+   * @returns {void}
+   */
+  function reindex(entry) {
+    entry.byName.clear();
+    for (const attr of entry.list) {
+      const key = String(attr.get('name') || '').toLowerCase();
+      if (!entry.byName.has(key)) {
+        entry.byName.set(key, attr);
+      }
+    }
+    entry.sections = undefined;
+  }
+
+  /**
+   * Keeps what is remembered about a character in step with one attribute that
+   * was added, renamed or changed, instead of forgetting the character.
+   *
+   * Reading a character's attributes means Roll20 looks at every object in the
+   * game. Forgetting on each event made a row of forty fields cost forty of
+   * those reads inside one chat command, which is long enough in a large game
+   * for Roll20 to stop the sandbox as a possible infinite loop.
+   *
+   * @param {object} attr Roll20 attribute.
+   * @returns {void}
+   */
+  function noteAttr(attr) {
+    const entry = cache.get(attr.get('_characterid'));
+    if (!entry) {
+      return;
+    }
+    const key = String(attr.get('name') || '').toLowerCase();
+    if (entry.byName.get(key) === attr) {
+      // Values are read from the attribute itself, so a changed value needs nothing.
+      return;
+    }
+    if (!entry.list.includes(attr)) {
+      entry.list.push(attr);
+      if (!entry.byName.has(key)) {
+        entry.byName.set(key, attr);
+      }
+      entry.sections = undefined;
+      return;
+    }
+    // Renamed, or a second attribute of the same name.
+    reindex(entry);
+  }
+
+  /**
+   * Takes a removed attribute out of what is remembered about its character.
+   *
+   * @param {object} attr Roll20 attribute.
+   * @returns {void}
+   */
+  function dropAttr(attr) {
+    const entry = cache.get(attr.get('_characterid'));
+    const at = entry ? entry.list.indexOf(attr) : -1;
+    if (at >= 0) {
+      entry.list.splice(at, 1);
+      reindex(entry);
+    }
+  }
+
+  /**
    * Returns an attribute object by name, ignoring case.
    *
    * @param {string} charId Character ID.
@@ -890,9 +957,11 @@ const ActionDeckMod = (() => {
         obj.set('current', value);
       }
     } else {
-      createObj('attribute', { _characterid: charId, name, current: value, max: '' });
+      const made = createObj('attribute', { _characterid: charId, name, current: value, max: '' });
+      if (made) {
+        noteAttr(made);
+      }
     }
-    forgetAttrs(charId);
   }
 
   /**
@@ -1198,6 +1267,7 @@ const ActionDeckMod = (() => {
       if (!attr) {
         return;
       }
+      noteAttr(attr);
       row.fields.set(field, attr);
     }
     if (quiet || typeof attr.setWithWorker !== 'function') {
@@ -1453,6 +1523,7 @@ const ActionDeckMod = (() => {
       help: 'ActionDeck-hulp',
       macros: "ActionDeck-makro's",
       packs: 'ActionDeck-pakkette',
+      shared: 'Gedeelde decks',
     },
     buttons: {
       manage: 'Bestuur',
@@ -1480,6 +1551,10 @@ const ActionDeckMod = (() => {
       remove: 'Verwyder',
       createMacro: "Skep 'n Action Deck-makro",
       undo: 'Ontdoen verwydering',
+      copyDeck: 'Kopieer na...',
+      likeSection: 'Pas toe',
+      shared: 'Gedeelde decks',
+      sharedCreate: 'Nuwe gedeelde deck',
       packs: 'Pakkette',
       addAll: 'Voeg alles by',
       convert: 'Skakel ry om',
@@ -1487,6 +1562,8 @@ const ActionDeckMod = (() => {
       packExport: 'Skryf na uitdeelstuk',
       packLoad: 'Laai uit uitdeelstuk',
       packLoadNew: "Laai nog 'n pakket",
+      templates: 'Ry-sjablone',
+      newRow: "Nuwe bladry uit 'n meester",
     },
     menu: {
       selected: 'Gekose tokens',
@@ -1506,6 +1583,8 @@ const ActionDeckMod = (() => {
       command: 'Kletsteks of opdrag om te stuur',
       group: 'Naam van die afdeling',
       packId: 'Pakket-ID soos in die naam van die uitdeelstuk',
+      copyTo: 'Kopieer hierdie deck na watter karakter',
+      sharedName: 'Naam van die gedeelde deck',
     },
     deck: {
       stale: 'nie meer op die blad nie',
@@ -1523,6 +1602,7 @@ const ActionDeckMod = (() => {
       commands: 'Opdragte',
       noRows: 'Die blad het niks in hierdie afdeling nie.',
       noItems: 'Die blad het geen items om te tel nie.',
+      templates: 'Nuut op die blad',
     },
     entry: {
       kind: 'Soort',
@@ -1539,6 +1619,10 @@ const ActionDeckMod = (() => {
       ammo: 'Gebruik ammunisie',
       ammoNone: 'Geen',
       converted: 'Hierdie ry is omgeskakel',
+      target: "Vra vir 'n teiken",
+      targetOn: 'Ja',
+      targetOff: 'Nee',
+      likeSection: 'Gebruik hierdie instellings vir die hele afdeling',
     },
     settings: {
       language: {
@@ -1589,6 +1673,11 @@ const ActionDeckMod = (() => {
           all: 'Alle spelers',
         },
       },
+      outcomes: {
+        label: "Wie hoor hoe 'n gooi teen 'n teiken afgeloop het",
+        help: "Wanneer 'n knoppie vir 'n teiken vra, vergelyk ActionDeck die gooi met die teiken se verdediging. Sê dit vir die GM en die gooier, vir almal, of vir niemand. Die verdediging word nooit gewys nie.",
+        options: { gm: 'GM en die gooier', public: 'Almal', off: 'Niemand' },
+      },
       handoutEdit: {
         label: 'Wie die deck se uitdeelstuk mag wysig',
         help: 'Wysigings aan die teks van die uitdeelstuk verander nie die deck nie en gaan verlore wanneer dit weer oorgeteken word. Los dit liefs op Niemand.',
@@ -1597,6 +1686,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'Joernaalgids vir decks',
         help: 'Die joernaalgids waarin jy decks hou. ActionDeck sê vir die GM watter decks daarbuite is. Los leeg vir geen gids.',
+      },
+      templateCharacter: {
+        label: 'Karakter wat die meesterrye hou',
+        help: 'Ry-sjablone: die naam of ID van die karakter wie se rye die meesters is. Leeg totdat jy een kies.',
+      },
+      masterPrefix: {
+        label: 'Name van meesterrye begin met',
+        help: "Ry-sjablone: 'n ry op daardie karakter word as 'n meester gelys wanneer sy naam hiermee begin. Los leeg om elke ry te lys.",
       },
       deckName: {
         label: 'Naam van die deck se uitdeelstuk',
@@ -1622,6 +1719,23 @@ const ActionDeckMod = (() => {
         "Herskryf 'n ry op die blad met 'n pakketresep, sodat die blad se eie gooi die veranderde kaart plaas (GM).",
       revert: "Sit 'n omgeskakelde ry terug soos dit was (GM).",
       pack: "Lys pakkette, skryf een na 'n uitdeelstuk, laai een uit 'n uitdeelstuk, of verwyder 'n gelaaide een (GM).",
+      copy: "Kopieer 'n deck se knoppies na 'n ander karakter en pas rye volgens naam.",
+      shared: 'Decks met opdragknoppies wat aan geen karakter behoort nie (GM).',
+      templates:
+        "Ry-sjablone: lys die meesterrye, met 'n Skep-knoppie vir die genoemde karakter of die gekose tokens (GM).",
+      templateCreate:
+        "Maak 'n nuwe bladry uit 'n meester. Voeg --name, --a Etiket|antwoord en --p afdeling|ry by vir wat die meester vra, en --deck yes om die ry 'n deck-knoppie te gee (GM).",
+      templateMaster:
+        "Wys 'n meester: wat dit kopieer, vra en oorslaan. --name stel hoe nuwe rye genoem word (ask, from <section>, of 'n patroon), --skip die velde wat aan die blad oorgelaat word (GM).",
+      templateRows: 'Lys die rye wat uit meesters gemaak is (GM).',
+      templateReapply: "Stoot 'n veranderde meester deur na elke ry wat daaruit gemaak is (GM).",
+      templatePreview: 'Wys wat weer toepas sou verander, sonder om iets te verander (GM).',
+      templateForce: 'Pas weer toe op een ry en oorskryf velde wat met die hand verander is (GM).',
+      templateAdopt:
+        "Kopieer 'n bestaande ry as 'n meester na die sjabloonkarakter en vervang sy $n-verwysings met plekhouers (GM).",
+      templateDelete: "Skrap 'n ry wat uit 'n meester gemaak is, en sy deck-knoppie (GM).",
+      templateCharacter:
+        'Kies die karakter wat die meesterrye hou; "selected" gebruik die gekose token (GM).',
     },
     macro: {
       kindMacro: 'Makro',
@@ -1630,11 +1744,116 @@ const ActionDeckMod = (() => {
       promptKind: 'Skep as',
       none: "ActionDeck het nog geen makro's gemaak nie.",
     },
+    shared: {
+      intro:
+        "'n Gedeelde deck is 'n uitdeelstuk met opdragknoppies wat aan geen karakter behoort nie: 'n GM-deck of 'n groepdeck.",
+      empty:
+        'Hierdie gedeelde deck het nog geen knoppies nie. Die GM kan met {command} shared knoppies byvoeg.',
+      forGm: 'Gesien deur: net die GM',
+      forAll: 'Gesien deur: alle spelers',
+    },
     packs: {
       intro:
         "'n Pakket beskryf een karakterblad. Skryf 'n pakket na 'n uitdeelstuk om dit te lees of te verander, en laai dit dan terug.",
       replaced: "gelaai uit 'n uitdeelstuk in die plek van die ingeboude een",
       loaded: "gelaai uit 'n uitdeelstuk",
+    },
+    templates: {
+      title: 'Ry-sjablone',
+      masterTitle: 'Meester: {name}',
+      rowsTitle: 'Rye uit meesters gemaak',
+      createdTitle: 'Ry geskep',
+      reapplyTitle: 'Meesters weer toegepas',
+      previewTitle: 'Voorskou van weer toepas',
+      adoptedTitle: 'Meester geskep',
+      holder: 'Meesters is op',
+      section: 'Afdeling',
+      fieldsCopied: 'Velde gekopieer',
+      rowsMade: 'Rye gemaak',
+      asks: 'Wat dit vra',
+      askList: 'Getik of gekies',
+      pickList: 'Rye gekies uit',
+      naming: 'Nuwe rye word genoem',
+      once: 'Een keer geskryf, nooit weer toegepas nie',
+      onceUsual:
+        'Die gewone lys vir hierdie karakterblad. Gee hierdie meester sy eie lys met --once.',
+      onceOwn: 'Hierdie meester het sy eie lys. --once default gaan terug na die gewone een.',
+      skipped: 'Aan die blad oorgelaat',
+      skipUsual:
+        'Die gewone lys vir hierdie karakterblad. Gee hierdie meester sy eie lys met --skip.',
+      skipOwn: 'Hierdie meester het sy eie lys. --skip default gaan terug na die gewone een.',
+      unknown: "Gelos soos geskryf (nie 'n plekhouer nie):",
+      noCharacter:
+        "Kies die karakter wat jou meesterrye hou. 'n Meester is 'n gewone ry op daardie blad waarvan die naam met Master begin.",
+      noMasters:
+        "{character} het nog geen meesterrye nie. Voeg 'n ry op sy blad by en gee dit 'n naam wat met {prefix} begin.",
+      selectTarget:
+        'Kies die token van die karakter wat die nuwe ry moet kry, en druk dan weer Ry-sjablone.',
+      createOn: 'Nuwe ry op {character}',
+      noRowsToPick: 'geen {section}-rye nie',
+      noRows: 'Nog geen rye is uit meesters gemaak nie.',
+      more: 'En nog {count}.',
+      created: '<b>{name}</b> is uit {master} by {character} gevoeg. Velde geskryf: {count}.',
+      deckAdded: "Dit het 'n knoppie op die deck van {character}.",
+      deckNotAdded:
+        'Geen deck-knoppie is bygevoeg nie: {character} het geen deck nie, of sy pakket ken nie hierdie afdeling nie.',
+      changed: 'Verander {count}',
+      wouldChange: 'Sou verander {count}',
+      kept: 'Met die hand verander en uitgelos {count}',
+      keptHint: 'Oorskryf vervang die velde wat met die hand verander is.',
+      upToDate: 'Reeds op datum.',
+      notDeleted: '{name} op {character} is nie geskrap nie.',
+      deleted: '{name} is van {character} geskrap.',
+      adopted: '<b>{name}</b> is op {character} gemaak. Velde gekopieer: {count}.',
+      adoptSelf: 'Verwysings na die ry self vervang: {count}.',
+      adoptLinked: 'Verwysings na gekoppelde rye vervang: {list}.',
+      adoptLeft: 'Gelos soos geskryf:',
+      useSelected: 'Gebruik die gekose token se karakter',
+      nameIt: "Tik 'n karakternaam",
+      details: 'Besonderhede',
+      create: 'Skep',
+      menu: 'Hoofkieslys',
+      back: 'Ry-sjablone',
+      preview: 'Voorskou van weer toepas',
+      previewAll: 'Voorskou: pas alles weer toe',
+      reapply: 'Pas weer toe',
+      reapplyAll: 'Pas weer toe op alle rye',
+      reapplyNow: 'Pas nou weer toe',
+      overwrite: 'Oorskryf handveranderings',
+      delete: 'Skrap',
+      undo: 'Ontdoen (skrap die ry)',
+      another: "Nog 'n ry",
+      nameAsk: 'Naam: vra elke keer',
+      nameFromPick: 'Naam: van die gekose {section}-ry',
+      promptPick: 'Watter {section}-ry',
+      promptDeck: "Voeg 'n knoppie by die deck",
+      promptDelete: 'Skrap hierdie ry van die blad',
+      promptCharacter: 'Naam van die karakter wat die meesterrye hou',
+      yes: 'Ja',
+      no: 'Nee',
+      errors: {
+        badRef: "Noem 'n ry as Karakter|afdeling|Ry, met name of ID's.",
+        noCharacter: 'Geen karakter met daardie naam of ID gevind nie.',
+        noRow: "Daardie karakter het nie so 'n ry in daardie afdeling nie.",
+        noMaster: 'Geen meesterry gevind nie. Noem dit as Karakter|afdeling|Rynaam.',
+        noNameField: 'Daardie ry het geen naamveld wat hierdie Mod ken nie.',
+        noTarget: "Kies 'n token wat 'n karakter voorstel, of noem een met --to.",
+        noName: "Die nuwe ry het 'n naam nodig. Voeg --name by.",
+        missing: 'Nog nodig: {missing}.',
+        badPick: 'Die ry wat vir {picks} gekies is, is nie op {character} nie.',
+        badCalc:
+          "'n Berekening in die meester kon nie uitgewerk word nie: {problems}. 'n Naam binne 'n berekening moet 'n gewone getal bevat.",
+        notTracked: "Daardie ry is nie uit 'n meester gemaak nie.",
+        attached: "Daardie ry is net aan 'n meester gekoppel, dus word dit nie geskrap nie.",
+        masterGone: 'Sy meesterry kan nie meer gevind word nie.',
+        masterExists:
+          "Die sjabloonkarakter het reeds 'n ry met die naam {name} in daardie afdeling.",
+        noHolder: 'Kies eers die karakter wat die meesterrye hou, of noem een met --to.',
+        noAs: "Gee die nuwe meester 'n naam met --as.",
+        badSkip: "Gee vir --skip 'n lys veldname wat met kommas geskei is, of default, of none.",
+        reapplyWhat: 'Sê wat om weer toe te pas: --master, --row of --all.',
+        unknown: 'Onbekende ry-sjabloonopdrag. Tik {command} help.',
+      },
     },
     errors: {
       noEntry: 'Daardie knoppie is nie meer op die deck nie.',
@@ -1677,6 +1896,11 @@ const ActionDeckMod = (() => {
       packLoaded: 'Pakket gelaai: {name}.',
       rowAdded: '{name} is by die deck van {character} gevoeg.',
       rowFound: "{character} het 'n nuwe ry op die blad: {name}.",
+      sectionSet: 'Knoppies verander: {count}.',
+      copied: '{count} knoppies na {character} gekopieer.',
+      copiedSome:
+        '{count} knoppies na {character} gekopieer. Geen ry met dieselfde naam vir: {missing}.',
+      outcome: '{character} teen {target}: {result}',
     },
     handout: {
       versionLabel: 'Weergawe',
@@ -1704,6 +1928,9 @@ const ActionDeckMod = (() => {
           'Opdrag: enige kletsteks, makro of Mod-opdrag.',
           "'n Knoppie kan met elke druk een stuk ammunisie gebruik, of sy eie item aftel, soos 'n bom doen.",
           "'n Knoppie per ongeluk verwyder? Gebruik Ontdoen verwydering op die deck-kieslys.",
+          "'n Aanvalsknoppie kan vir 'n teiken vra. ActionDeck sê dan of dit 'n treffer of 'n misskoot was, sonder om die teiken se verdediging te wys.",
+          "Kopieer na... kopieer 'n deck na 'n ander karakter en pas aanvalle en towerspreuke volgens naam.",
+          'Gedeelde decks hou opdragknoppies vir die GM of die hele groep.',
         ],
       },
       macros: {
@@ -1738,6 +1965,43 @@ const ActionDeckMod = (() => {
           "'n Pakket kan resepte bevat wat 'n ry se velde herskryf, sodat die blad se eie gooiknoppie 'n veranderde kaart plaas.",
           "Maak 'n knoppie met Wysig oop en druk Skakel ry om (GM). Sit ry terug herstel die velde presies.",
           'ActionDeck-kaarte het dit nie nodig nie. Dit is vir mense wat ook van die blad af gooi.',
+        ],
+      },
+      templates: {
+        heading: 'Ry-sjablone',
+        points: [
+          "'n Ry-sjabloon maak 'n nuwe ry op 'n karakterblad uit 'n meesterry, met elke veld ingevul. Bou 'n aanval, 'n bomaanval of 'n towerspreuk een keer, en maak dit dan met een knoppie op enige karakter.",
+          "'n Meester is 'n gewone ry wat jy intik op die blad van 'n karakter wat jy vir dié doel aanhou, in enige herhalende afdeling. Gee dit 'n naam wat met Master begin.",
+          "Tik !actiondeck templates (GM), kies daardie karakter een keer, kies die token wat die ry moet kry en druk Skep. 'n Deck-kieslys het dieselfde knoppie: Nuwe bladry uit 'n meester.",
+          'Velde word deur die Mod gekopieer en gaan nooit deur die klets nie, dus kom Roll20-kodes daarin onveranderd aan: sjabloonteks soos }} {{info10_name=Traits}}, attribuutoproepe, inlyngooie en die teken >.',
+          "Elke veld word so geskryf dat die blad se eie berekeninge loop. 'n Pakket sê watter velde vir die blad gelos word om in te vul. Die Pathfinder Second Edition-blad herbereken nie 'n ry wat 'n Mod geskryf het nie, dus word elke veld van die meester op daardie blad gekopieer, gooiformules ingesluit.",
+          "'n Meester kan vir waardes vra, en vir 'n ry om mee te paar, soos die bom waaruit 'n bomaanval lees. Jy word een keer vir elkeen gevra. Besonderhede op 'n meester wys wat dit vra en laat jou nuwe rye na die gekose ry noem.",
+          "Die nuwe ry kan dadelik 'n deck-knoppie kry.",
+          "Elke ry onthou sy meester en jou antwoorde. Verander die meester en gebruik dan Pas weer toe om die verandering deur te stoot na elke ry wat daaruit gemaak is. 'n Veld wat jy intussen met die hand verander het, word uitgelos tensy jy kies om dit te oorskryf.",
+          "template adopt kopieer 'n ry wat jy reeds het as 'n meester na die sjabloonkarakter en vervang sy verwysings volgens posisie ($0, $1 ...) met plekhouers.",
+          "'n Meester kan 'n getal uitwerk wat die blad gewoonlik sou bereken, soos 'n aanvalstotaal, met 'n berekening: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Daarbinne is @{name} 'n veld van die nuwe ry self of, as dit ontbreek, 'n attribuut van die karakter. Dit kan + - * / en hakies, vergelykings, en floor, ceil, round, abs, min en max gebruik.",
+          "'n Meester kan velde lys wat geskryf word wanneer 'n ry gemaak word en nooit deur weer toepas nie (--once), sodat die blad se eie somme veilig is sodra die ry bestaan.",
+          'Die formaat word met die RowForge-Mod gedeel, dus werk meesters en die rye wat daaruit gemaak is in albei.',
+        ],
+        colPlaceholder: "In 'n meester",
+        colMeaning: 'Word',
+        placeholders: [
+          ['%%row%%', 'Die nuwe ry se ID.'],
+          ['%%name%%', 'Die nuwe ry se naam.'],
+          ['%%character%%', 'Die karakter se naam.'],
+          ['%%characterid%%', 'Die karakter se ID.'],
+          ['%%ask:Label%%', "'n Waarde wat jy tik. Een keer per etiket gevra."],
+          ['%%ask:Label|a|b|c%%', "'n Waarde wat jy uit 'n lys kies."],
+          [
+            '%%pick:section%%',
+            "Die ID van 'n ry wat jy uit daardie afdeling van die karakter se blad kies.",
+          ],
+          ['%%pick:section|field%%', "Die waarde van 'n veld in daardie gekose ry."],
+          [
+            '%%attr:name%%',
+            'Die waarde van daardie attribuut van die karakter wanneer die ry gemaak word.',
+          ],
+          ['%%calc:@{level}+2%%', "Die antwoord op 'n som, uitgewerk wanneer die ry gemaak word."],
         ],
       },
       commands: {
@@ -1778,6 +2042,7 @@ const ActionDeckMod = (() => {
       help: "Ajuda d'ActionDeck",
       macros: "Macros d'ActionDeck",
       packs: "Paquets d'ActionDeck",
+      shared: 'Panells compartits',
     },
     buttons: {
       manage: 'Gestiona',
@@ -1805,6 +2070,10 @@ const ActionDeckMod = (() => {
       remove: 'Treu',
       createMacro: "Crea una macro d'Action Deck",
       undo: 'Desfés treure',
+      copyDeck: 'Copia a...',
+      likeSection: 'Aplica',
+      shared: 'Panells compartits',
+      sharedCreate: 'Panell compartit nou',
       packs: 'Paquets',
       addAll: 'Afegeix-ho tot',
       convert: 'Converteix la fila',
@@ -1812,6 +2081,8 @@ const ActionDeckMod = (() => {
       packExport: 'Escriu en un document',
       packLoad: "Carrega d'un document",
       packLoadNew: 'Carrega un altre paquet',
+      templates: 'Plantilles de fila',
+      newRow: "Fila nova del full a partir d'una mestra",
     },
     menu: {
       selected: 'Fitxes seleccionades',
@@ -1831,6 +2102,8 @@ const ActionDeckMod = (() => {
       command: "Text o ordre que s'envia al xat",
       group: 'Nom de la secció',
       packId: 'ID del paquet tal com surt al nom del document',
+      copyTo: 'A quin personatge vols copiar aquest panell',
+      sharedName: 'Nom del panell compartit',
     },
     deck: {
       stale: 'ja no és al full',
@@ -1848,6 +2121,7 @@ const ActionDeckMod = (() => {
       commands: 'Ordres',
       noRows: 'El full no té res en aquesta secció.',
       noItems: 'El full no té cap objecte per comptar.',
+      templates: 'Nou al full',
     },
     entry: {
       kind: 'Tipus',
@@ -1864,6 +2138,10 @@ const ActionDeckMod = (() => {
       ammo: 'Fa servir munició',
       ammoNone: 'Cap',
       converted: "Aquesta fila s'ha convertit",
+      target: 'Demana un objectiu',
+      targetOn: 'Sí',
+      targetOff: 'No',
+      likeSection: 'Fes servir aquesta configuració per a tota la secció',
     },
     settings: {
       language: {
@@ -1914,6 +2192,11 @@ const ActionDeckMod = (() => {
           all: 'Tots els jugadors',
         },
       },
+      outcomes: {
+        label: 'Qui sap com ha anat una tirada amb objectiu',
+        help: "Quan un botó demana un objectiu, ActionDeck compara la tirada amb la defensa de l'objectiu. Dir-ho al DJ i a qui tira, dir-ho a tothom, o no dir-ho a ningú. La defensa no es mostra mai.",
+        options: { gm: 'El DJ i qui tira', public: 'Tothom', off: 'Ningú' },
+      },
       handoutEdit: {
         label: 'Qui pot editar el document del panell',
         help: 'Els canvis al text del document no canvien el panell i es perden quan es torna a redibuixar. És millor deixar-ho en Ningú.',
@@ -1922,6 +2205,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'Carpeta del diari per als panells',
         help: 'La carpeta del diari on deses els panells. ActionDeck diu al DJ quins panells en són fora. Deixa-ho buit per no fer-ne servir cap.',
+      },
+      templateCharacter: {
+        label: 'Personatge que té les files mestres',
+        help: "Plantilles de fila: el nom o l'ID del personatge les files del qual són les mestres. Buit fins que en triïs un.",
+      },
+      masterPrefix: {
+        label: 'Els noms de les files mestres comencen per',
+        help: "Plantilles de fila: una fila d'aquest personatge surt com a mestra quan el seu nom comença així. Deixa-ho buit per llistar totes les files.",
       },
       deckName: {
         label: 'Nom del document del panell',
@@ -1947,6 +2238,24 @@ const ActionDeckMod = (() => {
         'Reescriu una fila del full amb una recepta del paquet, perquè la tirada del mateix full publiqui la targeta canviada (DJ).',
       revert: 'Deixa una fila convertida tal com era (DJ).',
       pack: "Llista els paquets, n'escriu un en un document, en carrega un d'un document, o en treu un de carregat (DJ).",
+      copy: "Copia els botons d'un panell a un altre personatge, fent coincidir les files pel nom.",
+      shared: "Panells de botons d'ordre que no pertanyen a cap personatge (DJ).",
+      templates:
+        'Plantilles de fila: llista les files mestres, amb un botó Crea per al personatge indicat o les fitxes seleccionades (DJ).',
+      templateCreate:
+        "Crea una fila nova del full a partir d'una mestra. Afegeix --name, --a Etiqueta|resposta i --p secció|fila per al que demana la mestra, i --deck yes per donar a la fila un botó de panell (DJ).",
+      templateMaster:
+        "Mostra una mestra: què copia, què demana i què omet. --name fixa com s'anomenen les files noves (ask, from <section>, o un patró), --skip els camps que es deixen al full (DJ).",
+      templateRows: 'Llista les files fetes a partir de mestres (DJ).',
+      templateReapply: "Aplica una mestra canviada a totes les files fetes a partir d'ella (DJ).",
+      templatePreview: 'Mostra què canviaria en tornar a aplicar, sense canviar res (DJ).',
+      templateForce: 'Torna a aplicar a una fila, sobreescrivint els camps canviats a mà (DJ).',
+      templateAdopt:
+        'Copia una fila existent al personatge de plantilles com a mestra, canviant les seves referències $n per marcadors (DJ).',
+      templateDelete:
+        "Suprimeix una fila feta a partir d'una mestra, i el seu botó de panell (DJ).",
+      templateCharacter:
+        'Tria el personatge que té les files mestres; "selected" fa servir la fitxa seleccionada (DJ).',
     },
     macro: {
       kindMacro: 'Macro',
@@ -1955,11 +2264,119 @@ const ActionDeckMod = (() => {
       promptKind: 'Crea com a',
       none: 'ActionDeck encara no ha creat cap macro.',
     },
+    shared: {
+      intro:
+        "Un panell compartit és un document de botons d'ordre que no pertany a cap personatge: un panell del DJ o un panell del grup.",
+      empty:
+        'Aquest panell compartit encara no té cap botó. El DJ en pot afegir amb {command} shared.',
+      forGm: 'El veu: només el DJ',
+      forAll: 'El veuen: tots els jugadors',
+    },
     packs: {
       intro:
         'Un paquet descriu un full de personatge. Escriu un paquet en un document per llegir-lo o canviar-lo, i després torna a carregar-lo.',
       replaced: "carregat d'un document en lloc de l'integrat",
       loaded: "carregat d'un document",
+    },
+    templates: {
+      title: 'Plantilles de fila',
+      masterTitle: 'Mestra: {name}',
+      rowsTitle: 'Files fetes a partir de mestres',
+      createdTitle: 'Fila creada',
+      reapplyTitle: 'Mestres aplicades de nou',
+      previewTitle: 'Previsualització de tornar a aplicar',
+      adoptedTitle: 'Mestra creada',
+      holder: 'Les mestres són a',
+      section: 'Secció',
+      fieldsCopied: 'Camps copiats',
+      rowsMade: 'Files fetes',
+      asks: 'Què demana',
+      askList: 'Escrit o triat',
+      pickList: 'Files triades de',
+      naming: "Les files noves s'anomenen",
+      once: "S'escriu una vegada i no es torna a aplicar mai",
+      onceUsual:
+        "La llista habitual d'aquest full de personatge. Dona a aquesta mestra una llista pròpia amb --once.",
+      onceOwn: "Aquesta mestra té una llista pròpia. --once default torna a l'habitual.",
+      skipped: 'Es deixa al full',
+      skipUsual:
+        "La llista habitual d'aquest full de personatge. Dona a aquesta mestra una llista pròpia amb --skip.",
+      skipOwn: "Aquesta mestra té una llista pròpia. --skip default torna a l'habitual.",
+      unknown: 'Es deixa tal com està escrit (no és un marcador):',
+      noCharacter:
+        "Tria el personatge que té les teves files mestres. Una mestra és una fila normal d'aquest full amb un nom que comença per Master.",
+      noMasters:
+        '{character} encara no té cap fila mestra. Afegeix una fila al seu full i dona-li un nom que comenci per {prefix}.',
+      selectTarget:
+        'Selecciona la fitxa del personatge que ha de rebre la fila nova i torna a prémer Plantilles de fila.',
+      createOn: 'Fila nova a {character}',
+      noRowsToPick: 'cap fila de {section}',
+      noRows: "Encara no s'ha fet cap fila a partir de mestres.",
+      more: 'I {count} més.',
+      created:
+        "S'ha afegit <b>{name}</b> a {character} a partir de {master}. Camps escrits: {count}.",
+      deckAdded: 'Té un botó al panell de {character}.',
+      deckNotAdded:
+        "No s'ha afegit cap botó de panell: {character} no té panell, o el seu paquet no coneix aquesta secció.",
+      changed: 'Canviats {count}',
+      wouldChange: 'Canviarien {count}',
+      kept: 'Canviats a mà i no tocats {count}',
+      keptHint: "Sobreescriu substitueix els camps que s'han canviat a mà.",
+      upToDate: 'Ja està al dia.',
+      notDeleted: "No s'ha suprimit {name} de {character}.",
+      deleted: "S'ha suprimit {name} de {character}.",
+      adopted: "S'ha creat <b>{name}</b> a {character}. Camps copiats: {count}.",
+      adoptSelf: 'Referències a la mateixa fila canviades: {count}.',
+      adoptLinked: 'Referències a files enllaçades canviades: {list}.',
+      adoptLeft: 'Es deixa tal com està escrit:',
+      useSelected: 'Fes servir el personatge de la fitxa seleccionada',
+      nameIt: "Escriu el nom d'un personatge",
+      details: 'Detalls',
+      create: 'Crea',
+      menu: 'Menú principal',
+      back: 'Plantilles de fila',
+      preview: 'Previsualitza tornar a aplicar',
+      previewAll: 'Previsualitza tornar a aplicar-ho tot',
+      reapply: 'Torna a aplicar',
+      reapplyAll: 'Torna a aplicar a totes les files',
+      reapplyNow: 'Torna a aplicar ara',
+      overwrite: 'Sobreescriu els canvis a mà',
+      delete: 'Suprimeix',
+      undo: 'Desfés (suprimeix la fila)',
+      another: 'Una altra fila',
+      nameAsk: 'Nom: pregunta cada vegada',
+      nameFromPick: 'Nom: de la fila de {section} triada',
+      promptPick: 'Quina fila de {section}',
+      promptDeck: 'Afegeix un botó al panell',
+      promptDelete: 'Suprimeix aquesta fila del full',
+      promptCharacter: 'Nom del personatge que té les files mestres',
+      yes: 'Sí',
+      no: 'No',
+      errors: {
+        badRef: 'Indica una fila com a Personatge|secció|Fila, amb noms o ID.',
+        noCharacter: "No s'ha trobat cap personatge amb aquest nom o ID.",
+        noRow: 'Aquest personatge no té aquesta fila en aquesta secció.',
+        noMaster:
+          "No s'ha trobat cap fila mestra. Indica-la com a Personatge|secció|Nom de la fila.",
+        noNameField: 'Aquesta fila no té cap camp de nom que aquest Mod conegui.',
+        noTarget: "Selecciona una fitxa que representi un personatge, o indica'n un amb --to.",
+        noName: 'La fila nova necessita un nom. Afegeix --name.',
+        missing: 'Encara falta: {missing}.',
+        badPick: 'La fila triada per a {picks} no és a {character}.',
+        badCalc:
+          "No s'ha pogut resoldre un càlcul de la mestra: {problems}. Un nom dins d'un càlcul ha de contenir un nombre simple.",
+        notTracked: "Aquesta fila no s'ha fet a partir d'una mestra.",
+        attached:
+          'Aquesta fila només estava enllaçada a una mestra, de manera que no se suprimeix.',
+        masterGone: 'Ja no es troba la seva fila mestra.',
+        masterExists:
+          'El personatge de plantilles ja té una fila anomenada {name} en aquesta secció.',
+        noHolder: "Primer tria el personatge que té les files mestres, o indica'n un amb --to.",
+        noAs: 'Dona un nom a la mestra nova amb --as.',
+        badSkip: 'Dona a --skip una llista de noms de camp separats per comes, o default, o none.',
+        reapplyWhat: "Digues què s'ha de tornar a aplicar: --master, --row o --all.",
+        unknown: 'Ordre de plantilles de fila desconeguda. Escriu {command} help.',
+      },
     },
     errors: {
       noEntry: 'Aquest botó ja no és al panell.',
@@ -2005,6 +2422,11 @@ const ActionDeckMod = (() => {
       packLoaded: 'Paquet carregat: {name}.',
       rowAdded: "S'ha afegit {name} al panell de {character}.",
       rowFound: '{character} té una fila nova al full: {name}.',
+      sectionSet: 'Botons canviats: {count}.',
+      copied: "S'han copiat {count} botons a {character}.",
+      copiedSome:
+        "S'han copiat {count} botons a {character}. No hi ha cap fila amb el mateix nom per a: {missing}.",
+      outcome: '{character} contra {target}: {result}',
     },
     handout: {
       versionLabel: 'Versió',
@@ -2032,6 +2454,9 @@ const ActionDeckMod = (() => {
           'Ordre: qualsevol text de xat, macro o ordre de Mod.',
           'Un botó pot gastar una munició a cada pulsació, o descomptar el seu propi objecte, com fa una bomba.',
           'Has tret un botó per error? Fes servir Desfés treure al menú del panell.',
+          "Un botó d'atac pot demanar un objectiu. Llavors ActionDeck diu si ha estat un encert o una fallada, sense mostrar la defensa de l'objectiu.",
+          'Copia a... copia un panell a un altre personatge, fent coincidir atacs i conjurs pel nom.',
+          "Els panells compartits tenen botons d'ordre per al DJ o per a tot el grup.",
         ],
       },
       macros: {
@@ -2066,6 +2491,40 @@ const ActionDeckMod = (() => {
           "Un paquet pot contenir receptes que reescriuen els camps d'una fila, perquè el botó de tirada del mateix full publiqui una targeta canviada.",
           'Obre un botó amb Edita i prem Converteix la fila (DJ). Restaura la fila deixa els camps exactament com eren.',
           "Les targetes d'ActionDeck no ho necessiten. És per a qui també tira des del full.",
+        ],
+      },
+      templates: {
+        heading: 'Plantilles de fila',
+        points: [
+          "Una plantilla de fila crea una fila nova en un full de personatge a partir d'una fila mestra, amb tots els camps omplerts. Prepara un Cop, un atac de bomba o un conjur una vegada, i després crea'l en qualsevol personatge amb un sol botó.",
+          "Una mestra és una fila normal, escrita al full d'un personatge que tens per a això, en qualsevol secció repetible. Dona-li un nom que comenci per Master.",
+          "Escriu !actiondeck templates (DJ), tria aquest personatge una vegada, selecciona la fitxa que ha de rebre la fila i prem Crea. El menú d'un panell té el mateix botó: Fila nova del full a partir d'una mestra.",
+          "El Mod copia els camps i no passen mai pel xat, de manera que els codis de Roll20 que contenen arriben intactes: text de plantilla com }} {{info10_name=Traits}}, crides d'atributs, tirades en línia i el signe >.",
+          "Cada camp s'escriu de manera que els càlculs del mateix full s'executin. Un paquet diu quins camps es deixen perquè els ompli el full. El full de Pathfinder Second Edition no recalcula una fila que ha escrit un Mod, de manera que en aquest full es copien tots els camps de la mestra, fórmules de tirada incloses.",
+          "Una mestra pot demanar valors, i una fila amb què aparellar-se, com la bomba de la qual llegeix un atac de bomba. Se't pregunta una vegada per cada cosa. Detalls en una mestra mostra què demana i et deixa anomenar les files noves segons la fila triada.",
+          'La fila nova pot rebre un botó de panell de seguida.',
+          "Cada fila recorda la seva mestra i les teves respostes. Canvia la mestra i després fes servir Torna a aplicar per portar el canvi a totes les files fetes a partir d'ella. Un camp que hagis canviat a mà després no es toca, tret que triïs sobreescriure'l.",
+          'template adopt copia una fila que ja tens al personatge de plantilles com a mestra, canviant les seves referències per posició ($0, $1 ...) per marcadors.',
+          "Una mestra pot calcular un nombre que normalment calcularia el full, com el total d'un atac, amb un càlcul: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. A dins, @{name} és un camp de la mateixa fila nova o, si no n'hi ha, un atribut del personatge. Pot fer servir + - * / i parèntesis, comparacions, i floor, ceil, round, abs, min i max.",
+          "Una mestra pot llistar camps que s'escriuen quan es crea una fila i mai en tornar a aplicar (--once), perquè les sumes del mateix full estiguin segures un cop la fila existeix.",
+          "El format es comparteix amb el Mod RowForge, de manera que les mestres i les files fetes a partir d'elles funcionen en tots dos.",
+        ],
+        colPlaceholder: 'En una mestra',
+        colMeaning: 'Es converteix en',
+        placeholders: [
+          ['%%row%%', "L'ID de la fila nova."],
+          ['%%name%%', 'El nom de la fila nova.'],
+          ['%%character%%', 'El nom del personatge.'],
+          ['%%characterid%%', "L'ID del personatge."],
+          ['%%ask:Label%%', 'Un valor que escrius. Es demana una vegada per etiqueta.'],
+          ['%%ask:Label|a|b|c%%', "Un valor que tries d'una llista."],
+          [
+            '%%pick:section%%',
+            "L'ID d'una fila que tries d'aquesta secció del full del personatge.",
+          ],
+          ['%%pick:section|field%%', "El valor d'un camp d'aquesta fila triada."],
+          ['%%attr:name%%', "El valor d'aquest atribut del personatge quan es crea la fila."],
+          ['%%calc:@{level}+2%%', "El resultat d'una suma, calculat quan es crea la fila."],
         ],
       },
       commands: {
@@ -2106,6 +2565,7 @@ const ActionDeckMod = (() => {
       help: 'ActionDeck 說明',
       macros: 'ActionDeck 巨集',
       packs: 'ActionDeck 資料包',
+      shared: '共用面板',
     },
     buttons: {
       manage: '管理',
@@ -2133,6 +2593,10 @@ const ActionDeckMod = (() => {
       remove: '移除',
       createMacro: '建立 Action Deck 巨集',
       undo: '復原移除',
+      copyDeck: '複製到...',
+      likeSection: '套用',
+      shared: '共用面板',
+      sharedCreate: '新增共用面板',
       packs: '資料包',
       addAll: '全部新增',
       convert: '轉換條目',
@@ -2140,6 +2604,8 @@ const ActionDeckMod = (() => {
       packExport: '寫入講義',
       packLoad: '從講義載入',
       packLoadNew: '載入其他資料包',
+      templates: '條目範本',
+      newRow: '從母版新增角色卡條目',
     },
     menu: {
       selected: '已選取的指示物',
@@ -2158,6 +2624,8 @@ const ActionDeckMod = (() => {
       command: '要送出的聊天文字或指令',
       group: '分區名稱',
       packId: '講義名稱中的資料包 ID',
+      copyTo: '要把這個面板複製給哪個角色',
+      sharedName: '共用面板的名稱',
     },
     deck: {
       stale: '已不在角色卡上',
@@ -2174,6 +2642,7 @@ const ActionDeckMod = (() => {
       commands: '指令',
       noRows: '角色卡的這個分區沒有內容。',
       noItems: '角色卡上沒有可以計數的物品。',
+      templates: '新增到角色卡',
     },
     entry: {
       kind: '種類',
@@ -2190,6 +2659,10 @@ const ActionDeckMod = (() => {
       ammo: '使用的彈藥',
       ammoNone: '無',
       converted: '這個條目已轉換',
+      target: '詢問目標',
+      targetOn: '是',
+      targetOff: '否',
+      likeSection: '整個分區都使用這些設定',
     },
     settings: {
       language: {
@@ -2234,11 +2707,12 @@ const ActionDeckMod = (() => {
       deckSharing: {
         label: '誰看得到面板',
         help: '角色的控制者、所有能在日誌中看到該角色的人，或所有玩家。',
-        options: {
-          controllers: '控制者',
-          journal: '與角色日誌相同',
-          all: '所有玩家',
-        },
+        options: { controllers: '控制者', journal: '與角色日誌相同', all: '所有玩家' },
+      },
+      outcomes: {
+        label: '誰會得知指定目標擲骰的結果',
+        help: '按鈕詢問目標時，ActionDeck 會把擲骰結果和目標的防禦比較。可以告訴 GM 和擲骰者、告訴所有人，或不告訴任何人。防禦數值永遠不會顯示。',
+        options: { gm: 'GM 和擲骰者', public: '所有人', off: '沒有人' },
       },
       handoutEdit: {
         label: '誰可以編輯面板講義',
@@ -2248,6 +2722,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: '放面板的日誌資料夾',
         help: '你用來放面板的日誌資料夾。ActionDeck 會告訴 GM 哪些面板不在裡面。不使用就留空。',
+      },
+      templateCharacter: {
+        label: '存放母版條目的角色',
+        help: '條目範本：以其條目作為母版的角色名稱或 ID。在你選擇之前為空白。',
+      },
+      masterPrefix: {
+        label: '母版條目名稱的開頭',
+        help: '條目範本：該角色的條目名稱以此開頭時，就會列為母版。留空則列出所有條目。',
       },
       deckName: {
         label: '面板講義名稱',
@@ -2272,6 +2754,21 @@ const ActionDeckMod = (() => {
       convert: '用資料包的配方改寫角色卡條目，讓角色卡本身的擲骰送出改過的卡片（GM）。',
       revert: '把已轉換的條目還原成原樣（GM）。',
       pack: '列出資料包、把資料包寫入講義、從講義載入資料包，或移除已載入的資料包（GM）。',
+      copy: '把面板的按鈕複製到另一個角色，依名稱比對條目。',
+      shared: '不屬於任何角色的指令按鈕面板（GM）。',
+      templates:
+        '條目範本：列出母版條目，並附上為指定角色或已選取指示物建立條目的「建立」按鈕（GM）。',
+      templateCreate:
+        '從母版建立新的角色卡條目。依母版詢問的內容加上 --name、--a 標籤|答案 和 --p 分區|條目，加上 --deck yes 可為條目新增面板按鈕（GM）。',
+      templateMaster:
+        '顯示母版：它複製、詢問和略過的內容。--name 設定新條目的命名方式（ask、from <section> 或名稱樣式），--skip 設定留給角色卡處理的欄位（GM）。',
+      templateRows: '列出從母版建立的條目（GM）。',
+      templateReapply: '把變更過的母版套用到所有由它建立的條目（GM）。',
+      templatePreview: '顯示重新套用會變更什麼，但不做任何變更（GM）。',
+      templateForce: '重新套用到單一條目，並覆寫手動改過的欄位（GM）。',
+      templateAdopt: '把現有條目複製到範本角色作為母版，並把其中的 $n 參照換成預留位置（GM）。',
+      templateDelete: '刪除從母版建立的條目和它的面板按鈕（GM）。',
+      templateCharacter: '選擇存放母版條目的角色；"selected" 會使用已選取的指示物（GM）。',
     },
     macro: {
       kindMacro: '巨集',
@@ -2280,10 +2777,106 @@ const ActionDeckMod = (() => {
       promptKind: '建立為',
       none: 'ActionDeck 還沒有建立任何巨集。',
     },
+    shared: {
+      intro: '共用面板是不屬於任何角色的指令按鈕講義：GM 面板或隊伍面板。',
+      empty: '這個共用面板還沒有按鈕。GM 可以用 {command} shared 新增。',
+      forGm: '可見對象：只有 GM',
+      forAll: '可見對象：所有玩家',
+    },
     packs: {
       intro: '一個資料包描述一種角色卡。把資料包寫入講義就能閱讀或修改，之後再載入回來。',
       replaced: '已從講義載入，取代內建資料包',
       loaded: '已從講義載入',
+    },
+    templates: {
+      title: '條目範本',
+      masterTitle: '母版：{name}',
+      rowsTitle: '從母版建立的條目',
+      createdTitle: '已建立條目',
+      reapplyTitle: '已重新套用母版',
+      previewTitle: '重新套用預覽',
+      adoptedTitle: '已建立母版',
+      holder: '母版所在角色',
+      section: '分區',
+      fieldsCopied: '複製的欄位',
+      rowsMade: '已建立的條目',
+      asks: '詢問的內容',
+      askList: '輸入或選擇',
+      pickList: '選取條目的分區',
+      naming: '新條目的命名方式',
+      once: '只寫入一次，不會重新套用',
+      onceUsual: '這種角色卡的常用清單。用 --once 可為這個母版指定自己的清單。',
+      onceOwn: '這個母版有自己的清單。--once default 會改回常用清單。',
+      skipped: '留給角色卡處理',
+      skipUsual: '這種角色卡的常用清單。用 --skip 可為這個母版指定自己的清單。',
+      skipOwn: '這個母版有自己的清單。--skip default 會改回常用清單。',
+      unknown: '保留原文（不是預留位置）：',
+      noCharacter: '請選擇存放母版條目的角色。母版就是該角色卡上名稱以 Master 開頭的一般條目。',
+      noMasters:
+        '{character} 還沒有母版條目。請在它的角色卡上新增條目，並取一個以 {prefix} 開頭的名稱。',
+      selectTarget: '選取要取得新條目的角色的指示物，然後再按一次「條目範本」。',
+      createOn: '在 {character} 上新增條目',
+      noRowsToPick: '沒有 {section} 條目',
+      noRows: '還沒有從母版建立任何條目。',
+      more: '還有 {count} 個。',
+      created: '已從 {master} 把 <b>{name}</b> 新增到 {character}。寫入的欄位：{count}。',
+      deckAdded: '它在 {character} 的面板上有按鈕。',
+      deckNotAdded: '沒有新增面板按鈕：{character} 沒有面板，或它的資料包不認得這個分區。',
+      changed: '已變更 {count}',
+      wouldChange: '將變更 {count}',
+      kept: '手動改過而保留 {count}',
+      keptHint: '覆寫會取代手動改過的欄位。',
+      upToDate: '已是最新。',
+      notDeleted: '{character} 的 {name} 沒有刪除。',
+      deleted: '已從 {character} 刪除 {name}。',
+      adopted: '已在 {character} 上建立 <b>{name}</b>。複製的欄位：{count}。',
+      adoptSelf: '已替換對條目本身的參照：{count}。',
+      adoptLinked: '已替換對連結條目的參照：{list}。',
+      adoptLeft: '保留原文：',
+      useSelected: '使用已選取指示物的角色',
+      nameIt: '輸入角色名稱',
+      details: '詳細資料',
+      create: '建立',
+      menu: '主選單',
+      back: '條目範本',
+      preview: '預覽重新套用',
+      previewAll: '預覽全部重新套用',
+      reapply: '重新套用',
+      reapplyAll: '重新套用到所有條目',
+      reapplyNow: '立即重新套用',
+      overwrite: '覆寫手動變更',
+      delete: '刪除',
+      undo: '復原（刪除條目）',
+      another: '再建立一個條目',
+      nameAsk: '名稱：每次詢問',
+      nameFromPick: '名稱：取自選擇的 {section} 條目',
+      promptPick: '哪個 {section} 條目',
+      promptDeck: '在面板上新增按鈕',
+      promptDelete: '從角色卡刪除這個條目',
+      promptCharacter: '存放母版條目的角色名稱',
+      yes: '是',
+      no: '否',
+      errors: {
+        badRef: '請以 角色|分區|條目 的格式指定條目，可用名稱或 ID。',
+        noCharacter: '找不到該名稱或 ID 的角色。',
+        noRow: '該角色在那個分區沒有這個條目。',
+        noMaster: '找不到母版條目。請以 角色|分區|條目名稱 的格式指定。',
+        noNameField: '那個條目沒有這個 Mod 認得的名稱欄位。',
+        noTarget: '請選取代表角色的指示物，或用 --to 指定角色。',
+        noName: '新條目需要名稱。請加上 --name。',
+        missing: '還需要：{missing}。',
+        badPick: '為 {picks} 選擇的條目不在 {character} 上。',
+        badCalc: '母版中的計算無法算出：{problems}。計算中的名稱必須是純數字。',
+        notTracked: '那個條目不是從母版建立的。',
+        attached: '那個條目只是連結到母版，所以不會刪除。',
+        masterGone: '已找不到它的母版條目。',
+        masterExists: '範本角色在那個分區已經有名為 {name} 的條目。',
+        noHolder: '請先選擇存放母版條目的角色，或用 --to 指定。',
+        noAs: '請用 --as 為新母版命名。',
+        badSkip: '--skip 請提供以逗號分隔的欄位名稱清單，或 default，或 none。',
+        reapplyWhat: '請指定要重新套用什麼：--master、--row 或 --all。',
+        unknown: '未知的條目範本指令。請輸入 {command} help。',
+      },
     },
     errors: {
       noEntry: '那個按鈕已不在面板上。',
@@ -2326,6 +2919,10 @@ const ActionDeckMod = (() => {
       packLoaded: '已載入資料包：{name}。',
       rowAdded: '已把 {name} 加入 {character} 的面板。',
       rowFound: '{character} 的角色卡上有新條目：{name}。',
+      sectionSet: '已變更的按鈕：{count}。',
+      copied: '已複製 {count} 個按鈕到 {character}。',
+      copiedSome: '已複製 {count} 個按鈕到 {character}。找不到同名條目：{missing}。',
+      outcome: '{character} 對 {target}：{result}',
     },
     handout: {
       versionLabel: '版本',
@@ -2353,6 +2950,9 @@ const ActionDeckMod = (() => {
           '指令：任何聊天文字、巨集或 Mod 指令。',
           '按鈕可以每按一次用掉一份彈藥，或像炸彈一樣扣減自己的物品數量。',
           '不小心移除了按鈕？請用面板選單上的「復原移除」。',
+          '攻擊按鈕可以詢問目標。ActionDeck 會說明是命中還是失手，但不顯示目標的防禦。',
+          '「複製到...」會把面板複製到另一個角色，依名稱比對攻擊和法術。',
+          '共用面板放的是給 GM 或整個隊伍用的指令按鈕。',
         ],
       },
       macros: {
@@ -2387,6 +2987,37 @@ const ActionDeckMod = (() => {
           '資料包可以包含改寫條目欄位的配方，讓角色卡本身的擲骰按鈕送出改過的卡片。',
           '用「編輯」開啟按鈕，然後按「轉換條目」（GM）。「還原條目」會把欄位完全還原。',
           'ActionDeck 卡片不需要這個功能。它是給同時也從角色卡擲骰的人用的。',
+        ],
+      },
+      templates: {
+        heading: '條目範本',
+        points: [
+          '條目範本會從母版條目在角色卡上建立新條目，並填好每個欄位。打擊、炸彈攻擊或法術只要製作一次，之後按一個按鈕就能建立在任何角色上。',
+          '母版是一般的條目，輸入在你專門保留的角色的角色卡上，放在任何重複分區都可以。請取一個以 Master 開頭的名稱。',
+          '輸入 !actiondeck templates（GM），選擇那個角色一次，選取要取得條目的指示物，然後按「建立」。面板選單上也有相同的按鈕：「從母版新增角色卡條目」。',
+          '欄位由 Mod 複製，不會經過聊天室，所以其中的 Roll20 代碼會原樣保留：像 }} {{info10_name=Traits}} 這樣的範本文字、屬性呼叫、內嵌擲骰和 > 符號。',
+          '每個欄位的寫入方式都會讓角色卡本身的計算執行。資料包會指明哪些欄位留給角色卡填寫。Pathfinder 第二版角色卡不會重新計算 Mod 寫入的條目，所以在這種角色卡上會複製母版的每個欄位，包括擲骰公式。',
+          '母版可以詢問數值，也可以詢問要搭配的條目，例如炸彈攻擊讀取的炸彈。每一項只會詢問一次。母版的「詳細資料」會顯示它詢問的內容，也能讓新條目以選擇的條目命名。',
+          '新條目可以立刻取得面板按鈕。',
+          '每個條目都會記住它的母版和你的答案。修改母版後，用「重新套用」把變更套用到所有由它建立的條目。你之後手動改過的欄位會保留不動，除非你選擇覆寫。',
+          'template adopt 會把你已有的條目複製到範本角色作為母版，並把其中依位置的參照（$0、$1 ...）換成預留位置。',
+          '母版可以用計算式算出通常由角色卡計算的數字，例如攻擊總值：%%calc:@{weapon_ability}+@{weapon_proficiency}%%。其中的 @{name} 是新條目本身的欄位，若沒有則是角色的屬性。可以使用 + - * / 和括號、比較，以及 floor、ceil、round、abs、min 和 max。',
+          '母版可以列出只在建立條目時寫入、重新套用時不再寫入的欄位（--once），這樣條目建立後角色卡本身的計算就不受影響。',
+          '這個格式與 RowForge Mod 共用，所以母版和由母版建立的條目在兩者中都能使用。',
+        ],
+        colPlaceholder: '母版中',
+        colMeaning: '會變成',
+        placeholders: [
+          ['%%row%%', '新條目的 ID。'],
+          ['%%name%%', '新條目的名稱。'],
+          ['%%character%%', '角色的名稱。'],
+          ['%%characterid%%', '角色的 ID。'],
+          ['%%ask:Label%%', '你輸入的數值。每個標籤只詢問一次。'],
+          ['%%ask:Label|a|b|c%%', '你從清單中選擇的數值。'],
+          ['%%pick:section%%', '你從角色卡該分區選擇的條目 ID。'],
+          ['%%pick:section|field%%', '所選條目中某個欄位的數值。'],
+          ['%%attr:name%%', '建立條目時角色該屬性的數值。'],
+          ['%%calc:@{level}+2%%', '建立條目時算出的計算結果。'],
         ],
       },
       commands: {
@@ -2427,6 +3058,7 @@ const ActionDeckMod = (() => {
       help: 'Nápověda ActionDeck',
       macros: 'Makra ActionDeck',
       packs: 'Balíčky ActionDeck',
+      shared: 'Sdílené decky',
     },
     buttons: {
       manage: 'Spravovat',
@@ -2454,6 +3086,10 @@ const ActionDeckMod = (() => {
       remove: 'Odebrat',
       createMacro: 'Vytvořit makro Action Deck',
       undo: 'Vrátit odebrání',
+      copyDeck: 'Kopírovat do...',
+      likeSection: 'Použít',
+      shared: 'Sdílené decky',
+      sharedCreate: 'Nový sdílený deck',
       packs: 'Balíčky',
       addAll: 'Přidat vše',
       convert: 'Převést řádek',
@@ -2461,6 +3097,8 @@ const ActionDeckMod = (() => {
       packExport: 'Zapsat do handoutu',
       packLoad: 'Načíst z handoutu',
       packLoadNew: 'Načíst jiný balíček',
+      templates: 'Šablony řádků',
+      newRow: 'Nový řádek deníku ze vzoru',
     },
     menu: {
       selected: 'Vybrané tokeny',
@@ -2480,6 +3118,8 @@ const ActionDeckMod = (() => {
       command: 'Text chatu nebo příkaz k odeslání',
       group: 'Název sekce',
       packId: 'ID balíčku jako v názvu handoutu',
+      copyTo: 'Ke které postavě tento deck zkopírovat',
+      sharedName: 'Název sdíleného decku',
     },
     deck: {
       stale: 'už není v deníku',
@@ -2497,6 +3137,7 @@ const ActionDeckMod = (() => {
       commands: 'Příkazy',
       noRows: 'Deník v této sekci nic nemá.',
       noItems: 'Deník nemá žádné předměty k počítání.',
+      templates: 'Nové v deníku',
     },
     entry: {
       kind: 'Druh',
@@ -2513,6 +3154,10 @@ const ActionDeckMod = (() => {
       ammo: 'Spotřebovává munici',
       ammoNone: 'Žádná',
       converted: 'Tento řádek byl převeden',
+      target: 'Ptát se na cíl',
+      targetOn: 'Ano',
+      targetOff: 'Ne',
+      likeSection: 'Použít toto nastavení pro celou sekci',
     },
     settings: {
       language: {
@@ -2563,6 +3208,11 @@ const ActionDeckMod = (() => {
           all: 'Všichni hráči',
         },
       },
+      outcomes: {
+        label: 'Kdo se dozví výsledek hodu na cíl',
+        help: 'Když se tlačítko ptá na cíl, ActionDeck porovná hod s obranou cíle. Říct to PJ a házejícímu, říct to všem, nebo neříkat nikomu. Obrana se nikdy neukáže.',
+        options: { gm: 'PJ a házející', public: 'Všichni', off: 'Nikdo' },
+      },
       handoutEdit: {
         label: 'Kdo může upravovat handout decku',
         help: 'Úpravy textu handoutu deck nemění a při příštím překreslení se ztratí. Nejlépe ponechat na Nikdo.',
@@ -2571,6 +3221,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'Složka Journalu pro decky',
         help: 'Složka Journalu, ve které máš decky. ActionDeck řekne PJ, které decky jsou mimo ni. Nech prázdné, pokud žádnou nechceš.',
+      },
+      templateCharacter: {
+        label: 'Postava se vzorovými řádky',
+        help: 'Šablony řádků: jméno nebo ID postavy, jejíž řádky jsou vzory. Prázdné, dokud nějakou nevybereš.',
+      },
+      masterPrefix: {
+        label: 'Názvy vzorových řádků začínají na',
+        help: 'Šablony řádků: řádek této postavy se uvádí jako vzor, když jeho název začíná takto. Nech prázdné, mají-li se vypsat všechny řádky.',
       },
       deckName: {
         label: 'Název handoutu decku',
@@ -2596,6 +3254,23 @@ const ActionDeckMod = (() => {
         'Přepíše řádek deníku receptem z balíčku, takže vlastní hod deníku odešle změněnou kartu (PJ).',
       revert: 'Vrátí převedený řádek do původního stavu (PJ).',
       pack: 'Vypíše balíčky, zapíše balíček do handoutu, načte balíček z handoutu, nebo odebere načtený balíček (PJ).',
+      copy: 'Zkopíruje tlačítka decku k jiné postavě a řádky páruje podle názvu.',
+      shared: 'Decky příkazových tlačítek, které nepatří žádné postavě (PJ).',
+      templates:
+        'Šablony řádků: vypíše vzorové řádky s tlačítkem Vytvořit pro uvedenou postavu nebo vybrané tokeny (PJ).',
+      templateCreate:
+        'Vytvoří nový řádek deníku ze vzoru. Přidej --name, --a Popisek|odpověď a --p sekce|řádek pro to, na co se vzor ptá, a --deck yes, aby řádek dostal tlačítko v decku (PJ).',
+      templateMaster:
+        'Ukáže vzor: co kopíruje, na co se ptá a co vynechává. --name určuje, jak se nové řádky jmenují (ask, from <section>, nebo předpis), --skip pole ponechaná deníku (PJ).',
+      templateRows: 'Vypíše řádky vytvořené ze vzorů (PJ).',
+      templateReapply: 'Promítne změněný vzor do všech řádků, které z něj vznikly (PJ).',
+      templatePreview: 'Ukáže, co by opětovné použití změnilo, aniž by cokoli měnilo (PJ).',
+      templateForce: 'Použije vzor znovu na jeden řádek a přepíše ručně změněná pole (PJ).',
+      templateAdopt:
+        'Zkopíruje existující řádek k šablonové postavě jako vzor a jeho odkazy $n nahradí zástupnými symboly (PJ).',
+      templateDelete: 'Smaže řádek vytvořený ze vzoru i jeho tlačítko v decku (PJ).',
+      templateCharacter:
+        'Vybere postavu se vzorovými řádky; "selected" použije vybraný token (PJ).',
     },
     macro: {
       kindMacro: 'Makro',
@@ -2604,11 +3279,116 @@ const ActionDeckMod = (() => {
       promptKind: 'Vytvořit jako',
       none: 'ActionDeck zatím žádná makra nevytvořil.',
     },
+    shared: {
+      intro:
+        'Sdílený deck je handout s příkazovými tlačítky, který nepatří žádné postavě: deck PJ nebo deck družiny.',
+      empty:
+        'Tento sdílený deck zatím nemá žádná tlačítka. PJ je může přidat příkazem {command} shared.',
+      forGm: 'Vidí: jen PJ',
+      forAll: 'Vidí: všichni hráči',
+    },
     packs: {
       intro:
         'Balíček popisuje jeden deník postavy. Zapiš balíček do handoutu, abys ho mohl číst nebo měnit, a pak ho načti zpět.',
       replaced: 'načten z handoutu místo vestavěného',
       loaded: 'načten z handoutu',
+    },
+    templates: {
+      title: 'Šablony řádků',
+      masterTitle: 'Vzor: {name}',
+      rowsTitle: 'Řádky vytvořené ze vzorů',
+      createdTitle: 'Řádek vytvořen',
+      reapplyTitle: 'Vzory znovu použity',
+      previewTitle: 'Náhled opětovného použití',
+      adoptedTitle: 'Vzor vytvořen',
+      holder: 'Vzory jsou u postavy',
+      section: 'Sekce',
+      fieldsCopied: 'Zkopírovaná pole',
+      rowsMade: 'Vytvořené řádky',
+      asks: 'Na co se ptá',
+      askList: 'Napsané nebo vybrané',
+      pickList: 'Řádky vybírané z',
+      naming: 'Nové řádky se jmenují',
+      once: 'Zapsáno jednou, znovu se nepoužije',
+      onceUsual:
+        'Obvyklý seznam pro tento deník postavy. Vlastní seznam dáš tomuto vzoru pomocí --once.',
+      onceOwn: 'Tento vzor má vlastní seznam. --once default se vrátí k obvyklému.',
+      skipped: 'Ponecháno deníku',
+      skipUsual:
+        'Obvyklý seznam pro tento deník postavy. Vlastní seznam dáš tomuto vzoru pomocí --skip.',
+      skipOwn: 'Tento vzor má vlastní seznam. --skip default se vrátí k obvyklému.',
+      unknown: 'Ponecháno, jak je napsáno (není zástupný symbol):',
+      noCharacter:
+        'Vyber postavu, která má tvé vzorové řádky. Vzor je obyčejný řádek v jejím deníku, jehož název začíná na Master.',
+      noMasters:
+        'Postava {character} zatím nemá žádné vzorové řádky. Přidej do jejího deníku řádek a dej mu název, který začíná na {prefix}.',
+      selectTarget:
+        'Vyber token postavy, která má nový řádek dostat, a pak znovu stiskni Šablony řádků.',
+      createOn: 'Nový řádek u postavy {character}',
+      noRowsToPick: 'žádné řádky {section}',
+      noRows: 'Ze vzorů zatím nebyly vytvořeny žádné řádky.',
+      more: 'A dalších {count}.',
+      created:
+        '<b>{name}</b> přidáno k postavě {character} ze vzoru {master}. Zapsaná pole: {count}.',
+      deckAdded: 'Má tlačítko v decku postavy {character}.',
+      deckNotAdded:
+        'Tlačítko v decku nebylo přidáno: postava {character} nemá deck, nebo její balíček tuto sekci nezná.',
+      changed: 'Změněno {count}',
+      wouldChange: 'Změnilo by se {count}',
+      kept: 'Změněno ručně a ponecháno {count}',
+      keptHint: 'Přepsat nahradí pole, která byla změněna ručně.',
+      upToDate: 'Už je aktuální.',
+      notDeleted: 'Nesmazáno: {name} u postavy {character}.',
+      deleted: 'Smazáno: {name} u postavy {character}.',
+      adopted: '<b>{name}</b> vytvořeno u postavy {character}. Zkopírovaná pole: {count}.',
+      adoptSelf: 'Nahrazené odkazy na samotný řádek: {count}.',
+      adoptLinked: 'Nahrazené odkazy na propojené řádky: {list}.',
+      adoptLeft: 'Ponecháno, jak je napsáno:',
+      useSelected: 'Použít postavu vybraného tokenu',
+      nameIt: 'Napsat jméno postavy',
+      details: 'Podrobnosti',
+      create: 'Vytvořit',
+      menu: 'Hlavní nabídka',
+      back: 'Šablony řádků',
+      preview: 'Náhled opětovného použití',
+      previewAll: 'Náhled opětovného použití všech',
+      reapply: 'Použít znovu',
+      reapplyAll: 'Použít znovu na všechny řádky',
+      reapplyNow: 'Použít znovu teď',
+      overwrite: 'Přepsat ruční změny',
+      delete: 'Smazat',
+      undo: 'Vrátit (smazat řádek)',
+      another: 'Další řádek',
+      nameAsk: 'Název: ptát se pokaždé',
+      nameFromPick: 'Název: podle vybraného řádku {section}',
+      promptPick: 'Který řádek {section}',
+      promptDeck: 'Přidat tlačítko do decku',
+      promptDelete: 'Smazat tento řádek z deníku',
+      promptCharacter: 'Jméno postavy se vzorovými řádky',
+      yes: 'Ano',
+      no: 'Ne',
+      errors: {
+        badRef: 'Uveď řádek jako Postava|sekce|Řádek, jmény nebo ID.',
+        noCharacter: 'Postava s tímto jménem nebo ID nenalezena.',
+        noRow: 'Tato postava v té sekci takový řádek nemá.',
+        noMaster: 'Vzorový řádek nenalezen. Uveď ho jako Postava|sekce|Název řádku.',
+        noNameField: 'Tento řádek nemá pole názvu, které tento Mod zná.',
+        noTarget: 'Vyber token, který představuje postavu, nebo ji uveď pomocí --to.',
+        noName: 'Nový řádek potřebuje název. Přidej --name.',
+        missing: 'Ještě chybí: {missing}.',
+        badPick: 'Řádek vybraný pro {picks} není u postavy {character}.',
+        badCalc:
+          'Výpočet ve vzoru se nepodařilo vyhodnotit: {problems}. Název uvnitř výpočtu musí obsahovat obyčejné číslo.',
+        notTracked: 'Tento řádek nebyl vytvořen ze vzoru.',
+        attached: 'Tento řádek byl ke vzoru jen připojen, takže se nemaže.',
+        masterGone: 'Jeho vzorový řádek už nelze najít.',
+        masterExists: 'Šablonová postava už v té sekci má řádek s názvem {name}.',
+        noHolder: 'Nejdřív vyber postavu se vzorovými řádky, nebo ji uveď pomocí --to.',
+        noAs: 'Dej novému vzoru název pomocí --as.',
+        badSkip: 'Zadej u --skip seznam názvů polí oddělených čárkami, nebo default, nebo none.',
+        reapplyWhat: 'Řekni, co použít znovu: --master, --row nebo --all.',
+        unknown: 'Neznámý příkaz šablon řádků. Napiš {command} help.',
+      },
     },
     errors: {
       noEntry: 'Toto tlačítko už v decku není.',
@@ -2653,6 +3433,11 @@ const ActionDeckMod = (() => {
       packLoaded: 'Balíček načten: {name}.',
       rowAdded: 'Do decku postavy {character} přidáno: {name}.',
       rowFound: 'Postava {character} má v deníku nový řádek: {name}.',
+      sectionSet: 'Změněná tlačítka: {count}.',
+      copied: 'Zkopírovaná tlačítka k postavě {character}: {count}.',
+      copiedSome:
+        'Zkopírovaná tlačítka k postavě {character}: {count}. Žádný řádek se stejným názvem pro: {missing}.',
+      outcome: '{character} proti {target}: {result}',
     },
     handout: {
       versionLabel: 'Verze',
@@ -2680,6 +3465,9 @@ const ActionDeckMod = (() => {
           'Příkaz: libovolný text chatu, makro nebo příkaz Modu.',
           'Tlačítko může při každém stisku spotřebovat jeden kus munice, nebo odečítat vlastní předmět, jako to dělá bomba.',
           'Odebral jsi tlačítko omylem? Použij Vrátit odebrání v nabídce decku.',
+          'Tlačítko útoku se může ptát na cíl. ActionDeck pak řekne, zda šlo o zásah, nebo minutí, aniž by ukázal obranu cíle.',
+          'Kopírovat do... zkopíruje deck k jiné postavě a útoky a kouzla páruje podle názvu.',
+          'Sdílené decky obsahují příkazová tlačítka pro PJ nebo celou družinu.',
         ],
       },
       macros: {
@@ -2714,6 +3502,37 @@ const ActionDeckMod = (() => {
           'Balíček může obsahovat recepty, které přepíšou pole řádku, takže vlastní tlačítko hodu v deníku odešle změněnou kartu.',
           'Otevři tlačítko pomocí Upravit a stiskni Převést řádek (PJ). Vrátit řádek zpět obnoví pole přesně.',
           'Karty ActionDeck tohle nepotřebují. Je to pro ty, kdo házejí i z deníku.',
+        ],
+      },
+      templates: {
+        heading: 'Šablony řádků',
+        points: [
+          'Šablona řádku vytvoří v deníku postavy nový řádek ze vzorového řádku, se všemi poli vyplněnými. Sestav úder, útok bombou nebo kouzlo jednou a pak je jedním tlačítkem vytvoř u kterékoli postavy.',
+          'Vzor je obyčejný řádek napsaný do deníku postavy, kterou si k tomu účelu držíš, v kterékoli opakovací sekci. Dej mu název, který začíná na Master.',
+          'Napiš !actiondeck templates (PJ), jednou vyber tuto postavu, vyber token, který má řádek dostat, a stiskni Vytvořit. Nabídka decku má stejné tlačítko: Nový řádek deníku ze vzoru.',
+          'Pole kopíruje Mod a nikdy neprocházejí chatem, takže kódy Roll20 v nich dorazí beze změny: text šablony jako }} {{info10_name=Traits}}, volání atributů, vložené hody i znak >.',
+          'Každé pole se zapisuje tak, aby proběhly vlastní výpočty deníku. Balíček říká, která pole se nechávají k vyplnění deníku. Deník Pathfinder Second Edition nepřepočítá řádek, který zapsal Mod, takže se v tomto deníku kopíruje každé pole vzoru, včetně vzorců hodů.',
+          'Vzor se může ptát na hodnoty a na řádek, se kterým se má spárovat, třeba na bombu, ze které čte útok bombou. Na každou věc se tě zeptá jednou. Podrobnosti u vzoru ukážou, na co se ptá, a umožní pojmenovat nové řádky podle vybraného řádku.',
+          'Nový řádek může hned dostat tlačítko v decku.',
+          'Každý řádek si pamatuje svůj vzor a tvé odpovědi. Změň vzor a pak pomocí Použít znovu promítni změnu do všech řádků, které z něj vznikly. Pole, které jsi mezitím změnil ručně, zůstane být, pokud nezvolíš jeho přepsání.',
+          'template adopt zkopíruje řádek, který už máš, k šablonové postavě jako vzor a jeho odkazy podle pozice ($0, $1 ...) nahradí zástupnými symboly.',
+          'Vzor umí výpočtem zjistit číslo, které by deník normálně spočítal, třeba celkový útok: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Uvnitř je @{name} pole samotného nového řádku, a pokud takové není, atribut postavy. Lze použít + - * / a závorky, porovnání a floor, ceil, round, abs, min a max.',
+          'Vzor může uvést pole, která se zapíšou při vytvoření řádku a nikdy při opětovném použití (--once), takže vlastní součty deníku jsou v bezpečí, jakmile řádek existuje.',
+          'Formát je společný s Modem RowForge, takže vzory i řádky z nich vytvořené fungují v obou.',
+        ],
+        colPlaceholder: 'Ve vzoru',
+        colMeaning: 'Změní se na',
+        placeholders: [
+          ['%%row%%', 'ID nového řádku.'],
+          ['%%name%%', 'Název nového řádku.'],
+          ['%%character%%', 'Jméno postavy.'],
+          ['%%characterid%%', 'ID postavy.'],
+          ['%%ask:Label%%', 'Hodnota, kterou napíšeš. Ptá se jednou na každý popisek.'],
+          ['%%ask:Label|a|b|c%%', 'Hodnota, kterou vybereš ze seznamu.'],
+          ['%%pick:section%%', 'ID řádku, který vybereš z této sekce deníku postavy.'],
+          ['%%pick:section|field%%', 'Hodnota pole ve vybraném řádku.'],
+          ['%%attr:name%%', 'Hodnota tohoto atributu postavy ve chvíli, kdy řádek vzniká.'],
+          ['%%calc:@{level}+2%%', 'Výsledek výpočtu, zjištěný ve chvíli, kdy řádek vzniká.'],
         ],
       },
       commands: {
@@ -2754,6 +3573,7 @@ const ActionDeckMod = (() => {
       help: 'ActionDeck-hjælp',
       macros: 'ActionDeck-makroer',
       packs: 'ActionDeck-pakker',
+      shared: 'Delte decks',
     },
     buttons: {
       manage: 'Administrer',
@@ -2781,6 +3601,10 @@ const ActionDeckMod = (() => {
       remove: 'Fjern',
       createMacro: 'Opret en Action Deck-makro',
       undo: 'Fortryd fjernelse',
+      copyDeck: 'Kopiér til...',
+      likeSection: 'Anvend',
+      shared: 'Delte decks',
+      sharedCreate: 'Nyt delt deck',
       packs: 'Pakker',
       addAll: 'Tilføj alle',
       convert: 'Konverter række',
@@ -2788,6 +3612,8 @@ const ActionDeckMod = (() => {
       packExport: 'Skriv til handout',
       packLoad: 'Indlæs fra handout',
       packLoadNew: 'Indlæs en anden pakke',
+      templates: 'Rækkeskabeloner',
+      newRow: 'Ny arkrække fra en master',
     },
     menu: {
       selected: 'Valgte tokens',
@@ -2807,6 +3633,8 @@ const ActionDeckMod = (() => {
       command: 'Chattekst eller kommando der skal sendes',
       group: 'Sektionens navn',
       packId: 'Pakke-ID som i navnet på handoutet',
+      copyTo: 'Hvilken karakter skal dette deck kopieres til',
+      sharedName: 'Navn på det delte deck',
     },
     deck: {
       stale: 'findes ikke længere på arket',
@@ -2824,6 +3652,7 @@ const ActionDeckMod = (() => {
       commands: 'Kommandoer',
       noRows: 'Arket har intet i denne sektion.',
       noItems: 'Arket har ingen genstande at tælle.',
+      templates: 'Nyt på arket',
     },
     entry: {
       kind: 'Slags',
@@ -2840,6 +3669,10 @@ const ActionDeckMod = (() => {
       ammo: 'Bruger ammunition',
       ammoNone: 'Ingen',
       converted: 'Denne række er konverteret',
+      target: 'Spørg efter et mål',
+      targetOn: 'Ja',
+      targetOff: 'Nej',
+      likeSection: 'Brug disse indstillinger til hele sektionen',
     },
     settings: {
       language: {
@@ -2890,6 +3723,11 @@ const ActionDeckMod = (() => {
           all: 'Alle spillere',
         },
       },
+      outcomes: {
+        label: 'Hvem får resultatet af et slag mod et mål',
+        help: 'Når en knap spørger efter et mål, sammenligner ActionDeck slaget med målets forsvar. Fortæl det til GM og den, der slår, fortæl det til alle, eller fortæl det til ingen. Forsvaret vises aldrig.',
+        options: { gm: 'GM og den slående spiller', public: 'Alle', off: 'Ingen' },
+      },
       handoutEdit: {
         label: 'Hvem kan redigere deckets handout',
         help: 'Ændringer i handoutets tekst ændrer ikke decket og går tabt ved næste gentegning. Lad den helst stå på Ingen.',
@@ -2898,6 +3736,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'Journalmappe til decks',
         help: 'Den journalmappe, du har decks i. ActionDeck fortæller GM, hvilke decks der ligger uden for den. Lad feltet stå tomt for ingen.',
+      },
+      templateCharacter: {
+        label: 'Karakter med masterrækkerne',
+        help: "Rækkeskabeloner: navnet eller ID'et på den karakter, hvis rækker er masterne. Tom, indtil du vælger en.",
+      },
+      masterPrefix: {
+        label: 'Navne på masterrækker begynder med',
+        help: 'Rækkeskabeloner: en række på den karakter vises som master, når dens navn begynder med dette. Lad feltet stå tomt for at vise alle rækker.',
       },
       deckName: {
         label: 'Navn på deckets handout',
@@ -2923,6 +3769,23 @@ const ActionDeckMod = (() => {
         'Omskriv en række på arket med en opskrift fra en pakke, så arkets eget slag sender det ændrede kort (GM).',
       revert: 'Sæt en konverteret række tilbage, som den var (GM).',
       pack: 'Vis pakker, skriv en til et handout, indlæs en fra et handout, eller fjern en indlæst pakke (GM).',
+      copy: 'Kopiér et decks knapper til en anden karakter, og match rækker efter navn.',
+      shared: 'Decks med kommandoknapper, der ikke tilhører nogen karakter (GM).',
+      templates:
+        'Rækkeskabeloner: vis masterrækkerne med en Opret-knap til den nævnte karakter eller de valgte tokens (GM).',
+      templateCreate:
+        'Lav en ny arkrække fra en master. Tilføj --name, --a Etiket|svar og --p sektion|række til det, masteren spørger om, og --deck yes for at give rækken en deckknap (GM).',
+      templateMaster:
+        'Vis en master: hvad den kopierer, spørger om og springer over. --name bestemmer, hvordan nye rækker navngives (ask, from <section>, eller et mønster), --skip de felter, der overlades til arket (GM).',
+      templateRows: 'Vis de rækker, der er lavet fra mastere (GM).',
+      templateReapply: 'Send en ændret master ud til alle rækker, der er lavet fra den (GM).',
+      templatePreview: 'Vis, hvad en genanvendelse ville ændre, uden at ændre noget (GM).',
+      templateForce: 'Anvend igen på én række, og overskriv felter, der er ændret i hånden (GM).',
+      templateAdopt:
+        'Kopiér en eksisterende række til skabelonkarakteren som master, og udskift dens $n-henvisninger med pladsholdere (GM).',
+      templateDelete: 'Slet en række, der er lavet fra en master, og dens deckknap (GM).',
+      templateCharacter:
+        'Vælg den karakter, der har masterrækkerne; "selected" bruger den valgte token (GM).',
     },
     macro: {
       kindMacro: 'Makro',
@@ -2931,11 +3794,115 @@ const ActionDeckMod = (() => {
       promptKind: 'Opret som',
       none: 'ActionDeck har ikke lavet nogen makroer endnu.',
     },
+    shared: {
+      intro:
+        'Et delt deck er et handout med kommandoknapper, der ikke tilhører nogen karakter: et GM-deck eller et gruppedeck.',
+      empty: 'Dette delte deck har ingen knapper endnu. GM kan tilføje nogle med {command} shared.',
+      forGm: 'Ses af: kun GM',
+      forAll: 'Ses af: alle spillere',
+    },
     packs: {
       intro:
         'En pakke beskriver ét karakterark. Skriv en pakke til et handout for at læse eller ændre den, og indlæs den så igen.',
       replaced: 'indlæst fra et handout i stedet for den indbyggede',
       loaded: 'indlæst fra et handout',
+    },
+    templates: {
+      title: 'Rækkeskabeloner',
+      masterTitle: 'Master: {name}',
+      rowsTitle: 'Rækker lavet fra mastere',
+      createdTitle: 'Række oprettet',
+      reapplyTitle: 'Mastere anvendt igen',
+      previewTitle: 'Forhåndsvisning af genanvendelse',
+      adoptedTitle: 'Master oprettet',
+      holder: 'Masterne ligger på',
+      section: 'Sektion',
+      fieldsCopied: 'Felter kopieret',
+      rowsMade: 'Rækker lavet',
+      asks: 'Hvad den spørger om',
+      askList: 'Skrevet eller valgt',
+      pickList: 'Rækker vælges fra',
+      naming: 'Nye rækker navngives',
+      once: 'Skrives én gang, anvendes aldrig igen',
+      onceUsual:
+        'Den sædvanlige liste for dette karakterark. Giv denne master sin egen liste med --once.',
+      onceOwn: 'Denne master har sin egen liste. --once default går tilbage til den sædvanlige.',
+      skipped: 'Overladt til arket',
+      skipUsual:
+        'Den sædvanlige liste for dette karakterark. Giv denne master sin egen liste med --skip.',
+      skipOwn: 'Denne master har sin egen liste. --skip default går tilbage til den sædvanlige.',
+      unknown: 'Står som skrevet (ikke en pladsholder):',
+      noCharacter:
+        'Vælg den karakter, der har dine masterrækker. En master er en almindelig række på det ark, hvis navn begynder med Master.',
+      noMasters:
+        '{character} har ingen masterrækker endnu. Tilføj en række på dens ark, og giv den et navn, der begynder med {prefix}.',
+      selectTarget:
+        'Vælg tokenen for den karakter, der skal have den nye række, og tryk så på Rækkeskabeloner igen.',
+      createOn: 'Ny række på {character}',
+      noRowsToPick: 'ingen {section}-rækker',
+      noRows: 'Der er ikke lavet nogen rækker fra mastere endnu.',
+      more: 'Og {count} mere.',
+      created: '<b>{name}</b> blev føjet til {character} fra {master}. Felter skrevet: {count}.',
+      deckAdded: 'Den har en knap på decket for {character}.',
+      deckNotAdded:
+        'Der blev ikke tilføjet en deckknap: {character} har intet deck, eller dens pakke kender ikke denne sektion.',
+      changed: 'Ændret {count}',
+      wouldChange: 'Ville ændre {count}',
+      kept: 'Ændret i hånden og ladt i fred {count}',
+      keptHint: 'Overskriv erstatter de felter, der er ændret i hånden.',
+      upToDate: 'Allerede opdateret.',
+      notDeleted: '{name} på {character} blev ikke slettet.',
+      deleted: '{name} blev slettet fra {character}.',
+      adopted: '<b>{name}</b> blev lavet på {character}. Felter kopieret: {count}.',
+      adoptSelf: 'Henvisninger til rækken selv udskiftet: {count}.',
+      adoptLinked: 'Henvisninger til tilknyttede rækker udskiftet: {list}.',
+      adoptLeft: 'Står som skrevet:',
+      useSelected: 'Brug den valgte tokens karakter',
+      nameIt: 'Skriv et karakternavn',
+      details: 'Detaljer',
+      create: 'Opret',
+      menu: 'Hovedmenu',
+      back: 'Rækkeskabeloner',
+      preview: 'Forhåndsvis genanvendelse',
+      previewAll: 'Forhåndsvis genanvendelse af alle',
+      reapply: 'Anvend igen',
+      reapplyAll: 'Anvend igen på alle rækker',
+      reapplyNow: 'Anvend igen nu',
+      overwrite: 'Overskriv håndændringer',
+      delete: 'Slet',
+      undo: 'Fortryd (slet rækken)',
+      another: 'En række til',
+      nameAsk: 'Navn: spørg hver gang',
+      nameFromPick: 'Navn: fra den valgte {section}-række',
+      promptPick: 'Hvilken {section}-række',
+      promptDeck: 'Tilføj en knap til decket',
+      promptDelete: 'Slet denne række fra arket',
+      promptCharacter: 'Navn på karakteren med masterrækkerne',
+      yes: 'Ja',
+      no: 'Nej',
+      errors: {
+        badRef: "Angiv en række som Karakter|sektion|Række, med navne eller ID'er.",
+        noCharacter: 'Ingen karakter fundet med det navn eller ID.',
+        noRow: 'Den karakter har ingen sådan række i den sektion.',
+        noMaster: 'Ingen masterrække fundet. Angiv den som Karakter|sektion|Rækkenavn.',
+        noNameField: 'Den række har intet navnefelt, som denne Mod kender.',
+        noTarget: 'Vælg en token, der repræsenterer en karakter, eller angiv en med --to.',
+        noName: 'Den nye række skal have et navn. Tilføj --name.',
+        missing: 'Mangler stadig: {missing}.',
+        badPick: 'Den række, der er valgt til {picks}, findes ikke på {character}.',
+        badCalc:
+          'En beregning i masteren kunne ikke regnes ud: {problems}. Et navn i en beregning skal indeholde et rent tal.',
+        notTracked: 'Den række er ikke lavet fra en master.',
+        attached: 'Den række var kun knyttet til en master, så den slettes ikke.',
+        masterGone: 'Dens masterrække kan ikke længere findes.',
+        masterExists: 'Skabelonkarakteren har allerede en række med navnet {name} i den sektion.',
+        noHolder: 'Vælg først den karakter, der har masterrækkerne, eller angiv en med --to.',
+        noAs: 'Giv den nye master et navn med --as.',
+        badSkip:
+          'Giv --skip en liste over feltnavne adskilt af kommaer, eller default, eller none.',
+        reapplyWhat: 'Angiv, hvad der skal anvendes igen: --master, --row eller --all.',
+        unknown: 'Ukendt rækkeskabelonkommando. Skriv {command} help.',
+      },
     },
     errors: {
       noEntry: 'Den knap findes ikke længere på decket.',
@@ -2978,6 +3945,11 @@ const ActionDeckMod = (() => {
       packLoaded: 'Pakke indlæst: {name}.',
       rowAdded: '{name} blev føjet til decket for {character}.',
       rowFound: '{character} har en ny række på arket: {name}.',
+      sectionSet: 'Knapper ændret: {count}.',
+      copied: 'Kopierede {count} knapper til {character}.',
+      copiedSome:
+        'Kopierede {count} knapper til {character}. Ingen række med samme navn for: {missing}.',
+      outcome: '{character} mod {target}: {result}',
     },
     handout: {
       versionLabel: 'Version',
@@ -3005,6 +3977,9 @@ const ActionDeckMod = (() => {
           'Kommando: enhver chattekst, makro eller Mod-kommando.',
           'En knap kan bruge ét stykke ammunition ved hvert tryk eller tælle sin egen genstand ned, som en bombe gør.',
           'Fjernet en knap ved en fejl? Brug Fortryd fjernelse i deckmenuen.',
+          'En angrebsknap kan spørge efter et mål. ActionDeck fortæller så, om det var et træf eller en forbier, uden at vise målets forsvar.',
+          'Kopiér til... kopierer et deck til en anden karakter og matcher angreb og besværgelser efter navn.',
+          'Delte decks rummer kommandoknapper til GM eller hele gruppen.',
         ],
       },
       macros: {
@@ -3039,6 +4014,37 @@ const ActionDeckMod = (() => {
           'En pakke kan indeholde opskrifter, der omskriver en rækkes felter, så arkets egen slagknap sender et ændret kort.',
           'Åbn en knap med Rediger, og tryk på Konverter række (GM). Sæt række tilbage gendanner felterne præcist.',
           'ActionDeck-kort har ikke brug for dette. Det er til dem, der også slår fra arket.',
+        ],
+      },
+      templates: {
+        heading: 'Rækkeskabeloner',
+        points: [
+          'En rækkeskabelon laver en ny række på et karakterark ud fra en masterrække, med alle felter udfyldt. Byg et angreb, et bombeangreb eller en besværgelse én gang, og lav det så på enhver karakter med én knap.',
+          'En master er en almindelig række, skrevet ind på arket hos en karakter, du har til formålet, i en hvilken som helst gentagende sektion. Giv den et navn, der begynder med Master.',
+          'Skriv !actiondeck templates (GM), vælg den karakter én gang, vælg den token, der skal have rækken, og tryk på Opret. En deckmenu har den samme knap: Ny arkrække fra en master.',
+          "Felter kopieres af Mod'en og kommer aldrig gennem chatten, så Roll20-koder i dem ankommer uændret: skabelontekst såsom }} {{info10_name=Traits}}, attributkald, indlejrede slag og tegnet >.",
+          'Hvert felt skrives, så arkets egne beregninger kører. En pakke fortæller, hvilke felter der overlades til arket at udfylde. Pathfinder Second Edition-arket genberegner ikke en række, som en Mod har skrevet, så på det ark kopieres alle masterens felter, slagformler inklusive.',
+          'En master kan spørge om værdier og om en række at parre med, såsom den bombe, et bombeangreb læser fra. Du bliver spurgt én gang for hver. Detaljer på en master viser, hvad den spørger om, og lader dig navngive nye rækker efter den valgte række.',
+          'Den nye række kan få en deckknap med det samme.',
+          'Hver række husker sin master og dine svar. Ændr masteren, og brug så Anvend igen til at sende ændringen ud til alle rækker, der er lavet fra den. Et felt, du siden har ændret i hånden, lades i fred, medmindre du vælger at overskrive det.',
+          'template adopt kopierer en række, du allerede har, til skabelonkarakteren som master og udskifter dens henvisninger efter position ($0, $1 ...) med pladsholdere.',
+          'En master kan regne et tal ud, som arket normalt ville beregne, såsom et angrebstotal, med en beregning: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Inde i den er @{name} et felt på selve den nye række eller, hvis det ikke findes, en attribut hos karakteren. Den kan bruge + - * / og parenteser, sammenligninger samt floor, ceil, round, abs, min og max.',
+          'En master kan angive felter, der skrives, når en række laves, og aldrig ved en genanvendelse (--once), så arkets egne summer er sikre, når rækken først findes.',
+          "Formatet deles med Mod'en RowForge, så mastere og de rækker, der er lavet fra dem, virker i begge.",
+        ],
+        colPlaceholder: 'I en master',
+        colMeaning: 'Bliver til',
+        placeholders: [
+          ['%%row%%', 'Den nye rækkes ID.'],
+          ['%%name%%', 'Den nye rækkes navn.'],
+          ['%%character%%', 'Karakterens navn.'],
+          ['%%characterid%%', 'Karakterens ID.'],
+          ['%%ask:Label%%', 'En værdi, du skriver. Der spørges én gang pr. etiket.'],
+          ['%%ask:Label|a|b|c%%', 'En værdi, du vælger fra en liste.'],
+          ['%%pick:section%%', "ID'et på en række, du vælger fra den sektion på karakterens ark."],
+          ['%%pick:section|field%%', 'Værdien af et felt i den valgte række.'],
+          ['%%attr:name%%', 'Værdien af den attribut hos karakteren, når rækken laves.'],
+          ['%%calc:@{level}+2%%', 'Resultatet af et regnestykke, regnet ud når rækken laves.'],
         ],
       },
       commands: {
@@ -3079,6 +4085,7 @@ const ActionDeckMod = (() => {
       help: 'ActionDeck-hulp',
       macros: "ActionDeck-macro's",
       packs: 'ActionDeck-pakketten',
+      shared: 'Gedeelde decks',
     },
     buttons: {
       manage: 'Beheren',
@@ -3106,6 +4113,10 @@ const ActionDeckMod = (() => {
       remove: 'Verwijderen',
       createMacro: 'Action Deck-macro maken',
       undo: 'Verwijderen herstellen',
+      copyDeck: 'Kopiëren naar...',
+      likeSection: 'Toepassen',
+      shared: 'Gedeelde decks',
+      sharedCreate: 'Nieuw gedeeld deck',
       packs: 'Pakketten',
       addAll: 'Alles toevoegen',
       convert: 'Rij omzetten',
@@ -3113,6 +4124,8 @@ const ActionDeckMod = (() => {
       packExport: 'Naar hand-out schrijven',
       packLoad: 'Uit hand-out laden',
       packLoadNew: 'Ander pakket laden',
+      templates: 'Rijsjablonen',
+      newRow: 'Nieuwe bladrij vanuit een master',
     },
     menu: {
       selected: 'Geselecteerde tokens',
@@ -3132,6 +4145,8 @@ const ActionDeckMod = (() => {
       command: 'Chattekst of opdracht om te versturen',
       group: 'Naam van de sectie',
       packId: 'Pakket-ID zoals in de naam van de hand-out',
+      copyTo: 'Dit deck kopiëren naar welk personage',
+      sharedName: 'Naam van het gedeelde deck',
     },
     deck: {
       stale: 'staat niet meer op het blad',
@@ -3149,6 +4164,7 @@ const ActionDeckMod = (() => {
       commands: 'Opdrachten',
       noRows: 'Het blad heeft niets in deze sectie.',
       noItems: 'Het blad heeft geen voorwerpen om te tellen.',
+      templates: 'Nieuw op het blad',
     },
     entry: {
       kind: 'Soort',
@@ -3165,6 +4181,10 @@ const ActionDeckMod = (() => {
       ammo: 'Gebruikt munitie',
       ammoNone: 'Geen',
       converted: 'Deze rij is omgezet',
+      target: 'Om een doelwit vragen',
+      targetOn: 'Ja',
+      targetOff: 'Nee',
+      likeSection: 'Deze instellingen voor de hele sectie gebruiken',
     },
     settings: {
       language: {
@@ -3215,6 +4235,11 @@ const ActionDeckMod = (() => {
           all: 'Alle spelers',
         },
       },
+      outcomes: {
+        label: 'Wie hoort hoe een worp op een doelwit afliep',
+        help: 'Als een knop om een doelwit vraagt, vergelijkt ActionDeck de worp met de verdediging van het doelwit. Vertel het de GM en de werper, vertel het iedereen of vertel het niemand. De verdediging wordt nooit getoond.',
+        options: { gm: 'GM en de werper', public: 'Iedereen', off: 'Niemand' },
+      },
       handoutEdit: {
         label: 'Wie de deck-hand-out mag bewerken',
         help: 'Wijzigingen in de tekst van de hand-out veranderen het deck niet en gaan verloren bij de volgende hertekening. Laat dit het liefst op Niemand staan.',
@@ -3223,6 +4248,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'Journaalmap voor decks',
         help: 'De journaalmap waarin je decks bewaart. ActionDeck vertelt de GM welke decks erbuiten staan. Laat leeg voor geen map.',
+      },
+      templateCharacter: {
+        label: 'Personage met de masterrijen',
+        help: 'Rijsjablonen: de naam of ID van het personage waarvan de rijen de masters zijn. Leeg totdat je er een kiest.',
+      },
+      masterPrefix: {
+        label: 'Namen van masterrijen beginnen met',
+        help: 'Rijsjablonen: een rij op dat personage wordt als master getoond wanneer de naam hiermee begint. Laat leeg om elke rij te tonen.',
       },
       deckName: {
         label: 'Naam van de deck-hand-out',
@@ -3248,6 +4281,25 @@ const ActionDeckMod = (() => {
         'Een rij van het blad herschrijven met een recept uit een pakket, zodat de eigen worp van het blad de gewijzigde kaart plaatst (GM).',
       revert: 'Een omgezette rij terugzetten zoals die was (GM).',
       pack: 'Pakketten tonen, er een naar een hand-out schrijven, er een uit een hand-out laden of een geladen pakket verwijderen (GM).',
+      copy: 'De knoppen van een deck naar een ander personage kopiëren, waarbij rijen op naam worden gekoppeld.',
+      shared: 'Decks met opdrachtknoppen die bij geen enkel personage horen (GM).',
+      templates:
+        'Rijsjablonen: de masterrijen tonen, met een knop Maken voor het genoemde personage of de geselecteerde tokens (GM).',
+      templateCreate:
+        'Een nieuwe bladrij maken vanuit een master. Voeg --name, --a Label|answer en --p section|row toe voor wat de master vraagt, en --deck yes om de rij een deckknop te geven (GM).',
+      templateMaster:
+        'Een master tonen: wat hij kopieert, vraagt en overslaat. --name bepaalt hoe nieuwe rijen heten (ask, from <section> of een patroon), --skip welke velden aan het blad worden overgelaten (GM).',
+      templateRows: 'De rijen tonen die vanuit masters zijn gemaakt (GM).',
+      templateReapply: 'Een gewijzigde master doorvoeren in elke rij die ervan is gemaakt (GM).',
+      templatePreview: 'Tonen wat opnieuw toepassen zou wijzigen, zonder iets te wijzigen (GM).',
+      templateForce:
+        'Opnieuw toepassen op één rij en met de hand gewijzigde velden overschrijven (GM).',
+      templateAdopt:
+        'Een bestaande rij als master naar het sjabloonpersonage kopiëren en de verwijzingen met $n door plaatshouders vervangen (GM).',
+      templateDelete:
+        'Een rij die vanuit een master is gemaakt verwijderen, samen met de deckknop ervan (GM).',
+      templateCharacter:
+        'Het personage kiezen dat de masterrijen bevat; "selected" gebruikt het geselecteerde token (GM).',
     },
     macro: {
       kindMacro: 'Macro',
@@ -3256,11 +4308,119 @@ const ActionDeckMod = (() => {
       promptKind: 'Maken als',
       none: "ActionDeck heeft nog geen macro's gemaakt.",
     },
+    shared: {
+      intro:
+        'Een gedeeld deck is een hand-out met opdrachtknoppen die bij geen enkel personage hoort: een deck voor de GM of voor de groep.',
+      empty:
+        'Dit gedeelde deck heeft nog geen knoppen. De GM kan er met {command} shared een paar toevoegen.',
+      forGm: 'Zichtbaar voor: alleen GM',
+      forAll: 'Zichtbaar voor: alle spelers',
+    },
     packs: {
       intro:
         'Een pakket beschrijft één karakterblad. Schrijf een pakket naar een hand-out om het te lezen of te wijzigen en laad het daarna weer.',
       replaced: 'geladen uit een hand-out in plaats van het ingebouwde pakket',
       loaded: 'geladen uit een hand-out',
+    },
+    templates: {
+      title: 'Rijsjablonen',
+      masterTitle: 'Master: {name}',
+      rowsTitle: 'Rijen gemaakt vanuit masters',
+      createdTitle: 'Rij gemaakt',
+      reapplyTitle: 'Masters opnieuw toegepast',
+      previewTitle: 'Voorbeeld van opnieuw toepassen',
+      adoptedTitle: 'Master gemaakt',
+      holder: 'Masters staan op',
+      section: 'Sectie',
+      fieldsCopied: 'Gekopieerde velden',
+      rowsMade: 'Gemaakte rijen',
+      asks: 'Wat hij vraagt',
+      askList: 'Getypt of gekozen',
+      pickList: 'Rijen gekozen uit',
+      naming: 'Nieuwe rijen heten',
+      once: 'Eén keer geschreven, nooit opnieuw toegepast',
+      onceUsual:
+        'De gebruikelijke lijst voor dit karakterblad. Geef deze master een eigen lijst met --once.',
+      onceOwn:
+        'Deze master heeft een eigen lijst. --once default gaat terug naar de gebruikelijke.',
+      skipped: 'Overgelaten aan het blad',
+      skipUsual:
+        'De gebruikelijke lijst voor dit karakterblad. Geef deze master een eigen lijst met --skip.',
+      skipOwn:
+        'Deze master heeft een eigen lijst. --skip default gaat terug naar de gebruikelijke.',
+      unknown: 'Gelaten zoals geschreven (geen plaatshouder):',
+      noCharacter:
+        'Kies het personage dat je masterrijen bevat. Een master is een gewone rij op dat blad waarvan de naam met Master begint.',
+      noMasters:
+        '{character} heeft nog geen masterrijen. Voeg een rij toe op het blad en geef die een naam die met {prefix} begint.',
+      selectTarget:
+        'Selecteer het token van het personage dat de nieuwe rij moet krijgen en druk dan opnieuw op Rijsjablonen.',
+      createOn: 'Nieuwe rij op {character}',
+      noRowsToPick: 'geen {section}-rijen',
+      noRows: 'Er zijn nog geen rijen vanuit masters gemaakt.',
+      more: 'En nog {count}.',
+      created:
+        '<b>{name}</b> is vanuit {master} toegevoegd aan {character}. Geschreven velden: {count}.',
+      deckAdded: 'De rij heeft een knop op het deck van {character}.',
+      deckNotAdded:
+        'Er is geen deckknop toegevoegd: {character} heeft geen deck, of het pakket kent deze sectie niet.',
+      changed: 'Gewijzigd {count}',
+      wouldChange: 'Zou wijzigen {count}',
+      kept: 'Met de hand gewijzigd en met rust gelaten {count}',
+      keptHint: 'Overschrijven vervangt de velden die met de hand zijn gewijzigd.',
+      upToDate: 'Al bijgewerkt.',
+      notDeleted: '{name} op {character} is niet verwijderd.',
+      deleted: '{name} is verwijderd van {character}.',
+      adopted: '<b>{name}</b> is gemaakt op {character}. Gekopieerde velden: {count}.',
+      adoptSelf: 'Verwijzingen naar de rij zelf vervangen: {count}.',
+      adoptLinked: 'Verwijzingen naar gekoppelde rijen vervangen: {list}.',
+      adoptLeft: 'Gelaten zoals geschreven:',
+      useSelected: 'Personage van het geselecteerde token gebruiken',
+      nameIt: 'Naam van een personage typen',
+      details: 'Details',
+      create: 'Maken',
+      menu: 'Hoofdmenu',
+      back: 'Rijsjablonen',
+      preview: 'Voorbeeld opnieuw toepassen',
+      previewAll: 'Voorbeeld alles opnieuw toepassen',
+      reapply: 'Opnieuw toepassen',
+      reapplyAll: 'Op alle rijen opnieuw toepassen',
+      reapplyNow: 'Nu opnieuw toepassen',
+      overwrite: 'Handmatige wijzigingen overschrijven',
+      delete: 'Verwijderen',
+      undo: 'Ongedaan maken (rij verwijderen)',
+      another: 'Nog een rij',
+      nameAsk: 'Naam: elke keer vragen',
+      nameFromPick: 'Naam: van de gekozen {section}-rij',
+      promptPick: 'Welke {section}-rij',
+      promptDeck: 'Een knop aan het deck toevoegen',
+      promptDelete: 'Deze rij van het blad verwijderen',
+      promptCharacter: 'Naam van het personage met de masterrijen',
+      yes: 'Ja',
+      no: 'Nee',
+      errors: {
+        badRef: "Geef een rij op als Personage|sectie|Rij, met namen of ID's.",
+        noCharacter: 'Geen personage gevonden met die naam of ID.',
+        noRow: "Dat personage heeft zo'n rij niet in die sectie.",
+        noMaster: 'Geen masterrij gevonden. Geef die op als Personage|sectie|Rijnaam.',
+        noNameField: 'Die rij heeft geen naamveld dat deze Mod kent.',
+        noTarget: 'Selecteer een token dat een personage voorstelt, of geef er een op met --to.',
+        noName: 'De nieuwe rij heeft een naam nodig. Voeg --name toe.',
+        missing: 'Nog nodig: {missing}.',
+        badPick: 'De rij die voor {picks} is gekozen staat niet op {character}.',
+        badCalc:
+          'Een berekening in de master kon niet worden uitgerekend: {problems}. Een naam in een berekening moet een gewoon getal bevatten.',
+        notTracked: 'Die rij is niet vanuit een master gemaakt.',
+        attached: 'Die rij was alleen aan een master gekoppeld en wordt dus niet verwijderd.',
+        masterGone: 'De masterrij ervan is niet meer te vinden.',
+        masterExists: 'Het sjabloonpersonage heeft in die sectie al een rij met de naam {name}.',
+        noHolder: 'Kies eerst het personage dat de masterrijen bevat, of geef er een op met --to.',
+        noAs: 'Geef de nieuwe master een naam met --as.',
+        badSkip:
+          "Geef --skip een lijst met veldnamen gescheiden door komma's, of default, of none.",
+        reapplyWhat: 'Geef aan wat je opnieuw wilt toepassen: --master, --row of --all.',
+        unknown: 'Onbekende rijsjabloonopdracht. Typ {command} help.',
+      },
     },
     errors: {
       noEntry: 'Die knop staat niet meer op het deck.',
@@ -3305,6 +4465,11 @@ const ActionDeckMod = (() => {
       packLoaded: 'Pakket geladen: {name}.',
       rowAdded: '{name} is toegevoegd aan het deck van {character}.',
       rowFound: '{character} heeft een nieuwe rij op het blad: {name}.',
+      sectionSet: 'Knoppen gewijzigd: {count}.',
+      copied: '{count} knoppen gekopieerd naar {character}.',
+      copiedSome:
+        '{count} knoppen gekopieerd naar {character}. Geen rij met dezelfde naam voor: {missing}.',
+      outcome: '{character} tegen {target}: {result}',
     },
     handout: {
       versionLabel: 'Versie',
@@ -3332,6 +4497,9 @@ const ActionDeckMod = (() => {
           'Opdracht: elke chattekst, macro of Mod-opdracht.',
           'Een knop kan bij elke druk één stuk munitie gebruiken, of zijn eigen voorwerp aftellen, zoals een bom doet.',
           'Per ongeluk een knop verwijderd? Gebruik Verwijderen herstellen in het deckmenu.',
+          'Een aanvalsknop kan om een doelwit vragen. ActionDeck zegt dan of het raak of mis was, zonder de verdediging van het doelwit te tonen.',
+          'Kopiëren naar... kopieert een deck naar een ander personage en koppelt aanvallen en spreuken op naam.',
+          'Gedeelde decks bevatten opdrachtknoppen voor de GM of de hele groep.',
         ],
       },
       macros: {
@@ -3366,6 +4534,46 @@ const ActionDeckMod = (() => {
           'Een pakket kan recepten bevatten die de velden van een rij herschrijven, zodat de eigen werpknop van het blad een gewijzigde kaart plaatst.',
           'Open een knop met Bewerken en druk op Rij omzetten (GM). Rij terugzetten herstelt de velden precies.',
           'ActionDeck-kaarten hebben dit niet nodig. Het is voor mensen die ook vanaf het blad werpen.',
+        ],
+      },
+      templates: {
+        heading: 'Rijsjablonen',
+        points: [
+          'Een rijsjabloon maakt vanuit een masterrij een nieuwe rij op een karakterblad, met elk veld ingevuld. Bouw een aanval, een bomaanval of een spreuk één keer en maak die daarna met één knop op elk personage.',
+          'Een master is een gewone rij, getypt op het blad van een personage dat je daarvoor aanhoudt, in een willekeurige herhalende sectie. Geef hem een naam die met Master begint.',
+          'Typ !actiondeck templates (GM), kies dat personage één keer, selecteer het token dat de rij moet krijgen en druk op Maken. Een deckmenu heeft dezelfde knop: Nieuwe bladrij vanuit een master.',
+          'Velden worden door de Mod gekopieerd en gaan nooit door de chat, dus Roll20-codes erin komen ongewijzigd aan: sjabloontekst zoals }} {{info10_name=Traits}}, attribuutaanroepen, inline worpen en het teken >.',
+          'Elk veld wordt zo geschreven dat de eigen berekeningen van het blad worden uitgevoerd. Een pakket bepaalt welke velden aan het blad worden overgelaten om in te vullen. Het blad van Pathfinder Second Edition rekent een rij die een Mod heeft geschreven niet opnieuw uit, dus op dat blad wordt elk veld van de master gekopieerd, inclusief de worpformules.',
+          'Een master kan om waarden vragen, en om een rij om mee te koppelen, zoals de bom waaruit een bomaanval leest. Je krijgt voor elk één keer een vraag. Details bij een master toont wat hij vraagt en laat je nieuwe rijen naar de gekozen rij noemen.',
+          'De nieuwe rij kan meteen een deckknop krijgen.',
+          'Elke rij onthoudt zijn master en jouw antwoorden. Wijzig de master en gebruik daarna Opnieuw toepassen om de wijziging door te voeren in elke rij die ervan is gemaakt. Een veld dat je sindsdien met de hand hebt gewijzigd blijft met rust, tenzij je ervoor kiest het te overschrijven.',
+          'template adopt kopieert een rij die je al hebt als master naar het sjabloonpersonage en vervangt de verwijzingen op positie ($0, $1 ...) door plaatshouders.',
+          'Een master kan met een berekening een getal uitrekenen dat het blad normaal zelf berekent, zoals een aanvalstotaal: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Daarbinnen is @{name} een veld van de nieuwe rij zelf of, als dat er niet is, een attribuut van het personage. Je kunt + - * / en haakjes gebruiken, vergelijkingen, en floor, ceil, round, abs, min en max.',
+          'Een master kan velden opgeven die worden geschreven wanneer een rij wordt gemaakt en nooit bij opnieuw toepassen (--once), zodat de eigen sommen van het blad veilig zijn zodra de rij bestaat.',
+          'De indeling wordt gedeeld met de Mod RowForge, dus masters en de rijen die ervan zijn gemaakt werken in beide.',
+        ],
+        colPlaceholder: 'In een master',
+        colMeaning: 'Wordt',
+        placeholders: [
+          ['%%row%%', 'De ID van de nieuwe rij.'],
+          ['%%name%%', 'De naam van de nieuwe rij.'],
+          ['%%character%%', 'De naam van het personage.'],
+          ['%%characterid%%', 'De ID van het personage.'],
+          ['%%ask:Label%%', 'Een waarde die je typt. Eén keer gevraagd per label.'],
+          ['%%ask:Label|a|b|c%%', 'Een waarde die je uit een lijst kiest.'],
+          [
+            '%%pick:section%%',
+            'De ID van een rij die je kiest uit die sectie van het blad van het personage.',
+          ],
+          ['%%pick:section|field%%', 'De waarde van een veld in die gekozen rij.'],
+          [
+            '%%attr:name%%',
+            'De waarde van dat attribuut van het personage op het moment dat de rij wordt gemaakt.',
+          ],
+          [
+            '%%calc:@{level}+2%%',
+            'De uitkomst van een som, uitgerekend wanneer de rij wordt gemaakt.',
+          ],
         ],
       },
       commands: {
@@ -3923,6 +5131,7 @@ const ActionDeckMod = (() => {
       help: 'ActionDeckin ohje',
       macros: 'ActionDeckin makrot',
       packs: 'ActionDeckin paketit',
+      shared: 'Yhteiset pakat',
     },
     buttons: {
       manage: 'Hallitse',
@@ -3950,6 +5159,10 @@ const ActionDeckMod = (() => {
       remove: 'Poista',
       createMacro: 'Luo Action Deck -makro',
       undo: 'Kumoa poisto',
+      copyDeck: 'Kopioi hahmolle...',
+      likeSection: 'Käytä',
+      shared: 'Yhteiset pakat',
+      sharedCreate: 'Uusi yhteinen pakka',
       packs: 'Paketit',
       addAll: 'Lisää kaikki',
       convert: 'Muunna rivi',
@@ -3957,6 +5170,8 @@ const ActionDeckMod = (() => {
       packExport: 'Kirjoita monisteeseen',
       packLoad: 'Lataa monisteesta',
       packLoadNew: 'Lataa toinen paketti',
+      templates: 'Rivimallit',
+      newRow: 'Uusi lomakerivi pohjarivistä',
     },
     menu: {
       selected: 'Valitut tokenit',
@@ -3976,6 +5191,8 @@ const ActionDeckMod = (() => {
       command: 'Lähetettävä chat-teksti tai komento',
       group: 'Osion nimi',
       packId: 'Paketin tunnus kuten monisteen nimessä',
+      copyTo: 'Mille hahmolle tämä pakka kopioidaan',
+      sharedName: 'Yhteisen pakan nimi',
     },
     deck: {
       stale: 'ei enää lomakkeella',
@@ -3993,6 +5210,7 @@ const ActionDeckMod = (() => {
       commands: 'Komennot',
       noRows: 'Lomakkeella ei ole mitään tässä osiossa.',
       noItems: 'Lomakkeella ei ole laskettavia esineitä.',
+      templates: 'Uutta lomakkeelle',
     },
     entry: {
       kind: 'Laji',
@@ -4009,6 +5227,10 @@ const ActionDeckMod = (() => {
       ammo: 'Käyttää ammuksia',
       ammoNone: 'Ei mitään',
       converted: 'Tämä rivi on muunnettu',
+      target: 'Kysy kohdetta',
+      targetOn: 'Kyllä',
+      targetOff: 'Ei',
+      likeSection: 'Käytä näitä asetuksia koko osiossa',
     },
     settings: {
       language: {
@@ -4059,6 +5281,11 @@ const ActionDeckMod = (() => {
           all: 'Kaikki pelaajat',
         },
       },
+      outcomes: {
+        label: 'Kenelle kerrotaan kohteeseen tehdyn heiton tulos',
+        help: 'Kun painike kysyy kohdetta, ActionDeck vertaa heittoa kohteen puolustukseen. Kerro PJ:lle ja heittäjälle, kerro kaikille tai älä kerro kenellekään. Puolustusta ei näytetä koskaan.',
+        options: { gm: 'PJ ja heittäjä', public: 'Kaikki', off: 'Ei kukaan' },
+      },
       handoutEdit: {
         label: 'Kuka voi muokata pakan monistetta',
         help: 'Monisteen tekstin muokkaukset eivät muuta pakkaa ja katoavat seuraavassa uudelleenpiirrossa. Paras jättää arvoon Ei kukaan.',
@@ -4067,6 +5294,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'Päiväkirjan kansio pakoille',
         help: 'Päiväkirjan kansio, jossa pidät pakkoja. ActionDeck kertoo PJ:lle, mitkä pakat ovat sen ulkopuolella. Jätä tyhjäksi, jos kansiota ei ole.',
+      },
+      templateCharacter: {
+        label: 'Hahmo jolla pohjarivit ovat',
+        help: 'Rivimallit: sen hahmon nimi tai tunnus, jonka rivit ovat pohjarivejä. Tyhjä, kunnes valitset hahmon.',
+      },
+      masterPrefix: {
+        label: 'Pohjarivien nimien alku',
+        help: 'Rivimallit: kyseisen hahmon rivi luetellaan pohjarivinä, kun sen nimi alkaa tällä. Jätä tyhjäksi, jos haluat luetella kaikki rivit.',
       },
       deckName: {
         label: 'Pakan monisteen nimi',
@@ -4092,6 +5327,23 @@ const ActionDeckMod = (() => {
         'Kirjoita lomakkeen rivi uudelleen paketin reseptillä, jolloin lomakkeen oma heitto lähettää muutetun kortin (PJ).',
       revert: 'Palauta muunnettu rivi ennalleen (PJ).',
       pack: 'Luettele paketit, kirjoita paketti monisteeseen, lataa paketti monisteesta tai poista ladattu paketti (PJ).',
+      copy: 'Kopioi pakan painikkeet toiselle hahmolle; rivit yhdistetään nimen perusteella.',
+      shared: 'Komentopainikkeiden pakat, jotka eivät kuulu millekään hahmolle (PJ).',
+      templates:
+        'Rivimallit: luettele pohjarivit ja näytä Luo-painike nimetylle hahmolle tai valituille tokeneille (PJ).',
+      templateCreate:
+        'Tee uusi lomakerivi pohjarivistä. Lisää --name, --a Otsikko|vastaus ja --p osio|rivi sen mukaan, mitä pohjarivi kysyy, ja --deck yes, jos haluat riville pakan painikkeen (PJ).',
+      templateMaster:
+        'Näytä pohjarivi: mitä se kopioi, kysyy ja ohittaa. --name määrää, miten uudet rivit nimetään (ask, from <section> tai kaava), --skip lomakkeelle jätettävät kentät (PJ).',
+      templateRows: 'Luettele pohjariveistä tehdyt rivit (PJ).',
+      templateReapply: 'Vie muutettu pohjarivi jokaiselle siitä tehdylle riville (PJ).',
+      templatePreview: 'Näytä, mitä päivitys muuttaisi, muuttamatta mitään (PJ).',
+      templateForce: 'Päivitä yksi rivi ja korvaa käsin muutetut kentät (PJ).',
+      templateAdopt:
+        'Kopioi olemassa oleva rivi mallihahmolle pohjariviksi ja vaihda sen $n-viittaukset paikkamerkeiksi (PJ).',
+      templateDelete: 'Poista pohjarivistä tehty rivi ja sen pakan painike (PJ).',
+      templateCharacter:
+        'Valitse hahmo, jolla pohjarivit ovat; "selected" käyttää valittua tokenia (PJ).',
     },
     macro: {
       kindMacro: 'Makro',
@@ -4100,11 +5352,117 @@ const ActionDeckMod = (() => {
       promptKind: 'Luo muodossa',
       none: 'ActionDeck ei ole vielä tehnyt makroja.',
     },
+    shared: {
+      intro:
+        'Yhteinen pakka on komentopainikkeiden moniste, joka ei kuulu millekään hahmolle: PJ:n pakka tai ryhmän pakka.',
+      empty:
+        'Tässä yhteisessä pakassa ei ole vielä painikkeita. PJ voi lisätä niitä komennolla {command} shared.',
+      forGm: 'Näkyy: vain PJ:lle',
+      forAll: 'Näkyy: kaikille pelaajille',
+    },
     packs: {
       intro:
         'Paketti kuvaa yhden hahmolomakkeen. Kirjoita paketti monisteeseen, jos haluat lukea tai muuttaa sitä, ja lataa se sitten takaisin.',
       replaced: 'ladattu monisteesta sisäänrakennetun tilalle',
       loaded: 'ladattu monisteesta',
+    },
+    templates: {
+      title: 'Rivimallit',
+      masterTitle: 'Pohjarivi: {name}',
+      rowsTitle: 'Pohjariveistä tehdyt rivit',
+      createdTitle: 'Rivi luotu',
+      reapplyTitle: 'Rivit päivitetty pohjariveistä',
+      previewTitle: 'Päivityksen esikatselu',
+      adoptedTitle: 'Pohjarivi luotu',
+      holder: 'Pohjarivit ovat hahmolla',
+      section: 'Osio',
+      fieldsCopied: 'Kopioidut kentät',
+      rowsMade: 'Tehdyt rivit',
+      asks: 'Mitä se kysyy',
+      askList: 'Kirjoitetaan tai valitaan',
+      pickList: 'Rivi valitaan osiosta',
+      naming: 'Uusien rivien nimi',
+      once: 'Kirjoitetaan kerran, ei päivitetä koskaan',
+      onceUsual:
+        'Tämän hahmolomakkeen tavallinen luettelo. Anna tälle pohjariville oma luettelo valitsimella --once.',
+      onceOwn: 'Tällä pohjarivillä on oma luettelo. --once default palauttaa tavallisen.',
+      skipped: 'Jätetään lomakkeelle',
+      skipUsual:
+        'Tämän hahmolomakkeen tavallinen luettelo. Anna tälle pohjariville oma luettelo valitsimella --skip.',
+      skipOwn: 'Tällä pohjarivillä on oma luettelo. --skip default palauttaa tavallisen.',
+      unknown: 'Jätetty sellaisenaan (ei paikkamerkki):',
+      noCharacter:
+        'Valitse hahmo, jolla pohjarivisi ovat. Pohjarivi on tavallinen rivi kyseisellä lomakkeella, ja sen nimi alkaa sanalla Master.',
+      noMasters:
+        'Hahmolla {character} ei ole vielä pohjarivejä. Lisää sen lomakkeelle rivi ja anna sille nimi, jonka alussa on {prefix}.',
+      selectTarget:
+        'Valitse sen hahmon tokeni, jolle uusi rivi tehdään, ja paina sitten uudelleen Rivimallit.',
+      createOn: 'Uusi rivi hahmolle {character}',
+      noRowsToPick: 'ei rivejä osiossa {section}',
+      noRows: 'Pohjariveistä ei ole vielä tehty rivejä.',
+      more: 'Ja {count} muuta.',
+      created:
+        '<b>{name}</b> lisättiin hahmolle {character} pohjarivistä {master}. Kirjoitettuja kenttiä: {count}.',
+      deckAdded: 'Sillä on painike hahmon {character} pakassa.',
+      deckNotAdded:
+        'Pakan painiketta ei lisätty: hahmolla {character} ei ole pakkaa, tai sen paketti ei tunne tätä osiota.',
+      changed: 'Muutettu {count}',
+      wouldChange: 'Muuttuisi {count}',
+      kept: 'Käsin muutettu ja jätetty rauhaan {count}',
+      keptHint: 'Korvaus korvaa kentät, joita on muutettu käsin.',
+      upToDate: 'On jo ajan tasalla.',
+      notDeleted: 'Riviä {name} ei poistettu hahmolta {character}.',
+      deleted: '{name} poistettiin hahmolta {character}.',
+      adopted: '<b>{name}</b> tehtiin hahmolle {character}. Kopioituja kenttiä: {count}.',
+      adoptSelf: 'Vaihdettuja viittauksia riviin itseensä: {count}.',
+      adoptLinked: 'Vaihdettuja viittauksia linkitettyihin riveihin: {list}.',
+      adoptLeft: 'Jätetty sellaisenaan:',
+      useSelected: 'Käytä valitun tokenin hahmoa',
+      nameIt: 'Kirjoita hahmon nimi',
+      details: 'Tiedot',
+      create: 'Luo',
+      menu: 'Päävalikko',
+      back: 'Rivimallit',
+      preview: 'Esikatsele päivitys',
+      previewAll: 'Esikatsele kaikkien päivitys',
+      reapply: 'Päivitä',
+      reapplyAll: 'Päivitä kaikki rivit',
+      reapplyNow: 'Päivitä nyt',
+      overwrite: 'Korvaa käsin tehdyt muutokset',
+      delete: 'Poista',
+      undo: 'Kumoa (poista rivi)',
+      another: 'Toinen rivi',
+      nameAsk: 'Nimi: kysy joka kerta',
+      nameFromPick: 'Nimi: valitulta riviltä osiosta {section}',
+      promptPick: 'Mikä rivi osiosta {section}',
+      promptDeck: 'Lisää pakkaan painike',
+      promptDelete: 'Poista tämä rivi lomakkeelta',
+      promptCharacter: 'Sen hahmon nimi jolla pohjarivit ovat',
+      yes: 'Kyllä',
+      no: 'Ei',
+      errors: {
+        badRef: 'Anna rivi muodossa Hahmo|osio|Rivi nimillä tai tunnuksilla.',
+        noCharacter: 'Tuolla nimellä tai tunnuksella ei löytynyt hahmoa.',
+        noRow: 'Tuolla hahmolla ei ole sellaista riviä siinä osiossa.',
+        noMaster: 'Pohjariviä ei löytynyt. Anna se muodossa Hahmo|osio|Rivin nimi.',
+        noNameField: 'Tuolla rivillä ei ole nimikenttää, jonka tämä Mod tuntee.',
+        noTarget: 'Valitse tokeni, joka edustaa hahmoa, tai nimeä hahmo valitsimella --to.',
+        noName: 'Uusi rivi tarvitsee nimen. Lisää --name.',
+        missing: 'Vielä tarvitaan: {missing}.',
+        badPick: 'Kohtaan {picks} valittu rivi ei ole hahmolla {character}.',
+        badCalc:
+          'Pohjarivin laskutoimitusta ei voitu laskea: {problems}. Laskutoimituksessa olevan nimen on sisällettävä pelkkä luku.',
+        notTracked: 'Tuota riviä ei ole tehty pohjarivistä.',
+        attached: 'Tuo rivi on vain linkitetty pohjariviin, joten sitä ei poisteta.',
+        masterGone: 'Sen pohjariviä ei enää löydy.',
+        masterExists: 'Mallihahmolla on jo siinä osiossa rivi nimeltä {name}.',
+        noHolder: 'Valitse ensin hahmo, jolla pohjarivit ovat, tai nimeä hahmo valitsimella --to.',
+        noAs: 'Anna uudelle pohjariville nimi valitsimella --as.',
+        badSkip:
+          'Anna valitsimelle --skip pilkuilla erotettu luettelo kenttien nimiä tai default tai none.',
+        reapplyWhat: 'Kerro, mitä päivitetään: --master, --row tai --all.',
+        unknown: 'Tuntematon rivimallikomento. Kirjoita {command} help.',
+      },
     },
     errors: {
       noEntry: 'Tuota painiketta ei enää ole pakassa.',
@@ -4149,6 +5507,11 @@ const ActionDeckMod = (() => {
       packLoaded: 'Paketti ladattu: {name}.',
       rowAdded: '{name} lisättiin hahmon {character} pakkaan.',
       rowFound: 'Hahmolla {character} on lomakkeella uusi rivi: {name}.',
+      sectionSet: 'Painikkeita muutettu: {count}.',
+      copied: 'Kopioitu {count} painiketta hahmolle {character}.',
+      copiedSome:
+        'Kopioitu {count} painiketta hahmolle {character}. Samannimistä riviä ei löytynyt näille: {missing}.',
+      outcome: '{character} vastaan {target}: {result}',
     },
     handout: {
       versionLabel: 'Versio',
@@ -4176,6 +5539,9 @@ const ActionDeckMod = (() => {
           'Komento: mikä tahansa chat-teksti, makro tai Mod-komento.',
           'Painike voi käyttää yhden ammuksen joka painalluksella tai vähentää omaa esinettään, kuten pommi tekee.',
           'Poistitko painikkeen vahingossa? Käytä pakkavalikon Kumoa poisto -painiketta.',
+          'Hyökkäyspainike voi kysyä kohdetta. ActionDeck kertoo silloin, oliko se osuma vai huti, näyttämättä kohteen puolustusta.',
+          'Kopioi hahmolle... kopioi pakan toiselle hahmolle ja yhdistää hyökkäykset ja loitsut nimen perusteella.',
+          'Yhteisissä pakoissa on komentopainikkeita PJ:lle tai koko ryhmälle.',
         ],
       },
       macros: {
@@ -4210,6 +5576,40 @@ const ActionDeckMod = (() => {
           'Paketissa voi olla reseptejä, jotka kirjoittavat rivin kentät uudelleen, jolloin lomakkeen oma heittopainike lähettää muutetun kortin.',
           'Avaa painike Muokkaa-painikkeella ja paina Muunna rivi (PJ). Palauta rivi palauttaa kentät täsmälleen ennalleen.',
           'ActionDeck-kortit eivät tarvitse tätä. Se on niille, jotka heittävät myös lomakkeelta.',
+        ],
+      },
+      templates: {
+        heading: 'Rivimallit',
+        points: [
+          'Rivimalli tekee hahmolomakkeelle uuden rivin pohjarivistä niin, että jokainen kenttä on täytetty. Rakenna isku, pommihyökkäys tai loitsu kerran ja tee se sitten mille tahansa hahmolle yhdellä painikkeella.',
+          'Pohjarivi on tavallinen rivi, joka kirjoitetaan tätä varten pidettävän hahmon lomakkeelle mihin tahansa toistuvaan osioon. Anna sille nimi, joka alkaa sanalla Master.',
+          'Kirjoita !actiondeck templates (PJ), valitse kyseinen hahmo kerran, valitse tokeni, jolle rivi tehdään, ja paina Luo. Pakkavalikossa on sama painike: Uusi lomakerivi pohjarivistä.',
+          'Mod kopioi kentät, eivätkä ne kulje chatin kautta, joten niissä olevat Roll20-koodit saapuvat muuttumattomina: malliteksti, kuten }} {{info10_name=Traits}}, attribuuttikutsut, upotetut heitot ja merkki >.',
+          'Jokainen kenttä kirjoitetaan niin, että lomakkeen omat laskelmat toimivat. Paketti kertoo, mitkä kentät jätetään lomakkeen täytettäviksi. Pathfinder 2. laitoksen lomake ei laske uudelleen riviä, jonka Mod on kirjoittanut, joten sillä lomakkeella kopioidaan pohjarivin jokainen kenttä, myös heittokaavat.',
+          'Pohjarivi voi kysyä arvoja sekä riviä, jonka pariksi se tulee, esimerkiksi pommia, josta pommihyökkäys lukee tietonsa. Sinulta kysytään kutakin kerran. Pohjarivin Tiedot näyttää, mitä se kysyy, ja antaa nimetä uudet rivit valitun rivin mukaan.',
+          'Uudelle riville voi antaa pakan painikkeen saman tien.',
+          'Jokainen rivi muistaa pohjarivinsä ja vastauksesi. Muuta pohjariviä ja vie sitten muutos Päivitä-painikkeella jokaiselle siitä tehdylle riville. Kenttä, jota olet sen jälkeen muuttanut käsin, jätetään rauhaan, ellet päätä korvata sitä.',
+          'template adopt kopioi sinulla jo olevan rivin mallihahmolle pohjariviksi ja vaihtaa sen sijaintiin perustuvat viittaukset ($0, $1 ...) paikkamerkeiksi.',
+          'Pohjarivi voi laskea luvun, jonka lomake tavallisesti laskisi, esimerkiksi hyökkäyksen kokonaisarvon, laskutoimituksella: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Sen sisällä @{name} on uuden rivin oma kenttä tai, jos sellaista ei ole, hahmon attribuutti. Siinä voi käyttää merkkejä + - * / ja sulkeita, vertailuja sekä funktioita floor, ceil, round, abs, min ja max.',
+          'Pohjarivi voi luetella kentät, jotka kirjoitetaan riviä tehtäessä mutta ei koskaan päivityksessä (--once), joten lomakkeen omat summat ovat turvassa, kun rivi on olemassa.',
+          'Muoto on yhteinen RowForge-Modin kanssa, joten pohjarivit ja niistä tehdyt rivit toimivat molemmissa.',
+        ],
+        colPlaceholder: 'Pohjarivissä',
+        colMeaning: 'Muuttuu muotoon',
+        placeholders: [
+          ['%%row%%', 'Uuden rivin tunnus.'],
+          ['%%name%%', 'Uuden rivin nimi.'],
+          ['%%character%%', 'Hahmon nimi.'],
+          ['%%characterid%%', 'Hahmon tunnus.'],
+          ['%%ask:Label%%', 'Arvo, jonka kirjoitat. Kysytään kerran otsikkoa kohden.'],
+          ['%%ask:Label|a|b|c%%', 'Arvo, jonka valitset luettelosta.'],
+          [
+            '%%pick:section%%',
+            'Sen rivin tunnus, jonka valitset hahmon lomakkeen kyseisestä osiosta.',
+          ],
+          ['%%pick:section|field%%', 'Valitun rivin kentän arvo.'],
+          ['%%attr:name%%', 'Hahmon kyseisen attribuutin arvo sillä hetkellä, kun rivi tehdään.'],
+          ['%%calc:@{level}+2%%', 'Laskun tulos, joka lasketaan, kun rivi tehdään.'],
         ],
       },
       commands: {
@@ -4250,6 +5650,7 @@ const ActionDeckMod = (() => {
       help: "Aide d'ActionDeck",
       macros: "Macros d'ActionDeck",
       packs: "Packs d'ActionDeck",
+      shared: 'Panneaux partagés',
     },
     buttons: {
       manage: 'Gérer',
@@ -4277,6 +5678,10 @@ const ActionDeckMod = (() => {
       remove: 'Retirer',
       createMacro: 'Créer une macro Action Deck',
       undo: 'Annuler le retrait',
+      copyDeck: 'Copier vers...',
+      likeSection: 'Appliquer',
+      shared: 'Panneaux partagés',
+      sharedCreate: 'Nouveau panneau partagé',
       packs: 'Packs',
       addAll: 'Tout ajouter',
       convert: 'Convertir la ligne',
@@ -4284,6 +5689,8 @@ const ActionDeckMod = (() => {
       packExport: 'Écrire dans une aide de jeu',
       packLoad: 'Charger une aide de jeu',
       packLoadNew: 'Charger un autre pack',
+      templates: 'Modèles de ligne',
+      newRow: 'Nouvelle ligne de fiche depuis une matrice',
     },
     menu: {
       selected: 'Jetons sélectionnés',
@@ -4303,6 +5710,8 @@ const ActionDeckMod = (() => {
       command: 'Texte ou commande à envoyer dans le chat',
       group: 'Nom de la section',
       packId: "ID du pack tel qu'il figure dans le nom de l'aide de jeu",
+      copyTo: 'Copier ce panneau vers quel personnage',
+      sharedName: 'Nom du panneau partagé',
     },
     deck: {
       stale: "n'est plus sur la fiche",
@@ -4320,6 +5729,7 @@ const ActionDeckMod = (() => {
       commands: 'Commandes',
       noRows: "La fiche n'a rien dans cette section.",
       noItems: "La fiche n'a aucun objet à compter.",
+      templates: 'Nouveau sur la fiche',
     },
     entry: {
       kind: 'Type',
@@ -4336,6 +5746,10 @@ const ActionDeckMod = (() => {
       ammo: 'Utilise des munitions',
       ammoNone: 'Aucune',
       converted: 'Cette ligne a été convertie',
+      target: 'Demander une cible',
+      targetOn: 'Oui',
+      targetOff: 'Non',
+      likeSection: 'Utiliser ces réglages pour toute la section',
     },
     settings: {
       language: {
@@ -4386,6 +5800,11 @@ const ActionDeckMod = (() => {
           all: 'Tous les joueurs',
         },
       },
+      outcomes: {
+        label: "Qui apprend le résultat d'un jet ciblé",
+        help: "Quand un bouton demande une cible, ActionDeck compare le jet à la défense de la cible. Informer le MJ et le lanceur, tout le monde, ou personne. La défense n'est jamais affichée.",
+        options: { gm: 'MJ et lanceur', public: 'Tout le monde', off: 'Personne' },
+      },
       handoutEdit: {
         label: "Qui peut modifier l'aide de jeu du panneau",
         help: "Les modifications du texte de l'aide de jeu ne changent pas le panneau et sont perdues quand il est redessiné. Mieux vaut laisser Personne.",
@@ -4394,6 +5813,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'Dossier du journal pour les panneaux',
         help: 'Le dossier du journal où vous rangez les panneaux. ActionDeck indique au MJ quels panneaux sont en dehors. Laissez vide pour aucun.',
+      },
+      templateCharacter: {
+        label: 'Personnage qui porte les matrices',
+        help: "Modèles de ligne : le nom ou l'ID du personnage dont les lignes sont les matrices. Vide tant que vous n'en avez pas choisi un.",
+      },
+      masterPrefix: {
+        label: 'Les noms des matrices commencent par',
+        help: 'Modèles de ligne : une ligne de ce personnage est listée comme matrice quand son nom commence par ceci. Laissez vide pour lister toutes les lignes.',
       },
       deckName: {
         label: "Nom de l'aide de jeu du panneau",
@@ -4419,6 +5846,26 @@ const ActionDeckMod = (() => {
         'Réécrire une ligne de la fiche avec une recette de pack, pour que le jet de la fiche publie la carte modifiée (MJ).',
       revert: "Rétablir une ligne convertie telle qu'elle était (MJ).",
       pack: 'Lister les packs, en écrire un dans une aide de jeu, en charger un depuis une aide de jeu, ou retirer un pack chargé (MJ).',
+      copy: "Copier les boutons d'un panneau vers un autre personnage, en associant les lignes par leur nom.",
+      shared: "Panneaux de boutons de commande qui n'appartiennent à aucun personnage (MJ).",
+      templates:
+        'Modèles de ligne : lister les matrices, avec un bouton Créer pour le personnage nommé ou les jetons sélectionnés (MJ).',
+      templateCreate:
+        'Créer une nouvelle ligne de fiche depuis une matrice. Ajoutez --name, --a Libellé|réponse et --p section|ligne pour ce que demande la matrice, et --deck yes pour donner à la ligne un bouton de panneau (MJ).',
+      templateMaster:
+        "Afficher une matrice : ce qu'elle copie, demande et ignore. --name définit le nom des nouvelles lignes (ask, from <section>, ou un motif), --skip les champs laissés à la fiche (MJ).",
+      templateRows: 'Lister les lignes créées depuis des matrices (MJ).',
+      templateReapply:
+        'Reporter une matrice modifiée sur toutes les lignes créées depuis elle (MJ).',
+      templatePreview: "Montrer ce qu'une réapplication changerait, sans rien changer (MJ).",
+      templateForce:
+        'Réappliquer à une seule ligne, en écrasant les champs modifiés à la main (MJ).',
+      templateAdopt:
+        'Copier une ligne existante vers le personnage des matrices comme matrice, en remplaçant ses références $n par des balises (MJ).',
+      templateDelete:
+        'Supprimer une ligne créée depuis une matrice, ainsi que son bouton de panneau (MJ).',
+      templateCharacter:
+        'Choisir le personnage qui porte les matrices ; "selected" utilise le jeton sélectionné (MJ).',
     },
     macro: {
       kindMacro: 'Macro',
@@ -4427,11 +5874,118 @@ const ActionDeckMod = (() => {
       promptKind: 'Créer comme',
       none: "ActionDeck n'a encore créé aucune macro.",
     },
+    shared: {
+      intro:
+        "Un panneau partagé est une aide de jeu de boutons de commande qui n'appartient à aucun personnage : un panneau du MJ ou un panneau du groupe.",
+      empty:
+        "Ce panneau partagé n'a pas encore de bouton. Le MJ peut en ajouter avec {command} shared.",
+      forGm: 'Vu par : MJ seulement',
+      forAll: 'Vu par : tous les joueurs',
+    },
     packs: {
       intro:
         'Un pack décrit une fiche de personnage. Écrivez un pack dans une aide de jeu pour le lire ou le modifier, puis rechargez-le.',
       replaced: 'chargé depuis une aide de jeu à la place du pack intégré',
       loaded: 'chargé depuis une aide de jeu',
+    },
+    templates: {
+      title: 'Modèles de ligne',
+      masterTitle: 'Matrice : {name}',
+      rowsTitle: 'Lignes créées depuis des matrices',
+      createdTitle: 'Ligne créée',
+      reapplyTitle: 'Matrices réappliquées',
+      previewTitle: 'Aperçu de la réapplication',
+      adoptedTitle: 'Matrice créée',
+      holder: 'Les matrices sont sur',
+      section: 'Section',
+      fieldsCopied: 'Champs copiés',
+      rowsMade: 'Lignes créées',
+      asks: "Ce qu'elle demande",
+      askList: 'Saisi ou choisi',
+      pickList: 'Lignes choisies dans',
+      naming: 'Nom des nouvelles lignes',
+      once: 'Écrit une seule fois, jamais réappliqué',
+      onceUsual:
+        'La liste habituelle pour cette fiche de personnage. Donnez à cette matrice sa propre liste avec --once.',
+      onceOwn: 'Cette matrice a sa propre liste. --once default rétablit la liste habituelle.',
+      skipped: 'Laissé à la fiche',
+      skipUsual:
+        'La liste habituelle pour cette fiche de personnage. Donnez à cette matrice sa propre liste avec --skip.',
+      skipOwn: 'Cette matrice a sa propre liste. --skip default rétablit la liste habituelle.',
+      unknown: 'Laissé tel quel (pas une balise) :',
+      noCharacter:
+        'Choisissez le personnage qui porte vos matrices. Une matrice est une ligne ordinaire de cette fiche dont le nom commence par Master.',
+      noMasters:
+        "{character} n'a pas encore de matrice. Ajoutez une ligne sur sa fiche et donnez-lui un nom qui commence par {prefix}.",
+      selectTarget:
+        'Sélectionnez le jeton du personnage qui doit recevoir la nouvelle ligne, puis appuyez de nouveau sur Modèles de ligne.',
+      createOn: 'Nouvelle ligne sur {character}',
+      noRowsToPick: 'aucune ligne {section}',
+      noRows: "Aucune ligne n'a encore été créée depuis une matrice.",
+      more: 'Et {count} de plus.',
+      created: '<b>{name}</b> a été ajouté à {character} depuis {master}. Champs écrits : {count}.',
+      deckAdded: 'Un bouton lui correspond sur le panneau de {character}.',
+      deckNotAdded:
+        "Aucun bouton de panneau n'a été ajouté : {character} n'a pas de panneau, ou son pack ne connaît pas cette section.",
+      changed: 'Modifiés : {count}',
+      wouldChange: 'À modifier : {count}',
+      kept: 'Modifiés à la main et conservés : {count}',
+      keptHint: 'Écraser remplace les champs qui ont été modifiés à la main.',
+      upToDate: 'Déjà à jour.',
+      notDeleted: "{name} sur {character} n'a pas été supprimé.",
+      deleted: '{name} a été supprimé de {character}.',
+      adopted: '<b>{name}</b> a été créé sur {character}. Champs copiés : {count}.',
+      adoptSelf: 'Références à la ligne elle-même remplacées : {count}.',
+      adoptLinked: 'Références aux lignes liées remplacées : {list}.',
+      adoptLeft: 'Laissé tel quel :',
+      useSelected: 'Utiliser le personnage du jeton sélectionné',
+      nameIt: 'Saisir un nom de personnage',
+      details: 'Détails',
+      create: 'Créer',
+      menu: 'Menu principal',
+      back: 'Modèles de ligne',
+      preview: 'Aperçu de la réapplication',
+      previewAll: 'Aperçu : tout réappliquer',
+      reapply: 'Réappliquer',
+      reapplyAll: 'Réappliquer à toutes les lignes',
+      reapplyNow: 'Réappliquer maintenant',
+      overwrite: 'Écraser les changements manuels',
+      delete: 'Supprimer',
+      undo: 'Annuler (supprimer la ligne)',
+      another: 'Une autre ligne',
+      nameAsk: 'Nom : demander à chaque fois',
+      nameFromPick: 'Nom : celui de la ligne {section} choisie',
+      promptPick: 'Quelle ligne {section}',
+      promptDeck: 'Ajouter un bouton au panneau',
+      promptDelete: 'Supprimer cette ligne de la fiche',
+      promptCharacter: 'Nom du personnage qui porte les matrices',
+      yes: 'Oui',
+      no: 'Non',
+      errors: {
+        badRef: 'Désignez une ligne par Personnage|section|Ligne, avec des noms ou des ID.',
+        noCharacter: 'Aucun personnage trouvé avec ce nom ou cet ID.',
+        noRow: "Ce personnage n'a pas cette ligne dans cette section.",
+        noMaster: 'Aucune matrice trouvée. Désignez-la par Personnage|section|Nom de la ligne.',
+        noNameField: "Cette ligne n'a pas de champ de nom connu de ce Mod.",
+        noTarget: 'Sélectionnez un jeton qui représente un personnage, ou nommez-en un avec --to.',
+        noName: "La nouvelle ligne a besoin d'un nom. Ajoutez --name.",
+        missing: 'Il manque encore : {missing}.',
+        badPick: "La ligne choisie pour {picks} n'est pas sur {character}.",
+        badCalc:
+          "Un calcul de la matrice n'a pas pu être effectué : {problems}. Un nom dans un calcul doit contenir un simple nombre.",
+        notTracked: "Cette ligne n'a pas été créée depuis une matrice.",
+        attached: "Cette ligne était seulement liée à une matrice : elle n'est donc pas supprimée.",
+        masterGone: 'Sa matrice est introuvable.',
+        masterExists:
+          'Le personnage des matrices a déjà une ligne nommée {name} dans cette section.',
+        noHolder:
+          "Choisissez d'abord le personnage qui porte les matrices, ou nommez-en un avec --to.",
+        noAs: 'Donnez un nom à la nouvelle matrice avec --as.',
+        badSkip:
+          'Donnez à --skip une liste de noms de champs séparés par des virgules, ou default, ou none.',
+        reapplyWhat: 'Précisez quoi réappliquer : --master, --row ou --all.',
+        unknown: 'Commande de modèle de ligne inconnue. Tapez {command} help.',
+      },
     },
     errors: {
       noEntry: "Ce bouton n'est plus sur le panneau.",
@@ -4477,6 +6031,11 @@ const ActionDeckMod = (() => {
       packLoaded: 'Pack chargé : {name}.',
       rowAdded: 'Ajout au panneau de {character} : {name}.',
       rowFound: '{character} a une nouvelle ligne sur la fiche : {name}.',
+      sectionSet: 'Boutons modifiés : {count}.',
+      copied: '{count} boutons copiés vers {character}.',
+      copiedSome:
+        '{count} boutons copiés vers {character}. Aucune ligne du même nom pour : {missing}.',
+      outcome: '{character} contre {target} : {result}',
     },
     handout: {
       versionLabel: 'Version',
@@ -4504,6 +6063,9 @@ const ActionDeckMod = (() => {
           "Commande : n'importe quel texte de chat, macro ou commande de Mod.",
           'Un bouton peut utiliser une munition à chaque appui, ou décompter son propre objet, comme le fait une bombe.',
           'Un bouton retiré par erreur ? Utilisez Annuler le retrait dans le menu du panneau.',
+          "Un bouton d'attaque peut demander une cible. ActionDeck indique alors si l'attaque touche ou manque, sans montrer la défense de la cible.",
+          'Copier vers... copie un panneau vers un autre personnage, en associant les attaques et les sorts par leur nom.',
+          'Les panneaux partagés contiennent des boutons de commande pour le MJ ou pour tout le groupe.',
         ],
       },
       macros: {
@@ -4538,6 +6100,46 @@ const ActionDeckMod = (() => {
           "Un pack peut contenir des recettes qui réécrivent les champs d'une ligne, pour que le bouton de jet de la fiche publie une carte modifiée.",
           "Ouvrez un bouton avec Modifier et appuyez sur Convertir la ligne (MJ). Rétablir la ligne restaure les champs à l'identique.",
           "Les cartes ActionDeck n'en ont pas besoin. C'est pour ceux qui lancent aussi les dés depuis la fiche.",
+        ],
+      },
+      templates: {
+        heading: 'Modèles de ligne',
+        points: [
+          "Un modèle de ligne crée une nouvelle ligne sur une fiche de personnage à partir d'une matrice, avec tous les champs remplis. Construisez une Frappe, une attaque de bombe ou un sort une seule fois, puis créez-le sur n'importe quel personnage avec un seul bouton.",
+          "Une matrice est une ligne ordinaire, saisie sur la fiche d'un personnage que vous gardez à cet effet, dans n'importe quelle section répétable. Donnez-lui un nom qui commence par Master.",
+          "Tapez !actiondeck templates (MJ), choisissez ce personnage une fois, sélectionnez le jeton qui doit recevoir la ligne et appuyez sur Créer. Le menu d'un panneau a le même bouton : Nouvelle ligne de fiche depuis une matrice.",
+          "Les champs sont copiés par le Mod et ne passent jamais par le chat : les codes Roll20 qu'ils contiennent arrivent donc inchangés, qu'il s'agisse de texte de modèle comme }} {{info10_name=Traits}}, d'appels d'attributs, de jets en ligne ou du signe >.",
+          "Chaque champ est écrit de façon que les calculs de la fiche s'exécutent. Un pack indique quels champs sont laissés à la fiche. La fiche Pathfinder Deuxième Édition ne recalcule pas une ligne écrite par un Mod : sur cette fiche, tous les champs de la matrice sont donc copiés, formules de jet comprises.",
+          "Une matrice peut demander des valeurs, ainsi qu'une ligne à laquelle s'associer, comme la bombe que lit une attaque de bombe. Chaque question vous est posée une fois. Détails sur une matrice montre ce qu'elle demande et permet de nommer les nouvelles lignes d'après la ligne choisie.",
+          'La nouvelle ligne peut recevoir tout de suite un bouton de panneau.',
+          "Chaque ligne se souvient de sa matrice et de vos réponses. Modifiez la matrice, puis utilisez Réappliquer pour reporter le changement sur toutes les lignes créées depuis elle. Un champ que vous avez modifié à la main entre-temps est conservé, sauf si vous choisissez de l'écraser.",
+          'template adopt copie une ligne que vous avez déjà vers le personnage des matrices comme matrice, en remplaçant ses références par position ($0, $1 ...) par des balises.',
+          "Une matrice peut calculer un nombre que la fiche calculerait normalement, comme un total d'attaque, avec un calcul : %%calc:@{weapon_ability}+@{weapon_proficiency}%%. À l'intérieur, @{name} est un champ de la nouvelle ligne elle-même ou, à défaut, un attribut du personnage. Il accepte + - * / et les parenthèses, les comparaisons, ainsi que floor, ceil, round, abs, min et max.",
+          "Une matrice peut lister des champs qui sont écrits à la création d'une ligne et jamais lors d'une réapplication (--once) : les sommes de la fiche sont ainsi protégées une fois la ligne créée.",
+          'Le format est partagé avec le Mod RowForge : les matrices et les lignes créées depuis elles fonctionnent donc dans les deux.',
+        ],
+        colPlaceholder: 'Dans une matrice',
+        colMeaning: 'Devient',
+        placeholders: [
+          ['%%row%%', "L'ID de la nouvelle ligne."],
+          ['%%name%%', 'Le nom de la nouvelle ligne.'],
+          ['%%character%%', 'Le nom du personnage.'],
+          ['%%characterid%%', "L'ID du personnage."],
+          ['%%ask:Label%%', 'Une valeur que vous saisissez. Demandée une fois par libellé.'],
+          ['%%ask:Label|a|b|c%%', 'Une valeur que vous choisissez dans une liste.'],
+          [
+            '%%pick:section%%',
+            "L'ID d'une ligne que vous choisissez dans cette section de la fiche du personnage.",
+          ],
+          ['%%pick:section|field%%', "La valeur d'un champ de cette ligne choisie."],
+          [
+            '%%attr:name%%',
+            'La valeur de cet attribut du personnage au moment où la ligne est créée.',
+          ],
+          [
+            '%%calc:@{level}+2%%',
+            "Le résultat d'un calcul, effectué au moment où la ligne est créée.",
+          ],
         ],
       },
       commands: {
@@ -4578,6 +6180,7 @@ const ActionDeckMod = (() => {
       help: 'ActionDeck-Hilfe',
       macros: 'ActionDeck-Makros',
       packs: 'ActionDeck-Packs',
+      shared: 'Gemeinsame Decks',
     },
     buttons: {
       manage: 'Verwalten',
@@ -4605,6 +6208,10 @@ const ActionDeckMod = (() => {
       remove: 'Entfernen',
       createMacro: 'Action Deck-Makro erstellen',
       undo: 'Entfernen rückgängig',
+      copyDeck: 'Kopieren nach...',
+      likeSection: 'Anwenden',
+      shared: 'Gemeinsame Decks',
+      sharedCreate: 'Neues gemeinsames Deck',
       packs: 'Packs',
       addAll: 'Alle hinzufügen',
       convert: 'Zeile umwandeln',
@@ -4612,6 +6219,8 @@ const ActionDeckMod = (() => {
       packExport: 'In Handout schreiben',
       packLoad: 'Aus Handout laden',
       packLoadNew: 'Weiteres Pack laden',
+      templates: 'Zeilenvorlagen',
+      newRow: 'Neue Bogenzeile aus einem Master',
     },
     menu: {
       selected: 'Ausgewählte Token',
@@ -4631,6 +6240,8 @@ const ActionDeckMod = (() => {
       command: 'Chattext oder Befehl zum Senden',
       group: 'Name des Abschnitts',
       packId: 'Pack-ID wie im Namen des Handouts',
+      copyTo: 'Dieses Deck auf welchen Charakter kopieren',
+      sharedName: 'Name des gemeinsamen Decks',
     },
     deck: {
       stale: 'nicht mehr auf dem Bogen',
@@ -4648,6 +6259,7 @@ const ActionDeckMod = (() => {
       commands: 'Befehle',
       noRows: 'Der Bogen hat in diesem Abschnitt nichts.',
       noItems: 'Der Bogen hat keine Gegenstände zum Zählen.',
+      templates: 'Neu auf dem Bogen',
     },
     entry: {
       kind: 'Art',
@@ -4664,6 +6276,10 @@ const ActionDeckMod = (() => {
       ammo: 'Verbraucht Munition',
       ammoNone: 'Keine',
       converted: 'Diese Zeile wurde umgewandelt',
+      target: 'Nach einem Ziel fragen',
+      targetOn: 'Ja',
+      targetOff: 'Nein',
+      likeSection: 'Diese Einstellungen für den ganzen Abschnitt verwenden',
     },
     settings: {
       language: {
@@ -4714,6 +6330,11 @@ const ActionDeckMod = (() => {
           all: 'Alle Spieler',
         },
       },
+      outcomes: {
+        label: 'Wer das Ergebnis gezielter Würfe erfährt',
+        help: 'Wenn eine Taste nach einem Ziel fragt, vergleicht ActionDeck den Wurf mit der Verteidigung des Ziels. Sag es der SL und dem Würfelnden, allen oder niemandem. Die Verteidigung wird nie angezeigt.',
+        options: { gm: 'SL und Würfelnder', public: 'Alle', off: 'Niemand' },
+      },
       handoutEdit: {
         label: 'Wer das Deck-Handout bearbeiten darf',
         help: 'Änderungen am Text des Handouts ändern das Deck nicht und gehen beim nächsten Neuzeichnen verloren. Am besten bei Niemand belassen.',
@@ -4722,6 +6343,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'Journalordner für Decks',
         help: 'Der Journalordner, in dem du Decks aufbewahrst. ActionDeck sagt der SL, welche Decks außerhalb liegen. Leer lassen für keinen.',
+      },
+      templateCharacter: {
+        label: 'Charakter mit den Masterzeilen',
+        help: 'Zeilenvorlagen: Name oder ID des Charakters, dessen Zeilen die Master sind. Leer, bis du einen wählst.',
+      },
+      masterPrefix: {
+        label: 'Namen von Masterzeilen beginnen mit',
+        help: 'Zeilenvorlagen: Eine Zeile dieses Charakters wird als Master aufgeführt, wenn ihr Name hiermit beginnt. Leer lassen, um jede Zeile aufzuführen.',
       },
       deckName: {
         label: 'Name des Deck-Handouts',
@@ -4747,6 +6376,24 @@ const ActionDeckMod = (() => {
         'Eine Bogenzeile mit einem Pack-Rezept umschreiben, sodass der eigene Wurf des Bogens die geänderte Karte postet (SL).',
       revert: 'Eine umgewandelte Zeile wieder so herstellen, wie sie war (SL).',
       pack: 'Packs auflisten, eines in ein Handout schreiben, eines aus einem Handout laden oder ein geladenes entfernen (SL).',
+      copy: 'Die Tasten eines Decks auf einen anderen Charakter kopieren; Zeilen werden nach Namen zugeordnet.',
+      shared: 'Decks mit Befehlstasten, die zu keinem Charakter gehören (SL).',
+      templates:
+        'Zeilenvorlagen: die Masterzeilen auflisten, mit einer Taste Erstellen für den genannten Charakter oder die ausgewählten Token (SL).',
+      templateCreate:
+        'Eine neue Bogenzeile aus einem Master erstellen. Füge --name, --a Bezeichnung|Antwort und --p Abschnitt|Zeile für das hinzu, was der Master abfragt, und --deck yes, um der Zeile eine Decktaste zu geben (SL).',
+      templateMaster:
+        'Einen Master zeigen: was er kopiert, abfragt und auslässt. --name legt fest, wie neue Zeilen benannt werden (ask, from <section> oder ein Muster), --skip die Felder, die dem Bogen überlassen bleiben (SL).',
+      templateRows: 'Die aus Mastern erstellten Zeilen auflisten (SL).',
+      templateReapply: 'Einen geänderten Master auf jede daraus erstellte Zeile übertragen (SL).',
+      templatePreview: 'Zeigen, was erneutes Anwenden ändern würde, ohne etwas zu ändern (SL).',
+      templateForce:
+        'Auf eine Zeile erneut anwenden und von Hand geänderte Felder überschreiben (SL).',
+      templateAdopt:
+        'Eine vorhandene Zeile als Master auf den Vorlagencharakter kopieren und ihre $n-Verweise durch Platzhalter ersetzen (SL).',
+      templateDelete: 'Eine aus einem Master erstellte Zeile und ihre Decktaste löschen (SL).',
+      templateCharacter:
+        'Den Charakter wählen, der die Masterzeilen hält; "selected" nimmt das ausgewählte Token (SL).',
     },
     macro: {
       kindMacro: 'Makro',
@@ -4755,11 +6402,119 @@ const ActionDeckMod = (() => {
       promptKind: 'Erstellen als',
       none: 'ActionDeck hat noch keine Makros erstellt.',
     },
+    shared: {
+      intro:
+        'Ein gemeinsames Deck ist ein Handout mit Befehlstasten, das zu keinem Charakter gehört: ein SL-Deck oder ein Gruppendeck.',
+      empty:
+        'Dieses gemeinsame Deck hat noch keine Tasten. Die SL kann mit {command} shared welche hinzufügen.',
+      forGm: 'Sichtbar für: nur SL',
+      forAll: 'Sichtbar für: alle Spieler',
+    },
     packs: {
       intro:
         'Ein Pack beschreibt einen Charakterbogen. Schreibe ein Pack in ein Handout, um es zu lesen oder zu ändern, und lade es dann wieder.',
       replaced: 'aus einem Handout geladen, anstelle des eingebauten',
       loaded: 'aus einem Handout geladen',
+    },
+    templates: {
+      title: 'Zeilenvorlagen',
+      masterTitle: 'Master: {name}',
+      rowsTitle: 'Aus Mastern erstellte Zeilen',
+      createdTitle: 'Zeile erstellt',
+      reapplyTitle: 'Master erneut angewendet',
+      previewTitle: 'Vorschau: erneut anwenden',
+      adoptedTitle: 'Master erstellt',
+      holder: 'Master liegen auf',
+      section: 'Abschnitt',
+      fieldsCopied: 'Kopierte Felder',
+      rowsMade: 'Erstellte Zeilen',
+      asks: 'Was er abfragt',
+      askList: 'Getippt oder gewählt',
+      pickList: 'Zeilen gewählt aus',
+      naming: 'Neue Zeilen heißen',
+      once: 'Einmal geschrieben, nie erneut angewendet',
+      onceUsual:
+        'Die übliche Liste für diesen Charakterbogen. Gib diesem Master mit --once eine eigene Liste.',
+      onceOwn: 'Dieser Master hat eine eigene Liste. --once default kehrt zur üblichen zurück.',
+      skipped: 'Dem Bogen überlassen',
+      skipUsual:
+        'Die übliche Liste für diesen Charakterbogen. Gib diesem Master mit --skip eine eigene Liste.',
+      skipOwn: 'Dieser Master hat eine eigene Liste. --skip default kehrt zur üblichen zurück.',
+      unknown: 'Unverändert gelassen (kein Platzhalter):',
+      noCharacter:
+        'Wähle den Charakter, der deine Masterzeilen hält. Ein Master ist eine gewöhnliche Zeile auf diesem Bogen, deren Name mit Master beginnt.',
+      noMasters:
+        '{character} hat noch keine Masterzeilen. Füge auf dem Bogen eine Zeile hinzu und gib ihr einen Namen, der mit {prefix} beginnt.',
+      selectTarget:
+        'Wähle das Token des Charakters aus, der die neue Zeile bekommen soll, und drücke dann erneut Zeilenvorlagen.',
+      createOn: 'Neue Zeile auf {character}',
+      noRowsToPick: 'keine {section}-Zeilen',
+      noRows: 'Es wurden noch keine Zeilen aus Mastern erstellt.',
+      more: 'Und {count} weitere.',
+      created:
+        '<b>{name}</b> wurde {character} aus {master} hinzugefügt. Geschriebene Felder: {count}.',
+      deckAdded: 'Sie hat eine Taste auf dem Deck von {character}.',
+      deckNotAdded:
+        'Es wurde keine Decktaste hinzugefügt: {character} hat kein Deck, oder sein Pack kennt diesen Abschnitt nicht.',
+      changed: 'Geändert {count}',
+      wouldChange: 'Würde ändern {count}',
+      kept: 'Von Hand geändert und belassen {count}',
+      keptHint: 'Überschreiben ersetzt die Felder, die von Hand geändert wurden.',
+      upToDate: 'Bereits aktuell.',
+      notDeleted: '{name} auf {character} wurde nicht gelöscht.',
+      deleted: '{name} wurde von {character} gelöscht.',
+      adopted: '<b>{name}</b> wurde auf {character} erstellt. Kopierte Felder: {count}.',
+      adoptSelf: 'Ersetzte Verweise auf die Zeile selbst: {count}.',
+      adoptLinked: 'Ersetzte Verweise auf verknüpfte Zeilen: {list}.',
+      adoptLeft: 'Unverändert gelassen:',
+      useSelected: 'Charakter des ausgewählten Tokens verwenden',
+      nameIt: 'Charakternamen eingeben',
+      details: 'Details',
+      create: 'Erstellen',
+      menu: 'Hauptmenü',
+      back: 'Zeilenvorlagen',
+      preview: 'Vorschau: erneut anwenden',
+      previewAll: 'Vorschau: alle erneut anwenden',
+      reapply: 'Erneut anwenden',
+      reapplyAll: 'Auf alle Zeilen erneut anwenden',
+      reapplyNow: 'Jetzt erneut anwenden',
+      overwrite: 'Handänderungen überschreiben',
+      delete: 'Löschen',
+      undo: 'Rückgängig (Zeile löschen)',
+      another: 'Weitere Zeile',
+      nameAsk: 'Name: jedes Mal fragen',
+      nameFromPick: 'Name: von der gewählten {section}-Zeile',
+      promptPick: 'Welche {section}-Zeile',
+      promptDeck: 'Dem Deck eine Taste hinzufügen',
+      promptDelete: 'Diese Zeile vom Bogen löschen',
+      promptCharacter: 'Name des Charakters mit den Masterzeilen',
+      yes: 'Ja',
+      no: 'Nein',
+      errors: {
+        badRef: 'Gib eine Zeile als Charakter|Abschnitt|Zeile an, mit Namen oder IDs.',
+        noCharacter: 'Kein Charakter mit diesem Namen oder dieser ID gefunden.',
+        noRow: 'Dieser Charakter hat keine solche Zeile in diesem Abschnitt.',
+        noMaster: 'Keine Masterzeile gefunden. Gib sie als Charakter|Abschnitt|Zeilenname an.',
+        noNameField: 'Diese Zeile hat kein Namensfeld, das dieser Mod kennt.',
+        noTarget: 'Wähle ein Token aus, das einen Charakter darstellt, oder nenne einen mit --to.',
+        noName: 'Die neue Zeile braucht einen Namen. Füge --name hinzu.',
+        missing: 'Noch benötigt: {missing}.',
+        badPick: 'Die für {picks} gewählte Zeile ist nicht auf {character}.',
+        badCalc:
+          'Eine Berechnung im Master konnte nicht ausgerechnet werden: {problems}. Ein Name in einer Berechnung muss eine einfache Zahl enthalten.',
+        notTracked: 'Diese Zeile wurde nicht aus einem Master erstellt.',
+        attached: 'Diese Zeile wurde nur mit einem Master verknüpft und wird daher nicht gelöscht.',
+        masterGone: 'Ihre Masterzeile ist nicht mehr zu finden.',
+        masterExists:
+          'Der Vorlagencharakter hat in diesem Abschnitt bereits eine Zeile namens {name}.',
+        noHolder:
+          'Wähle zuerst den Charakter, der die Masterzeilen hält, oder nenne einen mit --to.',
+        noAs: 'Gib dem neuen Master mit --as einen Namen.',
+        badSkip:
+          'Gib --skip eine Liste von Feldnamen, durch Kommas getrennt, oder default oder none.',
+        reapplyWhat: 'Sag, was erneut angewendet werden soll: --master, --row oder --all.',
+        unknown: 'Unbekannter Zeilenvorlagen-Befehl. Gib {command} help ein.',
+      },
     },
     errors: {
       noEntry: 'Diese Taste ist nicht mehr auf dem Deck.',
@@ -4805,6 +6560,11 @@ const ActionDeckMod = (() => {
       packLoaded: 'Pack geladen: {name}.',
       rowAdded: '{name} wurde dem Deck von {character} hinzugefügt.',
       rowFound: '{character} hat eine neue Zeile auf dem Bogen: {name}.',
+      sectionSet: 'Geänderte Tasten: {count}.',
+      copied: '{count} Tasten auf {character} kopiert.',
+      copiedSome:
+        '{count} Tasten auf {character} kopiert. Keine Zeile mit demselben Namen für: {missing}.',
+      outcome: '{character} gegen {target}: {result}',
     },
     handout: {
       versionLabel: 'Version',
@@ -4832,6 +6592,9 @@ const ActionDeckMod = (() => {
           'Befehl: beliebiger Chattext, ein Makro oder ein Mod-Befehl.',
           'Eine Taste kann bei jedem Druck ein Stück Munition verbrauchen oder ihren eigenen Gegenstand herunterzählen, wie es eine Bombe tut.',
           'Eine Taste versehentlich entfernt? Nutze Entfernen rückgängig im Deckmenü.',
+          'Eine Angriffstaste kann nach einem Ziel fragen. ActionDeck sagt dann, ob es ein Treffer oder ein Fehlschlag war, ohne die Verteidigung des Ziels zu zeigen.',
+          'Kopieren nach... kopiert ein Deck auf einen anderen Charakter und ordnet Angriffe und Zauber nach Namen zu.',
+          'Gemeinsame Decks enthalten Befehlstasten für die SL oder die ganze Gruppe.',
         ],
       },
       macros: {
@@ -4866,6 +6629,46 @@ const ActionDeckMod = (() => {
           'Ein Pack kann Rezepte enthalten, die die Felder einer Zeile umschreiben, sodass die eigene Wurftaste des Bogens eine geänderte Karte postet.',
           'Öffne eine Taste mit Bearbeiten und drücke Zeile umwandeln (SL). Zeile zurücksetzen stellt die Felder exakt wieder her.',
           'ActionDeck-Karten brauchen das nicht. Es ist für Leute gedacht, die auch vom Bogen würfeln.',
+        ],
+      },
+      templates: {
+        heading: 'Zeilenvorlagen',
+        points: [
+          'Eine Zeilenvorlage erstellt aus einer Masterzeile eine neue Zeile auf einem Charakterbogen, bei der jedes Feld ausgefüllt ist. Baue einen Schlag, einen Bombenangriff oder einen Zauber einmal und erstelle ihn dann mit einer Taste auf jedem Charakter.',
+          'Ein Master ist eine gewöhnliche Zeile, die du in den Bogen eines eigens dafür angelegten Charakters tippst, in einem beliebigen wiederholbaren Abschnitt. Gib ihr einen Namen, der mit Master beginnt.',
+          'Gib !actiondeck templates (SL) ein, wähle diesen Charakter einmal, wähle das Token aus, das die Zeile bekommen soll, und drücke Erstellen. Ein Deckmenü hat dieselbe Taste: Neue Bogenzeile aus einem Master.',
+          'Felder werden vom Mod kopiert und laufen nie durch den Chat, daher kommen Roll20-Codes darin unverändert an: Vorlagentext wie }} {{info10_name=Traits}}, Attributaufrufe, Inline-Würfe und das Zeichen >.',
+          'Jedes Feld wird so geschrieben, dass die eigenen Berechnungen des Bogens laufen. Ein Pack legt fest, welche Felder dem Bogen zum Ausfüllen überlassen bleiben. Der Bogen für Pathfinder Zweite Edition berechnet eine Zeile nicht neu, die ein Mod geschrieben hat, daher wird auf diesem Bogen jedes Feld des Masters kopiert, einschließlich der Wurfformeln.',
+          'Ein Master kann Werte abfragen und eine Zeile, zu der er gehört, etwa die Bombe, aus der ein Bombenangriff liest. Du wirst für jedes einmal gefragt. Details zu einem Master zeigt, was er abfragt, und lässt dich neue Zeilen nach der gewählten Zeile benennen.',
+          'Die neue Zeile kann sofort eine Decktaste bekommen.',
+          'Jede Zeile merkt sich ihren Master und deine Antworten. Ändere den Master und nutze dann Erneut anwenden, um die Änderung auf jede daraus erstellte Zeile zu übertragen. Ein Feld, das du seither von Hand geändert hast, bleibt unberührt, sofern du es nicht überschreiben lässt.',
+          'template adopt kopiert eine Zeile, die du schon hast, als Master auf den Vorlagencharakter und ersetzt ihre Verweise nach Position ($0, $1 ...) durch Platzhalter.',
+          'Ein Master kann eine Zahl ausrechnen, die der Bogen normalerweise berechnen würde, etwa eine Angriffssumme, mit einer Berechnung: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Darin ist @{name} ein Feld der neuen Zeile selbst oder, falls es das nicht gibt, ein Attribut des Charakters. Sie kann + - * / und Klammern, Vergleiche sowie floor, ceil, round, abs, min und max verwenden.',
+          'Ein Master kann Felder auflisten, die beim Erstellen einer Zeile geschrieben werden und nie beim erneuten Anwenden (--once), sodass die eigenen Summen des Bogens sicher sind, sobald die Zeile existiert.',
+          'Das Format wird mit dem Mod RowForge geteilt, daher funktionieren Master und die daraus erstellten Zeilen in beiden.',
+        ],
+        colPlaceholder: 'In einem Master',
+        colMeaning: 'Wird zu',
+        placeholders: [
+          ['%%row%%', 'Die ID der neuen Zeile.'],
+          ['%%name%%', 'Der Name der neuen Zeile.'],
+          ['%%character%%', 'Der Name des Charakters.'],
+          ['%%characterid%%', 'Die ID des Charakters.'],
+          ['%%ask:Label%%', 'Ein Wert, den du eintippst. Wird pro Bezeichnung einmal abgefragt.'],
+          ['%%ask:Label|a|b|c%%', 'Ein Wert, den du aus einer Liste wählst.'],
+          [
+            '%%pick:section%%',
+            'Die ID einer Zeile, die du aus diesem Abschnitt des Charakterbogens wählst.',
+          ],
+          ['%%pick:section|field%%', 'Der Wert eines Feldes in dieser gewählten Zeile.'],
+          [
+            '%%attr:name%%',
+            'Der Wert dieses Attributs des Charakters, wenn die Zeile erstellt wird.',
+          ],
+          [
+            '%%calc:@{level}+2%%',
+            'Das Ergebnis einer Rechnung, ausgerechnet, wenn die Zeile erstellt wird.',
+          ],
         ],
       },
       commands: {
@@ -4906,6 +6709,7 @@ const ActionDeckMod = (() => {
       help: 'Βοήθεια ActionDeck',
       macros: 'Μακροεντολές ActionDeck',
       packs: 'Πακέτα ActionDeck',
+      shared: 'Κοινόχρηστα ταμπλό',
     },
     buttons: {
       manage: 'Διαχείριση',
@@ -4933,6 +6737,10 @@ const ActionDeckMod = (() => {
       remove: 'Αφαίρεση',
       createMacro: 'Δημιουργία μακροεντολής Action Deck',
       undo: 'Αναίρεση αφαίρεσης',
+      copyDeck: 'Αντιγραφή σε...',
+      likeSection: 'Εφαρμογή',
+      shared: 'Κοινόχρηστα ταμπλό',
+      sharedCreate: 'Νέο κοινόχρηστο ταμπλό',
       packs: 'Πακέτα',
       addAll: 'Προσθήκη όλων',
       convert: 'Μετατροπή γραμμής',
@@ -4940,6 +6748,8 @@ const ActionDeckMod = (() => {
       packExport: 'Εγγραφή σε φυλλάδιο',
       packLoad: 'Φόρτωση από φυλλάδιο',
       packLoadNew: 'Φόρτωση άλλου πακέτου',
+      templates: 'Πρότυπα γραμμών',
+      newRow: 'Νέα γραμμή φύλλου από πρωτότυπο',
     },
     menu: {
       selected: 'Επιλεγμένα token',
@@ -4959,6 +6769,8 @@ const ActionDeckMod = (() => {
       command: 'Κείμενο chat ή εντολή προς αποστολή',
       group: 'Όνομα ενότητας',
       packId: 'ID πακέτου όπως στο όνομα του φυλλαδίου',
+      copyTo: 'Σε ποιον χαρακτήρα να αντιγραφεί αυτό το ταμπλό',
+      sharedName: 'Όνομα του κοινόχρηστου ταμπλό',
     },
     deck: {
       stale: 'δεν υπάρχει πια στο φύλλο',
@@ -4977,6 +6789,7 @@ const ActionDeckMod = (() => {
       commands: 'Εντολές',
       noRows: 'Το φύλλο δεν έχει τίποτα σε αυτή την ενότητα.',
       noItems: 'Το φύλλο δεν έχει αντικείμενα για μέτρημα.',
+      templates: 'Νέα στο φύλλο',
     },
     entry: {
       kind: 'Είδος',
@@ -4993,6 +6806,10 @@ const ActionDeckMod = (() => {
       ammo: 'Χρησιμοποιεί πυρομαχικά',
       ammoNone: 'Κανένα',
       converted: 'Αυτή η γραμμή έχει μετατραπεί',
+      target: 'Ερώτηση για στόχο',
+      targetOn: 'Ναι',
+      targetOff: 'Όχι',
+      likeSection: 'Χρήση αυτών των ρυθμίσεων για όλη την ενότητα',
     },
     settings: {
       language: {
@@ -5043,6 +6860,11 @@ const ActionDeckMod = (() => {
           all: 'Όλοι οι παίκτες',
         },
       },
+      outcomes: {
+        label: 'Ποιος μαθαίνει το αποτέλεσμα μιας ζαριάς με στόχο',
+        help: 'Όταν ένα κουμπί ζητά στόχο, το ActionDeck συγκρίνει τη ζαριά με την άμυνα του στόχου. Ενημέρωση του GM και όποιου έριξε, ενημέρωση όλων, ή κανενός. Η άμυνα δεν εμφανίζεται ποτέ.',
+        options: { gm: 'Ο GM και όποιος έριξε', public: 'Όλοι', off: 'Κανείς' },
+      },
       handoutEdit: {
         label: 'Ποιος επεξεργάζεται το φυλλάδιο του ταμπλό',
         help: 'Οι αλλαγές στο κείμενο του φυλλαδίου δεν αλλάζουν το ταμπλό και χάνονται στην επόμενη ανανέωση. Καλύτερα να μείνει στο «Κανείς».',
@@ -5051,6 +6873,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'Φάκελος ημερολογίου για τα ταμπλό',
         help: 'Ο φάκελος του ημερολογίου όπου κρατάτε τα ταμπλό. Το ActionDeck λέει στον GM ποια ταμπλό είναι έξω από αυτόν. Αφήστε το κενό αν δεν θέλετε φάκελο.',
+      },
+      templateCharacter: {
+        label: 'Χαρακτήρας που έχει τα πρωτότυπα',
+        help: 'Πρότυπα γραμμών: το όνομα ή το ID του χαρακτήρα του οποίου οι γραμμές είναι τα πρωτότυπα. Κενό μέχρι να διαλέξετε έναν.',
+      },
+      masterPrefix: {
+        label: 'Τα ονόματα των πρωτοτύπων αρχίζουν με',
+        help: 'Πρότυπα γραμμών: μια γραμμή αυτού του χαρακτήρα εμφανίζεται ως πρωτότυπο όταν το όνομά της αρχίζει με αυτό. Αφήστε το κενό για να εμφανίζονται όλες οι γραμμές.',
       },
       deckName: {
         label: 'Όνομα φυλλαδίου ταμπλό',
@@ -5076,6 +6906,26 @@ const ActionDeckMod = (() => {
         'Επανεγγραφή μιας γραμμής του φύλλου με συνταγή πακέτου, ώστε η ζαριά του ίδιου του φύλλου να στέλνει την αλλαγμένη κάρτα (GM).',
       revert: 'Επαναφορά μιας γραμμής που έχει μετατραπεί στην αρχική της μορφή (GM).',
       pack: 'Λίστα πακέτων, εγγραφή πακέτου σε φυλλάδιο, φόρτωση πακέτου από φυλλάδιο, ή αφαίρεση φορτωμένου πακέτου (GM).',
+      copy: 'Αντιγραφή των κουμπιών ενός ταμπλό σε άλλον χαρακτήρα, με αντιστοίχιση των γραμμών κατά όνομα.',
+      shared: 'Ταμπλό με κουμπιά εντολών που δεν ανήκουν σε κανέναν χαρακτήρα (GM).',
+      templates:
+        'Πρότυπα γραμμών: λίστα των πρωτοτύπων, με κουμπί «Δημιουργία» για τον χαρακτήρα που ορίζεται ή για τα επιλεγμένα token (GM).',
+      templateCreate:
+        'Δημιουργία νέας γραμμής φύλλου από πρωτότυπο. Προσθέστε --name, --a Ετικέτα|απάντηση και --p ενότητα|γραμμή για όσα ζητά το πρωτότυπο, και --deck yes για να αποκτήσει η γραμμή κουμπί ταμπλό (GM).',
+      templateMaster:
+        'Εμφάνιση ενός πρωτοτύπου: τι αντιγράφει, τι ζητά και τι παραλείπει. Το --name ορίζει πώς ονομάζονται οι νέες γραμμές (ask, from <section> ή ένα μοτίβο), το --skip τα πεδία που αφήνονται στο φύλλο (GM).',
+      templateRows: 'Λίστα των γραμμών που φτιάχτηκαν από πρωτότυπα (GM).',
+      templateReapply:
+        'Μεταφορά ενός αλλαγμένου πρωτοτύπου σε κάθε γραμμή που φτιάχτηκε από αυτό (GM).',
+      templatePreview: 'Εμφάνιση όσων θα άλλαζε η επανεφαρμογή, χωρίς να αλλάξει τίποτα (GM).',
+      templateForce:
+        'Επανεφαρμογή σε μία γραμμή, με αντικατάσταση των πεδίων που άλλαξαν με το χέρι (GM).',
+      templateAdopt:
+        'Αντιγραφή μιας υπάρχουσας γραμμής στον χαρακτήρα προτύπων ως πρωτότυπο, με αντικατάσταση των αναφορών $n από σύμβολα κράτησης θέσης (GM).',
+      templateDelete:
+        'Διαγραφή μιας γραμμής που φτιάχτηκε από πρωτότυπο, και του κουμπιού της στο ταμπλό (GM).',
+      templateCharacter:
+        'Επιλογή του χαρακτήρα που έχει τα πρωτότυπα· το «selected» χρησιμοποιεί το επιλεγμένο token (GM).',
     },
     macro: {
       kindMacro: 'Μακροεντολή',
@@ -5084,11 +6934,118 @@ const ActionDeckMod = (() => {
       promptKind: 'Δημιουργία ως',
       none: 'Το ActionDeck δεν έχει φτιάξει ακόμη μακροεντολές.',
     },
+    shared: {
+      intro:
+        'Ένα κοινόχρηστο ταμπλό είναι ένα φυλλάδιο με κουμπιά εντολών που δεν ανήκει σε κανέναν χαρακτήρα: ταμπλό του GM ή ταμπλό της ομάδας.',
+      empty:
+        'Αυτό το κοινόχρηστο ταμπλό δεν έχει ακόμη κουμπιά. Ο GM μπορεί να προσθέσει με την εντολή {command} shared.',
+      forGm: 'Το βλέπει: μόνο ο GM',
+      forAll: 'Το βλέπουν: όλοι οι παίκτες',
+    },
     packs: {
       intro:
         'Ένα πακέτο περιγράφει ένα φύλλο χαρακτήρα. Γράψτε ένα πακέτο σε φυλλάδιο για να το διαβάσετε ή να το αλλάξετε, και μετά φορτώστε το ξανά.',
       replaced: 'φορτώθηκε από φυλλάδιο στη θέση του ενσωματωμένου',
       loaded: 'φορτώθηκε από φυλλάδιο',
+    },
+    templates: {
+      title: 'Πρότυπα γραμμών',
+      masterTitle: 'Πρωτότυπο: {name}',
+      rowsTitle: 'Γραμμές από πρωτότυπα',
+      createdTitle: 'Η γραμμή δημιουργήθηκε',
+      reapplyTitle: 'Τα πρωτότυπα εφαρμόστηκαν ξανά',
+      previewTitle: 'Προεπισκόπηση επανεφαρμογής',
+      adoptedTitle: 'Το πρωτότυπο δημιουργήθηκε',
+      holder: 'Τα πρωτότυπα βρίσκονται στον χαρακτήρα',
+      section: 'Ενότητα',
+      fieldsCopied: 'Πεδία που αντιγράφηκαν',
+      rowsMade: 'Γραμμές που φτιάχτηκαν',
+      asks: 'Τι ζητά',
+      askList: 'Με πληκτρολόγηση ή επιλογή',
+      pickList: 'Επιλογή γραμμής από',
+      naming: 'Όνομα νέων γραμμών',
+      once: 'Γράφονται μία φορά, δεν εφαρμόζονται ξανά',
+      onceUsual:
+        'Η συνήθης λίστα για αυτό το φύλλο χαρακτήρα. Δώστε σε αυτό το πρωτότυπο δική του λίστα με το --once.',
+      onceOwn: 'Αυτό το πρωτότυπο έχει δική του λίστα. Το --once default επαναφέρει τη συνήθη.',
+      skipped: 'Αφήνονται στο φύλλο',
+      skipUsual:
+        'Η συνήθης λίστα για αυτό το φύλλο χαρακτήρα. Δώστε σε αυτό το πρωτότυπο δική του λίστα με το --skip.',
+      skipOwn: 'Αυτό το πρωτότυπο έχει δική του λίστα. Το --skip default επαναφέρει τη συνήθη.',
+      unknown: 'Έμεινε όπως γράφτηκε (δεν είναι σύμβολο κράτησης θέσης):',
+      noCharacter:
+        'Διαλέξτε τον χαρακτήρα που έχει τα πρωτότυπά σας. Ένα πρωτότυπο είναι μια συνηθισμένη γραμμή σε εκείνο το φύλλο, με όνομα που αρχίζει με Master.',
+      noMasters:
+        'Ο χαρακτήρας {character} δεν έχει ακόμη πρωτότυπα. Προσθέστε μια γραμμή στο φύλλο του και δώστε της όνομα που αρχίζει με {prefix}.',
+      selectTarget:
+        'Επιλέξτε το token του χαρακτήρα που θα πάρει τη νέα γραμμή και πατήστε ξανά «Πρότυπα γραμμών».',
+      createOn: 'Νέα γραμμή στον χαρακτήρα {character}',
+      noRowsToPick: 'καμία γραμμή στην ενότητα {section}',
+      noRows: 'Δεν έχουν φτιαχτεί ακόμη γραμμές από πρωτότυπα.',
+      more: 'Και {count} ακόμη.',
+      created:
+        'Το <b>{name}</b> προστέθηκε στον χαρακτήρα {character} από το {master}. Πεδία που γράφτηκαν: {count}.',
+      deckAdded: 'Έχει κουμπί στο ταμπλό του χαρακτήρα {character}.',
+      deckNotAdded:
+        'Δεν προστέθηκε κουμπί ταμπλό: ο χαρακτήρας {character} δεν έχει ταμπλό, ή το πακέτο του δεν γνωρίζει αυτή την ενότητα.',
+      changed: 'Άλλαξαν {count}',
+      wouldChange: 'Θα άλλαζαν {count}',
+      kept: 'Άλλαξαν με το χέρι και έμειναν ως έχουν {count}',
+      keptHint: 'Η αντικατάσταση αλλάζει τα πεδία που είχαν αλλάξει με το χέρι.',
+      upToDate: 'Είναι ήδη ενημερωμένο.',
+      notDeleted: 'Το {name} του χαρακτήρα {character} δεν διαγράφηκε.',
+      deleted: 'Το {name} διαγράφηκε από τον χαρακτήρα {character}.',
+      adopted:
+        'Το <b>{name}</b> δημιουργήθηκε στον χαρακτήρα {character}. Πεδία που αντιγράφηκαν: {count}.',
+      adoptSelf: 'Αναφορές στην ίδια τη γραμμή που αντικαταστάθηκαν: {count}.',
+      adoptLinked: 'Αναφορές σε συνδεδεμένες γραμμές που αντικαταστάθηκαν: {list}.',
+      adoptLeft: 'Έμεινε όπως γράφτηκε:',
+      useSelected: 'Χρήση του χαρακτήρα του επιλεγμένου token',
+      nameIt: 'Πληκτρολόγηση ονόματος χαρακτήρα',
+      details: 'Λεπτομέρειες',
+      create: 'Δημιουργία',
+      menu: 'Κύριο μενού',
+      back: 'Πρότυπα γραμμών',
+      preview: 'Προεπισκόπηση επανεφαρμογής',
+      previewAll: 'Προεπισκόπηση επανεφαρμογής όλων',
+      reapply: 'Επανεφαρμογή',
+      reapplyAll: 'Επανεφαρμογή σε όλες τις γραμμές',
+      reapplyNow: 'Επανεφαρμογή τώρα',
+      overwrite: 'Αντικατάσταση αλλαγών με το χέρι',
+      delete: 'Διαγραφή',
+      undo: 'Αναίρεση (διαγραφή της γραμμής)',
+      another: 'Άλλη γραμμή',
+      nameAsk: 'Όνομα: ερώτηση κάθε φορά',
+      nameFromPick: 'Όνομα: από την επιλεγμένη γραμμή της ενότητας {section}',
+      promptPick: 'Ποια γραμμή της ενότητας {section}',
+      promptDeck: 'Προσθήκη κουμπιού στο ταμπλό',
+      promptDelete: 'Διαγραφή αυτής της γραμμής από το φύλλο',
+      promptCharacter: 'Όνομα του χαρακτήρα που έχει τα πρωτότυπα',
+      yes: 'Ναι',
+      no: 'Όχι',
+      errors: {
+        badRef: 'Ορίστε μια γραμμή ως Χαρακτήρας|ενότητα|Γραμμή, με ονόματα ή ID.',
+        noCharacter: 'Δεν βρέθηκε χαρακτήρας με αυτό το όνομα ή ID.',
+        noRow: 'Αυτός ο χαρακτήρας δεν έχει τέτοια γραμμή σε αυτή την ενότητα.',
+        noMaster: 'Δεν βρέθηκε πρωτότυπο. Ορίστε το ως Χαρακτήρας|ενότητα|Όνομα γραμμής.',
+        noNameField: 'Αυτή η γραμμή δεν έχει πεδίο ονόματος που γνωρίζει αυτό το Mod.',
+        noTarget: 'Επιλέξτε ένα token που αντιπροσωπεύει χαρακτήρα, ή ορίστε έναν με το --to.',
+        noName: 'Η νέα γραμμή χρειάζεται όνομα. Προσθέστε το --name.',
+        missing: 'Χρειάζονται ακόμη: {missing}.',
+        badPick: 'Η γραμμή που επιλέχθηκε για {picks} δεν υπάρχει στον χαρακτήρα {character}.',
+        badCalc:
+          'Ένας υπολογισμός στο πρωτότυπο δεν μπόρεσε να γίνει: {problems}. Ένα όνομα μέσα σε υπολογισμό πρέπει να περιέχει έναν απλό αριθμό.',
+        notTracked: 'Αυτή η γραμμή δεν φτιάχτηκε από πρωτότυπο.',
+        attached: 'Αυτή η γραμμή απλώς συνδέθηκε με πρωτότυπο, άρα δεν διαγράφεται.',
+        masterGone: 'Το πρωτότυπό της δεν βρίσκεται πια.',
+        masterExists: 'Ο χαρακτήρας προτύπων έχει ήδη γραμμή με όνομα {name} σε αυτή την ενότητα.',
+        noHolder: 'Διαλέξτε πρώτα τον χαρακτήρα που έχει τα πρωτότυπα, ή ορίστε έναν με το --to.',
+        noAs: 'Δώστε όνομα στο νέο πρωτότυπο με το --as.',
+        badSkip:
+          'Δώστε στο --skip μια λίστα ονομάτων πεδίων χωρισμένων με κόμματα, ή default, ή none.',
+        reapplyWhat: 'Ορίστε τι θα εφαρμοστεί ξανά: --master, --row ή --all.',
+        unknown: 'Άγνωστη εντολή προτύπων γραμμών. Γράψτε {command} help.',
+      },
     },
     errors: {
       noEntry: 'Αυτό το κουμπί δεν υπάρχει πια στο ταμπλό.',
@@ -5133,6 +7090,11 @@ const ActionDeckMod = (() => {
       packLoaded: 'Το πακέτο φορτώθηκε: {name}.',
       rowAdded: 'Το {name} προστέθηκε στο ταμπλό του χαρακτήρα {character}.',
       rowFound: 'Ο χαρακτήρας {character} έχει νέα γραμμή στο φύλλο: {name}.',
+      sectionSet: 'Κουμπιά που άλλαξαν: {count}.',
+      copied: 'Αντιγράφηκαν {count} κουμπιά στον χαρακτήρα {character}.',
+      copiedSome:
+        'Αντιγράφηκαν {count} κουμπιά στον χαρακτήρα {character}. Δεν βρέθηκε γραμμή με το ίδιο όνομα για: {missing}.',
+      outcome: '{character} εναντίον {target}: {result}',
     },
     handout: {
       versionLabel: 'Έκδοση',
@@ -5160,6 +7122,9 @@ const ActionDeckMod = (() => {
           'Εντολή: οποιοδήποτε κείμενο chat, μακροεντολή ή εντολή Mod.',
           'Ένα κουμπί μπορεί να ξοδεύει ένα πυρομαχικό σε κάθε πάτημα, ή να μειώνει την ποσότητα του δικού του αντικειμένου, όπως μια βόμβα.',
           'Αφαιρέσατε ένα κουμπί κατά λάθος; Πατήστε «Αναίρεση αφαίρεσης» στο μενού του ταμπλό.',
+          'Ένα κουμπί επίθεσης μπορεί να ζητά στόχο. Το ActionDeck λέει τότε αν ήταν επιτυχία ή αστοχία, χωρίς να δείχνει την άμυνα του στόχου.',
+          'Το «Αντιγραφή σε...» αντιγράφει ένα ταμπλό σε άλλον χαρακτήρα, αντιστοιχίζοντας επιθέσεις και ξόρκια κατά όνομα.',
+          'Τα κοινόχρηστα ταμπλό έχουν κουμπιά εντολών για τον GM ή για όλη την ομάδα.',
         ],
       },
       macros: {
@@ -5194,6 +7159,46 @@ const ActionDeckMod = (() => {
           'Ένα πακέτο μπορεί να έχει συνταγές που ξαναγράφουν τα πεδία μιας γραμμής, ώστε το κουμπί ζαριάς του ίδιου του φύλλου να στέλνει αλλαγμένη κάρτα.',
           'Ανοίξτε ένα κουμπί με την «Επεξεργασία» και πατήστε «Μετατροπή γραμμής» (GM). Η «Επαναφορά γραμμής» επαναφέρει τα πεδία ακριβώς όπως ήταν.',
           'Οι κάρτες του ActionDeck δεν το χρειάζονται. Είναι για όσους ρίχνουν και από το φύλλο.',
+        ],
+      },
+      templates: {
+        heading: 'Πρότυπα γραμμών',
+        points: [
+          'Ένα πρότυπο γραμμής φτιάχνει μια νέα γραμμή σε φύλλο χαρακτήρα από ένα πρωτότυπο, με όλα τα πεδία συμπληρωμένα. Φτιάξτε ένα χτύπημα, μια επίθεση με βόμβα ή ένα ξόρκι μία φορά, και μετά δημιουργήστε το σε οποιονδήποτε χαρακτήρα με ένα κουμπί.',
+          'Ένα πρωτότυπο είναι μια συνηθισμένη γραμμή, γραμμένη στο φύλλο ενός χαρακτήρα που κρατάτε για αυτόν τον σκοπό, σε οποιαδήποτε επαναλαμβανόμενη ενότητα. Δώστε της όνομα που αρχίζει με Master.',
+          'Γράψτε !actiondeck templates (GM), διαλέξτε εκείνον τον χαρακτήρα μία φορά, επιλέξτε το token που θα πάρει τη γραμμή και πατήστε «Δημιουργία». Το μενού ενός ταμπλό έχει το ίδιο κουμπί: «Νέα γραμμή φύλλου από πρωτότυπο».',
+          'Τα πεδία αντιγράφονται από το Mod και δεν περνούν ποτέ από το chat, άρα οι κωδικοί του Roll20 μέσα τους φτάνουν αναλλοίωτοι: κείμενο προτύπου όπως }} {{info10_name=Traits}}, κλήσεις χαρακτηριστικών, ενσωματωμένες ζαριές και το σύμβολο >.',
+          'Κάθε πεδίο γράφεται έτσι ώστε να εκτελούνται οι υπολογισμοί του ίδιου του φύλλου. Ένα πακέτο ορίζει ποια πεδία αφήνονται να τα συμπληρώσει το φύλλο. Το φύλλο του Pathfinder Δεύτερης Έκδοσης δεν υπολογίζει ξανά μια γραμμή που έχει γράψει ένα Mod, άρα σε αυτό το φύλλο αντιγράφονται όλα τα πεδία του πρωτοτύπου, μαζί με τους τύπους ζαριών.',
+          'Ένα πρωτότυπο μπορεί να ζητά τιμές, καθώς και μια γραμμή με την οποία ταιριάζει, όπως η βόμβα από την οποία διαβάζει μια επίθεση με βόμβα. Ερωτάστε μία φορά για το καθένα. Οι «Λεπτομέρειες» ενός πρωτοτύπου δείχνουν τι ζητά και σας επιτρέπουν να ονομάζετε τις νέες γραμμές από την επιλεγμένη γραμμή.',
+          'Η νέα γραμμή μπορεί να αποκτήσει αμέσως κουμπί στο ταμπλό.',
+          'Κάθε γραμμή θυμάται το πρωτότυπό της και τις απαντήσεις σας. Αλλάξτε το πρωτότυπο και μετά πατήστε «Επανεφαρμογή» για να περάσει η αλλαγή σε κάθε γραμμή που φτιάχτηκε από αυτό. Ένα πεδίο που έχετε αλλάξει στο μεταξύ με το χέρι μένει ως έχει, εκτός αν επιλέξετε να αντικατασταθεί.',
+          'Το template adopt αντιγράφει μια γραμμή που έχετε ήδη στον χαρακτήρα προτύπων ως πρωτότυπο, αντικαθιστώντας τις αναφορές της κατά θέση ($0, $1 ...) με σύμβολα κράτησης θέσης.',
+          'Ένα πρωτότυπο μπορεί να υπολογίζει έναν αριθμό που κανονικά θα υπολόγιζε το φύλλο, όπως το σύνολο μιας επίθεσης, με έναν υπολογισμό: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Μέσα σε αυτόν το @{name} είναι πεδίο της ίδιας της νέας γραμμής ή, αν δεν υπάρχει, χαρακτηριστικό του χαρακτήρα. Μπορεί να χρησιμοποιεί + - * / και παρενθέσεις, συγκρίσεις, καθώς και floor, ceil, round, abs, min και max.',
+          'Ένα πρωτότυπο μπορεί να απαριθμεί πεδία που γράφονται όταν φτιάχνεται μια γραμμή και ποτέ σε επανεφαρμογή (--once), ώστε τα αθροίσματα του ίδιου του φύλλου να είναι ασφαλή αφού υπάρχει η γραμμή.',
+          'Η μορφή είναι κοινή με το Mod RowForge, άρα τα πρωτότυπα και οι γραμμές που φτιάχνονται από αυτά δουλεύουν και στα δύο.',
+        ],
+        colPlaceholder: 'Σε ένα πρωτότυπο',
+        colMeaning: 'Γίνεται',
+        placeholders: [
+          ['%%row%%', 'Το ID της νέας γραμμής.'],
+          ['%%name%%', 'Το όνομα της νέας γραμμής.'],
+          ['%%character%%', 'Το όνομα του χαρακτήρα.'],
+          ['%%characterid%%', 'Το ID του χαρακτήρα.'],
+          ['%%ask:Label%%', 'Μια τιμή που πληκτρολογείτε. Ζητείται μία φορά ανά ετικέτα.'],
+          ['%%ask:Label|a|b|c%%', 'Μια τιμή που διαλέγετε από λίστα.'],
+          [
+            '%%pick:section%%',
+            'Το ID μιας γραμμής που διαλέγετε από εκείνη την ενότητα του φύλλου του χαρακτήρα.',
+          ],
+          ['%%pick:section|field%%', 'Η τιμή ενός πεδίου σε εκείνη την επιλεγμένη γραμμή.'],
+          [
+            '%%attr:name%%',
+            'Η τιμή εκείνου του χαρακτηριστικού του χαρακτήρα τη στιγμή που φτιάχνεται η γραμμή.',
+          ],
+          [
+            '%%calc:@{level}+2%%',
+            'Το αποτέλεσμα μιας πράξης, υπολογισμένο όταν φτιάχνεται η γραμμή.',
+          ],
         ],
       },
       commands: {
@@ -5234,6 +7239,7 @@ const ActionDeckMod = (() => {
       help: 'עזרה של ActionDeck',
       macros: 'פקודות מאקרו של ActionDeck',
       packs: 'חבילות ActionDeck',
+      shared: 'לוחות משותפים',
     },
     buttons: {
       manage: 'ניהול',
@@ -5261,6 +7267,10 @@ const ActionDeckMod = (() => {
       remove: 'הסרה',
       createMacro: 'יצירת מאקרו Action Deck',
       undo: 'ביטול ההסרה',
+      copyDeck: 'העתקה אל...',
+      likeSection: 'החלה',
+      shared: 'לוחות משותפים',
+      sharedCreate: 'לוח משותף חדש',
       packs: 'חבילות',
       addAll: 'הוספת הכול',
       convert: 'המרת שורה',
@@ -5268,6 +7278,8 @@ const ActionDeckMod = (() => {
       packExport: 'כתיבה לדף מידע',
       packLoad: 'טעינה מדף מידע',
       packLoadNew: 'טעינת חבילה אחרת',
+      templates: 'תבניות שורה',
+      newRow: 'שורת גיליון חדשה משורת אב',
     },
     menu: {
       selected: 'אסימונים נבחרים',
@@ -5287,6 +7299,8 @@ const ActionDeckMod = (() => {
       command: 'טקסט צ׳אט או פקודה לשליחה',
       group: 'שם המדור',
       packId: 'מזהה החבילה כמו בשם דף המידע',
+      copyTo: 'לאיזו דמות להעתיק את הלוח הזה',
+      sharedName: 'שם הלוח המשותף',
     },
     deck: {
       stale: 'כבר לא בגיליון',
@@ -5303,6 +7317,7 @@ const ActionDeckMod = (() => {
       commands: 'פקודות',
       noRows: 'בגיליון אין דבר במדור הזה.',
       noItems: 'בגיליון אין חפצים שאפשר לספור.',
+      templates: 'חדש בגיליון',
     },
     entry: {
       kind: 'סוג',
@@ -5319,6 +7334,10 @@ const ActionDeckMod = (() => {
       ammo: 'משתמש בתחמושת',
       ammoNone: 'ללא',
       converted: 'השורה הזאת הומרה',
+      target: 'לבקש מטרה',
+      targetOn: 'כן',
+      targetOff: 'לא',
+      likeSection: 'להחיל את ההגדרות האלה על כל המדור',
     },
     settings: {
       language: {
@@ -5363,11 +7382,12 @@ const ActionDeckMod = (() => {
       deckSharing: {
         label: 'מי רואה לוח',
         help: 'מי ששולט בדמות, כל מי שרואה את הדמות ביומן שלו, או כל השחקנים.',
-        options: {
-          controllers: 'השולטים בדמות',
-          journal: 'כמו הדמות ביומן',
-          all: 'כל השחקנים',
-        },
+        options: { controllers: 'השולטים בדמות', journal: 'כמו הדמות ביומן', all: 'כל השחקנים' },
+      },
+      outcomes: {
+        label: 'מי מקבל הודעה על תוצאת גלגול מול מטרה',
+        help: 'כשכפתור מבקש מטרה, ActionDeck משווה את הגלגול להגנה של המטרה. אפשר להודיע לשה״ם ולמגלגל, לכולם, או לאף אחד. ההגנה לעולם אינה מוצגת.',
+        options: { gm: 'השה״ם והמגלגל', public: 'כולם', off: 'אף אחד' },
       },
       handoutEdit: {
         label: 'מי יכול לערוך את דף המידע של הלוח',
@@ -5377,6 +7397,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'תיקיית יומן ללוחות',
         help: 'תיקיית היומן שבה אתם שומרים לוחות. ActionDeck מודיע לשה״ם אילו לוחות נמצאים מחוץ לה. השאירו ריק אם אין תיקייה.',
+      },
+      templateCharacter: {
+        label: 'הדמות שמחזיקה את שורות האב',
+        help: 'תבניות שורה: השם או המזהה של הדמות שהשורות שלה הן שורות האב. ריק עד שתבחרו דמות.',
+      },
+      masterPrefix: {
+        label: 'התחילית של שמות שורות האב',
+        help: 'תבניות שורה: שורה של הדמות הזאת מופיעה ברשימה כשורת אב כששמה מתחיל בטקסט הזה. השאירו ריק כדי להציג את כל השורות.',
       },
       deckName: {
         label: 'שם דף המידע של הלוח',
@@ -5402,6 +7430,22 @@ const ActionDeckMod = (() => {
         'כתיבה מחדש של שורה בגיליון לפי מתכון מהחבילה, כך שהגלגול של הגיליון עצמו ישלח את הכרטיס המעודכן (שה״ם).',
       revert: 'החזרת שורה שהומרה למצבה הקודם (שה״ם).',
       pack: 'רשימת החבילות, כתיבת חבילה לדף מידע, טעינת חבילה מדף מידע, או הסרת חבילה שנטענה (שה״ם).',
+      copy: 'העתקת כפתורי לוח לדמות אחרת, תוך התאמת שורות לפי שם.',
+      shared: 'לוחות של כפתורי פקודה שאינם שייכים לאף דמות (שה״ם).',
+      templates:
+        'תבניות שורה: רשימת שורות האב, עם כפתור ״יצירה״ לדמות שצוינה או לאסימונים הנבחרים (שה״ם).',
+      templateCreate:
+        'יצירת שורת גיליון חדשה משורת אב. הוסיפו --name וגם --a תווית|תשובה וגם --p מדור|שורה עבור מה ששורת האב מבקשת, והוסיפו --deck yes כדי לתת לשורה כפתור בלוח (שה״ם).',
+      templateMaster:
+        'הצגת שורת אב: מה היא מעתיקה, מה היא מבקשת ועל מה היא מדלגת. --name קובע איך ייקראו שורות חדשות (ask, from <section>, או תבנית שם), --skip קובע אילו שדות נשארים לגיליון (שה״ם).',
+      templateRows: 'רשימת השורות שנוצרו משורות אב (שה״ם).',
+      templateReapply: 'החלת שורת אב ששונתה על כל שורה שנוצרה ממנה (שה״ם).',
+      templatePreview: 'הצגת מה שהחלה מחדש הייתה משנה, בלי לשנות דבר (שה״ם).',
+      templateForce: 'החלה מחדש על שורה אחת, תוך דריסת שדות ששונו ידנית (שה״ם).',
+      templateAdopt:
+        'העתקת שורה קיימת אל דמות התבניות בתור שורת אב, תוך החלפת הפניות $n שלה במצייני מקום (שה״ם).',
+      templateDelete: 'מחיקת שורה שנוצרה משורת אב, יחד עם כפתור הלוח שלה (שה״ם).',
+      templateCharacter: 'בחירת הדמות שמחזיקה את שורות האב; "selected" משתמש באסימון הנבחר (שה״ם).',
     },
     macro: {
       kindMacro: 'מאקרו',
@@ -5410,11 +7454,112 @@ const ActionDeckMod = (() => {
       promptKind: 'ליצור בתור',
       none: 'ActionDeck עדיין לא יצר פקודות מאקרו.',
     },
+    shared: {
+      intro:
+        'לוח משותף הוא דף מידע של כפתורי פקודה שאינו שייך לאף דמות: לוח של השה״ם או לוח של החבורה.',
+      empty: 'בלוח המשותף הזה אין עדיין כפתורים. השה״ם יכול להוסיף כפתורים בעזרת {command} shared.',
+      forGm: 'מי רואה: רק השה״ם',
+      forAll: 'מי רואה: כל השחקנים',
+    },
     packs: {
       intro:
         'חבילה מתארת גיליון דמות אחד. כתבו חבילה לדף מידע כדי לקרוא או לשנות אותה, ואז טענו אותה בחזרה.',
       replaced: 'נטענה מדף מידע במקום החבילה המובנית',
       loaded: 'נטענה מדף מידע',
+    },
+    templates: {
+      title: 'תבניות שורה',
+      masterTitle: 'שורת אב: {name}',
+      rowsTitle: 'שורות שנוצרו משורות אב',
+      createdTitle: 'השורה נוצרה',
+      reapplyTitle: 'שורות האב הוחלו מחדש',
+      previewTitle: 'תצוגה מקדימה של החלה מחדש',
+      adoptedTitle: 'שורת האב נוצרה',
+      holder: 'שורות האב נמצאות אצל',
+      section: 'מדור',
+      fieldsCopied: 'שדות שהועתקו',
+      rowsMade: 'שורות שנוצרו',
+      asks: 'מה היא מבקשת',
+      askList: 'מוקלד או נבחר',
+      pickList: 'שורות נבחרות מתוך',
+      naming: 'שמות השורות החדשות',
+      once: 'נכתב פעם אחת, לא מוחל מחדש',
+      onceUsual: 'הרשימה הרגילה לגיליון הדמות הזה. אפשר לתת לשורת האב הזאת רשימה משלה עם --once.',
+      onceOwn: 'לשורת האב הזאת יש רשימה משלה. --once default מחזיר את הרשימה הרגילה.',
+      skipped: 'נשאר לגיליון',
+      skipUsual: 'הרשימה הרגילה לגיליון הדמות הזה. אפשר לתת לשורת האב הזאת רשימה משלה עם --skip.',
+      skipOwn: 'לשורת האב הזאת יש רשימה משלה. --skip default מחזיר את הרשימה הרגילה.',
+      unknown: 'נשאר כפי שנכתב (לא מציין מקום):',
+      noCharacter:
+        'בחרו את הדמות שמחזיקה את שורות האב שלכם. שורת אב היא שורה רגילה בגיליון הזה ששמה מתחיל במילה Master.',
+      noMasters:
+        'אצל {character} אין עדיין שורות אב. הוסיפו שורה בגיליון שלה ותנו לה שם שמתחיל כך: {prefix}.',
+      selectTarget:
+        'בחרו את האסימון של הדמות שאמורה לקבל את השורה החדשה, ואז לחצו שוב על ״תבניות שורה״.',
+      createOn: 'שורה חדשה אצל {character}',
+      noRowsToPick: 'אין שורות {section}',
+      noRows: 'עדיין לא נוצרו שורות משורות אב.',
+      more: 'ועוד {count}.',
+      created: '<b>{name}</b> נוסף אל {character} מתוך {master}. שדות שנכתבו: {count}.',
+      deckAdded: 'יש לו כפתור בלוח של {character}.',
+      deckNotAdded:
+        'לא נוסף כפתור ללוח: אצל {character} אין לוח, או שהחבילה שלה לא מכירה את המדור הזה.',
+      changed: 'שונו: {count}',
+      wouldChange: 'ישתנו: {count}',
+      kept: 'שונו ידנית ונשארו כפי שהם: {count}',
+      keptHint: 'דריסה מחליפה את השדות ששונו ידנית.',
+      upToDate: 'כבר מעודכן.',
+      notDeleted: '{name} אצל {character} לא נמחק.',
+      deleted: '{name} נמחק אצל {character}.',
+      adopted: '<b>{name}</b> נוצר אצל {character}. שדות שהועתקו: {count}.',
+      adoptSelf: 'הפניות לשורה עצמה שהוחלפו: {count}.',
+      adoptLinked: 'הפניות לשורות מקושרות שהוחלפו: {list}.',
+      adoptLeft: 'נשאר כפי שנכתב:',
+      useSelected: 'שימוש בדמות של האסימון הנבחר',
+      nameIt: 'הקלדת שם דמות',
+      details: 'פרטים',
+      create: 'יצירה',
+      menu: 'תפריט ראשי',
+      back: 'תבניות שורה',
+      preview: 'תצוגה מקדימה של החלה מחדש',
+      previewAll: 'תצוגה מקדימה של החלת הכול',
+      reapply: 'החלה מחדש',
+      reapplyAll: 'החלה מחדש על כל השורות',
+      reapplyNow: 'החלה מחדש עכשיו',
+      overwrite: 'דריסת שינויים ידניים',
+      delete: 'מחיקה',
+      undo: 'ביטול (מחיקת השורה)',
+      another: 'שורה נוספת',
+      nameAsk: 'שם: לשאול בכל פעם',
+      nameFromPick: 'שם: לפי שורת {section} שנבחרה',
+      promptPick: 'איזו שורת {section}',
+      promptDeck: 'להוסיף כפתור ללוח',
+      promptDelete: 'למחוק את השורה הזאת מהגיליון',
+      promptCharacter: 'שם הדמות שמחזיקה את שורות האב',
+      yes: 'כן',
+      no: 'לא',
+      errors: {
+        badRef: 'ציינו שורה בתור דמות|מדור|שורה, לפי שמות או מזהים.',
+        noCharacter: 'לא נמצאה דמות עם השם או המזהה הזה.',
+        noRow: 'לדמות הזאת אין שורה כזאת במדור הזה.',
+        noMaster: 'לא נמצאה שורת אב. ציינו אותה בתור דמות|מדור|שם השורה.',
+        noNameField: 'בשורה הזאת אין שדה שם שה-Mod הזה מכיר.',
+        noTarget: 'בחרו אסימון שמייצג דמות, או ציינו דמות עם --to.',
+        noName: 'השורה החדשה צריכה שם. הוסיפו --name.',
+        missing: 'עדיין חסר: {missing}.',
+        badPick: 'השורה שנבחרה עבור {picks} לא נמצאת אצל {character}.',
+        badCalc:
+          'לא ניתן היה לבצע חישוב בשורת האב: {problems}. שם בתוך חישוב חייב להכיל מספר פשוט.',
+        notTracked: 'השורה הזאת לא נוצרה משורת אב.',
+        attached: 'השורה הזאת רק קושרה לשורת אב, ולכן היא לא נמחקת.',
+        masterGone: 'שורת האב שלה כבר לא נמצאת.',
+        masterExists: 'לדמות התבניות כבר יש שורה בשם {name} במדור הזה.',
+        noHolder: 'בחרו קודם את הדמות שמחזיקה את שורות האב, או ציינו דמות עם --to.',
+        noAs: 'תנו שם לשורת האב החדשה עם --as.',
+        badSkip: 'אחרי --skip ציינו רשימת שמות שדות מופרדים בפסיקים, או default, או none.',
+        reapplyWhat: 'ציינו מה להחיל מחדש: --master, --row או --all.',
+        unknown: 'פקודת תבנית שורה לא מוכרת. הקלידו {command} help.',
+      },
     },
     errors: {
       noEntry: 'הכפתור הזה כבר לא נמצא בלוח.',
@@ -5458,6 +7603,10 @@ const ActionDeckMod = (() => {
       packLoaded: 'החבילה נטענה: {name}.',
       rowAdded: '{name} נוסף ללוח של {character}.',
       rowFound: 'אצל {character} יש שורה חדשה בגיליון: {name}.',
+      sectionSet: 'כפתורים ששונו: {count}.',
+      copied: 'הועתקו {count} כפתורים אל {character}.',
+      copiedSome: 'הועתקו {count} כפתורים אל {character}. אין שורה באותו שם עבור: {missing}.',
+      outcome: '{character} נגד {target}: {result}',
     },
     handout: {
       versionLabel: 'גרסה',
@@ -5485,6 +7634,9 @@ const ActionDeckMod = (() => {
           'פקודה: כל טקסט צ׳אט, מאקרו או פקודת Mod.',
           'כפתור יכול לנצל יחידת תחמושת אחת בכל לחיצה, או להפחית מהכמות של החפץ שלו עצמו, כמו פצצה.',
           'הסרתם כפתור בטעות? לחצו על ״ביטול ההסרה״ בתפריט הלוח.',
+          'כפתור התקפה יכול לבקש מטרה. ActionDeck מודיע אז אם זו פגיעה או החטאה, בלי להציג את ההגנה של המטרה.',
+          '״העתקה אל...״ מעתיק לוח לדמות אחרת, תוך התאמת התקפות ולחשים לפי שם.',
+          'לוחות משותפים מכילים כפתורי פקודה לשה״ם או לכל החבורה.',
         ],
       },
       macros: {
@@ -5519,6 +7671,37 @@ const ActionDeckMod = (() => {
           'חבילה יכולה להכיל מתכונים שכותבים מחדש את השדות של שורה, כך שכפתור הגלגול של הגיליון עצמו שולח כרטיס שונה.',
           'פתחו כפתור בעזרת ״עריכה״ ולחצו על ״המרת שורה״ (שה״ם). ״החזרת שורה״ משחזר את השדות בדיוק.',
           'כרטיסי ActionDeck לא צריכים את זה. זה מיועד למי שמגלגל גם מהגיליון.',
+        ],
+      },
+      templates: {
+        heading: 'תבניות שורה',
+        points: [
+          'תבנית שורה יוצרת שורה חדשה בגיליון דמות מתוך שורת אב, כשכל השדות ממולאים. בנו מכה, התקפת פצצה או לחש פעם אחת, ואז צרו אותם אצל כל דמות בלחיצת כפתור אחת.',
+          'שורת אב היא שורה רגילה, שמוקלדת בגיליון של דמות שאתם מחזיקים למטרה הזאת, בכל מדור חוזר. תנו לה שם שמתחיל במילה Master.',
+          'הקלידו !actiondeck templates (שה״ם), בחרו את הדמות הזאת פעם אחת, בחרו את האסימון שאמור לקבל את השורה ולחצו על ״יצירה״. בתפריט הלוח יש אותו כפתור: ״שורת גיליון חדשה משורת אב״.',
+          'ה-Mod מעתיק את השדות והם לא עוברים דרך הצ׳אט, ולכן קודי Roll20 שבהם מגיעים ללא שינוי: טקסט תבנית כמו }} {{info10_name=Traits}}, קריאות לתכונות, גלגולים מוטמעים והסימן >.',
+          'כל שדה נכתב כך שהחישובים של הגיליון עצמו יפעלו. חבילה קובעת אילו שדות נשארים לגיליון למלא. גיליון Pathfinder מהדורה שנייה לא מחשב מחדש שורה ש-Mod כתב, ולכן בגיליון הזה מועתק כל שדה של שורת האב, כולל נוסחאות הגלגול.',
+          'שורת אב יכולה לבקש ערכים, וגם שורה להצמיד אליה, כמו הפצצה שהתקפת פצצה קוראת ממנה. תתבקשו פעם אחת לכל אחד מהם. ״פרטים״ של שורת אב מציג מה היא מבקשת ומאפשר לקרוא לשורות חדשות על שם השורה שנבחרה.',
+          'אפשר לתת לשורה החדשה כפתור בלוח מייד.',
+          'כל שורה זוכרת את שורת האב שלה ואת התשובות שלכם. שנו את שורת האב, ואז לחצו על ״החלה מחדש״ כדי להחיל את השינוי על כל שורה שנוצרה ממנה. שדה ששיניתם ידנית מאז נשאר כפי שהוא, אלא אם תבחרו לדרוס אותו.',
+          'template adopt מעתיק שורה שכבר יש לכם אל דמות התבניות בתור שורת אב, ומחליף את ההפניות שלה לפי מיקום ($0, $1 ...) במצייני מקום.',
+          'שורת אב יכולה לחשב מספר שהגיליון היה מחשב בדרך כלל, כמו סך ההתקפה, בעזרת חישוב: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. בתוכו @{name} הוא שדה של השורה החדשה עצמה או, אם אין כזה, תכונה של הדמות. אפשר להשתמש בו בסימנים + - * / ובסוגריים, בהשוואות, ובפונקציות floor, ceil, round, abs, min ו-max.',
+          'שורת אב יכולה לפרט שדות שנכתבים כשהשורה נוצרת ולעולם לא בהחלה מחדש (--once), כך שהסכומים של הגיליון עצמו בטוחים מרגע שהשורה קיימת.',
+          'הפורמט משותף עם ה-Mod RowForge, ולכן שורות אב והשורות שנוצרו מהן פועלות בשניהם.',
+        ],
+        colPlaceholder: 'בשורת אב',
+        colMeaning: 'מה מתקבל',
+        placeholders: [
+          ['%%row%%', 'המזהה של השורה החדשה.'],
+          ['%%name%%', 'השם של השורה החדשה.'],
+          ['%%character%%', 'שם הדמות.'],
+          ['%%characterid%%', 'מזהה הדמות.'],
+          ['%%ask:Label%%', 'ערך שאתם מקלידים. נשאל פעם אחת לכל תווית.'],
+          ['%%ask:Label|a|b|c%%', 'ערך שאתם בוחרים מרשימה.'],
+          ['%%pick:section%%', 'המזהה של שורה שאתם בוחרים מהמדור הזה בגיליון הדמות.'],
+          ['%%pick:section|field%%', 'הערך של שדה בשורה שנבחרה.'],
+          ['%%attr:name%%', 'הערך של התכונה הזאת של הדמות בזמן יצירת השורה.'],
+          ['%%calc:@{level}+2%%', 'התוצאה של חישוב, שמחושבת בזמן יצירת השורה.'],
         ],
       },
       commands: {
@@ -5559,6 +7742,7 @@ const ActionDeckMod = (() => {
       help: 'ActionDeck-súgó',
       macros: 'ActionDeck-makrók',
       packs: 'ActionDeck-csomagok',
+      shared: 'Közös paklik',
     },
     buttons: {
       manage: 'Kezelés',
@@ -5586,6 +7770,10 @@ const ActionDeckMod = (() => {
       remove: 'Eltávolítás',
       createMacro: 'Action Deck makró létrehozása',
       undo: 'Eltávolítás visszavonása',
+      copyDeck: 'Másolás ide...',
+      likeSection: 'Alkalmazás',
+      shared: 'Közös paklik',
+      sharedCreate: 'Új közös pakli',
       packs: 'Csomagok',
       addAll: 'Összes hozzáadása',
       convert: 'Sor átalakítása',
@@ -5593,6 +7781,8 @@ const ActionDeckMod = (() => {
       packExport: 'Írás handoutba',
       packLoad: 'Betöltés handoutból',
       packLoadNew: 'Másik csomag betöltése',
+      templates: 'Sorsablonok',
+      newRow: 'Új sor a lapon mestersorból',
     },
     menu: {
       selected: 'Kijelölt tokenek',
@@ -5612,6 +7802,8 @@ const ActionDeckMod = (() => {
       command: 'Elküldendő chatszöveg vagy parancs',
       group: 'A szakasz neve',
       packId: 'Csomagazonosító a handout neve szerint',
+      copyTo: 'Melyik karakterhez másolod ezt a paklit',
+      sharedName: 'A közös pakli neve',
     },
     deck: {
       stale: 'már nincs a lapon',
@@ -5629,6 +7821,7 @@ const ActionDeckMod = (() => {
       commands: 'Parancsok',
       noRows: 'A lapon nincs semmi ebben a szakaszban.',
       noItems: 'A lapon nincs megszámolható tárgy.',
+      templates: 'Új a lapon',
     },
     entry: {
       kind: 'Fajta',
@@ -5645,6 +7838,10 @@ const ActionDeckMod = (() => {
       ammo: 'Lőszert használ',
       ammoNone: 'Nincs',
       converted: 'Ez a sor át lett alakítva',
+      target: 'Célpontot kér',
+      targetOn: 'Igen',
+      targetOff: 'Nem',
+      likeSection: 'Ezek a beállítások az egész szakaszra',
     },
     settings: {
       language: {
@@ -5695,6 +7892,11 @@ const ActionDeckMod = (() => {
           all: 'Minden játékos',
         },
       },
+      outcomes: {
+        label: 'Ki tudja meg a célzott dobás eredményét',
+        help: 'Ha egy gomb célpontot kér, az ActionDeck összeveti a dobást a célpont védelmével. Megmondja a KM-nek és a dobónak, mindenkinek, vagy senkinek. A védelem soha nem látszik.',
+        options: { gm: 'A KM és a dobó', public: 'Mindenki', off: 'Senki' },
+      },
       handoutEdit: {
         label: 'Ki szerkesztheti a pakli handoutját',
         help: 'A handout szövegének szerkesztése nem változtat a paklin, és a következő újrarajzoláskor elvész. Legjobb a Senki értéken hagyni.',
@@ -5703,6 +7905,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'Naplómappa a pakliknak',
         help: 'A napló mappája, amelyben a paklikat tartod. Az ActionDeck megmondja a KM-nek, mely paklik vannak rajta kívül. Hagyd üresen, ha nincs ilyen.',
+      },
+      templateCharacter: {
+        label: 'A mestersorokat tartó karakter',
+        help: 'Sorsablonok: annak a karakternek a neve vagy azonosítója, amelynek a sorai a mestersorok. Üres, amíg nem választasz egyet.',
+      },
+      masterPrefix: {
+        label: 'A mestersorok nevének eleje',
+        help: 'Sorsablonok: a karakter egy sora akkor szerepel mestersorként, ha a neve ezzel kezdődik. Hagyd üresen, ha minden sort listázni szeretnél.',
       },
       deckName: {
         label: 'A pakli handoutjának neve',
@@ -5728,6 +7938,24 @@ const ActionDeckMod = (() => {
         'Átírja a lap egy sorát a csomag egyik receptjével, így a lap saját dobása a módosított kártyát küldi (KM).',
       revert: 'Visszaállít egy átalakított sort az eredeti állapotába (KM).',
       pack: 'Felsorolja a csomagokat, handoutba ír egyet, handoutból betölt egyet, vagy eltávolít egy betöltöttet (KM).',
+      copy: 'Átmásolja egy pakli gombjait egy másik karakterhez, a sorokat név szerint párosítva.',
+      shared: 'Parancsgombokból álló paklik, amelyek egyik karakterhez sem tartoznak (KM).',
+      templates:
+        'Sorsablonok: felsorolja a mestersorokat, Létrehozás gombbal a megnevezett karakterhez vagy a kijelölt tokenekhez (KM).',
+      templateCreate:
+        'Új sort készít a lapon egy mestersorból. Add meg a --name, a --a Címke|válasz és a --p szakasz|sor kapcsolót ahhoz, amit a mestersor kér, és a --deck yes kapcsolót, ha a sor pakligombot is kapjon (KM).',
+      templateMaster:
+        'Megmutat egy mestersort: mit másol, mit kér és mit hagy ki. A --name megadja, hogyan kapnak nevet az új sorok (ask, from <section>, vagy egy minta), a --skip pedig a lapra hagyott mezőket (KM).',
+      templateRows: 'Felsorolja a mestersorokból készült sorokat (KM).',
+      templateReapply: 'A módosított mestersort átvezeti minden belőle készült sorra (KM).',
+      templatePreview:
+        'Megmutatja, mit változtatna az újraalkalmazás, anélkül hogy bármit módosítana (KM).',
+      templateForce: 'Újraalkalmazza egyetlen sorra, felülírva a kézzel módosított mezőket (KM).',
+      templateAdopt:
+        'Egy meglévő sort mestersorként a sablonkarakterre másol, a $n hivatkozásait helyőrzőkre cserélve (KM).',
+      templateDelete: 'Töröl egy mestersorból készült sort és a pakligombját (KM).',
+      templateCharacter:
+        'Kiválasztja a mestersorokat tartó karaktert; a "selected" a kijelölt tokent használja (KM).',
     },
     macro: {
       kindMacro: 'Makró',
@@ -5736,11 +7964,120 @@ const ActionDeckMod = (() => {
       promptKind: 'Létrehozás módja',
       none: 'Az ActionDeck még nem készített makrót.',
     },
+    shared: {
+      intro:
+        'A közös pakli parancsgombokból álló handout, amely egyik karakterhez sem tartozik: KM-pakli vagy csapatpakli.',
+      empty:
+        'Ebben a közös pakliban még nincs gomb. A KM ezzel a paranccsal adhat hozzá: {command} shared.',
+      forGm: 'Látja: csak a KM',
+      forAll: 'Látja: minden játékos',
+    },
     packs: {
       intro:
         'Egy csomag egy karakterlapot ír le. Írd a csomagot handoutba, ha el akarod olvasni vagy módosítani szeretnéd, majd töltsd vissza.',
       replaced: 'handoutból betöltve a beépített helyett',
       loaded: 'handoutból betöltve',
+    },
+    templates: {
+      title: 'Sorsablonok',
+      masterTitle: 'Mestersor: {name}',
+      rowsTitle: 'Mestersorokból készült sorok',
+      createdTitle: 'Sor létrehozva',
+      reapplyTitle: 'Mestersorok újraalkalmazva',
+      previewTitle: 'Újraalkalmazás előnézete',
+      adoptedTitle: 'Mestersor létrehozva',
+      holder: 'A mestersorok itt vannak',
+      section: 'Szakasz',
+      fieldsCopied: 'Másolt mezők',
+      rowsMade: 'Készült sorok',
+      asks: 'Amit kér',
+      askList: 'Beírt vagy választott',
+      pickList: 'Sorválasztás innen',
+      naming: 'Az új sorok neve',
+      once: 'Egyszer íródik, újraalkalmazáskor soha',
+      onceUsual:
+        'A karakterlap szokásos listája. Ennek a mestersornak a --once kapcsolóval adhatsz saját listát.',
+      onceOwn:
+        'Ennek a mestersornak saját listája van. A --once default visszaállítja a szokásosat.',
+      skipped: 'A lapra hagyva',
+      skipUsual:
+        'A karakterlap szokásos listája. Ennek a mestersornak a --skip kapcsolóval adhatsz saját listát.',
+      skipOwn:
+        'Ennek a mestersornak saját listája van. A --skip default visszaállítja a szokásosat.',
+      unknown: 'Úgy maradt, ahogy írva van (nem helyőrző):',
+      noCharacter:
+        'Válaszd ki a karaktert, amely a mestersoraidat tartja. A mestersor egy közönséges sor azon a lapon, amelynek a neve így kezdődik: Master.',
+      noMasters:
+        '{character} lapján még nincs mestersor. Adj hozzá egy sort a lapján, és adj neki olyan nevet, amely így kezdődik: {prefix}.',
+      selectTarget:
+        'Jelöld ki annak a karakternek a tokenjét, amelyik az új sort kapja, majd nyomd meg újra a Sorsablonok gombot.',
+      createOn: 'Új sor ide: {character}',
+      noRowsToPick: 'nincs {section} sor',
+      noRows: 'Még nem készült sor mestersorból.',
+      more: 'És még {count}.',
+      created: '<b>{name}</b> hozzáadva ({character}), mestersor: {master}. Írt mezők: {count}.',
+      deckAdded: 'Gombja is van ebben a pakliban: {character}.',
+      deckNotAdded:
+        'Nem került hozzá pakligomb: {character} karakternek nincs paklija, vagy a csomagja nem ismeri ezt a szakaszt.',
+      changed: 'Módosítva: {count}',
+      wouldChange: 'Módosulna: {count}',
+      kept: 'Kézzel módosítva és érintetlenül hagyva: {count}',
+      keptHint: 'A felülírás lecseréli a kézzel módosított mezőket.',
+      upToDate: 'Már naprakész.',
+      notDeleted: 'Nem lett törölve: {name} ({character}).',
+      deleted: 'Törölve: {name} ({character}).',
+      adopted: '<b>{name}</b> elkészült ({character}). Másolt mezők: {count}.',
+      adoptSelf: 'Magára a sorra mutató hivatkozások cserélve: {count}.',
+      adoptLinked: 'Kapcsolt sorokra mutató hivatkozások cserélve: {list}.',
+      adoptLeft: 'Úgy maradt, ahogy írva van:',
+      useSelected: 'A kijelölt token karaktere',
+      nameIt: 'Karakternév beírása',
+      details: 'Részletek',
+      create: 'Létrehozás',
+      menu: 'Főmenü',
+      back: 'Sorsablonok',
+      preview: 'Újraalkalmazás előnézete',
+      previewAll: 'Előnézet az összesre',
+      reapply: 'Újraalkalmazás',
+      reapplyAll: 'Újraalkalmazás minden sorra',
+      reapplyNow: 'Újraalkalmazás most',
+      overwrite: 'Kézi módosítások felülírása',
+      delete: 'Törlés',
+      undo: 'Visszavonás (a sor törlése)',
+      another: 'Még egy sor',
+      nameAsk: 'Név: mindig megkérdezi',
+      nameFromPick: 'Név: a választott {section} sorból',
+      promptPick: 'Melyik {section} sor',
+      promptDeck: 'Gomb hozzáadása a paklihoz',
+      promptDelete: 'Törlöd ezt a sort a lapról',
+      promptCharacter: 'A mestersorokat tartó karakter neve',
+      yes: 'Igen',
+      no: 'Nem',
+      errors: {
+        badRef: 'A sort így add meg: Karakter|szakasz|Sor, nevekkel vagy azonosítókkal.',
+        noCharacter: 'Nem található karakter ezzel a névvel vagy azonosítóval.',
+        noRow: 'Ennek a karakternek nincs ilyen sora abban a szakaszban.',
+        noMaster: 'Nem található mestersor. Így add meg: Karakter|szakasz|Sor neve.',
+        noNameField: 'Ennek a sornak nincs olyan névmezője, amelyet ez a Mod ismer.',
+        noTarget:
+          'Jelölj ki egy tokent, amely egy karaktert képvisel, vagy nevezz meg egyet a --to kapcsolóval.',
+        noName: 'Az új sornak név kell. Add meg a --name kapcsolót.',
+        missing: 'Még szükséges: {missing}.',
+        badPick: 'A(z) {picks} helyére választott sor nincs ezen a lapon: {character}.',
+        badCalc:
+          'A mestersor egyik számítását nem sikerült elvégezni: {problems}. A számításban szereplő névnek sima számot kell tartalmaznia.',
+        notTracked: 'Ez a sor nem mestersorból készült.',
+        attached: 'Ez a sor csak össze volt kapcsolva egy mestersorral, ezért nem törlődik.',
+        masterGone: 'A mestersora már nem található.',
+        masterExists: 'A sablonkarakternek már van {name} nevű sora abban a szakaszban.',
+        noHolder:
+          'Előbb válaszd ki a mestersorokat tartó karaktert, vagy nevezz meg egyet a --to kapcsolóval.',
+        noAs: 'Adj nevet az új mestersornak a --as kapcsolóval.',
+        badSkip:
+          'A --skip után vesszővel elválasztott mezőneveket adj meg, vagy ezt: default, vagy ezt: none.',
+        reapplyWhat: 'Add meg, mit alkalmazzon újra: --master, --row vagy --all.',
+        unknown: 'Ismeretlen sorsablon-parancs. Írd be: {command} help.',
+      },
     },
     errors: {
       noEntry: 'Ez a gomb már nincs a pakliban.',
@@ -5785,6 +8122,11 @@ const ActionDeckMod = (() => {
       packLoaded: 'Csomag betöltve: {name}.',
       rowAdded: '{name} bekerült {character} paklijába.',
       rowFound: '{character} lapján új sor van: {name}.',
+      sectionSet: 'Módosított gombok: {count}.',
+      copied: '{count} gomb átmásolva ide: {character}.',
+      copiedSome:
+        '{count} gomb átmásolva ide: {character}. Nincs azonos nevű sor ehhez: {missing}.',
+      outcome: '{character} {target} ellen: {result}',
     },
     handout: {
       versionLabel: 'Verzió',
@@ -5812,6 +8154,9 @@ const ActionDeckMod = (() => {
           'Parancs: bármilyen chatszöveg, makró vagy Mod-parancs.',
           'Egy gomb minden nyomásra felhasználhat egy lőszert, vagy csökkentheti a saját tárgya darabszámát, ahogy egy bomba teszi.',
           'Véletlenül eltávolítottál egy gombot? Használd a paklimenü Eltávolítás visszavonása gombját.',
+          'Egy támadásgomb célpontot kérhet. Az ActionDeck ekkor megmondja, hogy találat volt-e vagy tévesztés, a célpont védelmének felfedése nélkül.',
+          'A Másolás ide... gomb egy paklit másik karakterhez másol, a támadásokat és varázslatokat név szerint párosítva.',
+          'A közös paklik parancsgombokat tartalmaznak a KM-nek vagy az egész csapatnak.',
         ],
       },
       macros: {
@@ -5846,6 +8191,40 @@ const ActionDeckMod = (() => {
           'Egy csomag tartalmazhat recepteket, amelyek átírják egy sor mezőit, így a lap saját dobógombja módosított kártyát küld.',
           'Nyiss meg egy gombot a Szerkesztés gombbal, és nyomd meg a Sor átalakítása gombot (KM). A Sor visszaállítása pontosan visszaállítja a mezőket.',
           'Az ActionDeck-kártyákhoz erre nincs szükség. Azoknak való, akik a lapról is dobnak.',
+        ],
+      },
+      templates: {
+        heading: 'Sorsablonok',
+        points: [
+          'A sorsablon egy mestersorból új sort készít a karakterlapon, minden mezőt kitöltve. Építs meg egyszer egy csapást, egy bombatámadást vagy egy varázslatot, aztán egyetlen gombbal bármelyik karakternél elkészítheted.',
+          'A mestersor egy közönséges sor, amelyet egy erre a célra tartott karakter lapjára írsz be, bármelyik ismétlődő szakaszba. Adj neki olyan nevet, amely így kezdődik: Master.',
+          'Írd be: !actiondeck templates (KM), válaszd ki egyszer azt a karaktert, jelöld ki a tokent, amelyik a sort kapja, és nyomd meg a Létrehozás gombot. A paklimenüben ugyanez a gomb megvan: Új sor a lapon mestersorból.',
+          'A mezőket a Mod másolja, és soha nem haladnak át a chaten, így a bennük lévő Roll20-kódok változatlanul érkeznek meg: sablonszöveg, például }} {{info10_name=Traits}}, attribútumhívások, beágyazott dobások és a > jel.',
+          'Minden mező úgy íródik, hogy a lap saját számításai lefussanak. A csomag mondja meg, mely mezők kitöltése marad a lapra. A Pathfinder Második Kiadás lapja nem számolja újra a Mod által írt sort, ezért azon a lapon a mestersor minden mezője átmásolódik, a dobásképletekkel együtt.',
+          'A mestersor kérhet értékeket, és egy párosítandó sort is, például azt a bombát, amelyből a bombatámadás olvas. Mindegyikre egyszer kérdez rá. A mestersor Részletek gombja megmutatja, mit kér, és beállíthatod vele, hogy az új sorok a választott sorról kapják a nevüket.',
+          'Az új sor azonnal kaphat pakligombot.',
+          'Minden sor megjegyzi a mestersorát és a válaszaidat. Módosítsd a mestersort, majd az Újraalkalmazás gombbal vezesd át a változást minden belőle készült sorra. Az azóta kézzel módosított mező érintetlen marad, hacsak nem a felülírást választod.',
+          'A template adopt egy meglévő sorodat mestersorként a sablonkarakterre másolja, a pozíció szerinti hivatkozásait ($0, $1 ...) helyőrzőkre cserélve.',
+          'A mestersor ki tud számolni egy olyan számot, amelyet rendesen a lap számolna, például a támadás összegét, egy számítással: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Ebben az @{name} magának az új sornak egy mezője, vagy ha ilyen nincs, a karakter egy attribútuma. Használható benne + - * / és zárójel, összehasonlítás, valamint floor, ceil, round, abs, min és max.',
+          'A mestersor felsorolhat mezőket, amelyek a sor készítésekor íródnak, újraalkalmazáskor soha (--once), így a lap saját összegei biztonságban vannak, ha a sor már létezik.',
+          'A formátum ugyanaz, mint a RowForge Mod esetében, így a mestersorok és a belőlük készült sorok mindkettőben működnek.',
+        ],
+        colPlaceholder: 'A mestersorban',
+        colMeaning: 'Ez lesz belőle',
+        placeholders: [
+          ['%%row%%', 'Az új sor azonosítója.'],
+          ['%%name%%', 'Az új sor neve.'],
+          ['%%character%%', 'A karakter neve.'],
+          ['%%characterid%%', 'A karakter azonosítója.'],
+          ['%%ask:Label%%', 'Egy érték, amelyet beírsz. Címkénként egyszer kérdezi.'],
+          ['%%ask:Label|a|b|c%%', 'Egy érték, amelyet listából választasz.'],
+          [
+            '%%pick:section%%',
+            'Egy sor azonosítója, amelyet a karakter lapjának abból a szakaszából választasz.',
+          ],
+          ['%%pick:section|field%%', 'Egy mező értéke abban a választott sorban.'],
+          ['%%attr:name%%', 'A karakter adott attribútumának értéke a sor készítésekor.'],
+          ['%%calc:@{level}+2%%', 'Egy számítás eredménye, a sor készítésekor kiszámolva.'],
         ],
       },
       commands: {
@@ -5886,6 +8265,7 @@ const ActionDeckMod = (() => {
       help: 'Guida di ActionDeck',
       macros: 'Macro di ActionDeck',
       packs: 'Pacchetti di ActionDeck',
+      shared: 'Pannelli condivisi',
     },
     buttons: {
       manage: 'Gestisci',
@@ -5913,6 +8293,10 @@ const ActionDeckMod = (() => {
       remove: 'Rimuovi',
       createMacro: 'Crea una macro Action Deck',
       undo: 'Annulla rimozione',
+      copyDeck: 'Copia su...',
+      likeSection: 'Applica',
+      shared: 'Pannelli condivisi',
+      sharedCreate: 'Nuovo pannello condiviso',
       packs: 'Pacchetti',
       addAll: 'Aggiungi tutto',
       convert: 'Converti riga',
@@ -5920,6 +8304,8 @@ const ActionDeckMod = (() => {
       packExport: 'Scrivi su handout',
       packLoad: 'Carica da handout',
       packLoadNew: 'Carica un altro pacchetto',
+      templates: 'Modelli di riga',
+      newRow: 'Nuova riga di scheda da un master',
     },
     menu: {
       selected: 'Token selezionati',
@@ -5939,6 +8325,8 @@ const ActionDeckMod = (() => {
       command: 'Testo o comando da inviare in chat',
       group: 'Nome della sezione',
       packId: "ID del pacchetto come nel nome dell'handout",
+      copyTo: 'Copiare questo pannello su quale personaggio',
+      sharedName: 'Nome del pannello condiviso',
     },
     deck: {
       stale: 'non è più sulla scheda',
@@ -5956,6 +8344,7 @@ const ActionDeckMod = (() => {
       commands: 'Comandi',
       noRows: 'La scheda non ha nulla in questa sezione.',
       noItems: 'La scheda non ha oggetti da contare.',
+      templates: 'Nuovo sulla scheda',
     },
     entry: {
       kind: 'Tipo',
@@ -5972,6 +8361,10 @@ const ActionDeckMod = (() => {
       ammo: 'Usa munizioni',
       ammoNone: 'Nessuna',
       converted: 'Questa riga è stata convertita',
+      target: 'Chiedi un bersaglio',
+      targetOn: 'Sì',
+      targetOff: 'No',
+      likeSection: 'Usa queste impostazioni per tutta la sezione',
     },
     settings: {
       language: {
@@ -6022,6 +8415,11 @@ const ActionDeckMod = (() => {
           all: 'Tutti i giocatori',
         },
       },
+      outcomes: {
+        label: "Chi viene informato dell'esito di un tiro con bersaglio",
+        help: 'Quando un pulsante chiede un bersaglio, ActionDeck confronta il tiro con la difesa del bersaglio. Informare il GM e chi ha tirato, tutti, o nessuno. La difesa non viene mai mostrata.',
+        options: { gm: 'Il GM e chi ha tirato', public: 'Tutti', off: 'Nessuno' },
+      },
       handoutEdit: {
         label: "Chi può modificare l'handout del pannello",
         help: "Le modifiche al testo dell'handout non cambiano il pannello e si perdono quando viene ridisegnato. Meglio lasciare Nessuno.",
@@ -6030,6 +8428,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'Cartella del diario per i pannelli',
         help: 'La cartella del diario in cui tieni i pannelli. ActionDeck dice al GM quali pannelli ne sono fuori. Lascia vuoto per nessuna.',
+      },
+      templateCharacter: {
+        label: 'Personaggio che contiene le righe master',
+        help: "Modelli di riga: il nome o l'ID del personaggio le cui righe sono i master. Vuoto finché non ne scegli uno.",
+      },
+      masterPrefix: {
+        label: 'I nomi delle righe master iniziano con',
+        help: 'Modelli di riga: una riga di quel personaggio è elencata come master quando il suo nome inizia così. Lascia vuoto per elencare tutte le righe.',
       },
       deckName: {
         label: "Nome dell'handout del pannello",
@@ -6055,6 +8461,23 @@ const ActionDeckMod = (() => {
         'Riscrive una riga della scheda con una ricetta del pacchetto, così il tiro della scheda pubblica la carta modificata (GM).',
       revert: "Riporta una riga convertita com'era (GM).",
       pack: 'Elenca i pacchetti, ne scrive uno su un handout, ne carica uno da un handout, o ne rimuove uno caricato (GM).',
+      copy: 'Copia i pulsanti di un pannello su un altro personaggio, abbinando le righe per nome.',
+      shared: 'Pannelli di pulsanti di comando che non appartengono a nessun personaggio (GM).',
+      templates:
+        'Modelli di riga: elenca le righe master, con un pulsante Crea per il personaggio indicato o i token selezionati (GM).',
+      templateCreate:
+        'Crea una nuova riga di scheda da un master. Aggiungi --name, --a Etichetta|risposta e --p sezione|riga per ciò che il master chiede, e --deck yes per dare alla riga un pulsante del pannello (GM).',
+      templateMaster:
+        'Mostra un master: che cosa copia, chiede e salta. --name stabilisce come si chiamano le nuove righe (ask, from <section>, o uno schema), --skip i campi lasciati alla scheda (GM).',
+      templateRows: 'Elenca le righe create dai master (GM).',
+      templateReapply: 'Riporta un master modificato su ogni riga creata da esso (GM).',
+      templatePreview: 'Mostra che cosa cambierebbe riapplicando, senza cambiare nulla (GM).',
+      templateForce: 'Riapplica a una sola riga, sovrascrivendo i campi modificati a mano (GM).',
+      templateAdopt:
+        'Copia una riga esistente sul personaggio dei master come master, sostituendo i suoi riferimenti $n con segnaposto (GM).',
+      templateDelete: 'Elimina una riga creata da un master, e il suo pulsante del pannello (GM).',
+      templateCharacter:
+        'Sceglie il personaggio che contiene le righe master; "selected" usa il token selezionato (GM).',
     },
     macro: {
       kindMacro: 'Macro',
@@ -6063,11 +8486,118 @@ const ActionDeckMod = (() => {
       promptKind: 'Crea come',
       none: 'ActionDeck non ha ancora creato macro.',
     },
+    shared: {
+      intro:
+        'Un pannello condiviso è un handout di pulsanti di comando che non appartiene a nessun personaggio: un pannello del GM o un pannello del gruppo.',
+      empty:
+        'Questo pannello condiviso non ha ancora pulsanti. Il GM può aggiungerne con {command} shared.',
+      forGm: 'Visto da: solo il GM',
+      forAll: 'Visto da: tutti i giocatori',
+    },
     packs: {
       intro:
         'Un pacchetto descrive una scheda del personaggio. Scrivi un pacchetto su un handout per leggerlo o modificarlo, poi ricaricalo.',
       replaced: 'caricato da un handout al posto di quello integrato',
       loaded: 'caricato da un handout',
+    },
+    templates: {
+      title: 'Modelli di riga',
+      masterTitle: 'Master: {name}',
+      rowsTitle: 'Righe create dai master',
+      createdTitle: 'Riga creata',
+      reapplyTitle: 'Master riapplicati',
+      previewTitle: 'Anteprima della riapplicazione',
+      adoptedTitle: 'Master creato',
+      holder: 'I master sono su',
+      section: 'Sezione',
+      fieldsCopied: 'Campi copiati',
+      rowsMade: 'Righe create',
+      asks: 'Che cosa chiede',
+      askList: 'Scritto o scelto',
+      pickList: 'Righe scelte da',
+      naming: 'Nome delle nuove righe',
+      once: 'Scritto una volta, mai riapplicato',
+      onceUsual:
+        "L'elenco abituale per questa scheda del personaggio. Dai a questo master un elenco tutto suo con --once.",
+      onceOwn: 'Questo master ha un elenco tutto suo. --once default torna a quello abituale.',
+      skipped: 'Lasciato alla scheda',
+      skipUsual:
+        "L'elenco abituale per questa scheda del personaggio. Dai a questo master un elenco tutto suo con --skip.",
+      skipOwn: 'Questo master ha un elenco tutto suo. --skip default torna a quello abituale.',
+      unknown: "Lasciato com'è scritto (non è un segnaposto):",
+      noCharacter:
+        'Scegli il personaggio che contiene le tue righe master. Un master è una normale riga di quella scheda il cui nome inizia con Master.',
+      noMasters:
+        '{character} non ha ancora righe master. Aggiungi una riga sulla sua scheda e dalle un nome che inizia con {prefix}.',
+      selectTarget:
+        'Seleziona il token del personaggio che deve ricevere la nuova riga, poi premi di nuovo Modelli di riga.',
+      createOn: 'Nuova riga su {character}',
+      noRowsToPick: 'nessuna riga {section}',
+      noRows: 'Nessuna riga è ancora stata creata da un master.',
+      more: 'E altri {count}.',
+      created: '<b>{name}</b> è stato aggiunto a {character} da {master}. Campi scritti: {count}.',
+      deckAdded: 'Ha un pulsante sul pannello di {character}.',
+      deckNotAdded:
+        'Nessun pulsante del pannello aggiunto: {character} non ha un pannello, o il suo pacchetto non conosce questa sezione.',
+      changed: 'Modificati: {count}',
+      wouldChange: 'Da modificare: {count}',
+      kept: 'Modificati a mano e lasciati stare: {count}',
+      keptHint: 'Sovrascrivi sostituisce i campi che sono stati modificati a mano.',
+      upToDate: 'Già aggiornato.',
+      notDeleted: '{name} su {character} non è stato eliminato.',
+      deleted: '{name} è stato eliminato da {character}.',
+      adopted: '<b>{name}</b> è stato creato su {character}. Campi copiati: {count}.',
+      adoptSelf: 'Riferimenti alla riga stessa sostituiti: {count}.',
+      adoptLinked: 'Riferimenti a righe collegate sostituiti: {list}.',
+      adoptLeft: "Lasciato com'è scritto:",
+      useSelected: 'Usa il personaggio del token selezionato',
+      nameIt: 'Scrivi il nome di un personaggio',
+      details: 'Dettagli',
+      create: 'Crea',
+      menu: 'Menu principale',
+      back: 'Modelli di riga',
+      preview: 'Anteprima riapplicazione',
+      previewAll: 'Anteprima: riapplica tutto',
+      reapply: 'Riapplica',
+      reapplyAll: 'Riapplica a tutte le righe',
+      reapplyNow: 'Riapplica ora',
+      overwrite: 'Sovrascrivi le modifiche manuali',
+      delete: 'Elimina',
+      undo: 'Annulla (elimina la riga)',
+      another: "Un'altra riga",
+      nameAsk: 'Nome: chiedi ogni volta',
+      nameFromPick: 'Nome: dalla riga {section} scelta',
+      promptPick: 'Quale riga {section}',
+      promptDeck: 'Aggiungere un pulsante al pannello',
+      promptDelete: 'Eliminare questa riga dalla scheda',
+      promptCharacter: 'Nome del personaggio che contiene le righe master',
+      yes: 'Sì',
+      no: 'No',
+      errors: {
+        badRef: 'Indica una riga come Personaggio|sezione|Riga, con nomi o ID.',
+        noCharacter: 'Nessun personaggio trovato con quel nome o ID.',
+        noRow: 'Quel personaggio non ha una riga simile in quella sezione.',
+        noMaster: 'Nessuna riga master trovata. Indicala come Personaggio|sezione|Nome della riga.',
+        noNameField: 'Quella riga non ha un campo nome che questo Mod conosce.',
+        noTarget: 'Seleziona un token che rappresenta un personaggio, o indicane uno con --to.',
+        noName: 'La nuova riga ha bisogno di un nome. Aggiungi --name.',
+        missing: 'Manca ancora: {missing}.',
+        badPick: 'La riga scelta per {picks} non è su {character}.',
+        badCalc:
+          'Non è stato possibile eseguire un calcolo nel master: {problems}. Un nome dentro un calcolo deve contenere un numero semplice.',
+        notTracked: 'Quella riga non è stata creata da un master.',
+        attached: 'Quella riga era solo collegata a un master, quindi non viene eliminata.',
+        masterGone: 'La sua riga master non si trova più.',
+        masterExists:
+          'Il personaggio dei master ha già una riga chiamata {name} in quella sezione.',
+        noHolder:
+          'Scegli prima il personaggio che contiene le righe master, o indicane uno con --to.',
+        noAs: 'Dai un nome al nuovo master con --as.',
+        badSkip:
+          'Dai a --skip un elenco di nomi di campo separati da virgole, oppure default, oppure none.',
+        reapplyWhat: 'Indica che cosa riapplicare: --master, --row o --all.',
+        unknown: 'Comando di modello di riga sconosciuto. Scrivi {command} help.',
+      },
     },
     errors: {
       noEntry: 'Quel pulsante non è più sul pannello.',
@@ -6112,6 +8642,11 @@ const ActionDeckMod = (() => {
       packLoaded: 'Pacchetto caricato: {name}.',
       rowAdded: 'Aggiunto al pannello di {character}: {name}.',
       rowFound: '{character} ha una nuova riga sulla scheda: {name}.',
+      sectionSet: 'Pulsanti modificati: {count}.',
+      copied: 'Copiati {count} pulsanti su {character}.',
+      copiedSome:
+        'Copiati {count} pulsanti su {character}. Nessuna riga con lo stesso nome per: {missing}.',
+      outcome: '{character} contro {target}: {result}',
     },
     handout: {
       versionLabel: 'Versione',
@@ -6139,6 +8674,9 @@ const ActionDeckMod = (() => {
           'Comando: qualsiasi testo di chat, macro o comando di Mod.',
           'Un pulsante può usare una munizione a ogni pressione, o scalare il proprio oggetto, come fa una bomba.',
           'Hai rimosso un pulsante per errore? Usa Annulla rimozione nel menu del pannello.',
+          'Un pulsante di attacco può chiedere un bersaglio. ActionDeck dice allora se il colpo è andato a segno o è mancato, senza mostrare la difesa del bersaglio.',
+          'Copia su... copia un pannello su un altro personaggio, abbinando attacchi e incantesimi per nome.',
+          'I pannelli condivisi contengono pulsanti di comando per il GM o per tutto il gruppo.',
         ],
       },
       macros: {
@@ -6173,6 +8711,46 @@ const ActionDeckMod = (() => {
           'Un pacchetto può contenere ricette che riscrivono i campi di una riga, così il pulsante di tiro della scheda pubblica una carta modificata.',
           'Apri un pulsante con Modifica e premi Converti riga (GM). Ripristina riga rimette i campi esattamente come erano.',
           'Le carte di ActionDeck non ne hanno bisogno. Serve a chi tira anche dalla scheda.',
+        ],
+      },
+      templates: {
+        heading: 'Modelli di riga',
+        points: [
+          'Un modello di riga crea una nuova riga su una scheda del personaggio a partire da una riga master, con ogni campo compilato. Costruisci un Colpo, un attacco con bomba o un incantesimo una volta sola, poi crealo su qualsiasi personaggio con un solo pulsante.',
+          'Un master è una normale riga, scritta nella scheda di un personaggio che tieni apposta, in qualsiasi sezione ripetibile. Dalle un nome che inizia con Master.',
+          'Scrivi !actiondeck templates (GM), scegli quel personaggio una volta, seleziona il token che deve ricevere la riga e premi Crea. Il menu di un pannello ha lo stesso pulsante: Nuova riga di scheda da un master.',
+          'I campi sono copiati dal Mod e non passano mai dalla chat, quindi i codici Roll20 al loro interno arrivano invariati: testo di template come }} {{info10_name=Traits}}, richiami di attributi, tiri in linea e il segno >.',
+          'Ogni campo è scritto in modo che i calcoli della scheda vengano eseguiti. Un pacchetto dice quali campi sono lasciati da compilare alla scheda. La scheda di Pathfinder Seconda Edizione non ricalcola una riga scritta da un Mod, quindi su quella scheda viene copiato ogni campo del master, formule di tiro comprese.',
+          'Un master può chiedere dei valori, e una riga a cui abbinarsi, come la bomba da cui legge un attacco con bomba. Ti viene chiesto una volta per ciascuno. Dettagli su un master mostra che cosa chiede e ti permette di dare alle nuove righe il nome della riga scelta.',
+          'Alla nuova riga si può dare subito un pulsante del pannello.',
+          'Ogni riga ricorda il suo master e le tue risposte. Modifica il master, poi usa Riapplica per riportare la modifica su ogni riga creata da esso. Un campo che nel frattempo hai modificato a mano viene lasciato stare, a meno che tu scelga di sovrascriverlo.',
+          'template adopt copia una riga che hai già sul personaggio dei master come master, sostituendo i suoi riferimenti per posizione ($0, $1 ...) con segnaposto.',
+          'Un master può calcolare un numero che normalmente calcolerebbe la scheda, come il totale di un attacco, con un calcolo: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Al suo interno @{name} è un campo della nuova riga stessa o, in mancanza, un attributo del personaggio. Può usare + - * / e parentesi, confronti, e floor, ceil, round, abs, min e max.',
+          'Un master può elencare campi che vengono scritti quando la riga viene creata e mai da una riapplicazione (--once), così le somme della scheda sono al sicuro una volta che la riga esiste.',
+          'Il formato è condiviso con il Mod RowForge, quindi i master e le righe create da essi funzionano in entrambi.',
+        ],
+        colPlaceholder: 'In un master',
+        colMeaning: 'Diventa',
+        placeholders: [
+          ['%%row%%', "L'ID della nuova riga."],
+          ['%%name%%', 'Il nome della nuova riga.'],
+          ['%%character%%', 'Il nome del personaggio.'],
+          ['%%characterid%%', "L'ID del personaggio."],
+          ['%%ask:Label%%', 'Un valore che scrivi tu. Chiesto una volta per etichetta.'],
+          ['%%ask:Label|a|b|c%%', 'Un valore che scegli da un elenco.'],
+          [
+            '%%pick:section%%',
+            "L'ID di una riga che scegli da quella sezione della scheda del personaggio.",
+          ],
+          ['%%pick:section|field%%', 'Il valore di un campo di quella riga scelta.'],
+          [
+            '%%attr:name%%',
+            "Il valore di quell'attributo del personaggio quando la riga viene creata.",
+          ],
+          [
+            '%%calc:@{level}+2%%',
+            'Il risultato di un calcolo, eseguito quando la riga viene creata.',
+          ],
         ],
       },
       commands: {
@@ -6213,6 +8791,7 @@ const ActionDeckMod = (() => {
       help: 'ActionDeck のヘルプ',
       macros: 'ActionDeck のマクロ',
       packs: 'ActionDeck のパック',
+      shared: '共有デッキ',
     },
     buttons: {
       manage: '管理',
@@ -6240,6 +8819,10 @@ const ActionDeckMod = (() => {
       remove: '取り除く',
       createMacro: 'Action Deck マクロを作成',
       undo: '取り除きを元に戻す',
+      copyDeck: 'コピー先...',
+      likeSection: '適用',
+      shared: '共有デッキ',
+      sharedCreate: '新しい共有デッキ',
       packs: 'パック',
       addAll: 'すべて追加',
       convert: '行を変換',
@@ -6247,6 +8830,8 @@ const ActionDeckMod = (() => {
       packExport: 'ハンドアウトに書き出す',
       packLoad: 'ハンドアウトから読み込む',
       packLoadNew: '別のパックを読み込む',
+      templates: '行テンプレート',
+      newRow: 'マスターからシートに新しい行',
     },
     menu: {
       selected: '選択中のトークン',
@@ -6266,6 +8851,8 @@ const ActionDeckMod = (() => {
       command: '送信するチャット文またはコマンド',
       group: 'セクション名',
       packId: 'パック ID（ハンドアウト名にあるもの）',
+      copyTo: 'このデッキをコピーする先のキャラクター',
+      sharedName: '共有デッキの名前',
     },
     deck: {
       stale: 'シートにもうありません',
@@ -6283,6 +8870,7 @@ const ActionDeckMod = (() => {
       commands: 'コマンド',
       noRows: 'シートのこのセクションには何もありません。',
       noItems: 'シートに数えられるアイテムがありません。',
+      templates: 'シートに新規作成',
     },
     entry: {
       kind: '種類',
@@ -6299,6 +8887,10 @@ const ActionDeckMod = (() => {
       ammo: '使う矢弾',
       ammoNone: 'なし',
       converted: 'この行は変換済みです',
+      target: '目標を尋ねる',
+      targetOn: 'はい',
+      targetOff: 'いいえ',
+      likeSection: 'この設定をセクション全体に使う',
     },
     settings: {
       language: {
@@ -6349,6 +8941,11 @@ const ActionDeckMod = (() => {
           all: '全プレイヤー',
         },
       },
+      outcomes: {
+        label: '目標を指定したロールの結果を知らせる相手',
+        help: 'ボタンが目標を尋ねる場合、ActionDeck はロールを目標の防御値と比べます。GM とロールした人に知らせる、全員に知らせる、または誰にも知らせない。防御値は決して表示されません。',
+        options: { gm: 'GM とロールした人', public: '全員', off: 'なし' },
+      },
       handoutEdit: {
         label: 'デッキのハンドアウトを編集できる人',
         help: 'ハンドアウトの文を編集してもデッキは変わらず、次の再描画で消えます。「なし」のままにすることをおすすめします。',
@@ -6357,6 +8954,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'デッキ用のジャーナルフォルダ',
         help: 'デッキを入れておくジャーナルのフォルダです。ActionDeck はフォルダの外にあるデッキを GM に知らせます。使わない場合は空にします。',
+      },
+      templateCharacter: {
+        label: 'マスター行を持つキャラクター',
+        help: '行テンプレート：マスターとなる行を持つキャラクターの名前または ID です。選ぶまでは空です。',
+      },
+      masterPrefix: {
+        label: 'マスター行の名前の先頭',
+        help: '行テンプレート：そのキャラクターの行は、名前がこの文字列で始まるとマスターとして一覧に出ます。空にするとすべての行を一覧に出します。',
       },
       deckName: {
         label: 'デッキのハンドアウト名',
@@ -6382,6 +8987,23 @@ const ActionDeckMod = (() => {
         'パックのレシピでシートの行を書き換え、シート自身のロールが変更後のカードを出すようにします（GM）。',
       revert: '変換した行を元の状態に戻します（GM）。',
       pack: 'パックの一覧表示、ハンドアウトへの書き出し、ハンドアウトからの読み込み、読み込んだパックの削除を行います（GM）。',
+      copy: 'デッキのボタンを別のキャラクターにコピーします。行は名前で対応させます。',
+      shared: 'どのキャラクターにも属さないコマンドボタンのデッキです（GM）。',
+      templates:
+        '行テンプレート：マスター行を一覧表示します。指定したキャラクターまたは選択中のトークン用の「作成」ボタンが付きます（GM）。',
+      templateCreate:
+        'マスターからシートに新しい行を作ります。マスターが尋ねる内容には --name、--a Label|answer、--p section|row を付け、行にデッキのボタンを付けるには --deck yes を付けます（GM）。',
+      templateMaster:
+        'マスターを表示します：コピーするもの、尋ねるもの、飛ばすもの。--name は新しい行の名前の付け方（ask、from <section>、またはパターン）を、--skip はシートに任せる欄を設定します（GM）。',
+      templateRows: 'マスターから作った行を一覧表示します（GM）。',
+      templateReapply: '変更したマスターを、そこから作ったすべての行に反映します（GM）。',
+      templatePreview: '再適用で変わる内容を、何も変更せずに表示します（GM）。',
+      templateForce: '1 つの行に再適用し、手で変更した欄を上書きします（GM）。',
+      templateAdopt:
+        '既存の行をマスターとしてテンプレート用キャラクターにコピーし、$n の参照をプレースホルダーに置き換えます（GM）。',
+      templateDelete: 'マスターから作った行と、そのデッキのボタンを削除します（GM）。',
+      templateCharacter:
+        'マスター行を持つキャラクターを選びます。「selected」は選択中のトークンを使います（GM）。',
     },
     macro: {
       kindMacro: 'マクロ',
@@ -6390,11 +9012,117 @@ const ActionDeckMod = (() => {
       promptKind: '作成する種類',
       none: 'ActionDeck はまだマクロを作成していません。',
     },
+    shared: {
+      intro:
+        '共有デッキは、どのキャラクターにも属さないコマンドボタンのハンドアウトです。GM 用のデッキやパーティ用のデッキとして使います。',
+      empty: 'この共有デッキにはまだボタンがありません。GM は {command} shared で追加できます。',
+      forGm: '見える人：GM のみ',
+      forAll: '見える人：全プレイヤー',
+    },
     packs: {
       intro:
         'パックは 1 種類のキャラクターシートを記述したものです。パックをハンドアウトに書き出して読んだり変更したりし、そのあと読み込み直します。',
       replaced: '組み込みのものに代えてハンドアウトから読み込み済み',
       loaded: 'ハンドアウトから読み込み済み',
+    },
+    templates: {
+      title: '行テンプレート',
+      masterTitle: 'マスター：{name}',
+      rowsTitle: 'マスターから作った行',
+      createdTitle: '行を作成しました',
+      reapplyTitle: 'マスターを再適用しました',
+      previewTitle: '再適用のプレビュー',
+      adoptedTitle: 'マスターを作成しました',
+      holder: 'マスターを持つキャラクター',
+      section: 'セクション',
+      fieldsCopied: 'コピーする欄',
+      rowsMade: '作成済みの行',
+      asks: '尋ねる内容',
+      askList: '入力または選択',
+      pickList: '行の選択元',
+      naming: '新しい行の名前',
+      once: '一度だけ書き込み、再適用しない',
+      onceUsual:
+        'このキャラクターシートの通常のリストです。--once でこのマスター専用のリストを指定できます。',
+      onceOwn: 'このマスターには専用のリストがあります。--once default で通常のリストに戻ります。',
+      skipped: 'シートに任せる',
+      skipUsual:
+        'このキャラクターシートの通常のリストです。--skip でこのマスター専用のリストを指定できます。',
+      skipOwn: 'このマスターには専用のリストがあります。--skip default で通常のリストに戻ります。',
+      unknown: 'そのまま残したもの（プレースホルダーではありません）：',
+      noCharacter:
+        'マスター行を持つキャラクターを選んでください。マスターは、そのシート上の普通の行で、名前が Master で始まるものです。',
+      noMasters:
+        '{character} にはまだマスター行がありません。シートに行を追加し、{prefix} で始まる名前を付けてください。',
+      selectTarget:
+        '新しい行を追加するキャラクターのトークンを選択し、もう一度「行テンプレート」を押してください。',
+      createOn: '{character} に新しい行',
+      noRowsToPick: '{section} の行なし',
+      noRows: 'マスターから作った行はまだありません。',
+      more: 'ほか {count} 件。',
+      created: '<b>{name}</b> を {master} から {character} に追加しました。書き込んだ欄：{count}。',
+      deckAdded: '{character} のデッキにボタンがあります。',
+      deckNotAdded:
+        'デッキのボタンは追加されませんでした：{character} にデッキがないか、パックがこのセクションを知りません。',
+      changed: '変更 {count}',
+      wouldChange: '変更予定 {count}',
+      kept: '手で変更されたため保持 {count}',
+      keptHint: '「手動変更を上書き」は、手で変更した欄を置き換えます。',
+      upToDate: 'すでに最新です。',
+      notDeleted: '{character} の {name} は削除されませんでした。',
+      deleted: '{name} を {character} から削除しました。',
+      adopted: '<b>{name}</b> を {character} に作成しました。コピーした欄：{count}。',
+      adoptSelf: '行自身への参照の置き換え：{count}。',
+      adoptLinked: 'リンクした行への参照の置き換え：{list}。',
+      adoptLeft: 'そのまま残したもの：',
+      useSelected: '選択中のトークンのキャラクターを使う',
+      nameIt: 'キャラクター名を入力',
+      details: '詳細',
+      create: '作成',
+      menu: 'メインメニュー',
+      back: '行テンプレート',
+      preview: '再適用をプレビュー',
+      previewAll: '全再適用をプレビュー',
+      reapply: '再適用',
+      reapplyAll: 'すべての行に再適用',
+      reapplyNow: '今すぐ再適用',
+      overwrite: '手動変更を上書き',
+      delete: '削除',
+      undo: '元に戻す（行を削除）',
+      another: '別の行',
+      nameAsk: '名前：毎回尋ねる',
+      nameFromPick: '名前：選んだ {section} の行から',
+      promptPick: 'どの {section} の行',
+      promptDeck: 'デッキにボタンを追加',
+      promptDelete: 'この行をシートから削除',
+      promptCharacter: 'マスター行を持つキャラクターの名前',
+      yes: 'はい',
+      no: 'いいえ',
+      errors: {
+        badRef: '行は キャラクター|セクション|行 の形で、名前または ID で指定してください。',
+        noCharacter: 'その名前または ID のキャラクターが見つかりません。',
+        noRow: 'そのキャラクターのそのセクションに、その行はありません。',
+        noMaster:
+          'マスター行が見つかりません。キャラクター|セクション|行の名前 の形で指定してください。',
+        noNameField: 'その行には、この Mod が知っている名前の欄がありません。',
+        noTarget: 'キャラクターを表すトークンを選択するか、--to で指定してください。',
+        noName: '新しい行には名前が必要です。--name を付けてください。',
+        missing: 'まだ必要です：{missing}。',
+        badPick: '{picks} に選んだ行は {character} にありません。',
+        badCalc:
+          'マスター内の計算を求められませんでした：{problems}。計算の中の名前は単純な数値を持っている必要があります。',
+        notTracked: 'その行はマスターから作ったものではありません。',
+        attached: 'その行はマスターにリンクされただけなので、削除されません。',
+        masterGone: 'そのマスター行が見つからなくなりました。',
+        masterExists:
+          'テンプレート用キャラクターには、そのセクションに {name} という名前の行がすでにあります。',
+        noHolder: '先にマスター行を持つキャラクターを選ぶか、--to で指定してください。',
+        noAs: '--as で新しいマスターに名前を付けてください。',
+        badSkip:
+          '--skip には、カンマで区切った欄名のリスト、default、または none を指定してください。',
+        reapplyWhat: '再適用する対象を指定してください：--master、--row、または --all。',
+        unknown: '不明な行テンプレートのコマンドです。{command} help と入力してください。',
+      },
     },
     errors: {
       noEntry: 'そのボタンはもうデッキにありません。',
@@ -6439,6 +9167,11 @@ const ActionDeckMod = (() => {
       packLoaded: 'パックを読み込みました：{name}。',
       rowAdded: '{name} を {character} のデッキに追加しました。',
       rowFound: '{character} のシートに新しい行があります：{name}。',
+      sectionSet: '変更したボタン：{count}。',
+      copied: '{count} 個のボタンを {character} にコピーしました。',
+      copiedSome:
+        '{count} 個のボタンを {character} にコピーしました。同じ名前の行がなかったもの：{missing}。',
+      outcome: '{character} 対 {target}：{result}',
     },
     handout: {
       versionLabel: 'バージョン',
@@ -6466,6 +9199,9 @@ const ActionDeckMod = (() => {
           'コマンド：任意のチャット文、マクロ、Mod のコマンドです。',
           'ボタンは、押すたびに矢弾を 1 つ使うようにも、爆弾のように自身のアイテムの個数を減らすようにもできます。',
           '間違えてボタンを取り除いたときは、デッキメニューの「取り除きを元に戻す」を使います。',
+          '攻撃ボタンは目標を尋ねるようにできます。その場合 ActionDeck は、目標の防御値を見せずに、命中か失敗かを知らせます。',
+          '「コピー先...」は、デッキを別のキャラクターにコピーします。攻撃と呪文は名前で対応させます。',
+          '共有デッキには、GM またはパーティ全体のためのコマンドボタンを入れます。',
         ],
       },
       macros: {
@@ -6500,6 +9236,37 @@ const ActionDeckMod = (() => {
           'パックには、行の欄を書き換えるレシピを入れられます。これにより、シート自身のロールボタンが変更後のカードを出します。',
           '「編集」でボタンを開き、「行を変換」を押します（GM）。「行を元に戻す」は欄を正確に元どおりにします。',
           'ActionDeck のカードにこの操作は必要ありません。シートからもロールする人のための機能です。',
+        ],
+      },
+      templates: {
+        heading: '行テンプレート',
+        points: [
+          '行テンプレートは、マスター行をもとに、すべての欄が埋まった新しい行をキャラクターシートに作ります。打撃、爆弾の攻撃、呪文を一度作っておけば、ボタン 1 つでどのキャラクターにも作れます。',
+          'マスターは普通の行です。この目的のために用意したキャラクターのシートに、任意の繰り返しセクションで入力します。Master で始まる名前を付けてください。',
+          '!actiondeck templates と入力し（GM）、そのキャラクターを一度選び、行を追加するトークンを選択して「作成」を押します。デッキメニューにも同じボタン「マスターからシートに新しい行」があります。',
+          '欄は Mod がコピーし、チャットを経由しないので、中にある Roll20 のコードはそのまま届きます。}} {{info10_name=Traits}} のようなテンプレート文、属性の呼び出し、インラインロール、> 記号などです。',
+          '各欄は、シート自身の計算が動くように書き込まれます。どの欄をシートに任せるかはパックが決めます。Pathfinder Second Edition のシートは Mod が書き込んだ行を再計算しないため、このシートではロールの式も含めてマスターのすべての欄がコピーされます。',
+          'マスターは値を尋ねたり、組み合わせる行を尋ねたりできます。たとえば爆弾の攻撃が参照する爆弾です。それぞれ 1 回ずつ尋ねられます。マスターの「詳細」では、尋ねる内容を確認でき、選んだ行にちなんで新しい行に名前を付けるようにもできます。',
+          '新しい行には、すぐにデッキのボタンを付けられます。',
+          '各行は自分のマスターとあなたの答えを覚えています。マスターを変更したら、「再適用」でそこから作ったすべての行に変更を反映します。そのあと手で変更した欄は、上書きを選ばないかぎりそのまま残ります。',
+          'template adopt は、すでにある行をマスターとしてテンプレート用キャラクターにコピーし、位置による参照（$0, $1 ...）をプレースホルダーに置き換えます。',
+          'マスターは、攻撃の合計値など、通常はシートが計算する数値を計算で求められます：%%calc:@{weapon_ability}+@{weapon_proficiency}%%。その中の @{name} は新しい行自身の欄で、なければキャラクターの属性です。+ - * / と括弧、比較、floor、ceil、round、abs、min、max が使えます。',
+          'マスターには、行の作成時に書き込まれ、再適用では書き込まれない欄を指定できます（--once）。行ができたあとは、シート自身の計算結果が守られます。',
+          'この形式は RowForge Mod と共通なので、マスターとそこから作った行はどちらでも使えます。',
+        ],
+        colPlaceholder: 'マスター内',
+        colMeaning: '置き換え後',
+        placeholders: [
+          ['%%row%%', '新しい行の ID。'],
+          ['%%name%%', '新しい行の名前。'],
+          ['%%character%%', 'キャラクターの名前。'],
+          ['%%characterid%%', 'キャラクターの ID。'],
+          ['%%ask:Label%%', '入力する値。ラベルごとに 1 回尋ねます。'],
+          ['%%ask:Label|a|b|c%%', 'リストから選ぶ値。'],
+          ['%%pick:section%%', 'キャラクターのシートのそのセクションから選ぶ行の ID。'],
+          ['%%pick:section|field%%', '選んだその行にある欄の値。'],
+          ['%%attr:name%%', '行の作成時点での、キャラクターのその属性の値。'],
+          ['%%calc:@{level}+2%%', '行の作成時に求めた計算の答え。'],
         ],
       },
       commands: {
@@ -6540,6 +9307,7 @@ const ActionDeckMod = (() => {
       help: 'ActionDeck 도움말',
       macros: 'ActionDeck 매크로',
       packs: 'ActionDeck 팩',
+      shared: '공유 덱',
     },
     buttons: {
       manage: '관리',
@@ -6567,6 +9335,10 @@ const ActionDeckMod = (() => {
       remove: '제거',
       createMacro: 'Action Deck 매크로 만들기',
       undo: '제거 취소',
+      copyDeck: '복사 대상...',
+      likeSection: '적용',
+      shared: '공유 덱',
+      sharedCreate: '새 공유 덱',
       packs: '팩',
       addAll: '모두 추가',
       convert: '행 변환',
@@ -6574,6 +9346,8 @@ const ActionDeckMod = (() => {
       packExport: '핸드아웃에 쓰기',
       packLoad: '핸드아웃에서 불러오기',
       packLoadNew: '다른 팩 불러오기',
+      templates: '행 템플릿',
+      newRow: '마스터로 시트에 새 행 만들기',
     },
     menu: {
       selected: '선택한 토큰',
@@ -6593,6 +9367,8 @@ const ActionDeckMod = (() => {
       command: '보낼 채팅 문구 또는 명령',
       group: '구역 이름',
       packId: '핸드아웃 이름에 있는 팩 ID',
+      copyTo: '이 덱을 복사할 캐릭터',
+      sharedName: '공유 덱 이름',
     },
     deck: {
       stale: '시트에 더 이상 없음',
@@ -6610,6 +9386,7 @@ const ActionDeckMod = (() => {
       commands: '명령',
       noRows: '시트의 이 구역에는 아무것도 없습니다.',
       noItems: '시트에 셀 수 있는 아이템이 없습니다.',
+      templates: '시트에 새로 만들기',
     },
     entry: {
       kind: '종류',
@@ -6626,6 +9403,10 @@ const ActionDeckMod = (() => {
       ammo: '사용하는 탄약',
       ammoNone: '없음',
       converted: '이 행은 변환되었습니다',
+      target: '대상 묻기',
+      targetOn: '예',
+      targetOff: '아니요',
+      likeSection: '이 설정을 구역 전체에 적용',
     },
     settings: {
       language: {
@@ -6676,6 +9457,11 @@ const ActionDeckMod = (() => {
           all: '모든 플레이어',
         },
       },
+      outcomes: {
+        label: '대상 지정 굴림의 결과를 알릴 사람',
+        help: '버튼이 대상을 물으면 ActionDeck이 굴림을 대상의 방어 수치와 비교합니다. GM과 굴린 사람에게 알리거나, 모두에게 알리거나, 아무에게도 알리지 않습니다. 방어 수치는 절대 표시되지 않습니다.',
+        options: { gm: 'GM과 굴린 사람', public: '모두', off: '없음' },
+      },
       handoutEdit: {
         label: '덱 핸드아웃을 편집할 수 있는 사람',
         help: '핸드아웃 글을 편집해도 덱은 바뀌지 않으며, 다음에 다시 그릴 때 사라집니다. 「없음」으로 두는 것이 좋습니다.',
@@ -6684,6 +9470,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: '덱을 둘 저널 폴더',
         help: '덱을 넣어 두는 저널 폴더입니다. ActionDeck이 폴더 밖에 있는 덱을 GM에게 알려 줍니다. 쓰지 않으려면 비워 두세요.',
+      },
+      templateCharacter: {
+        label: '마스터 행을 가진 캐릭터',
+        help: '행 템플릿: 마스터가 되는 행을 가진 캐릭터의 이름 또는 ID입니다. 고르기 전에는 비어 있습니다.',
+      },
+      masterPrefix: {
+        label: '마스터 행 이름의 시작 문구',
+        help: '행 템플릿: 그 캐릭터의 행 중 이름이 이 문구로 시작하는 행이 마스터로 표시됩니다. 비워 두면 모든 행을 표시합니다.',
       },
       deckName: {
         label: '덱 핸드아웃 이름',
@@ -6709,6 +9503,23 @@ const ActionDeckMod = (() => {
         '팩의 레시피로 시트의 행을 다시 써서, 시트 자체의 굴림이 바뀐 카드를 올리게 합니다 (GM).',
       revert: '변환한 행을 원래대로 되돌립니다 (GM).',
       pack: '팩 목록을 표시하거나, 팩을 핸드아웃에 쓰거나, 핸드아웃에서 불러오거나, 불러온 팩을 제거합니다 (GM).',
+      copy: '덱의 버튼을 다른 캐릭터로 복사합니다. 행은 이름으로 맞춥니다.',
+      shared: '어느 캐릭터에도 속하지 않는 명령 버튼 덱입니다 (GM).',
+      templates:
+        '행 템플릿: 마스터 행 목록을 표시합니다. 지정한 캐릭터 또는 선택한 토큰에 쓸 「만들기」 버튼이 함께 나옵니다 (GM).',
+      templateCreate:
+        '마스터로 시트에 새 행을 만듭니다. 마스터가 묻는 내용은 --name, --a Label|answer, --p section|row 로 주고, 행에 덱 버튼을 달려면 --deck yes 를 붙입니다 (GM).',
+      templateMaster:
+        '마스터를 표시합니다: 복사하는 것, 묻는 것, 건너뛰는 것. --name 은 새 행의 이름을 짓는 방식(ask, from <section>, 또는 패턴)을, --skip 은 시트에 맡기는 칸을 정합니다 (GM).',
+      templateRows: '마스터로 만든 행 목록을 표시합니다 (GM).',
+      templateReapply: '바뀐 마스터를 그 마스터로 만든 모든 행에 반영합니다 (GM).',
+      templatePreview: '다시 적용하면 바뀔 내용을 아무것도 바꾸지 않고 표시합니다 (GM).',
+      templateForce: '행 하나에 다시 적용하고, 손으로 바꾼 칸을 덮어씁니다 (GM).',
+      templateAdopt:
+        '기존 행을 템플릿 캐릭터에 마스터로 복사하고, 그 행의 $n 참조를 자리표시자로 바꿉니다 (GM).',
+      templateDelete: '마스터로 만든 행과 그 덱 버튼을 삭제합니다 (GM).',
+      templateCharacter:
+        '마스터 행을 가진 캐릭터를 고릅니다. "selected"는 선택한 토큰을 씁니다 (GM).',
     },
     macro: {
       kindMacro: '매크로',
@@ -6717,11 +9528,114 @@ const ActionDeckMod = (() => {
       promptKind: '만들 종류',
       none: 'ActionDeck이 만든 매크로가 아직 없습니다.',
     },
+    shared: {
+      intro:
+        '공유 덱은 어느 캐릭터에도 속하지 않는 명령 버튼 핸드아웃입니다. GM용 덱이나 파티용 덱으로 씁니다.',
+      empty:
+        '이 공유 덱에는 아직 버튼이 없습니다. GM이 {command} shared 명령으로 추가할 수 있습니다.',
+      forGm: '보는 사람: GM만',
+      forAll: '보는 사람: 모든 플레이어',
+    },
     packs: {
       intro:
         '팩은 캐릭터 시트 한 종류를 기술합니다. 팩을 핸드아웃에 써서 읽거나 고친 다음 다시 불러오세요.',
       replaced: '내장 팩 대신 핸드아웃에서 불러옴',
       loaded: '핸드아웃에서 불러옴',
+    },
+    templates: {
+      title: '행 템플릿',
+      masterTitle: '마스터: {name}',
+      rowsTitle: '마스터로 만든 행',
+      createdTitle: '행을 만들었습니다',
+      reapplyTitle: '마스터를 다시 적용했습니다',
+      previewTitle: '다시 적용 미리 보기',
+      adoptedTitle: '마스터를 만들었습니다',
+      holder: '마스터가 있는 캐릭터',
+      section: '구역',
+      fieldsCopied: '복사하는 칸',
+      rowsMade: '만든 행',
+      asks: '묻는 내용',
+      askList: '입력 또는 선택',
+      pickList: '행을 고르는 구역',
+      naming: '새 행의 이름',
+      once: '한 번만 쓰고 다시 적용하지 않음',
+      onceUsual: '이 캐릭터 시트의 기본 목록입니다. --once 로 이 마스터만의 목록을 줄 수 있습니다.',
+      onceOwn: '이 마스터에는 자체 목록이 있습니다. --once default 로 기본 목록으로 돌아갑니다.',
+      skipped: '시트에 맡김',
+      skipUsual:
+        '이 캐릭터 시트의 기본 목록입니다. --skip 으로 이 마스터만의 목록을 줄 수 있습니다.',
+      skipOwn: '이 마스터에는 자체 목록이 있습니다. --skip default 로 기본 목록으로 돌아갑니다.',
+      unknown: '그대로 둠 (자리표시자가 아님):',
+      noCharacter:
+        '마스터 행을 가진 캐릭터를 고르세요. 마스터는 그 시트에 있는 보통 행으로, 이름이 Master 로 시작합니다.',
+      noMasters:
+        '{character}: 아직 마스터 행이 없습니다. 시트에 행을 추가하고 {prefix} 로 시작하는 이름을 붙이세요.',
+      selectTarget: '새 행을 받을 캐릭터의 토큰을 선택한 다음 「행 템플릿」을 다시 누르세요.',
+      createOn: '새 행: {character}',
+      noRowsToPick: '{section} 행 없음',
+      noRows: '마스터로 만든 행이 아직 없습니다.',
+      more: '그 외 {count}개.',
+      created:
+        '<b>{name}</b>: {master} 마스터로 {character} 캐릭터에 추가했습니다. 쓴 칸: {count}.',
+      deckAdded: '덱에 버튼이 있습니다: {character}.',
+      deckNotAdded:
+        '덱 버튼을 추가하지 않았습니다: {character} 캐릭터에 덱이 없거나 팩이 이 구역을 모릅니다.',
+      changed: '바꿈 {count}',
+      wouldChange: '바뀔 예정 {count}',
+      kept: '손으로 바꿔서 그대로 둠 {count}',
+      keptHint: '「손으로 바꾼 내용 덮어쓰기」는 손으로 바꾼 칸을 교체합니다.',
+      upToDate: '이미 최신입니다.',
+      notDeleted: '삭제하지 않았습니다: {name} ({character}).',
+      deleted: '삭제했습니다: {name} ({character}).',
+      adopted: '<b>{name}</b>: {character} 캐릭터에 만들었습니다. 복사한 칸: {count}.',
+      adoptSelf: '행 자신에 대한 참조를 바꿈: {count}.',
+      adoptLinked: '연결된 행에 대한 참조를 바꿈: {list}.',
+      adoptLeft: '그대로 둠:',
+      useSelected: '선택한 토큰의 캐릭터 사용',
+      nameIt: '캐릭터 이름 입력',
+      details: '자세히',
+      create: '만들기',
+      menu: '메인 메뉴',
+      back: '행 템플릿',
+      preview: '다시 적용 미리 보기',
+      previewAll: '전체 다시 적용 미리 보기',
+      reapply: '다시 적용',
+      reapplyAll: '모든 행에 다시 적용',
+      reapplyNow: '지금 다시 적용',
+      overwrite: '손으로 바꾼 내용 덮어쓰기',
+      delete: '삭제',
+      undo: '취소 (행 삭제)',
+      another: '행 하나 더',
+      nameAsk: '이름: 매번 묻기',
+      nameFromPick: '이름: 고른 {section} 행에서',
+      promptPick: '어떤 {section} 행',
+      promptDeck: '덱에 버튼 추가',
+      promptDelete: '이 행을 시트에서 삭제',
+      promptCharacter: '마스터 행을 가진 캐릭터의 이름',
+      yes: '예',
+      no: '아니요',
+      errors: {
+        badRef: '행은 캐릭터|구역|행 형식으로, 이름 또는 ID로 지정하세요.',
+        noCharacter: '그 이름 또는 ID의 캐릭터를 찾을 수 없습니다.',
+        noRow: '그 캐릭터의 그 구역에는 그런 행이 없습니다.',
+        noMaster: '마스터 행을 찾을 수 없습니다. 캐릭터|구역|행 이름 형식으로 지정하세요.',
+        noNameField: '그 행에는 이 Mod가 아는 이름 칸이 없습니다.',
+        noTarget: '캐릭터를 나타내는 토큰을 선택하거나 --to 로 지정하세요.',
+        noName: '새 행에는 이름이 필요합니다. --name 을 붙이세요.',
+        missing: '아직 필요함: {missing}.',
+        badPick: '{picks} 에 고른 행이 {character} 캐릭터에 없습니다.',
+        badCalc:
+          '마스터의 계산을 풀 수 없습니다: {problems}. 계산 안의 이름은 단순한 숫자를 담고 있어야 합니다.',
+        notTracked: '그 행은 마스터로 만든 것이 아닙니다.',
+        attached: '그 행은 마스터에 연결만 된 것이라 삭제하지 않습니다.',
+        masterGone: '그 행의 마스터 행을 더 이상 찾을 수 없습니다.',
+        masterExists: '템플릿 캐릭터의 그 구역에 {name} 행이 이미 있습니다.',
+        noHolder: '먼저 마스터 행을 가진 캐릭터를 고르거나 --to 로 지정하세요.',
+        noAs: '--as 로 새 마스터에 이름을 주세요.',
+        badSkip: '--skip 에는 쉼표로 구분한 칸 이름 목록, default 또는 none 을 주세요.',
+        reapplyWhat: '무엇을 다시 적용할지 지정하세요: --master, --row 또는 --all.',
+        unknown: '알 수 없는 행 템플릿 명령입니다. {command} help 를 입력하세요.',
+      },
     },
     errors: {
       noEntry: '그 버튼은 더 이상 덱에 없습니다.',
@@ -6765,6 +9679,11 @@ const ActionDeckMod = (() => {
       packLoaded: '팩을 불러왔습니다: {name}.',
       rowAdded: '덱에 추가했습니다: {name} ({character}).',
       rowFound: '시트에 새 행이 있습니다: {name} ({character}).',
+      sectionSet: '바꾼 버튼: {count}.',
+      copied: '버튼 {count}개를 복사했습니다: {character}.',
+      copiedSome:
+        '버튼 {count}개를 복사했습니다: {character}. 같은 이름의 행이 없는 것: {missing}.',
+      outcome: '{character} 대 {target}: {result}',
     },
     handout: {
       versionLabel: '버전',
@@ -6792,6 +9711,9 @@ const ActionDeckMod = (() => {
           '명령: 원하는 채팅 문구, 매크로, Mod 명령입니다.',
           '버튼은 누를 때마다 탄약을 하나 쓰게 하거나, 폭탄처럼 자기 아이템의 개수를 줄이게 할 수 있습니다.',
           '실수로 버튼을 제거했나요? 덱 메뉴의 「제거 취소」를 누르세요.',
+          '공격 버튼은 대상을 묻게 할 수 있습니다. 그러면 ActionDeck이 대상의 방어 수치를 보여 주지 않고 명중인지 빗나감인지 알려 줍니다.',
+          '「복사 대상...」은 덱을 다른 캐릭터로 복사하며, 공격과 주문은 이름으로 맞춥니다.',
+          '공유 덱에는 GM이나 파티 전체를 위한 명령 버튼을 넣습니다.',
         ],
       },
       macros: {
@@ -6826,6 +9748,37 @@ const ActionDeckMod = (() => {
           '팩에는 행의 칸을 다시 쓰는 레시피를 넣을 수 있습니다. 그러면 시트 자체의 굴림 버튼이 바뀐 카드를 올립니다.',
           '「편집」으로 버튼을 열고 「행 변환」을 누릅니다 (GM). 「행 되돌리기」는 칸을 정확히 원래대로 복원합니다.',
           'ActionDeck 카드에는 이 기능이 필요 없습니다. 시트에서도 굴리는 사람을 위한 기능입니다.',
+        ],
+      },
+      templates: {
+        heading: '행 템플릿',
+        points: [
+          '행 템플릿은 마스터 행을 바탕으로 모든 칸이 채워진 새 행을 캐릭터 시트에 만듭니다. 타격, 폭탄 공격, 주문을 한 번만 만들어 두면 버튼 하나로 어느 캐릭터에나 만들 수 있습니다.',
+          '마스터는 보통 행입니다. 이 용도로 따로 둔 캐릭터의 시트에, 아무 반복 구역에나 입력합니다. Master 로 시작하는 이름을 붙이세요.',
+          '!actiondeck templates 를 입력하고 (GM), 그 캐릭터를 한 번 고른 다음, 행을 받을 토큰을 선택하고 「만들기」를 누릅니다. 덱 메뉴에도 같은 버튼 「마스터로 시트에 새 행 만들기」가 있습니다.',
+          '칸은 Mod가 복사하며 채팅을 거치지 않으므로, 칸에 든 Roll20 코드가 바뀌지 않고 그대로 들어갑니다. }} {{info10_name=Traits}} 같은 템플릿 문구, 속성 호출, 인라인 굴림, > 기호가 그렇습니다.',
+          '각 칸은 시트 자체의 계산이 돌아가도록 써집니다. 어떤 칸을 시트가 채우도록 맡길지는 팩이 정합니다. Pathfinder Second Edition 시트는 Mod가 쓴 행을 다시 계산하지 않으므로, 그 시트에서는 굴림 공식을 포함해 마스터의 모든 칸을 복사합니다.',
+          '마스터는 값을 물을 수 있고, 폭탄 공격이 읽어 오는 폭탄처럼 짝지을 행도 물을 수 있습니다. 각각 한 번씩 묻습니다. 마스터의 「자세히」는 무엇을 묻는지 보여 주고, 새 행의 이름을 고른 행에서 따오게 할 수 있습니다.',
+          '새 행에는 바로 덱 버튼을 달 수 있습니다.',
+          '각 행은 자기 마스터와 여러분의 답을 기억합니다. 마스터를 바꾼 다음 「다시 적용」으로 그 마스터로 만든 모든 행에 반영하세요. 그 뒤에 손으로 바꾼 칸은 덮어쓰기를 고르지 않는 한 그대로 둡니다.',
+          'template adopt 는 이미 있는 행을 템플릿 캐릭터에 마스터로 복사하고, 위치로 가리키는 참조($0, $1 ...)를 자리표시자로 바꿉니다.',
+          '마스터는 공격 합계처럼 보통은 시트가 계산하는 숫자를 계산식으로 구할 수 있습니다: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. 그 안의 @{name} 은 새 행 자체의 칸이고, 없으면 캐릭터의 속성입니다. + - * / 와 괄호, 비교, 그리고 floor, ceil, round, abs, min, max 를 쓸 수 있습니다.',
+          '마스터는 행을 만들 때만 쓰고 다시 적용할 때는 쓰지 않는 칸을 지정할 수 있습니다 (--once). 그러면 행이 생긴 뒤에는 시트 자체의 계산 결과가 안전합니다.',
+          '이 형식은 RowForge Mod와 공유하므로, 마스터와 마스터로 만든 행은 양쪽에서 모두 작동합니다.',
+        ],
+        colPlaceholder: '마스터에 쓴 것',
+        colMeaning: '바뀌는 값',
+        placeholders: [
+          ['%%row%%', '새 행의 ID.'],
+          ['%%name%%', '새 행의 이름.'],
+          ['%%character%%', '캐릭터의 이름.'],
+          ['%%characterid%%', '캐릭터의 ID.'],
+          ['%%ask:Label%%', '직접 입력하는 값. 라벨마다 한 번 묻습니다.'],
+          ['%%ask:Label|a|b|c%%', '목록에서 고르는 값.'],
+          ['%%pick:section%%', '캐릭터 시트의 그 구역에서 고른 행의 ID.'],
+          ['%%pick:section|field%%', '고른 그 행에 있는 칸의 값.'],
+          ['%%attr:name%%', '행을 만들 때 캐릭터의 그 속성 값.'],
+          ['%%calc:@{level}+2%%', '행을 만들 때 계산한 식의 답.'],
         ],
       },
       commands: {
@@ -6866,6 +9819,7 @@ const ActionDeckMod = (() => {
       help: 'Pomoc ActionDeck',
       macros: 'Makra ActionDeck',
       packs: 'Pakiety ActionDeck',
+      shared: 'Panele wspólne',
     },
     buttons: {
       manage: 'Zarządzaj',
@@ -6893,6 +9847,10 @@ const ActionDeckMod = (() => {
       remove: 'Usuń',
       createMacro: 'Utwórz makro Action Deck',
       undo: 'Cofnij usunięcie',
+      copyDeck: 'Kopiuj do...',
+      likeSection: 'Zastosuj',
+      shared: 'Panele wspólne',
+      sharedCreate: 'Nowy panel wspólny',
       packs: 'Pakiety',
       addAll: 'Dodaj wszystkie',
       convert: 'Konwertuj wiersz',
@@ -6900,6 +9858,8 @@ const ActionDeckMod = (() => {
       packExport: 'Zapisz do handoutu',
       packLoad: 'Wczytaj z handoutu',
       packLoadNew: 'Wczytaj inny pakiet',
+      templates: 'Szablony wierszy',
+      newRow: 'Nowy wiersz arkusza ze wzorca',
     },
     menu: {
       selected: 'Zaznaczone żetony',
@@ -6919,6 +9879,8 @@ const ActionDeckMod = (() => {
       command: 'Tekst lub polecenie do wysłania na czat',
       group: 'Nazwa sekcji',
       packId: 'ID pakietu takie jak w nazwie handoutu',
+      copyTo: 'Do której postaci skopiować ten panel',
+      sharedName: 'Nazwa panelu wspólnego',
     },
     deck: {
       stale: 'nie ma już na arkuszu',
@@ -6936,6 +9898,7 @@ const ActionDeckMod = (() => {
       commands: 'Polecenia',
       noRows: 'Arkusz nie ma nic w tej sekcji.',
       noItems: 'Arkusz nie ma przedmiotów do liczenia.',
+      templates: 'Nowe na arkuszu',
     },
     entry: {
       kind: 'Rodzaj',
@@ -6952,6 +9915,10 @@ const ActionDeckMod = (() => {
       ammo: 'Zużywa amunicję',
       ammoNone: 'Brak',
       converted: 'Ten wiersz został przekonwertowany',
+      target: 'Pytaj o cel',
+      targetOn: 'Tak',
+      targetOff: 'Nie',
+      likeSection: 'Użyj tych ustawień dla całej sekcji',
     },
     settings: {
       language: {
@@ -7002,6 +9969,11 @@ const ActionDeckMod = (() => {
           all: 'Wszyscy gracze',
         },
       },
+      outcomes: {
+        label: 'Kto dowiaduje się o wyniku rzutu na cel',
+        help: 'Gdy przycisk pyta o cel, ActionDeck porównuje rzut z obroną celu. Powiadom MG i rzucającego, powiadom wszystkich albo nikogo. Obrona nigdy nie jest pokazywana.',
+        options: { gm: 'MG i rzucający', public: 'Wszyscy', off: 'Nikt' },
+      },
       handoutEdit: {
         label: 'Kto może edytować handout panelu',
         help: 'Zmiany w tekście handoutu nie zmieniają panelu i znikają przy następnym odświeżeniu. Najlepiej zostawić Nikt.',
@@ -7010,6 +9982,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'Folder dziennika na panele',
         help: 'Folder dziennika, w którym trzymasz panele. ActionDeck mówi MG, które panele są poza nim. Zostaw puste, aby nie używać folderu.',
+      },
+      templateCharacter: {
+        label: 'Postać z wierszami wzorcowymi',
+        help: 'Szablony wierszy: nazwa lub ID postaci, której wiersze są wzorcami. Puste, dopóki jej nie wybierzesz.',
+      },
+      masterPrefix: {
+        label: 'Nazwy wierszy wzorcowych zaczynają się od',
+        help: 'Szablony wierszy: wiersz tej postaci jest wypisywany jako wzorzec, gdy jego nazwa zaczyna się od tego tekstu. Zostaw puste, aby wypisać każdy wiersz.',
       },
       deckName: {
         label: 'Nazwa handoutu panelu',
@@ -7035,6 +10015,25 @@ const ActionDeckMod = (() => {
         'Przepisuje wiersz arkusza według przepisu z pakietu, aby własny rzut arkusza wysyłał zmienioną kartę (MG).',
       revert: 'Przywraca przekonwertowany wiersz do poprzedniego stanu (MG).',
       pack: 'Wypisuje pakiety, zapisuje pakiet do handoutu, wczytuje pakiet z handoutu albo usuwa wczytany pakiet (MG).',
+      copy: 'Kopiuje przyciski panelu do innej postaci, dopasowując wiersze po nazwie.',
+      shared: 'Panele przycisków poleceń, które nie należą do żadnej postaci (MG).',
+      templates:
+        'Szablony wierszy: wypisuje wiersze wzorcowe z przyciskiem Utwórz dla wskazanej postaci lub zaznaczonych żetonów (MG).',
+      templateCreate:
+        'Tworzy nowy wiersz arkusza ze wzorca. Dodaj --name, --a Label|answer i --p section|row dla tego, o co pyta wzorzec, oraz --deck yes, aby dać wierszowi przycisk na panelu (MG).',
+      templateMaster:
+        'Pokazuje wzorzec: co kopiuje, o co pyta i co pomija. --name ustawia sposób nazywania nowych wierszy (ask, from <section> albo wzór), --skip pola pozostawione arkuszowi (MG).',
+      templateRows: 'Wypisuje wiersze utworzone ze wzorców (MG).',
+      templateReapply:
+        'Przenosi zmieniony wzorzec do każdego wiersza, który z niego utworzono (MG).',
+      templatePreview: 'Pokazuje, co zmieniłoby ponowne zastosowanie, niczego nie zmieniając (MG).',
+      templateForce:
+        'Stosuje wzorzec ponownie do jednego wiersza, nadpisując pola zmienione ręcznie (MG).',
+      templateAdopt:
+        'Kopiuje istniejący wiersz do postaci szablonowej jako wzorzec, zamieniając jego odwołania $n na symbole zastępcze (MG).',
+      templateDelete: 'Usuwa wiersz utworzony ze wzorca oraz jego przycisk na panelu (MG).',
+      templateCharacter:
+        'Wybiera postać, która przechowuje wiersze wzorcowe; „selected” używa zaznaczonego żetonu (MG).',
     },
     macro: {
       kindMacro: 'Makro',
@@ -7043,11 +10042,118 @@ const ActionDeckMod = (() => {
       promptKind: 'Utwórz jako',
       none: 'ActionDeck nie utworzył jeszcze żadnych makr.',
     },
+    shared: {
+      intro:
+        'Panel wspólny to handout z przyciskami poleceń, który nie należy do żadnej postaci: panel MG albo panel drużyny.',
+      empty:
+        'Ten panel wspólny nie ma jeszcze przycisków. MG może je dodać poleceniem {command} shared.',
+      forGm: 'Widzi: tylko MG',
+      forAll: 'Widzą: wszyscy gracze',
+    },
     packs: {
       intro:
         'Pakiet opisuje jeden arkusz postaci. Zapisz pakiet do handoutu, aby go przeczytać lub zmienić, a potem wczytaj go z powrotem.',
       replaced: 'wczytany z handoutu zamiast wbudowanego',
       loaded: 'wczytany z handoutu',
+    },
+    templates: {
+      title: 'Szablony wierszy',
+      masterTitle: 'Wzorzec: {name}',
+      rowsTitle: 'Wiersze utworzone ze wzorców',
+      createdTitle: 'Utworzono wiersz',
+      reapplyTitle: 'Zastosowano wzorce ponownie',
+      previewTitle: 'Podgląd ponownego zastosowania',
+      adoptedTitle: 'Utworzono wzorzec',
+      holder: 'Wzorce są na postaci',
+      section: 'Sekcja',
+      fieldsCopied: 'Kopiowane pola',
+      rowsMade: 'Utworzone wiersze',
+      asks: 'O co pyta',
+      askList: 'Wpisywane lub wybierane',
+      pickList: 'Wiersze wybierane z',
+      naming: 'Nazwy nowych wierszy',
+      once: 'Zapisywane raz, nigdy nie stosowane ponownie',
+      onceUsual:
+        'Zwykła lista dla tego arkusza postaci. Nadaj temu wzorcowi własną listę przez --once.',
+      onceOwn: 'Ten wzorzec ma własną listę. --once default przywraca zwykłą.',
+      skipped: 'Pozostawione arkuszowi',
+      skipUsual:
+        'Zwykła lista dla tego arkusza postaci. Nadaj temu wzorcowi własną listę przez --skip.',
+      skipOwn: 'Ten wzorzec ma własną listę. --skip default przywraca zwykłą.',
+      unknown: 'Pozostawiono bez zmian (to nie symbol zastępczy):',
+      noCharacter:
+        'Wybierz postać, która przechowuje twoje wiersze wzorcowe. Wzorzec to zwykły wiersz na jej arkuszu, którego nazwa zaczyna się od Master.',
+      noMasters:
+        'Postać {character} nie ma jeszcze wierszy wzorcowych. Dodaj wiersz na jej arkuszu i nadaj mu nazwę zaczynającą się od {prefix}.',
+      selectTarget:
+        'Zaznacz żeton postaci, która ma dostać nowy wiersz, a potem ponownie naciśnij Szablony wierszy.',
+      createOn: 'Nowy wiersz dla postaci {character}',
+      noRowsToPick: 'brak wierszy {section}',
+      noRows: 'Nie utworzono jeszcze żadnych wierszy ze wzorców.',
+      more: 'I jeszcze {count}.',
+      created:
+        'Dodano <b>{name}</b> do postaci {character} ze wzorca {master}. Zapisane pola: {count}.',
+      deckAdded: 'Ma przycisk na panelu postaci {character}.',
+      deckNotAdded:
+        'Nie dodano przycisku na panelu: postać {character} nie ma panelu albo jej pakiet nie zna tej sekcji.',
+      changed: 'Zmieniono {count}',
+      wouldChange: 'Do zmiany {count}',
+      kept: 'Zmienione ręcznie i pozostawione {count}',
+      keptHint: 'Nadpisz zastępuje pola, które zmieniono ręcznie.',
+      upToDate: 'Już aktualne.',
+      notDeleted: 'Nie usunięto: {name} (postać {character}).',
+      deleted: 'Usunięto {name} z postaci {character}.',
+      adopted: 'Utworzono <b>{name}</b> na postaci {character}. Skopiowane pola: {count}.',
+      adoptSelf: 'Zamienione odwołania do samego wiersza: {count}.',
+      adoptLinked: 'Zamienione odwołania do powiązanych wierszy: {list}.',
+      adoptLeft: 'Pozostawiono bez zmian:',
+      useSelected: 'Użyj postaci zaznaczonego żetonu',
+      nameIt: 'Wpisz nazwę postaci',
+      details: 'Szczegóły',
+      create: 'Utwórz',
+      menu: 'Menu główne',
+      back: 'Szablony wierszy',
+      preview: 'Podgląd zastosowania',
+      previewAll: 'Podgląd dla wszystkich',
+      reapply: 'Zastosuj ponownie',
+      reapplyAll: 'Zastosuj do wszystkich wierszy',
+      reapplyNow: 'Zastosuj teraz',
+      overwrite: 'Nadpisz zmiany ręczne',
+      delete: 'Usuń',
+      undo: 'Cofnij (usuń wiersz)',
+      another: 'Kolejny wiersz',
+      nameAsk: 'Nazwa: pytaj za każdym razem',
+      nameFromPick: 'Nazwa: z wybranego wiersza {section}',
+      promptPick: 'Który wiersz {section}',
+      promptDeck: 'Dodać przycisk do panelu',
+      promptDelete: 'Usunąć ten wiersz z arkusza',
+      promptCharacter: 'Nazwa postaci z wierszami wzorcowymi',
+      yes: 'Tak',
+      no: 'Nie',
+      errors: {
+        badRef: 'Wskaż wiersz jako Postać|sekcja|Wiersz, podając nazwy lub ID.',
+        noCharacter: 'Nie znaleziono postaci o tej nazwie lub ID.',
+        noRow: 'Ta postać nie ma takiego wiersza w tej sekcji.',
+        noMaster: 'Nie znaleziono wiersza wzorcowego. Wskaż go jako Postać|sekcja|Nazwa wiersza.',
+        noNameField: 'Ten wiersz nie ma pola nazwy, które ten Mod zna.',
+        noTarget: 'Zaznacz żeton, który przedstawia postać, albo wskaż ją przez --to.',
+        noName: 'Nowy wiersz potrzebuje nazwy. Dodaj --name.',
+        missing: 'Jeszcze potrzebne: {missing}.',
+        badPick: 'Wiersza wybranego dla {picks} nie ma na postaci {character}.',
+        badCalc:
+          'Nie udało się wykonać obliczenia we wzorcu: {problems}. Nazwa w obliczeniu musi zawierać zwykłą liczbę.',
+        notTracked: 'Ten wiersz nie został utworzony ze wzorca.',
+        attached: 'Ten wiersz był tylko powiązany ze wzorcem, więc nie zostaje usunięty.',
+        masterGone: 'Nie można już znaleźć jego wiersza wzorcowego.',
+        masterExists: 'Postać szablonowa ma już w tej sekcji wiersz o nazwie {name}.',
+        noHolder:
+          'Najpierw wybierz postać, która przechowuje wiersze wzorcowe, albo wskaż ją przez --to.',
+        noAs: 'Nadaj nowemu wzorcowi nazwę przez --as.',
+        badSkip:
+          'Podaj dla --skip listę nazw pól oddzielonych przecinkami albo default, albo none.',
+        reapplyWhat: 'Wskaż, co zastosować ponownie: --master, --row lub --all.',
+        unknown: 'Nieznane polecenie szablonów wierszy. Wpisz {command} help.',
+      },
     },
     errors: {
       noEntry: 'Tego przycisku nie ma już na panelu.',
@@ -7092,6 +10198,11 @@ const ActionDeckMod = (() => {
       packLoaded: 'Wczytano pakiet: {name}.',
       rowAdded: 'Dodano do panelu postaci {character}: {name}.',
       rowFound: 'Postać {character} ma nowy wiersz na arkuszu: {name}.',
+      sectionSet: 'Zmienione przyciski: {count}.',
+      copied: 'Skopiowano przyciski ({count}) do postaci {character}.',
+      copiedSome:
+        'Skopiowano przyciski ({count}) do postaci {character}. Brak wiersza o tej samej nazwie dla: {missing}.',
+      outcome: '{character} przeciwko {target}: {result}',
     },
     handout: {
       versionLabel: 'Wersja',
@@ -7119,6 +10230,9 @@ const ActionDeckMod = (() => {
           'Polecenie: dowolny tekst czatu, makro lub polecenie Moda.',
           'Przycisk może zużywać jedną sztukę amunicji przy każdym naciśnięciu albo odliczać własny przedmiot, tak jak bomba.',
           'Przycisk usunięty przez pomyłkę? Użyj Cofnij usunięcie w menu panelu.',
+          'Przycisk ataku może pytać o cel. ActionDeck mówi wtedy, czy było to trafienie, czy pudło, nie pokazując obrony celu.',
+          'Kopiuj do... kopiuje panel do innej postaci, dopasowując ataki i zaklęcia po nazwie.',
+          'Panele wspólne zawierają przyciski poleceń dla MG albo całej drużyny.',
         ],
       },
       macros: {
@@ -7153,6 +10267,37 @@ const ActionDeckMod = (() => {
           'Pakiet może zawierać przepisy, które przepisują pola wiersza, aby własny przycisk rzutu arkusza wysyłał zmienioną kartę.',
           'Otwórz przycisk przez Edytuj i naciśnij Konwertuj wiersz (MG). Przywróć wiersz odtwarza pola dokładnie.',
           'Karty ActionDeck tego nie potrzebują. To jest dla osób, które rzucają także z arkusza.',
+        ],
+      },
+      templates: {
+        heading: 'Szablony wierszy',
+        points: [
+          'Szablon wiersza tworzy na arkuszu postaci nowy wiersz z wiersza wzorcowego, z wypełnionymi wszystkimi polami. Zbuduj cios, atak bombą albo zaklęcie raz, a potem twórz je na dowolnej postaci jednym przyciskiem.',
+          'Wzorzec to zwykły wiersz wpisany na arkuszu postaci, którą trzymasz w tym celu, w dowolnej sekcji powtarzalnej. Nadaj mu nazwę zaczynającą się od Master.',
+          'Wpisz !actiondeck templates (MG), wybierz raz tę postać, zaznacz żeton, który ma dostać wiersz, i naciśnij Utwórz. Menu panelu ma ten sam przycisk: Nowy wiersz arkusza ze wzorca.',
+          'Pola kopiuje Mod i nigdy nie przechodzą one przez czat, więc zawarte w nich kody Roll20 docierają bez zmian: tekst szablonu taki jak }} {{info10_name=Traits}}, wywołania atrybutów, rzuty w treści i znak >.',
+          'Każde pole jest zapisywane tak, aby zadziałały własne obliczenia arkusza. Pakiet określa, które pola zostawia się arkuszowi do wypełnienia. Arkusz Pathfinder Second Edition nie przelicza wiersza zapisanego przez Mod, więc na tym arkuszu kopiowane jest każde pole wzorca, łącznie z formułami rzutów.',
+          'Wzorzec może pytać o wartości oraz o wiersz do pary, na przykład bombę, z której czyta atak bombą. O każdą rzecz pytanie pada raz. Szczegóły wzorca pokazują, o co pyta, i pozwalają nazywać nowe wiersze od wybranego wiersza.',
+          'Nowy wiersz może od razu dostać przycisk na panelu.',
+          'Każdy wiersz pamięta swój wzorzec i twoje odpowiedzi. Zmień wzorzec, a potem użyj Zastosuj ponownie, aby przenieść zmianę do każdego wiersza, który z niego utworzono. Pole zmienione od tego czasu ręcznie zostaje nietknięte, chyba że wybierzesz jego nadpisanie.',
+          'template adopt kopiuje wiersz, który już masz, do postaci szablonowej jako wzorzec, zamieniając jego odwołania według pozycji ($0, $1 ...) na symbole zastępcze.',
+          'Wzorzec może obliczyć liczbę, którą zwykle wylicza arkusz, na przykład sumę ataku, za pomocą obliczenia: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Wewnątrz niego @{name} to pole samego nowego wiersza, a gdy takiego nie ma, atrybut postaci. Można używać + - * / i nawiasów, porównań oraz floor, ceil, round, abs, min i max.',
+          'Wzorzec może wymienić pola, które są zapisywane przy tworzeniu wiersza i nigdy przy ponownym zastosowaniu (--once), dzięki czemu własne sumy arkusza są bezpieczne, gdy wiersz już istnieje.',
+          'Format jest wspólny z Modem RowForge, więc wzorce i utworzone z nich wiersze działają w obu.',
+        ],
+        colPlaceholder: 'We wzorcu',
+        colMeaning: 'Staje się',
+        placeholders: [
+          ['%%row%%', 'ID nowego wiersza.'],
+          ['%%name%%', 'Nazwa nowego wiersza.'],
+          ['%%character%%', 'Nazwa postaci.'],
+          ['%%characterid%%', 'ID postaci.'],
+          ['%%ask:Label%%', 'Wartość, którą wpisujesz. Pytanie pada raz na etykietę.'],
+          ['%%ask:Label|a|b|c%%', 'Wartość, którą wybierasz z listy.'],
+          ['%%pick:section%%', 'ID wiersza, który wybierasz z tej sekcji arkusza postaci.'],
+          ['%%pick:section|field%%', 'Wartość pola w tym wybranym wierszu.'],
+          ['%%attr:name%%', 'Wartość tego atrybutu postaci w chwili tworzenia wiersza.'],
+          ['%%calc:@{level}+2%%', 'Wynik działania obliczony przy tworzeniu wiersza.'],
         ],
       },
       commands: {
@@ -7193,6 +10338,7 @@ const ActionDeckMod = (() => {
       help: 'Ajuda do ActionDeck',
       macros: 'Macros do ActionDeck',
       packs: 'Pacotes do ActionDeck',
+      shared: 'Painéis partilhados',
     },
     buttons: {
       manage: 'Gerir',
@@ -7220,6 +10366,10 @@ const ActionDeckMod = (() => {
       remove: 'Remover',
       createMacro: 'Criar uma macro Action Deck',
       undo: 'Anular remoção',
+      copyDeck: 'Copiar para...',
+      likeSection: 'Aplicar',
+      shared: 'Painéis partilhados',
+      sharedCreate: 'Novo painel partilhado',
       packs: 'Pacotes',
       addAll: 'Adicionar tudo',
       convert: 'Converter linha',
@@ -7227,6 +10377,8 @@ const ActionDeckMod = (() => {
       packExport: 'Escrever em handout',
       packLoad: 'Carregar de handout',
       packLoadNew: 'Carregar outro pacote',
+      templates: 'Modelos de linha',
+      newRow: 'Nova linha na ficha a partir de uma matriz',
     },
     menu: {
       selected: 'Tokens selecionados',
@@ -7246,6 +10398,8 @@ const ActionDeckMod = (() => {
       command: 'Texto ou comando a enviar para o chat',
       group: 'Nome da secção',
       packId: 'ID do pacote tal como está no nome do handout',
+      copyTo: 'Copiar este painel para que personagem',
+      sharedName: 'Nome do painel partilhado',
     },
     deck: {
       stale: 'já não está na ficha',
@@ -7263,6 +10417,7 @@ const ActionDeckMod = (() => {
       commands: 'Comandos',
       noRows: 'A ficha não tem nada nesta secção.',
       noItems: 'A ficha não tem objetos para contar.',
+      templates: 'Novo na ficha',
     },
     entry: {
       kind: 'Tipo',
@@ -7279,6 +10434,10 @@ const ActionDeckMod = (() => {
       ammo: 'Usa munição',
       ammoNone: 'Nenhuma',
       converted: 'Esta linha foi convertida',
+      target: 'Pedir um alvo',
+      targetOn: 'Sim',
+      targetOff: 'Não',
+      likeSection: 'Usar estas definições em toda a secção',
     },
     settings: {
       language: {
@@ -7329,6 +10488,11 @@ const ActionDeckMod = (() => {
           all: 'Todos os jogadores',
         },
       },
+      outcomes: {
+        label: 'Quem fica a saber o resultado de um lançamento com alvo',
+        help: 'Quando um botão pede um alvo, o ActionDeck compara o lançamento com a defesa do alvo. Avisar o Mestre e quem lançou, avisar todos, ou não avisar ninguém. A defesa nunca é mostrada.',
+        options: { gm: 'O Mestre e quem lançou', public: 'Todos', off: 'Ninguém' },
+      },
       handoutEdit: {
         label: 'Quem pode editar o handout do painel',
         help: 'As alterações ao texto do handout não mudam o painel e perdem-se quando ele é redesenhado. É melhor deixar em Ninguém.',
@@ -7337,6 +10501,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'Pasta do diário para os painéis',
         help: 'A pasta do diário onde guardas os painéis. O ActionDeck diz ao Mestre que painéis estão fora dela. Deixa vazio para não usar nenhuma.',
+      },
+      templateCharacter: {
+        label: 'Personagem que guarda as linhas matriz',
+        help: 'Modelos de linha: o nome ou o ID da personagem cujas linhas são as matrizes. Vazio até escolheres uma.',
+      },
+      masterPrefix: {
+        label: 'Os nomes das linhas matriz começam por',
+        help: 'Modelos de linha: uma linha dessa personagem é listada como matriz quando o seu nome começa por isto. Deixa vazio para listar todas as linhas.',
       },
       deckName: {
         label: 'Nome do handout do painel',
@@ -7362,6 +10534,25 @@ const ActionDeckMod = (() => {
         'Reescrever uma linha da ficha com uma receita do pacote, para que o lançamento da própria ficha publique o cartão alterado (Mestre).',
       revert: 'Repor uma linha convertida como estava (Mestre).',
       pack: 'Listar os pacotes, escrever um num handout, carregar um de um handout, ou remover um carregado (Mestre).',
+      copy: 'Copiar os botões de um painel para outra personagem, fazendo corresponder as linhas pelo nome.',
+      shared: 'Painéis de botões de comando que não pertencem a nenhuma personagem (Mestre).',
+      templates:
+        'Modelos de linha: listar as linhas matriz, com um botão Criar para a personagem indicada ou para os tokens selecionados (Mestre).',
+      templateCreate:
+        'Criar uma linha nova na ficha a partir de uma matriz. Adiciona --name, --a Etiqueta|resposta e --p secção|linha para o que a matriz pede, e --deck yes para dar à linha um botão de painel (Mestre).',
+      templateMaster:
+        'Mostrar uma matriz: o que copia, pede e ignora. --name define como as linhas novas recebem o nome (ask, from <section>, ou um padrão), --skip os campos deixados para a ficha (Mestre).',
+      templateRows: 'Listar as linhas criadas a partir de matrizes (Mestre).',
+      templateReapply:
+        'Levar uma matriz alterada a todas as linhas criadas a partir dela (Mestre).',
+      templatePreview: 'Mostrar o que a reaplicação mudaria, sem mudar nada (Mestre).',
+      templateForce: 'Reaplicar a uma linha, substituindo os campos alterados à mão (Mestre).',
+      templateAdopt:
+        'Copiar uma linha existente para a personagem de modelos como matriz, trocando as suas referências $n por marcadores (Mestre).',
+      templateDelete:
+        'Eliminar uma linha criada a partir de uma matriz, e o seu botão de painel (Mestre).',
+      templateCharacter:
+        'Escolher a personagem que guarda as linhas matriz; "selected" usa o token selecionado (Mestre).',
     },
     macro: {
       kindMacro: 'Macro',
@@ -7370,11 +10561,118 @@ const ActionDeckMod = (() => {
       promptKind: 'Criar como',
       none: 'O ActionDeck ainda não criou nenhuma macro.',
     },
+    shared: {
+      intro:
+        'Um painel partilhado é um handout de botões de comando que não pertence a nenhuma personagem: um painel do Mestre ou um painel do grupo.',
+      empty:
+        'Este painel partilhado ainda não tem botões. O Mestre pode adicionar alguns com {command} shared.',
+      forGm: 'Visto por: só o Mestre',
+      forAll: 'Visto por: todos os jogadores',
+    },
     packs: {
       intro:
         'Um pacote descreve uma ficha de personagem. Escreve um pacote num handout para o ler ou alterar, e depois volta a carregá-lo.',
       replaced: 'carregado de um handout em vez do incluído',
       loaded: 'carregado de um handout',
+    },
+    templates: {
+      title: 'Modelos de linha',
+      masterTitle: 'Matriz: {name}',
+      rowsTitle: 'Linhas criadas a partir de matrizes',
+      createdTitle: 'Linha criada',
+      reapplyTitle: 'Matrizes reaplicadas',
+      previewTitle: 'Pré-visualização da reaplicação',
+      adoptedTitle: 'Matriz criada',
+      holder: 'As matrizes estão em',
+      section: 'Secção',
+      fieldsCopied: 'Campos copiados',
+      rowsMade: 'Linhas criadas',
+      asks: 'O que pede',
+      askList: 'Escrito ou escolhido',
+      pickList: 'Linhas escolhidas em',
+      naming: 'Nome das linhas novas',
+      once: 'Escritos uma vez, nunca reaplicados',
+      onceUsual:
+        'A lista habitual desta ficha de personagem. Dá a esta matriz uma lista própria com --once.',
+      onceOwn: 'Esta matriz tem uma lista própria. --once default volta à habitual.',
+      skipped: 'Deixados para a ficha',
+      skipUsual:
+        'A lista habitual desta ficha de personagem. Dá a esta matriz uma lista própria com --skip.',
+      skipOwn: 'Esta matriz tem uma lista própria. --skip default volta à habitual.',
+      unknown: 'Deixado como está escrito (não é um marcador):',
+      noCharacter:
+        'Escolhe a personagem que guarda as tuas linhas matriz. Uma matriz é uma linha normal dessa ficha cujo nome começa por Master.',
+      noMasters:
+        '{character} ainda não tem linhas matriz. Adiciona uma linha na sua ficha e dá-lhe um nome que comece por {prefix}.',
+      selectTarget:
+        'Seleciona o token da personagem que deve receber a linha nova e prime Modelos de linha outra vez.',
+      createOn: 'Nova linha em {character}',
+      noRowsToPick: 'nenhuma linha em {section}',
+      noRows: 'Ainda não foi criada nenhuma linha a partir de matrizes.',
+      more: 'E mais {count}.',
+      created:
+        '<b>{name}</b> foi adicionada a {character} a partir de {master}. Campos escritos: {count}.',
+      deckAdded: 'Tem um botão no painel de {character}.',
+      deckNotAdded:
+        'Não foi adicionado nenhum botão de painel: {character} não tem painel, ou o seu pacote não conhece esta secção.',
+      changed: 'Alterados: {count}',
+      wouldChange: 'Seriam alterados: {count}',
+      kept: 'Alterados à mão e mantidos: {count}',
+      keptHint: 'Substituir troca os campos que foram alterados à mão.',
+      upToDate: 'Já está atualizado.',
+      notDeleted: '{name} em {character} não foi eliminada.',
+      deleted: '{name} foi eliminada de {character}.',
+      adopted: '<b>{name}</b> foi criada em {character}. Campos copiados: {count}.',
+      adoptSelf: 'Referências à própria linha trocadas: {count}.',
+      adoptLinked: 'Referências a linhas ligadas trocadas: {list}.',
+      adoptLeft: 'Deixado como está escrito:',
+      useSelected: 'Usar a personagem do token selecionado',
+      nameIt: 'Escrever o nome de uma personagem',
+      details: 'Detalhes',
+      create: 'Criar',
+      menu: 'Menu principal',
+      back: 'Modelos de linha',
+      preview: 'Pré-visualizar reaplicação',
+      previewAll: 'Pré-visualizar reaplicar tudo',
+      reapply: 'Reaplicar',
+      reapplyAll: 'Reaplicar a todas as linhas',
+      reapplyNow: 'Reaplicar agora',
+      overwrite: 'Substituir alterações manuais',
+      delete: 'Eliminar',
+      undo: 'Anular (eliminar a linha)',
+      another: 'Outra linha',
+      nameAsk: 'Nome: perguntar de cada vez',
+      nameFromPick: 'Nome: o da linha escolhida em {section}',
+      promptPick: 'Que linha de {section}',
+      promptDeck: 'Adicionar um botão ao painel',
+      promptDelete: 'Eliminar esta linha da ficha',
+      promptCharacter: 'Nome da personagem que guarda as linhas matriz',
+      yes: 'Sim',
+      no: 'Não',
+      errors: {
+        badRef: 'Indica uma linha como Personagem|secção|Linha, por nomes ou IDs.',
+        noCharacter: 'Nenhuma personagem encontrada com esse nome ou ID.',
+        noRow: 'Essa personagem não tem essa linha nessa secção.',
+        noMaster: 'Nenhuma linha matriz encontrada. Indica-a como Personagem|secção|Nome da linha.',
+        noNameField: 'Essa linha não tem um campo de nome que este Mod conheça.',
+        noTarget: 'Seleciona um token que represente uma personagem, ou indica uma com --to.',
+        noName: 'A linha nova precisa de um nome. Adiciona --name.',
+        missing: 'Ainda falta: {missing}.',
+        badPick: 'A linha escolhida para {picks} não está em {character}.',
+        badCalc:
+          'Não foi possível resolver um cálculo da matriz: {problems}. Um nome dentro de um cálculo tem de conter um número simples.',
+        notTracked: 'Essa linha não foi criada a partir de uma matriz.',
+        attached: 'Essa linha só foi ligada a uma matriz, por isso não é eliminada.',
+        masterGone: 'A sua linha matriz já não pode ser encontrada.',
+        masterExists: 'A personagem de modelos já tem uma linha chamada {name} nessa secção.',
+        noHolder:
+          'Escolhe primeiro a personagem que guarda as linhas matriz, ou indica uma com --to.',
+        noAs: 'Dá um nome à nova matriz com --as.',
+        badSkip:
+          'Dá a --skip uma lista de nomes de campo separados por vírgulas, ou default, ou none.',
+        reapplyWhat: 'Diz o que reaplicar: --master, --row ou --all.',
+        unknown: 'Comando de modelo de linha desconhecido. Escreve {command} help.',
+      },
     },
     errors: {
       noEntry: 'Esse botão já não está no painel.',
@@ -7417,6 +10715,11 @@ const ActionDeckMod = (() => {
       packLoaded: 'Pacote carregado: {name}.',
       rowAdded: 'Adicionado ao painel de {character}: {name}.',
       rowFound: '{character} tem uma linha nova na ficha: {name}.',
+      sectionSet: 'Botões alterados: {count}.',
+      copied: '{count} botões copiados para {character}.',
+      copiedSome:
+        '{count} botões copiados para {character}. Nenhuma linha com o mesmo nome para: {missing}.',
+      outcome: '{character} contra {target}: {result}',
     },
     handout: {
       versionLabel: 'Versão',
@@ -7444,6 +10747,9 @@ const ActionDeckMod = (() => {
           'Comando: qualquer texto de chat, macro ou comando de Mod.',
           'Um botão pode gastar uma munição em cada toque, ou descontar o seu próprio objeto, como faz uma bomba.',
           'Removeste um botão por engano? Usa Anular remoção no menu do painel.',
+          'Um botão de ataque pode pedir um alvo. O ActionDeck diz então se foi um acerto ou uma falha, sem mostrar a defesa do alvo.',
+          'Copiar para... copia um painel para outra personagem, fazendo corresponder ataques e feitiços pelo nome.',
+          'Os painéis partilhados guardam botões de comando para o Mestre ou para o grupo inteiro.',
         ],
       },
       macros: {
@@ -7478,6 +10784,40 @@ const ActionDeckMod = (() => {
           'Um pacote pode conter receitas que reescrevem os campos de uma linha, para que o botão de lançamento da própria ficha publique um cartão alterado.',
           'Abre um botão com Editar e prime Converter linha (Mestre). Repor linha deixa os campos exatamente como estavam.',
           'Os cartões do ActionDeck não precisam disto. É para quem também lança a partir da ficha.',
+        ],
+      },
+      templates: {
+        heading: 'Modelos de linha',
+        points: [
+          'Um modelo de linha cria uma linha nova numa ficha de personagem a partir de uma linha matriz, com todos os campos preenchidos. Cria um golpe, um ataque de bomba ou um feitiço uma vez, e depois cria-o em qualquer personagem com um botão.',
+          'Uma matriz é uma linha normal, escrita na ficha de uma personagem que guardas para esse fim, em qualquer secção repetível. Dá-lhe um nome que comece por Master.',
+          'Escreve !actiondeck templates (Mestre), escolhe essa personagem uma vez, seleciona o token que deve receber a linha e prime Criar. O menu de um painel tem o mesmo botão: Nova linha na ficha a partir de uma matriz.',
+          'Os campos são copiados pelo Mod e nunca passam pelo chat, por isso os códigos do Roll20 neles chegam intactos: texto de modelo como }} {{info10_name=Traits}}, chamadas de atributo, lançamentos em linha e o sinal >.',
+          'Cada campo é escrito de modo que os cálculos da própria ficha sejam executados. Um pacote diz que campos ficam para a ficha preencher. A ficha de Pathfinder Segunda Edição não recalcula uma linha escrita por um Mod, por isso nessa ficha todos os campos da matriz são copiados, incluindo as fórmulas de lançamento.',
+          'Uma matriz pode pedir valores, e uma linha com a qual fazer par, como a bomba que um ataque de bomba lê. És questionado uma vez por cada um. Detalhes numa matriz mostra o que ela pede e permite dar às linhas novas o nome da linha escolhida.',
+          'A linha nova pode receber logo um botão de painel.',
+          'Cada linha lembra-se da sua matriz e das tuas respostas. Altera a matriz e usa Reaplicar para levar a alteração a todas as linhas criadas a partir dela. Um campo que entretanto alteraste à mão é mantido, a não ser que escolhas substituí-lo.',
+          'template adopt copia uma linha que já tens para a personagem de modelos como matriz, trocando as suas referências por posição ($0, $1 ...) por marcadores.',
+          'Uma matriz pode calcular um número que a ficha normalmente calcularia, como o total de um ataque, com um cálculo: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Dentro dele, @{name} é um campo da própria linha nova ou, na falta dele, um atributo da personagem. Pode usar + - * / e parênteses, comparações, e floor, ceil, round, abs, min e max.',
+          'Uma matriz pode listar campos que são escritos quando a linha é criada e nunca por uma reaplicação (--once), por isso as somas da própria ficha ficam seguras depois de a linha existir.',
+          'O formato é partilhado com o Mod RowForge, por isso as matrizes e as linhas criadas a partir delas funcionam nos dois.',
+        ],
+        colPlaceholder: 'Numa matriz',
+        colMeaning: 'Torna-se',
+        placeholders: [
+          ['%%row%%', 'O ID da linha nova.'],
+          ['%%name%%', 'O nome da linha nova.'],
+          ['%%character%%', 'O nome da personagem.'],
+          ['%%characterid%%', 'O ID da personagem.'],
+          ['%%ask:Label%%', 'Um valor que escreves. Perguntado uma vez por etiqueta.'],
+          ['%%ask:Label|a|b|c%%', 'Um valor que escolhes numa lista.'],
+          [
+            '%%pick:section%%',
+            'O ID de uma linha que escolhes nessa secção da ficha da personagem.',
+          ],
+          ['%%pick:section|field%%', 'O valor de um campo dessa linha escolhida.'],
+          ['%%attr:name%%', 'O valor desse atributo da personagem quando a linha é criada.'],
+          ['%%calc:@{level}+2%%', 'O resultado de uma conta, calculado quando a linha é criada.'],
         ],
       },
       commands: {
@@ -7518,6 +10858,7 @@ const ActionDeckMod = (() => {
       help: 'Ajuda do ActionDeck',
       macros: 'Macros do ActionDeck',
       packs: 'Pacotes do ActionDeck',
+      shared: 'Painéis compartilhados',
     },
     buttons: {
       manage: 'Gerenciar',
@@ -7545,6 +10886,10 @@ const ActionDeckMod = (() => {
       remove: 'Remover',
       createMacro: 'Criar uma macro Action Deck',
       undo: 'Desfazer remoção',
+      copyDeck: 'Copiar para...',
+      likeSection: 'Aplicar',
+      shared: 'Painéis compartilhados',
+      sharedCreate: 'Novo painel compartilhado',
       packs: 'Pacotes',
       addAll: 'Adicionar tudo',
       convert: 'Converter linha',
@@ -7552,6 +10897,8 @@ const ActionDeckMod = (() => {
       packExport: 'Gravar em handout',
       packLoad: 'Carregar de handout',
       packLoadNew: 'Carregar outro pacote',
+      templates: 'Modelos de linha',
+      newRow: 'Nova linha na ficha a partir de uma matriz',
     },
     menu: {
       selected: 'Tokens selecionados',
@@ -7571,6 +10918,8 @@ const ActionDeckMod = (() => {
       command: 'Texto ou comando a enviar no chat',
       group: 'Nome da seção',
       packId: 'ID do pacote como está no nome do handout',
+      copyTo: 'Copiar este painel para qual personagem',
+      sharedName: 'Nome do painel compartilhado',
     },
     deck: {
       stale: 'não está mais na ficha',
@@ -7588,6 +10937,7 @@ const ActionDeckMod = (() => {
       commands: 'Comandos',
       noRows: 'A ficha não tem nada nesta seção.',
       noItems: 'A ficha não tem itens para contar.',
+      templates: 'Novo na ficha',
     },
     entry: {
       kind: 'Tipo',
@@ -7604,6 +10954,10 @@ const ActionDeckMod = (() => {
       ammo: 'Usa munição',
       ammoNone: 'Nenhuma',
       converted: 'Esta linha foi convertida',
+      target: 'Pedir um alvo',
+      targetOn: 'Sim',
+      targetOff: 'Não',
+      likeSection: 'Usar estas configurações na seção inteira',
     },
     settings: {
       language: {
@@ -7654,6 +11008,11 @@ const ActionDeckMod = (() => {
           all: 'Todos os jogadores',
         },
       },
+      outcomes: {
+        label: 'Quem fica sabendo o resultado de uma rolagem com alvo',
+        help: 'Quando um botão pede um alvo, o ActionDeck compara a rolagem com a defesa do alvo. Avisar o Mestre e quem rolou, avisar todos, ou não avisar ninguém. A defesa nunca é mostrada.',
+        options: { gm: 'O Mestre e quem rolou', public: 'Todos', off: 'Ninguém' },
+      },
       handoutEdit: {
         label: 'Quem pode editar o handout do painel',
         help: 'As edições no texto do handout não mudam o painel e se perdem quando ele é redesenhado. É melhor deixar em Ninguém.',
@@ -7662,6 +11021,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'Pasta do diário para os painéis',
         help: 'A pasta do diário onde você guarda os painéis. O ActionDeck avisa o Mestre quais painéis estão fora dela. Deixe vazio para não usar nenhuma.',
+      },
+      templateCharacter: {
+        label: 'Personagem que guarda as linhas matriz',
+        help: 'Modelos de linha: o nome ou o ID do personagem cujas linhas são as matrizes. Vazio até você escolher um.',
+      },
+      masterPrefix: {
+        label: 'Os nomes das linhas matriz começam com',
+        help: 'Modelos de linha: uma linha desse personagem é listada como matriz quando o nome dela começa com isto. Deixe vazio para listar todas as linhas.',
       },
       deckName: {
         label: 'Nome do handout do painel',
@@ -7687,6 +11054,25 @@ const ActionDeckMod = (() => {
         'Reescrever uma linha da ficha com uma receita do pacote, para que a rolagem da própria ficha publique o cartão alterado (Mestre).',
       revert: 'Deixar uma linha convertida como estava (Mestre).',
       pack: 'Listar os pacotes, gravar um em um handout, carregar um de um handout, ou remover um carregado (Mestre).',
+      copy: 'Copiar os botões de um painel para outro personagem, casando as linhas pelo nome.',
+      shared: 'Painéis de botões de comando que não pertencem a nenhum personagem (Mestre).',
+      templates:
+        'Modelos de linha: listar as linhas matriz, com um botão Criar para o personagem indicado ou para os tokens selecionados (Mestre).',
+      templateCreate:
+        'Criar uma linha nova na ficha a partir de uma matriz. Adicione --name, --a Rótulo|resposta e --p seção|linha para o que a matriz pede, e --deck yes para dar à linha um botão de painel (Mestre).',
+      templateMaster:
+        'Mostrar uma matriz: o que ela copia, pede e ignora. --name define como as linhas novas são nomeadas (ask, from <section>, ou um padrão), --skip os campos deixados para a ficha (Mestre).',
+      templateRows: 'Listar as linhas criadas a partir de matrizes (Mestre).',
+      templateReapply:
+        'Levar uma matriz alterada a todas as linhas criadas a partir dela (Mestre).',
+      templatePreview: 'Mostrar o que a reaplicação mudaria, sem mudar nada (Mestre).',
+      templateForce: 'Reaplicar a uma linha, sobrescrevendo os campos alterados à mão (Mestre).',
+      templateAdopt:
+        'Copiar uma linha existente para o personagem de modelos como matriz, trocando as referências $n dela por marcadores (Mestre).',
+      templateDelete:
+        'Excluir uma linha criada a partir de uma matriz, e o botão de painel dela (Mestre).',
+      templateCharacter:
+        'Escolher o personagem que guarda as linhas matriz; "selected" usa o token selecionado (Mestre).',
     },
     macro: {
       kindMacro: 'Macro',
@@ -7695,11 +11081,118 @@ const ActionDeckMod = (() => {
       promptKind: 'Criar como',
       none: 'O ActionDeck ainda não criou nenhuma macro.',
     },
+    shared: {
+      intro:
+        'Um painel compartilhado é um handout de botões de comando que não pertence a nenhum personagem: um painel do Mestre ou um painel do grupo.',
+      empty:
+        'Este painel compartilhado ainda não tem botões. O Mestre pode adicionar alguns com {command} shared.',
+      forGm: 'Visto por: só o Mestre',
+      forAll: 'Visto por: todos os jogadores',
+    },
     packs: {
       intro:
         'Um pacote descreve uma ficha de personagem. Grave um pacote em um handout para ler ou alterar, e depois carregue de volta.',
       replaced: 'carregado de um handout no lugar do embutido',
       loaded: 'carregado de um handout',
+    },
+    templates: {
+      title: 'Modelos de linha',
+      masterTitle: 'Matriz: {name}',
+      rowsTitle: 'Linhas criadas a partir de matrizes',
+      createdTitle: 'Linha criada',
+      reapplyTitle: 'Matrizes reaplicadas',
+      previewTitle: 'Prévia da reaplicação',
+      adoptedTitle: 'Matriz criada',
+      holder: 'As matrizes estão em',
+      section: 'Seção',
+      fieldsCopied: 'Campos copiados',
+      rowsMade: 'Linhas criadas',
+      asks: 'O que ela pede',
+      askList: 'Digitado ou escolhido',
+      pickList: 'Linhas escolhidas em',
+      naming: 'Nome das linhas novas',
+      once: 'Escritos uma vez, nunca reaplicados',
+      onceUsual:
+        'A lista habitual desta ficha de personagem. Dê a esta matriz uma lista própria com --once.',
+      onceOwn: 'Esta matriz tem uma lista própria. --once default volta à habitual.',
+      skipped: 'Deixados para a ficha',
+      skipUsual:
+        'A lista habitual desta ficha de personagem. Dê a esta matriz uma lista própria com --skip.',
+      skipOwn: 'Esta matriz tem uma lista própria. --skip default volta à habitual.',
+      unknown: 'Deixado como está escrito (não é um marcador):',
+      noCharacter:
+        'Escolha o personagem que guarda as suas linhas matriz. Uma matriz é uma linha comum dessa ficha cujo nome começa com Master.',
+      noMasters:
+        '{character} ainda não tem linhas matriz. Adicione uma linha na ficha dele e dê a ela um nome que comece com {prefix}.',
+      selectTarget:
+        'Selecione o token do personagem que deve receber a linha nova e pressione Modelos de linha de novo.',
+      createOn: 'Nova linha em {character}',
+      noRowsToPick: 'nenhuma linha em {section}',
+      noRows: 'Ainda não foi criada nenhuma linha a partir de matrizes.',
+      more: 'E mais {count}.',
+      created:
+        '<b>{name}</b> foi adicionada a {character} a partir de {master}. Campos escritos: {count}.',
+      deckAdded: 'Ela tem um botão no painel de {character}.',
+      deckNotAdded:
+        'Nenhum botão de painel foi adicionado: {character} não tem painel, ou o pacote dele não conhece esta seção.',
+      changed: 'Alterados: {count}',
+      wouldChange: 'Seriam alterados: {count}',
+      kept: 'Alterados à mão e mantidos: {count}',
+      keptHint: 'Sobrescrever substitui os campos que foram alterados à mão.',
+      upToDate: 'Já está atualizado.',
+      notDeleted: '{name} em {character} não foi excluída.',
+      deleted: '{name} foi excluída de {character}.',
+      adopted: '<b>{name}</b> foi criada em {character}. Campos copiados: {count}.',
+      adoptSelf: 'Referências à própria linha trocadas: {count}.',
+      adoptLinked: 'Referências a linhas vinculadas trocadas: {list}.',
+      adoptLeft: 'Deixado como está escrito:',
+      useSelected: 'Usar o personagem do token selecionado',
+      nameIt: 'Digitar o nome de um personagem',
+      details: 'Detalhes',
+      create: 'Criar',
+      menu: 'Menu principal',
+      back: 'Modelos de linha',
+      preview: 'Prévia da reaplicação',
+      previewAll: 'Prévia de reaplicar tudo',
+      reapply: 'Reaplicar',
+      reapplyAll: 'Reaplicar a todas as linhas',
+      reapplyNow: 'Reaplicar agora',
+      overwrite: 'Sobrescrever alterações manuais',
+      delete: 'Excluir',
+      undo: 'Desfazer (excluir a linha)',
+      another: 'Outra linha',
+      nameAsk: 'Nome: perguntar toda vez',
+      nameFromPick: 'Nome: o da linha escolhida em {section}',
+      promptPick: 'Qual linha de {section}',
+      promptDeck: 'Adicionar um botão ao painel',
+      promptDelete: 'Excluir esta linha da ficha',
+      promptCharacter: 'Nome do personagem que guarda as linhas matriz',
+      yes: 'Sim',
+      no: 'Não',
+      errors: {
+        badRef: 'Indique uma linha como Personagem|seção|Linha, por nomes ou IDs.',
+        noCharacter: 'Nenhum personagem encontrado com esse nome ou ID.',
+        noRow: 'Esse personagem não tem essa linha nessa seção.',
+        noMaster: 'Nenhuma linha matriz encontrada. Indique-a como Personagem|seção|Nome da linha.',
+        noNameField: 'Essa linha não tem um campo de nome que este Mod conheça.',
+        noTarget: 'Selecione um token que represente um personagem, ou indique um com --to.',
+        noName: 'A linha nova precisa de um nome. Adicione --name.',
+        missing: 'Ainda falta: {missing}.',
+        badPick: 'A linha escolhida para {picks} não está em {character}.',
+        badCalc:
+          'Não foi possível resolver um cálculo da matriz: {problems}. Um nome dentro de um cálculo deve conter um número simples.',
+        notTracked: 'Essa linha não foi criada a partir de uma matriz.',
+        attached: 'Essa linha só foi vinculada a uma matriz, por isso não é excluída.',
+        masterGone: 'A linha matriz dela não pode mais ser encontrada.',
+        masterExists: 'O personagem de modelos já tem uma linha chamada {name} nessa seção.',
+        noHolder:
+          'Escolha primeiro o personagem que guarda as linhas matriz, ou indique um com --to.',
+        noAs: 'Dê um nome à nova matriz com --as.',
+        badSkip:
+          'Dê a --skip uma lista de nomes de campo separados por vírgulas, ou default, ou none.',
+        reapplyWhat: 'Diga o que reaplicar: --master, --row ou --all.',
+        unknown: 'Comando de modelo de linha desconhecido. Digite {command} help.',
+      },
     },
     errors: {
       noEntry: 'Esse botão não está mais no painel.',
@@ -7742,6 +11235,11 @@ const ActionDeckMod = (() => {
       packLoaded: 'Pacote carregado: {name}.',
       rowAdded: 'Adicionado ao painel de {character}: {name}.',
       rowFound: '{character} tem uma linha nova na ficha: {name}.',
+      sectionSet: 'Botões alterados: {count}.',
+      copied: '{count} botões copiados para {character}.',
+      copiedSome:
+        '{count} botões copiados para {character}. Nenhuma linha com o mesmo nome para: {missing}.',
+      outcome: '{character} contra {target}: {result}',
     },
     handout: {
       versionLabel: 'Versão',
@@ -7769,6 +11267,9 @@ const ActionDeckMod = (() => {
           'Comando: qualquer texto de chat, macro ou comando de Mod.',
           'Um botão pode gastar uma munição a cada toque, ou descontar o próprio item, como faz uma bomba.',
           'Removeu um botão por engano? Use Desfazer remoção no menu do painel.',
+          'Um botão de ataque pode pedir um alvo. O ActionDeck diz então se foi um acerto ou um erro, sem mostrar a defesa do alvo.',
+          'Copiar para... copia um painel para outro personagem, casando ataques e magias pelo nome.',
+          'Os painéis compartilhados guardam botões de comando para o Mestre ou para o grupo inteiro.',
         ],
       },
       macros: {
@@ -7803,6 +11304,40 @@ const ActionDeckMod = (() => {
           'Um pacote pode conter receitas que reescrevem os campos de uma linha, para que o botão de rolagem da própria ficha publique um cartão alterado.',
           'Abra um botão com Editar e pressione Converter linha (Mestre). Restaurar linha deixa os campos exatamente como estavam.',
           'Os cartões do ActionDeck não precisam disso. É para quem também rola pela ficha.',
+        ],
+      },
+      templates: {
+        heading: 'Modelos de linha',
+        points: [
+          'Um modelo de linha cria uma linha nova em uma ficha de personagem a partir de uma linha matriz, com todos os campos preenchidos. Monte um golpe, um ataque de bomba ou uma magia uma vez, e depois crie-o em qualquer personagem com um botão.',
+          'Uma matriz é uma linha comum, digitada na ficha de um personagem que você mantém para isso, em qualquer seção repetível. Dê a ela um nome que comece com Master.',
+          'Digite !actiondeck templates (Mestre), escolha esse personagem uma vez, selecione o token que deve receber a linha e pressione Criar. O menu de um painel tem o mesmo botão: Nova linha na ficha a partir de uma matriz.',
+          'Os campos são copiados pelo Mod e nunca passam pelo chat, então os códigos do Roll20 neles chegam intactos: texto de modelo como }} {{info10_name=Traits}}, chamadas de atributo, rolagens embutidas e o sinal >.',
+          'Cada campo é escrito de modo que os cálculos da própria ficha sejam executados. Um pacote diz quais campos ficam para a ficha preencher. A ficha de Pathfinder Segunda Edição não recalcula uma linha escrita por um Mod, então nessa ficha todos os campos da matriz são copiados, incluindo as fórmulas de rolagem.',
+          'Uma matriz pode pedir valores, e uma linha com a qual fazer par, como a bomba que um ataque de bomba lê. Você é perguntado uma vez para cada um. Detalhes em uma matriz mostra o que ela pede e permite nomear as linhas novas conforme a linha escolhida.',
+          'A linha nova pode receber um botão de painel na mesma hora.',
+          'Cada linha lembra a matriz dela e as suas respostas. Altere a matriz e use Reaplicar para levar a alteração a todas as linhas criadas a partir dela. Um campo que você alterou à mão desde então é mantido, a menos que você escolha sobrescrevê-lo.',
+          'template adopt copia uma linha que você já tem para o personagem de modelos como matriz, trocando as referências por posição ($0, $1 ...) por marcadores.',
+          'Uma matriz pode calcular um número que a ficha normalmente calcularia, como o total de um ataque, com um cálculo: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Dentro dele, @{name} é um campo da própria linha nova ou, na falta dele, um atributo do personagem. Ele pode usar + - * / e parênteses, comparações, e floor, ceil, round, abs, min e max.',
+          'Uma matriz pode listar campos que são escritos quando a linha é criada e nunca por uma reaplicação (--once), então as somas da própria ficha ficam seguras depois que a linha existe.',
+          'O formato é compartilhado com o Mod RowForge, então as matrizes e as linhas criadas a partir delas funcionam nos dois.',
+        ],
+        colPlaceholder: 'Em uma matriz',
+        colMeaning: 'Vira',
+        placeholders: [
+          ['%%row%%', 'O ID da linha nova.'],
+          ['%%name%%', 'O nome da linha nova.'],
+          ['%%character%%', 'O nome do personagem.'],
+          ['%%characterid%%', 'O ID do personagem.'],
+          ['%%ask:Label%%', 'Um valor que você digita. Perguntado uma vez por rótulo.'],
+          ['%%ask:Label|a|b|c%%', 'Um valor que você escolhe em uma lista.'],
+          [
+            '%%pick:section%%',
+            'O ID de uma linha que você escolhe nessa seção da ficha do personagem.',
+          ],
+          ['%%pick:section|field%%', 'O valor de um campo dessa linha escolhida.'],
+          ['%%attr:name%%', 'O valor desse atributo do personagem quando a linha é criada.'],
+          ['%%calc:@{level}+2%%', 'O resultado de uma conta, calculado quando a linha é criada.'],
         ],
       },
       commands: {
@@ -7843,6 +11378,7 @@ const ActionDeckMod = (() => {
       help: 'Справка ActionDeck',
       macros: 'Макросы ActionDeck',
       packs: 'Пакеты ActionDeck',
+      shared: 'Общие пульты',
     },
     buttons: {
       manage: 'Управление',
@@ -7870,6 +11406,10 @@ const ActionDeckMod = (() => {
       remove: 'Убрать',
       createMacro: 'Создать макрос Action Deck',
       undo: 'Вернуть кнопку',
+      copyDeck: 'Копировать...',
+      likeSection: 'Применить',
+      shared: 'Общие пульты',
+      sharedCreate: 'Новый общий пульт',
       packs: 'Пакеты',
       addAll: 'Добавить все',
       convert: 'Преобразовать строку',
@@ -7877,6 +11417,8 @@ const ActionDeckMod = (() => {
       packExport: 'Записать в материал',
       packLoad: 'Загрузить из материала',
       packLoadNew: 'Загрузить другой пакет',
+      templates: 'Шаблоны строк',
+      newRow: 'Новая строка листа по образцу',
     },
     menu: {
       selected: 'Выбранные токены',
@@ -7896,6 +11438,8 @@ const ActionDeckMod = (() => {
       command: 'Текст для чата или команда',
       group: 'Название раздела',
       packId: 'ID пакета как в названии раздаточного материала',
+      copyTo: 'Какому персонажу скопировать этот пульт',
+      sharedName: 'Название общего пульта',
     },
     deck: {
       stale: 'больше нет на листе',
@@ -7913,6 +11457,7 @@ const ActionDeckMod = (() => {
       commands: 'Команды',
       noRows: 'На листе в этом разделе ничего нет.',
       noItems: 'На листе нет предметов, которые можно считать.',
+      templates: 'Новое на листе',
     },
     entry: {
       kind: 'Вид',
@@ -7929,6 +11474,10 @@ const ActionDeckMod = (() => {
       ammo: 'Тратит боеприпасы',
       ammoNone: 'Нет',
       converted: 'Эта строка преобразована',
+      target: 'Запрашивать цель',
+      targetOn: 'Да',
+      targetOff: 'Нет',
+      likeSection: 'Применить эти настройки ко всему разделу',
     },
     settings: {
       language: {
@@ -7979,6 +11528,11 @@ const ActionDeckMod = (() => {
           all: 'Все игроки',
         },
       },
+      outcomes: {
+        label: 'Кому сообщать исход броска по цели',
+        help: 'Когда кнопка запрашивает цель, ActionDeck сравнивает бросок с защитой цели. Сообщать Мастеру и бросавшему, сообщать всем или не сообщать никому. Сама защита никогда не показывается.',
+        options: { gm: 'Мастер и бросавший', public: 'Все', off: 'Никто' },
+      },
       handoutEdit: {
         label: 'Кто может править материал пульта',
         help: 'Правки текста раздаточного материала не меняют пульт и пропадают при следующем обновлении. Лучше оставить «Никто».',
@@ -7987,6 +11541,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'Папка журнала для пультов',
         help: 'Папка журнала, в которой вы храните пульты. ActionDeck сообщает Мастеру, какие пульты лежат вне её. Оставьте пустым, если папка не нужна.',
+      },
+      templateCharacter: {
+        label: 'Персонаж со строками-образцами',
+        help: 'Шаблоны строк: имя или ID персонажа, строки которого служат образцами. Пусто, пока вы его не выберете.',
+      },
+      masterPrefix: {
+        label: 'Названия строк-образцов начинаются с',
+        help: 'Шаблоны строк: строка этого персонажа попадает в список образцов, если её название начинается с этого текста. Оставьте пустым, чтобы показывать все строки.',
       },
       deckName: {
         label: 'Название материала пульта',
@@ -8012,6 +11574,24 @@ const ActionDeckMod = (() => {
         'Переписать строку листа по рецепту из пакета, чтобы собственный бросок листа выводил изменённую карточку (Мастер).',
       revert: 'Вернуть преобразованную строку в прежний вид (Мастер).',
       pack: 'Показать пакеты, записать пакет в раздаточный материал, загрузить пакет из раздаточного материала или убрать загруженный (Мастер).',
+      copy: 'Скопировать кнопки пульта другому персонажу, сопоставляя строки по названию.',
+      shared: 'Пульты с кнопками команд, не принадлежащие ни одному персонажу (Мастер).',
+      templates:
+        'Шаблоны строк: показать строки-образцы с кнопкой «Создать» для указанного персонажа или выбранных токенов (Мастер).',
+      templateCreate:
+        'Создать новую строку листа по образцу. Добавьте --name, --a Метка|ответ и --p раздел|строка для того, что запрашивает образец, и --deck yes, чтобы дать строке кнопку на пульте (Мастер).',
+      templateMaster:
+        'Показать образец: что он копирует, запрашивает и пропускает. --name задаёт, как называются новые строки (ask, from <section> или шаблон названия), --skip задаёт поля, оставленные листу (Мастер).',
+      templateRows: 'Показать строки, созданные по образцам (Мастер).',
+      templateReapply: 'Перенести изменения образца во все строки, созданные по нему (Мастер).',
+      templatePreview: 'Показать, что изменит повторное применение, ничего не меняя (Мастер).',
+      templateForce:
+        'Повторно применить образец к одной строке, перезаписав поля, изменённые вручную (Мастер).',
+      templateAdopt:
+        'Скопировать существующую строку персонажу с шаблонами как образец, заменив её ссылки $n на подстановки (Мастер).',
+      templateDelete: 'Удалить строку, созданную по образцу, и её кнопку на пульте (Мастер).',
+      templateCharacter:
+        'Выбрать персонажа со строками-образцами; «selected» берёт выбранный токен (Мастер).',
     },
     macro: {
       kindMacro: 'Макрос',
@@ -8020,11 +11600,117 @@ const ActionDeckMod = (() => {
       promptKind: 'Создать как',
       none: 'ActionDeck пока не создал ни одного макроса.',
     },
+    shared: {
+      intro:
+        'Общий пульт — это раздаточный материал с кнопками команд, не принадлежащий ни одному персонажу: пульт Мастера или пульт группы.',
+      empty:
+        'На этом общем пульте пока нет кнопок. Мастер может добавить их командой {command} shared.',
+      forGm: 'Кто видит: только Мастер',
+      forAll: 'Кто видит: все игроки',
+    },
     packs: {
       intro:
         'Пакет описывает один лист персонажа. Запишите пакет в раздаточный материал, чтобы прочитать или изменить его, а затем загрузите обратно.',
       replaced: 'загружен из раздаточного материала вместо встроенного',
       loaded: 'загружен из раздаточного материала',
+    },
+    templates: {
+      title: 'Шаблоны строк',
+      masterTitle: 'Образец: {name}',
+      rowsTitle: 'Строки, созданные по образцам',
+      createdTitle: 'Строка создана',
+      reapplyTitle: 'Образцы применены повторно',
+      previewTitle: 'Предпросмотр повторного применения',
+      adoptedTitle: 'Образец создан',
+      holder: 'Образцы находятся у персонажа',
+      section: 'Раздел',
+      fieldsCopied: 'Скопировано полей',
+      rowsMade: 'Создано строк',
+      asks: 'Что запрашивает',
+      askList: 'Вводится или выбирается',
+      pickList: 'Строки выбираются из',
+      naming: 'Названия новых строк',
+      once: 'Записываются один раз, повторно не применяются',
+      onceUsual:
+        'Обычный список для этого листа персонажа. Задайте этому образцу свой список через --once.',
+      onceOwn: 'У этого образца свой список. --once default возвращает обычный.',
+      skipped: 'Оставлено листу',
+      skipUsual:
+        'Обычный список для этого листа персонажа. Задайте этому образцу свой список через --skip.',
+      skipOwn: 'У этого образца свой список. --skip default возвращает обычный.',
+      unknown: 'Оставлено как написано (не подстановка):',
+      noCharacter:
+        'Выберите персонажа, у которого хранятся ваши строки-образцы. Образец — это обычная строка на его листе, название которой начинается с Master.',
+      noMasters:
+        'У персонажа {character} пока нет строк-образцов. Добавьте строку на его лист и дайте ей название, которое начинается с {prefix}.',
+      selectTarget:
+        'Выберите токен персонажа, который должен получить новую строку, и снова нажмите «Шаблоны строк».',
+      createOn: 'Новая строка: {character}',
+      noRowsToPick: 'нет строк в разделе {section}',
+      noRows: 'По образцам пока не создано ни одной строки.',
+      more: 'И ещё {count}.',
+      created:
+        'Строка <b>{name}</b> добавлена персонажу {character} по образцу {master}. Записано полей: {count}.',
+      deckAdded: 'Её кнопка есть на пульте персонажа {character}.',
+      deckNotAdded:
+        'Кнопка на пульт не добавлена: у персонажа {character} нет пульта или его пакет не знает этот раздел.',
+      changed: 'Изменено: {count}',
+      wouldChange: 'Будет изменено: {count}',
+      kept: 'Изменено вручную и не тронуто: {count}',
+      keptHint: '«Перезаписать» заменяет поля, изменённые вручную.',
+      upToDate: 'Уже актуально.',
+      notDeleted: 'Строка {name} персонажа {character} не удалена.',
+      deleted: 'Строка {name} удалена у персонажа {character}.',
+      adopted: 'Образец <b>{name}</b> создан у персонажа {character}. Скопировано полей: {count}.',
+      adoptSelf: 'Заменено ссылок на саму строку: {count}.',
+      adoptLinked: 'Заменено ссылок на связанные строки: {list}.',
+      adoptLeft: 'Оставлено как написано:',
+      useSelected: 'Взять персонажа выбранного токена',
+      nameIt: 'Ввести имя персонажа',
+      details: 'Подробности',
+      create: 'Создать',
+      menu: 'Главное меню',
+      back: 'Шаблоны строк',
+      preview: 'Предпросмотр',
+      previewAll: 'Предпросмотр для всех',
+      reapply: 'Применить повторно',
+      reapplyAll: 'Применить ко всем строкам',
+      reapplyNow: 'Применить сейчас',
+      overwrite: 'Перезаписать ручные правки',
+      delete: 'Удалить',
+      undo: 'Отменить (удалить строку)',
+      another: 'Ещё строка',
+      nameAsk: 'Название: спрашивать каждый раз',
+      nameFromPick: 'Название: по выбранной строке раздела {section}',
+      promptPick: 'Какая строка раздела {section}',
+      promptDeck: 'Добавить кнопку на пульт',
+      promptDelete: 'Удалить эту строку с листа',
+      promptCharacter: 'Имя персонажа со строками-образцами',
+      yes: 'Да',
+      no: 'Нет',
+      errors: {
+        badRef: 'Укажите строку в виде Персонаж|раздел|Строка, по названиям или ID.',
+        noCharacter: 'Персонаж с таким именем или ID не найден.',
+        noRow: 'У этого персонажа нет такой строки в этом разделе.',
+        noMaster: 'Строка-образец не найдена. Укажите её в виде Персонаж|раздел|Название строки.',
+        noNameField: 'У этой строки нет поля названия, известного этому Mod.',
+        noTarget:
+          'Выберите токен, который представляет персонажа, или укажите персонажа через --to.',
+        noName: 'Новой строке нужно название. Добавьте --name.',
+        missing: 'Ещё нужно: {missing}.',
+        badPick: 'Строки, выбранной для {picks}, нет у персонажа {character}.',
+        badCalc:
+          'Не удалось выполнить вычисление в образце: {problems}. Имя внутри вычисления должно содержать обычное число.',
+        notTracked: 'Эта строка создана не по образцу.',
+        attached: 'Эта строка была только привязана к образцу, поэтому она не удаляется.',
+        masterGone: 'Её строку-образец больше не удаётся найти.',
+        masterExists: 'У персонажа с шаблонами уже есть строка {name} в этом разделе.',
+        noHolder: 'Сначала выберите персонажа со строками-образцами или укажите его через --to.',
+        noAs: 'Дайте новому образцу название через --as.',
+        badSkip: 'Укажите для --skip список названий полей через запятую, либо default, либо none.',
+        reapplyWhat: 'Укажите, что применить повторно: --master, --row или --all.',
+        unknown: 'Неизвестная команда шаблонов строк. Введите {command} help.',
+      },
     },
     errors: {
       noEntry: 'Этой кнопки больше нет на пульте.',
@@ -8069,6 +11755,11 @@ const ActionDeckMod = (() => {
       packLoaded: 'Пакет загружен: {name}.',
       rowAdded: 'Кнопка {name} добавлена на пульт персонажа {character}.',
       rowFound: 'У персонажа {character} новая строка на листе: {name}.',
+      sectionSet: 'Изменено кнопок: {count}.',
+      copied: 'Скопировано кнопок: {count}. Получатель: {character}.',
+      copiedSome:
+        'Скопировано кнопок: {count}. Получатель: {character}. Нет строки с таким же названием для: {missing}.',
+      outcome: '{character} против {target}: {result}',
     },
     handout: {
       versionLabel: 'Версия',
@@ -8096,6 +11787,9 @@ const ActionDeckMod = (() => {
           'Команда: любой текст для чата, макрос или команда Mod.',
           'Кнопка может тратить один боеприпас при каждом нажатии или уменьшать количество собственного предмета, как бомба.',
           'Убрали кнопку по ошибке? Нажмите «Вернуть кнопку» в меню пульта.',
+          'Кнопка атаки может запрашивать цель. Тогда ActionDeck сообщает, попадание это или промах, не показывая защиту цели.',
+          '«Копировать...» копирует пульт другому персонажу, сопоставляя атаки и заклинания по названию.',
+          'Общие пульты содержат кнопки команд для Мастера или для всей группы.',
         ],
       },
       macros: {
@@ -8130,6 +11824,40 @@ const ActionDeckMod = (() => {
           'В пакете могут быть рецепты, которые переписывают поля строки, чтобы собственная кнопка броска на листе выводила изменённую карточку.',
           'Откройте кнопку через «Изменить» и нажмите «Преобразовать строку» (Мастер). «Вернуть строку» точно восстанавливает поля.',
           'Карточкам ActionDeck это не нужно. Это для тех, кто делает броски и с листа.',
+        ],
+      },
+      templates: {
+        heading: 'Шаблоны строк',
+        points: [
+          'Шаблон строки создаёт на листе персонажа новую строку по строке-образцу, заполняя все поля. Соберите удар, атаку бомбой или заклинание один раз, а затем создавайте их у любого персонажа одной кнопкой.',
+          'Образец — это обычная строка, введённая на листе персонажа, которого вы держите для этой цели, в любом повторяющемся разделе. Дайте ей название, которое начинается с Master.',
+          'Введите !actiondeck templates (Мастер), один раз выберите этого персонажа, выберите токен, который должен получить строку, и нажмите «Создать». В меню пульта есть такая же кнопка: «Новая строка листа по образцу».',
+          'Поля копирует сам Mod, и они не проходят через чат, поэтому коды Roll20 в них доходят без изменений: текст шаблона вроде }} {{info10_name=Traits}}, обращения к атрибутам, встроенные броски и знак >.',
+          'Каждое поле записывается так, чтобы сработали собственные вычисления листа. Пакет указывает, какие поля оставлены листу для заполнения. Лист Pathfinder второй редакции не пересчитывает строку, записанную Mod, поэтому на нём копируются все поля образца, включая формулы бросков.',
+          'Образец может запрашивать значения, а также строку для пары, например бомбу, из которой читает атака бомбой. Каждый запрос задаётся один раз. «Подробности» у образца показывают, что он запрашивает, и позволяют называть новые строки по выбранной строке.',
+          'Новой строке можно сразу дать кнопку на пульте.',
+          'Каждая строка помнит свой образец и ваши ответы. Измените образец, затем нажмите «Применить повторно», чтобы перенести изменение во все строки, созданные по нему. Поле, которое вы с тех пор изменили вручную, не трогается, если вы не выберете перезапись.',
+          'template adopt копирует уже существующую строку персонажу с шаблонами как образец, заменяя её ссылки по позиции ($0, $1 ...) на подстановки.',
+          'Образец может вычислить число, которое обычно считает лист, например итог атаки, с помощью вычисления: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Внутри него @{name} — это поле самой новой строки, а если такого нет, атрибут персонажа. Можно использовать + - * / и скобки, сравнения, а также floor, ceil, round, abs, min и max.',
+          'Образец может перечислить поля, которые записываются при создании строки и никогда при повторном применении (--once), чтобы собственные суммы листа были в безопасности, когда строка уже существует.',
+          'Формат общий с Mod RowForge, поэтому образцы и созданные по ним строки работают в обоих.',
+        ],
+        colPlaceholder: 'В образце',
+        colMeaning: 'Превращается в',
+        placeholders: [
+          ['%%row%%', 'ID новой строки.'],
+          ['%%name%%', 'Название новой строки.'],
+          ['%%character%%', 'Имя персонажа.'],
+          ['%%characterid%%', 'ID персонажа.'],
+          [
+            '%%ask:Label%%',
+            'Значение, которое вы вводите. Запрашивается один раз для каждой метки.',
+          ],
+          ['%%ask:Label|a|b|c%%', 'Значение, которое вы выбираете из списка.'],
+          ['%%pick:section%%', 'ID строки, которую вы выбираете в этом разделе листа персонажа.'],
+          ['%%pick:section|field%%', 'Значение поля в этой выбранной строке.'],
+          ['%%attr:name%%', 'Значение этого атрибута персонажа на момент создания строки.'],
+          ['%%calc:@{level}+2%%', 'Результат вычисления, полученный при создании строки.'],
         ],
       },
       commands: {
@@ -8170,6 +11898,7 @@ const ActionDeckMod = (() => {
       help: 'Ayuda de ActionDeck',
       macros: 'Macros de ActionDeck',
       packs: 'Paquetes de ActionDeck',
+      shared: 'Paneles compartidos',
     },
     buttons: {
       manage: 'Gestionar',
@@ -8197,6 +11926,10 @@ const ActionDeckMod = (() => {
       remove: 'Quitar',
       createMacro: 'Crear una macro de Action Deck',
       undo: 'Deshacer quitar',
+      copyDeck: 'Copiar a...',
+      likeSection: 'Aplicar',
+      shared: 'Paneles compartidos',
+      sharedCreate: 'Nuevo panel compartido',
       packs: 'Paquetes',
       addAll: 'Añadir todo',
       convert: 'Convertir fila',
@@ -8204,6 +11937,8 @@ const ActionDeckMod = (() => {
       packExport: 'Escribir en documento',
       packLoad: 'Cargar de documento',
       packLoadNew: 'Cargar otro paquete',
+      templates: 'Plantillas de fila',
+      newRow: 'Nueva fila de hoja desde una maestra',
     },
     menu: {
       selected: 'Fichas seleccionadas',
@@ -8223,6 +11958,8 @@ const ActionDeckMod = (() => {
       command: 'Texto o comando que se envía al chat',
       group: 'Nombre de la sección',
       packId: 'ID del paquete como aparece en el nombre del documento',
+      copyTo: 'A qué personaje copiar este panel',
+      sharedName: 'Nombre del panel compartido',
     },
     deck: {
       stale: 'ya no está en la hoja',
@@ -8240,6 +11977,7 @@ const ActionDeckMod = (() => {
       commands: 'Comandos',
       noRows: 'La hoja no tiene nada en esta sección.',
       noItems: 'La hoja no tiene objetos que contar.',
+      templates: 'Nuevo en la hoja',
     },
     entry: {
       kind: 'Tipo',
@@ -8256,6 +11994,10 @@ const ActionDeckMod = (() => {
       ammo: 'Usa munición',
       ammoNone: 'Ninguna',
       converted: 'Esta fila se ha convertido',
+      target: 'Pedir un objetivo',
+      targetOn: 'Sí',
+      targetOff: 'No',
+      likeSection: 'Usar estos ajustes para toda la sección',
     },
     settings: {
       language: {
@@ -8306,6 +12048,11 @@ const ActionDeckMod = (() => {
           all: 'Todos los jugadores',
         },
       },
+      outcomes: {
+        label: 'A quién se le dice cómo salió una tirada con objetivo',
+        help: 'Cuando un botón pide un objetivo, ActionDeck compara la tirada con la defensa del objetivo. Decírselo al DJ y a quien tira, a todos, o a nadie. La defensa nunca se muestra.',
+        options: { gm: 'El DJ y quien tira', public: 'Todos', off: 'Nadie' },
+      },
       handoutEdit: {
         label: 'Quién puede editar el documento del panel',
         help: 'Los cambios en el texto del documento no cambian el panel y se pierden la próxima vez que se redibuja. Es mejor dejarlo en Nadie.',
@@ -8314,6 +12061,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'Carpeta del diario para los paneles',
         help: 'La carpeta del diario donde guardas los paneles. ActionDeck le dice al DJ qué paneles están fuera de ella. Déjalo vacío para no usar ninguna.',
+      },
+      templateCharacter: {
+        label: 'Personaje que guarda las filas maestras',
+        help: 'Plantillas de fila: el nombre o el ID del personaje cuyas filas son las maestras. Vacío hasta que elijas uno.',
+      },
+      masterPrefix: {
+        label: 'Los nombres de las filas maestras empiezan por',
+        help: 'Plantillas de fila: una fila de ese personaje aparece como maestra cuando su nombre empieza por esto. Déjalo vacío para listar todas las filas.',
       },
       deckName: {
         label: 'Nombre del documento del panel',
@@ -8339,6 +12094,23 @@ const ActionDeckMod = (() => {
         'Reescribir una fila de la hoja con una receta del paquete, para que la tirada de la propia hoja publique la tarjeta cambiada (DJ).',
       revert: 'Dejar una fila convertida como estaba (DJ).',
       pack: 'Listar los paquetes, escribir uno en un documento, cargar uno de un documento, o quitar uno cargado (DJ).',
+      copy: 'Copiar los botones de un panel a otro personaje, emparejando las filas por nombre.',
+      shared: 'Paneles de botones de comando que no pertenecen a ningún personaje (DJ).',
+      templates:
+        'Plantillas de fila: listar las filas maestras, con un botón Crear para el personaje indicado o las fichas seleccionadas (DJ).',
+      templateCreate:
+        'Crear una fila nueva en la hoja desde una maestra. Añade --name, --a Etiqueta|respuesta y --p sección|fila para lo que pide la maestra, y --deck yes para dar a la fila un botón de panel (DJ).',
+      templateMaster:
+        'Mostrar una maestra: qué copia, qué pide y qué omite. --name fija cómo se nombran las filas nuevas (ask, from <section> o un patrón), --skip los campos que se dejan a la hoja (DJ).',
+      templateRows: 'Listar las filas creadas desde maestras (DJ).',
+      templateReapply: 'Llevar una maestra cambiada a todas las filas creadas desde ella (DJ).',
+      templatePreview: 'Mostrar qué cambiaría al reaplicar, sin cambiar nada (DJ).',
+      templateForce: 'Reaplicar a una fila, sobrescribiendo los campos cambiados a mano (DJ).',
+      templateAdopt:
+        'Copiar una fila existente al personaje de plantillas como maestra, cambiando sus referencias $n por marcadores (DJ).',
+      templateDelete: 'Eliminar una fila creada desde una maestra, y su botón de panel (DJ).',
+      templateCharacter:
+        'Elegir el personaje que guarda las filas maestras; "selected" usa la ficha seleccionada (DJ).',
     },
     macro: {
       kindMacro: 'Macro',
@@ -8347,11 +12119,119 @@ const ActionDeckMod = (() => {
       promptKind: 'Crear como',
       none: 'ActionDeck todavía no ha creado ninguna macro.',
     },
+    shared: {
+      intro:
+        'Un panel compartido es un documento de botones de comando que no pertenece a ningún personaje: un panel del DJ o un panel del grupo.',
+      empty:
+        'Este panel compartido todavía no tiene botones. El DJ puede añadir algunos con {command} shared.',
+      forGm: 'Lo ve: solo el DJ',
+      forAll: 'Lo ven: todos los jugadores',
+    },
     packs: {
       intro:
         'Un paquete describe una hoja de personaje. Escribe un paquete en un documento para leerlo o cambiarlo, y luego vuelve a cargarlo.',
       replaced: 'cargado de un documento en lugar del integrado',
       loaded: 'cargado de un documento',
+    },
+    templates: {
+      title: 'Plantillas de fila',
+      masterTitle: 'Maestra: {name}',
+      rowsTitle: 'Filas creadas desde maestras',
+      createdTitle: 'Fila creada',
+      reapplyTitle: 'Maestras reaplicadas',
+      previewTitle: 'Vista previa de reaplicar',
+      adoptedTitle: 'Maestra creada',
+      holder: 'Las maestras están en',
+      section: 'Sección',
+      fieldsCopied: 'Campos copiados',
+      rowsMade: 'Filas creadas',
+      asks: 'Qué pide',
+      askList: 'Escrito o elegido',
+      pickList: 'Filas elegidas de',
+      naming: 'Las filas nuevas se llaman',
+      once: 'Se escribe una vez, nunca se reaplica',
+      onceUsual:
+        'La lista habitual de esta hoja de personaje. Dale a esta maestra su propia lista con --once.',
+      onceOwn: 'Esta maestra tiene su propia lista. --once default vuelve a la habitual.',
+      skipped: 'Se deja a la hoja',
+      skipUsual:
+        'La lista habitual de esta hoja de personaje. Dale a esta maestra su propia lista con --skip.',
+      skipOwn: 'Esta maestra tiene su propia lista. --skip default vuelve a la habitual.',
+      unknown: 'Se deja como está escrito (no es un marcador):',
+      noCharacter:
+        'Elige el personaje que guarda tus filas maestras. Una maestra es una fila normal de esa hoja cuyo nombre empieza por Master.',
+      noMasters:
+        '{character} todavía no tiene filas maestras. Añade una fila en su hoja y dale un nombre que empiece por {prefix}.',
+      selectTarget:
+        'Selecciona la ficha del personaje que debe recibir la fila nueva y pulsa otra vez Plantillas de fila.',
+      createOn: 'Fila nueva en {character}',
+      noRowsToPick: 'no hay filas de {section}',
+      noRows: 'Todavía no se ha creado ninguna fila desde maestras.',
+      more: 'Y {count} más.',
+      created:
+        'Se ha añadido <b>{name}</b> a {character} desde {master}. Campos escritos: {count}.',
+      deckAdded: 'Tiene un botón en el panel de {character}.',
+      deckNotAdded:
+        'No se ha añadido ningún botón de panel: {character} no tiene panel, o su paquete no conoce esta sección.',
+      changed: 'Cambiados {count}',
+      wouldChange: 'Cambiarían {count}',
+      kept: 'Cambiados a mano y sin tocar {count}',
+      keptHint: 'Sobrescribir sustituye los campos que se cambiaron a mano.',
+      upToDate: 'Ya está al día.',
+      notDeleted: 'No se ha eliminado {name} de {character}.',
+      deleted: 'Se ha eliminado {name} de {character}.',
+      adopted: 'Se ha creado <b>{name}</b> en {character}. Campos copiados: {count}.',
+      adoptSelf: 'Referencias a la propia fila cambiadas: {count}.',
+      adoptLinked: 'Referencias a filas enlazadas cambiadas: {list}.',
+      adoptLeft: 'Se deja como está escrito:',
+      useSelected: 'Usar el personaje de la ficha seleccionada',
+      nameIt: 'Escribir un nombre de personaje',
+      details: 'Detalles',
+      create: 'Crear',
+      menu: 'Menú principal',
+      back: 'Plantillas de fila',
+      preview: 'Vista previa de reaplicar',
+      previewAll: 'Vista previa de reaplicar todo',
+      reapply: 'Reaplicar',
+      reapplyAll: 'Reaplicar a todas las filas',
+      reapplyNow: 'Reaplicar ahora',
+      overwrite: 'Sobrescribir cambios a mano',
+      delete: 'Eliminar',
+      undo: 'Deshacer (eliminar la fila)',
+      another: 'Otra fila',
+      nameAsk: 'Nombre: preguntar cada vez',
+      nameFromPick: 'Nombre: el de la fila de {section} elegida',
+      promptPick: 'Qué fila de {section}',
+      promptDeck: 'Añadir un botón al panel',
+      promptDelete: 'Eliminar esta fila de la hoja',
+      promptCharacter: 'Nombre del personaje que guarda las filas maestras',
+      yes: 'Sí',
+      no: 'No',
+      errors: {
+        badRef: 'Indica una fila como Personaje|sección|Fila, con nombres o ID.',
+        noCharacter: 'No se ha encontrado ningún personaje con ese nombre o ID.',
+        noRow: 'Ese personaje no tiene esa fila en esa sección.',
+        noMaster:
+          'No se ha encontrado la fila maestra. Indícala como Personaje|sección|Nombre de fila.',
+        noNameField: 'Esa fila no tiene ningún campo de nombre que este Mod conozca.',
+        noTarget: 'Selecciona una ficha que represente a un personaje, o indica uno con --to.',
+        noName: 'La fila nueva necesita un nombre. Añade --name.',
+        missing: 'Todavía falta: {missing}.',
+        badPick: 'La fila elegida para {picks} no está en {character}.',
+        badCalc:
+          'No se ha podido resolver un cálculo de la maestra: {problems}. Un nombre dentro de un cálculo debe contener un número simple.',
+        notTracked: 'Esa fila no se creó desde una maestra.',
+        attached: 'Esa fila solo se enlazó a una maestra, así que no se elimina.',
+        masterGone: 'Ya no se encuentra su fila maestra.',
+        masterExists: 'El personaje de plantillas ya tiene una fila llamada {name} en esa sección.',
+        noHolder:
+          'Elige primero el personaje que guarda las filas maestras, o indica uno con --to.',
+        noAs: 'Dale un nombre a la nueva maestra con --as.',
+        badSkip:
+          'Dale a --skip una lista de nombres de campo separados por comas, o default, o none.',
+        reapplyWhat: 'Di qué reaplicar: --master, --row o --all.',
+        unknown: 'Comando de plantillas de fila desconocido. Escribe {command} help.',
+      },
     },
     errors: {
       noEntry: 'Ese botón ya no está en el panel.',
@@ -8396,6 +12276,11 @@ const ActionDeckMod = (() => {
       packLoaded: 'Paquete cargado: {name}.',
       rowAdded: 'Se ha añadido {name} al panel de {character}.',
       rowFound: '{character} tiene una fila nueva en la hoja: {name}.',
+      sectionSet: 'Botones cambiados: {count}.',
+      copied: 'Se han copiado {count} botones a {character}.',
+      copiedSome:
+        'Se han copiado {count} botones a {character}. No hay fila con el mismo nombre para: {missing}.',
+      outcome: '{character} contra {target}: {result}',
     },
     handout: {
       versionLabel: 'Versión',
@@ -8423,6 +12308,9 @@ const ActionDeckMod = (() => {
           'Comando: cualquier texto de chat, macro o comando de Mod.',
           'Un botón puede gastar una munición en cada pulsación, o descontar su propio objeto, como hace una bomba.',
           '¿Has quitado un botón por error? Usa Deshacer quitar en el menú del panel.',
+          'Un botón de ataque puede pedir un objetivo. ActionDeck dice entonces si ha sido un impacto o un fallo, sin mostrar la defensa del objetivo.',
+          'Copiar a... copia un panel a otro personaje, emparejando ataques y conjuros por nombre.',
+          'Los paneles compartidos contienen botones de comando para el DJ o para todo el grupo.',
         ],
       },
       macros: {
@@ -8457,6 +12345,40 @@ const ActionDeckMod = (() => {
           'Un paquete puede contener recetas que reescriben los campos de una fila, para que el botón de tirada de la propia hoja publique una tarjeta cambiada.',
           'Abre un botón con Editar y pulsa Convertir fila (DJ). Restaurar fila deja los campos exactamente como estaban.',
           'Las tarjetas de ActionDeck no lo necesitan. Es para quienes también tiran desde la hoja.',
+        ],
+      },
+      templates: {
+        heading: 'Plantillas de fila',
+        points: [
+          'Una plantilla de fila crea una fila nueva en una hoja de personaje a partir de una fila maestra, con todos los campos rellenados. Prepara un golpe, un ataque de bomba o un conjuro una vez, y luego créalo en cualquier personaje con un solo botón.',
+          'Una maestra es una fila normal, escrita en la hoja de un personaje que guardas para ese fin, en cualquier sección repetible. Dale un nombre que empiece por Master.',
+          'Escribe !actiondeck templates (DJ), elige ese personaje una vez, selecciona la ficha que debe recibir la fila y pulsa Crear. El menú de un panel tiene el mismo botón: Nueva fila de hoja desde una maestra.',
+          'El Mod copia los campos y nunca pasan por el chat, así que los códigos de Roll20 que contienen llegan sin cambios: texto de plantilla como }} {{info10_name=Traits}}, llamadas a atributos, tiradas en línea y el signo >.',
+          'Cada campo se escribe de modo que se ejecuten los cálculos de la propia hoja. Un paquete dice qué campos se dejan para que los rellene la hoja. La hoja de Pathfinder Segunda Edición no recalcula una fila escrita por un Mod, así que en esa hoja se copian todos los campos de la maestra, incluidas las fórmulas de tirada.',
+          'Una maestra puede pedir valores, y una fila con la que emparejarse, como la bomba de la que lee un ataque de bomba. Se te pregunta una vez por cada uno. Detalles en una maestra muestra qué pide y te deja nombrar las filas nuevas según la fila elegida.',
+          'La fila nueva puede recibir un botón de panel al momento.',
+          'Cada fila recuerda su maestra y tus respuestas. Cambia la maestra y luego usa Reaplicar para llevar el cambio a todas las filas creadas desde ella. Un campo que hayas cambiado a mano desde entonces no se toca, salvo que elijas sobrescribirlo.',
+          'template adopt copia una fila que ya tienes al personaje de plantillas como maestra, cambiando sus referencias por posición ($0, $1 ...) por marcadores.',
+          'Una maestra puede resolver un número que la hoja calcularía normalmente, como el total de un ataque, con un cálculo: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Dentro de él, @{name} es un campo de la propia fila nueva o, si no existe, un atributo del personaje. Puede usar + - * / y paréntesis, comparaciones, y floor, ceil, round, abs, min y max.',
+          'Una maestra puede listar campos que se escriben al crear una fila y nunca al reaplicar (--once), de modo que las sumas de la propia hoja están a salvo una vez que la fila existe.',
+          'El formato se comparte con el Mod RowForge, así que las maestras y las filas creadas desde ellas funcionan en ambos.',
+        ],
+        colPlaceholder: 'En una maestra',
+        colMeaning: 'Se convierte en',
+        placeholders: [
+          ['%%row%%', 'El ID de la fila nueva.'],
+          ['%%name%%', 'El nombre de la fila nueva.'],
+          ['%%character%%', 'El nombre del personaje.'],
+          ['%%characterid%%', 'El ID del personaje.'],
+          ['%%ask:Label%%', 'Un valor que escribes. Se pregunta una vez por etiqueta.'],
+          ['%%ask:Label|a|b|c%%', 'Un valor que eliges de una lista.'],
+          [
+            '%%pick:section%%',
+            'El ID de una fila que eliges de esa sección de la hoja del personaje.',
+          ],
+          ['%%pick:section|field%%', 'El valor de un campo de esa fila elegida.'],
+          ['%%attr:name%%', 'El valor de ese atributo del personaje cuando se crea la fila.'],
+          ['%%calc:@{level}+2%%', 'El resultado de una suma, resuelto cuando se crea la fila.'],
         ],
       },
       commands: {
@@ -8497,6 +12419,7 @@ const ActionDeckMod = (() => {
       help: 'Hjälp för ActionDeck',
       macros: 'Makron för ActionDeck',
       packs: 'Paket för ActionDeck',
+      shared: 'Delade deck',
     },
     buttons: {
       manage: 'Hantera',
@@ -8524,6 +12447,10 @@ const ActionDeckMod = (() => {
       remove: 'Ta bort',
       createMacro: 'Skapa ett Action Deck-makro',
       undo: 'Ångra borttagning',
+      copyDeck: 'Kopiera till...',
+      likeSection: 'Tillämpa',
+      shared: 'Delade deck',
+      sharedCreate: 'Nytt delat deck',
       packs: 'Paket',
       addAll: 'Lägg till alla',
       convert: 'Konvertera rad',
@@ -8531,6 +12458,8 @@ const ActionDeckMod = (() => {
       packExport: 'Skriv till handout',
       packLoad: 'Läs in från handout',
       packLoadNew: 'Läs in ett annat paket',
+      templates: 'Radmallar',
+      newRow: 'Ny formulärrad från en förlaga',
     },
     menu: {
       selected: 'Markerade tokens',
@@ -8550,6 +12479,8 @@ const ActionDeckMod = (() => {
       command: 'Chattext eller kommando som ska skickas',
       group: 'Sektionens namn',
       packId: 'Paket-ID som i namnet på handouten',
+      copyTo: 'Vilken rollperson ska detta deck kopieras till',
+      sharedName: 'Det delade deckets namn',
     },
     deck: {
       stale: 'finns inte längre på formuläret',
@@ -8567,6 +12498,7 @@ const ActionDeckMod = (() => {
       commands: 'Kommandon',
       noRows: 'Formuläret har inget i den här sektionen.',
       noItems: 'Formuläret har inga föremål att räkna.',
+      templates: 'Nytt på formuläret',
     },
     entry: {
       kind: 'Typ',
@@ -8583,6 +12515,10 @@ const ActionDeckMod = (() => {
       ammo: 'Använder ammunition',
       ammoNone: 'Ingen',
       converted: 'Den här raden har konverterats',
+      target: 'Fråga efter ett mål',
+      targetOn: 'Ja',
+      targetOff: 'Nej',
+      likeSection: 'Använd dessa inställningar för hela sektionen',
     },
     settings: {
       language: {
@@ -8633,6 +12569,11 @@ const ActionDeckMod = (() => {
           all: 'Alla spelare',
         },
       },
+      outcomes: {
+        label: 'Vem får veta hur ett slag mot ett mål gick',
+        help: 'När en knapp frågar efter ett mål jämför ActionDeck slaget med målets försvar. Berätta för SL och den som slog, berätta för alla eller berätta inte för någon. Försvaret visas aldrig.',
+        options: { gm: 'SL och den som slog', public: 'Alla', off: 'Ingen' },
+      },
       handoutEdit: {
         label: 'Vem kan redigera deckets handout',
         help: 'Ändringar i handoutens text ändrar inte decket och går förlorade nästa gång det ritas om. Lämna helst på Ingen.',
@@ -8641,6 +12582,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'Journalmapp för deck',
         help: 'Journalmappen där du har dina deck. ActionDeck talar om för SL vilka deck som ligger utanför den. Lämna tomt för ingen.',
+      },
+      templateCharacter: {
+        label: 'Rollperson som har förlagsraderna',
+        help: 'Radmallar: namn eller ID på den rollperson vars rader är förlagorna. Tomt tills du väljer en.',
+      },
+      masterPrefix: {
+        label: 'Förlagsradernas namn börjar med',
+        help: 'Radmallar: en rad hos den rollpersonen listas som förlaga när dess namn börjar med detta. Lämna tomt för att lista alla rader.',
       },
       deckName: {
         label: 'Namn på deckets handout',
@@ -8666,6 +12615,23 @@ const ActionDeckMod = (() => {
         'Skriv om en rad på formuläret med ett recept från ett paket, så att formulärets eget slag skickar det ändrade kortet (SL).',
       revert: 'Återställ en konverterad rad som den var (SL).',
       pack: 'Lista paket, skriv ett till en handout, läs in ett från en handout eller ta bort ett inläst paket (SL).',
+      copy: 'Kopiera ett decks knappar till en annan rollperson och para ihop rader efter namn.',
+      shared: 'Deck med kommandoknappar som inte tillhör någon rollperson (SL).',
+      templates:
+        'Radmallar: lista förlagsraderna, med en Skapa-knapp för den angivna rollpersonen eller de markerade tokens (SL).',
+      templateCreate:
+        'Skapa en ny formulärrad från en förlaga. Lägg till --name, --a Etikett|svar och --p sektion|rad för det förlagan frågar efter, och --deck yes för att ge raden en deckknapp (SL).',
+      templateMaster:
+        'Visa en förlaga: vad den kopierar, frågar efter och hoppar över. --name anger hur nya rader namnges (ask, from <section> eller ett mönster), --skip vilka fält som lämnas åt formuläret (SL).',
+      templateRows: 'Lista de rader som skapats från förlagor (SL).',
+      templateReapply: 'För över en ändrad förlaga till alla rader som skapats från den (SL).',
+      templatePreview: 'Visa vad en ny tillämpning skulle ändra, utan att ändra något (SL).',
+      templateForce: 'Tillämpa igen på en rad och skriv över fält som ändrats för hand (SL).',
+      templateAdopt:
+        'Kopiera en befintlig rad till mallrollpersonen som förlaga och byt dess $n-referenser mot platshållare (SL).',
+      templateDelete: 'Ta bort en rad som skapats från en förlaga, och dess deckknapp (SL).',
+      templateCharacter:
+        'Välj den rollperson som har förlagsraderna; "selected" använder den markerade token (SL).',
     },
     macro: {
       kindMacro: 'Makro',
@@ -8674,11 +12640,116 @@ const ActionDeckMod = (() => {
       promptKind: 'Skapa som',
       none: 'ActionDeck har inte skapat några makron ännu.',
     },
+    shared: {
+      intro:
+        'Ett delat deck är en handout med kommandoknappar som inte tillhör någon rollperson: ett deck för SL eller för hela gruppen.',
+      empty:
+        'Detta delade deck har inga knappar ännu. SL kan lägga till några med {command} shared.',
+      forGm: 'Ses av: bara SL',
+      forAll: 'Ses av: alla spelare',
+    },
     packs: {
       intro:
         'Ett paket beskriver ett rollformulär. Skriv ett paket till en handout för att läsa eller ändra det, och läs sedan in det igen.',
       replaced: 'inläst från en handout i stället för det inbyggda',
       loaded: 'inläst från en handout',
+    },
+    templates: {
+      title: 'Radmallar',
+      masterTitle: 'Förlaga: {name}',
+      rowsTitle: 'Rader skapade från förlagor',
+      createdTitle: 'Rad skapad',
+      reapplyTitle: 'Förlagor tillämpade igen',
+      previewTitle: 'Förhandsvisning av ny tillämpning',
+      adoptedTitle: 'Förlaga skapad',
+      holder: 'Förlagorna finns hos',
+      section: 'Sektion',
+      fieldsCopied: 'Kopierade fält',
+      rowsMade: 'Skapade rader',
+      asks: 'Vad den frågar efter',
+      askList: 'Skrivs eller väljs',
+      pickList: 'Rader väljs från',
+      naming: 'Nya rader namnges',
+      once: 'Skrivs en gång, tillämpas aldrig igen',
+      onceUsual:
+        'Den vanliga listan för det här rollformuläret. Ge förlagan en egen lista med --once.',
+      onceOwn: 'Den här förlagan har en egen lista. --once default går tillbaka till den vanliga.',
+      skipped: 'Lämnas åt formuläret',
+      skipUsual:
+        'Den vanliga listan för det här rollformuläret. Ge förlagan en egen lista med --skip.',
+      skipOwn: 'Den här förlagan har en egen lista. --skip default går tillbaka till den vanliga.',
+      unknown: 'Lämnat som det står (ingen platshållare):',
+      noCharacter:
+        'Välj den rollperson som har dina förlagsrader. En förlaga är en vanlig rad på det formuläret vars namn börjar med Master.',
+      noMasters:
+        '{character} har inga förlagsrader ännu. Lägg till en rad på dess formulär och ge den ett namn som börjar med {prefix}.',
+      selectTarget:
+        'Markera token för den rollperson som ska få den nya raden och tryck sedan på Radmallar igen.',
+      createOn: 'Ny rad hos {character}',
+      noRowsToPick: 'inga rader i {section}',
+      noRows: 'Inga rader har skapats från förlagor ännu.',
+      more: 'Och {count} till.',
+      created: '<b>{name}</b> lades till hos {character} från {master}. Skrivna fält: {count}.',
+      deckAdded: 'Den har en knapp i decket för {character}.',
+      deckNotAdded:
+        'Ingen deckknapp lades till: {character} har inget deck, eller så känner dess paket inte till den här sektionen.',
+      changed: 'Ändrade: {count}',
+      wouldChange: 'Skulle ändras: {count}',
+      kept: 'Ändrade för hand och lämnade orörda: {count}',
+      keptHint: 'Skriv över ersätter de fält som ändrats för hand.',
+      upToDate: 'Redan aktuell.',
+      notDeleted: '{name} hos {character} togs inte bort.',
+      deleted: '{name} togs bort från {character}.',
+      adopted: '<b>{name}</b> skapades hos {character}. Kopierade fält: {count}.',
+      adoptSelf: 'Utbytta referenser till raden själv: {count}.',
+      adoptLinked: 'Utbytta referenser till länkade rader: {list}.',
+      adoptLeft: 'Lämnat som det står:',
+      useSelected: 'Använd den markerade tokens rollperson',
+      nameIt: 'Skriv en rollpersons namn',
+      details: 'Detaljer',
+      create: 'Skapa',
+      menu: 'Huvudmeny',
+      back: 'Radmallar',
+      preview: 'Förhandsvisa',
+      previewAll: 'Förhandsvisa alla',
+      reapply: 'Tillämpa igen',
+      reapplyAll: 'Tillämpa på alla rader',
+      reapplyNow: 'Tillämpa nu',
+      overwrite: 'Skriv över handändringar',
+      delete: 'Ta bort',
+      undo: 'Ångra (ta bort raden)',
+      another: 'En rad till',
+      nameAsk: 'Namn: fråga varje gång',
+      nameFromPick: 'Namn: från den valda raden i {section}',
+      promptPick: 'Vilken rad i {section}',
+      promptDeck: 'Lägg till en knapp i decket',
+      promptDelete: 'Ta bort den här raden från formuläret',
+      promptCharacter: 'Namn på rollpersonen som har förlagsraderna',
+      yes: 'Ja',
+      no: 'Nej',
+      errors: {
+        badRef: 'Ange en rad som Rollperson|sektion|Rad, med namn eller ID.',
+        noCharacter: 'Ingen rollperson hittades med det namnet eller ID:t.',
+        noRow: 'Den rollpersonen har ingen sådan rad i den sektionen.',
+        noMaster: 'Ingen förlagsrad hittades. Ange den som Rollperson|sektion|Radens namn.',
+        noNameField: 'Den raden har inget namnfält som denna Mod känner till.',
+        noTarget: 'Markera en token som representerar en rollperson, eller ange en med --to.',
+        noName: 'Den nya raden behöver ett namn. Lägg till --name.',
+        missing: 'Saknas fortfarande: {missing}.',
+        badPick: 'Raden som valts för {picks} finns inte hos {character}.',
+        badCalc:
+          'En beräkning i förlagan gick inte att räkna ut: {problems}. Ett namn i en beräkning måste innehålla ett vanligt tal.',
+        notTracked: 'Den raden skapades inte från en förlaga.',
+        attached: 'Den raden var bara länkad till en förlaga, så den tas inte bort.',
+        masterGone: 'Dess förlagsrad går inte längre att hitta.',
+        masterExists: 'Mallrollpersonen har redan en rad med namnet {name} i den sektionen.',
+        noHolder: 'Välj först den rollperson som har förlagsraderna, eller ange en med --to.',
+        noAs: 'Ge den nya förlagan ett namn med --as.',
+        badSkip:
+          'Ge --skip en lista med fältnamn avgränsade med kommatecken, eller default, eller none.',
+        reapplyWhat: 'Ange vad som ska tillämpas igen: --master, --row eller --all.',
+        unknown: 'Okänt radmallskommando. Skriv {command} help.',
+      },
     },
     errors: {
       noEntry: 'Den knappen finns inte längre i decket.',
@@ -8723,6 +12794,11 @@ const ActionDeckMod = (() => {
       packLoaded: 'Paket inläst: {name}.',
       rowAdded: '{name} lades till i decket för {character}.',
       rowFound: '{character} har en ny rad på formuläret: {name}.',
+      sectionSet: 'Ändrade knappar: {count}.',
+      copied: 'Kopierade {count} knappar till {character}.',
+      copiedSome:
+        'Kopierade {count} knappar till {character}. Ingen rad med samma namn för: {missing}.',
+      outcome: '{character} mot {target}: {result}',
     },
     handout: {
       versionLabel: 'Version',
@@ -8750,6 +12826,9 @@ const ActionDeckMod = (() => {
           'Kommando: valfri chattext, ett makro eller ett Mod-kommando.',
           'En knapp kan använda en ammunition vid varje tryck, eller räkna ned sitt eget föremål, som en bomb gör.',
           'Tog du bort en knapp av misstag? Använd Ångra borttagning i deckmenyn.',
+          'En attackknapp kan fråga efter ett mål. ActionDeck talar då om ifall det blev en träff eller en miss, utan att visa målets försvar.',
+          'Kopiera till... kopierar ett deck till en annan rollperson och parar ihop attacker och besvärjelser efter namn.',
+          'Delade deck innehåller kommandoknappar för SL eller hela gruppen.',
         ],
       },
       macros: {
@@ -8784,6 +12863,40 @@ const ActionDeckMod = (() => {
           'Ett paket kan innehålla recept som skriver om en rads fält, så att formulärets egen slagknapp skickar ett ändrat kort.',
           'Öppna en knapp med Redigera och tryck på Konvertera rad (SL). Återställ rad återställer fälten exakt.',
           'ActionDeck-kort behöver inte detta. Det är till för dem som också slår från formuläret.',
+        ],
+      },
+      templates: {
+        heading: 'Radmallar',
+        points: [
+          'En radmall skapar en ny rad på ett rollformulär från en förlagsrad, med alla fält ifyllda. Bygg en attack, en bombattack eller en besvärjelse en gång och skapa den sedan hos vilken rollperson som helst med en knapp.',
+          'En förlaga är en vanlig rad, inskriven på formuläret för en rollperson som du har för ändamålet, i vilken upprepande sektion som helst. Ge den ett namn som börjar med Master.',
+          'Skriv !actiondeck templates (SL), välj den rollpersonen en gång, markera den token som ska få raden och tryck på Skapa. En deckmeny har samma knapp: Ny formulärrad från en förlaga.',
+          'Fälten kopieras av Mod:en och går aldrig via chatten, så Roll20-koder i dem kommer fram oförändrade: malltext som }} {{info10_name=Traits}}, attributanrop, inbäddade slag och tecknet >.',
+          'Varje fält skrivs så att formulärets egna beräkningar körs. Ett paket anger vilka fält som lämnas åt formuläret att fylla i. Formuläret för Pathfinder andra utgåvan räknar inte om en rad som en Mod har skrivit, så på det formuläret kopieras alla förlagans fält, även slagformlerna.',
+          'En förlaga kan fråga efter värden, och efter en rad att paras ihop med, till exempel bomben som en bombattack läser från. Du får en fråga för varje. Detaljer på en förlaga visar vad den frågar efter och låter dig namnge nya rader efter den valda raden.',
+          'Den nya raden kan få en deckknapp direkt.',
+          'Varje rad minns sin förlaga och dina svar. Ändra förlagan och använd sedan Tillämpa igen för att föra över ändringen till alla rader som skapats från den. Ett fält som du sedan dess har ändrat för hand lämnas orört om du inte väljer att skriva över det.',
+          'template adopt kopierar en rad du redan har till mallrollpersonen som förlaga och byter dess positionsreferenser ($0, $1 ...) mot platshållare.',
+          'En förlaga kan räkna ut ett tal som formuläret normalt skulle beräkna, till exempel en attacksumma, med en beräkning: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. I den är @{name} ett fält på den nya raden själv eller, om det inte finns, ett attribut hos rollpersonen. Den kan använda + - * / och parenteser, jämförelser samt floor, ceil, round, abs, min och max.',
+          'En förlaga kan lista fält som skrivs när en rad skapas och aldrig vid en ny tillämpning (--once), så att formulärets egna summor är trygga när raden väl finns.',
+          'Formatet delas med Mod:en RowForge, så förlagor och raderna som skapats från dem fungerar i båda.',
+        ],
+        colPlaceholder: 'I en förlaga',
+        colMeaning: 'Blir',
+        placeholders: [
+          ['%%row%%', 'Den nya radens ID.'],
+          ['%%name%%', 'Den nya radens namn.'],
+          ['%%character%%', 'Rollpersonens namn.'],
+          ['%%characterid%%', 'Rollpersonens ID.'],
+          ['%%ask:Label%%', 'Ett värde du skriver. Frågas en gång per etikett.'],
+          ['%%ask:Label|a|b|c%%', 'Ett värde du väljer i en lista.'],
+          [
+            '%%pick:section%%',
+            'ID för en rad du väljer i den sektionen på rollpersonens formulär.',
+          ],
+          ['%%pick:section|field%%', 'Värdet i ett fält på den valda raden.'],
+          ['%%attr:name%%', 'Värdet på det attributet hos rollpersonen när raden skapas.'],
+          ['%%calc:@{level}+2%%', 'Svaret på en uträkning, framräknat när raden skapas.'],
         ],
       },
       commands: {
@@ -8824,6 +12937,7 @@ const ActionDeckMod = (() => {
       help: 'ActionDeck yardımı',
       macros: 'ActionDeck makroları',
       packs: 'ActionDeck paketleri',
+      shared: 'Ortak paneller',
     },
     buttons: {
       manage: 'Yönet',
@@ -8851,6 +12965,10 @@ const ActionDeckMod = (() => {
       remove: 'Kaldır',
       createMacro: 'Action Deck Makrosu Oluştur',
       undo: 'Kaldırmayı geri al',
+      copyDeck: 'Şuraya kopyala...',
+      likeSection: 'Uygula',
+      shared: 'Ortak paneller',
+      sharedCreate: 'Yeni ortak panel',
       packs: 'Paketler',
       addAll: 'Tümünü ekle',
       convert: 'Satırı dönüştür',
@@ -8858,6 +12976,8 @@ const ActionDeckMod = (() => {
       packExport: 'El notuna yaz',
       packLoad: 'El notundan yükle',
       packLoadNew: 'Başka paket yükle',
+      templates: 'Satır şablonları',
+      newRow: 'Ana satırdan yeni kâğıt satırı',
     },
     menu: {
       selected: 'Seçili tokenlar',
@@ -8877,6 +12997,8 @@ const ActionDeckMod = (() => {
       command: 'Gönderilecek sohbet metni veya komut',
       group: 'Bölüm adı',
       packId: 'El notu adındaki paket ID',
+      copyTo: 'Bu panel hangi karaktere kopyalansın',
+      sharedName: 'Ortak panelin adı',
     },
     deck: {
       stale: 'artık kâğıtta yok',
@@ -8894,6 +13016,7 @@ const ActionDeckMod = (() => {
       commands: 'Komutlar',
       noRows: 'Kâğıtta bu bölümde hiçbir şey yok.',
       noItems: 'Kâğıtta sayılacak eşya yok.',
+      templates: 'Kâğıtta yeni',
     },
     entry: {
       kind: 'Tür',
@@ -8910,6 +13033,10 @@ const ActionDeckMod = (() => {
       ammo: 'Cephane kullanır',
       ammoNone: 'Yok',
       converted: 'Bu satır dönüştürüldü',
+      target: 'Hedef sor',
+      targetOn: 'Evet',
+      targetOff: 'Hayır',
+      likeSection: 'Bu ayarları tüm bölüm için kullan',
     },
     settings: {
       language: {
@@ -8960,6 +13087,11 @@ const ActionDeckMod = (() => {
           all: 'Tüm oyuncular',
         },
       },
+      outcomes: {
+        label: 'Hedefli zarın sonucu kime bildirilir',
+        help: "Bir düğme hedef sorduğunda ActionDeck zarı hedefin savunmasıyla karşılaştırır. GM'e ve zarı atana bildir, herkese bildir veya kimseye bildirme. Savunma hiçbir zaman gösterilmez.",
+        options: { gm: 'GM ve zarı atan', public: 'Herkes', off: 'Hiç kimse' },
+      },
       handoutEdit: {
         label: 'Panelin el notunu kim düzenleyebilir',
         help: 'El notu metninde yapılan değişiklikler paneli değiştirmez ve bir sonraki yenilemede kaybolur. Hiç kimse olarak bırakmak en iyisidir.',
@@ -8968,6 +13100,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'Paneller için günlük klasörü',
         help: "Panelleri tuttuğunuz günlük klasörü. ActionDeck hangi panellerin bunun dışında olduğunu GM'e söyler. Klasör kullanmamak için boş bırakın.",
+      },
+      templateCharacter: {
+        label: 'Ana satırları tutan karakter',
+        help: 'Satır şablonları: satırları ana satır olan karakterin adı veya ID değeri. Siz birini seçene kadar boştur.',
+      },
+      masterPrefix: {
+        label: 'Ana satır adlarının başlangıcı',
+        help: 'Satır şablonları: o karakterdeki bir satır, adı bununla başlıyorsa ana satır olarak listelenir. Her satırı listelemek için boş bırakın.',
       },
       deckName: {
         label: 'Panel el notunun adı',
@@ -8993,6 +13133,25 @@ const ActionDeckMod = (() => {
         'Bir kâğıt satırını paket tarifiyle yeniden yazar; böylece kâğıdın kendi zarı değiştirilmiş kartı gönderir (GM).',
       revert: 'Dönüştürülmüş bir satırı eski haline getirir (GM).',
       pack: 'Paketleri listeler, birini el notuna yazar, birini el notundan yükler veya yüklenmiş birini kaldırır (GM).',
+      copy: 'Bir panelin düğmelerini başka bir karaktere kopyalar; satırları ada göre eşleştirir.',
+      shared: 'Hiçbir karaktere ait olmayan komut düğmesi panelleri (GM).',
+      templates:
+        'Satır şablonları: ana satırları, adı verilen karakter veya seçili tokenlar için bir Oluştur düğmesiyle listeler (GM).',
+      templateCreate:
+        'Bir ana satırdan yeni bir kâğıt satırı oluşturur. Ana satırın sordukları için --name, --a Etiket|yanıt ve --p bölüm|satır ekleyin; satıra panel düğmesi vermek için --deck yes ekleyin (GM).',
+      templateMaster:
+        'Bir ana satırı gösterir: neyi kopyaladığını, sorduğunu ve atladığını. --name yeni satırların nasıl adlandırılacağını (ask, from <section> veya bir kalıp), --skip kâğıda bırakılan alanları belirler (GM).',
+      templateRows: 'Ana satırlardan oluşturulan satırları listeler (GM).',
+      templateReapply: 'Değiştirilmiş bir ana satırı ondan oluşturulan her satıra aktarır (GM).',
+      templatePreview:
+        'Yeniden uygulamanın neyi değiştireceğini hiçbir şeyi değiştirmeden gösterir (GM).',
+      templateForce:
+        'Tek bir satıra yeniden uygular ve elle değiştirilmiş alanların üzerine yazar (GM).',
+      templateAdopt:
+        'Var olan bir satırı şablon karakterine ana satır olarak kopyalar ve $n başvurularını yer tutucularla değiştirir (GM).',
+      templateDelete: 'Bir ana satırdan oluşturulmuş satırı ve panel düğmesini siler (GM).',
+      templateCharacter:
+        'Ana satırları tutan karakteri seçer; "selected" seçili tokenı kullanır (GM).',
     },
     macro: {
       kindMacro: 'Makro',
@@ -9001,11 +13160,115 @@ const ActionDeckMod = (() => {
       promptKind: 'Şu olarak oluştur',
       none: 'ActionDeck henüz makro oluşturmadı.',
     },
+    shared: {
+      intro:
+        'Ortak panel, hiçbir karaktere ait olmayan komut düğmelerinden oluşan bir el notudur: bir GM paneli veya bir grup paneli.',
+      empty: 'Bu ortak panelde henüz düğme yok. GM {command} shared ile düğme ekleyebilir.',
+      forGm: 'Görenler: yalnızca GM',
+      forAll: 'Görenler: tüm oyuncular',
+    },
     packs: {
       intro:
         'Bir paket tek bir karakter kâğıdını tanımlar. Okumak veya değiştirmek için paketi bir el notuna yazın, sonra geri yükleyin.',
       replaced: 'yerleşik paketin yerine bir el notundan yüklendi',
       loaded: 'bir el notundan yüklendi',
+    },
+    templates: {
+      title: 'Satır şablonları',
+      masterTitle: 'Ana satır: {name}',
+      rowsTitle: 'Ana satırlardan oluşturulan satırlar',
+      createdTitle: 'Satır oluşturuldu',
+      reapplyTitle: 'Ana satırlar yeniden uygulandı',
+      previewTitle: 'Yeniden uygulama önizlemesi',
+      adoptedTitle: 'Ana satır oluşturuldu',
+      holder: 'Ana satırların bulunduğu karakter',
+      section: 'Bölüm',
+      fieldsCopied: 'Kopyalanan alanlar',
+      rowsMade: 'Oluşturulan satırlar',
+      asks: 'Ne sorar',
+      askList: 'Yazılan veya seçilen',
+      pickList: 'Satır seçilen bölümler',
+      naming: 'Yeni satırların adı',
+      once: 'Bir kez yazılır, yeniden uygulanmaz',
+      onceUsual:
+        'Bu karakter kâğıdı için olağan liste. Bu ana satıra --once ile kendi listesini verin.',
+      onceOwn: 'Bu ana satırın kendi listesi var. --once default olağan listeye döner.',
+      skipped: 'Kâğıda bırakılanlar',
+      skipUsual:
+        'Bu karakter kâğıdı için olağan liste. Bu ana satıra --skip ile kendi listesini verin.',
+      skipOwn: 'Bu ana satırın kendi listesi var. --skip default olağan listeye döner.',
+      unknown: 'Yazıldığı gibi bırakıldı (yer tutucu değil):',
+      noCharacter:
+        'Ana satırlarınızı tutan karakteri seçin. Ana satır, o kâğıtta adı Master ile başlayan sıradan bir satırdır.',
+      noMasters:
+        '{character} karakterinin henüz ana satırı yok. Kâğıdına bir satır ekleyin ve ona {prefix} ile başlayan bir ad verin.',
+      selectTarget:
+        'Yeni satırı alacak karakterin tokenını seçin, sonra yeniden Satır şablonları düğmesine basın.',
+      createOn: '{character} için yeni satır',
+      noRowsToPick: '{section} satırı yok',
+      noRows: 'Henüz ana satırlardan satır oluşturulmadı.',
+      more: 'Ve {count} tane daha.',
+      created:
+        '<b>{name}</b>, {master} ana satırından {character} karakterine eklendi. Yazılan alanlar: {count}.',
+      deckAdded: '{character} karakterinin panelinde bir düğmesi var.',
+      deckNotAdded:
+        'Panel düğmesi eklenmedi: {character} karakterinin paneli yok veya paketi bu bölümü tanımıyor.',
+      changed: 'Değiştirilen {count}',
+      wouldChange: 'Değişecek {count}',
+      kept: 'Elle değiştirilmiş ve dokunulmamış {count}',
+      keptHint: 'Üzerine yazmak, elle değiştirilmiş alanları değiştirir.',
+      upToDate: 'Zaten güncel.',
+      notDeleted: '{character} karakterindeki {name} silinmedi.',
+      deleted: '{name}, {character} karakterinden silindi.',
+      adopted: '<b>{name}</b>, {character} karakterinde oluşturuldu. Kopyalanan alanlar: {count}.',
+      adoptSelf: 'Satırın kendisine yapılan ve değiştirilen başvurular: {count}.',
+      adoptLinked: 'Bağlı satırlara yapılan ve değiştirilen başvurular: {list}.',
+      adoptLeft: 'Yazıldığı gibi bırakıldı:',
+      useSelected: 'Seçili tokenın karakterini kullan',
+      nameIt: 'Karakter adı yaz',
+      details: 'Ayrıntılar',
+      create: 'Oluştur',
+      menu: 'Ana menü',
+      back: 'Satır şablonları',
+      preview: 'Yeniden uygulamayı önizle',
+      previewAll: 'Tümü için önizle',
+      reapply: 'Yeniden uygula',
+      reapplyAll: 'Tüm satırlara yeniden uygula',
+      reapplyNow: 'Şimdi yeniden uygula',
+      overwrite: 'Elle değişikliklerin üzerine yaz',
+      delete: 'Sil',
+      undo: 'Geri al (satırı sil)',
+      another: 'Başka bir satır',
+      nameAsk: 'Ad: her seferinde sor',
+      nameFromPick: 'Ad: seçilen {section} satırından',
+      promptPick: 'Hangi {section} satırı',
+      promptDeck: 'Panele düğme ekle',
+      promptDelete: 'Bu satırı kâğıttan sil',
+      promptCharacter: 'Ana satırları tutan karakterin adı',
+      yes: 'Evet',
+      no: 'Hayır',
+      errors: {
+        badRef: 'Satırı Karakter|bölüm|Satır biçiminde, adlarla veya ID değerleriyle belirtin.',
+        noCharacter: 'Bu ad veya ID ile bir karakter bulunamadı.',
+        noRow: 'O karakterin o bölümde böyle bir satırı yok.',
+        noMaster: 'Ana satır bulunamadı. Karakter|bölüm|Satır adı biçiminde belirtin.',
+        noNameField: "O satırda bu Mod'un tanıdığı bir ad alanı yok.",
+        noTarget: 'Bir karakteri temsil eden bir token seçin veya --to ile bir karakter belirtin.',
+        noName: 'Yeni satırın bir ada ihtiyacı var. --name ekleyin.',
+        missing: 'Hâlâ gerekli: {missing}.',
+        badPick: '{picks} için seçilen satır {character} karakterinde değil.',
+        badCalc:
+          'Ana satırdaki bir hesaplama yapılamadı: {problems}. Hesaplama içindeki bir ad düz bir sayı içermelidir.',
+        notTracked: 'O satır bir ana satırdan oluşturulmadı.',
+        attached: 'O satır bir ana satıra yalnızca bağlanmıştı; bu yüzden silinmedi.',
+        masterGone: 'Ana satırı artık bulunamıyor.',
+        masterExists: 'Şablon karakterinin o bölümde zaten {name} adlı bir satırı var.',
+        noHolder: 'Önce ana satırları tutan karakteri seçin veya --to ile birini belirtin.',
+        noAs: 'Yeni ana satıra --as ile bir ad verin.',
+        badSkip: '--skip için virgülle ayrılmış alan adları listesi, default veya none verin.',
+        reapplyWhat: 'Neyin yeniden uygulanacağını belirtin: --master, --row veya --all.',
+        unknown: 'Bilinmeyen satır şablonu komutu. {command} help yazın.',
+      },
     },
     errors: {
       noEntry: 'Bu düğme artık panelde yok.',
@@ -9049,6 +13312,11 @@ const ActionDeckMod = (() => {
       packLoaded: 'Paket yüklendi: {name}.',
       rowAdded: '{character} karakterinin paneline eklendi: {name}.',
       rowFound: '{character} karakterinin kâğıdında yeni bir satır var: {name}.',
+      sectionSet: 'Değiştirilen düğmeler: {count}.',
+      copied: '{count} düğme {character} karakterine kopyalandı.',
+      copiedSome:
+        '{count} düğme {character} karakterine kopyalandı. Aynı adlı satırı olmayanlar: {missing}.',
+      outcome: '{character}, {target} karşısında: {result}',
     },
     handout: {
       versionLabel: 'Sürüm',
@@ -9076,6 +13344,9 @@ const ActionDeckMod = (() => {
           'Komut: herhangi bir sohbet metni, makro veya Mod komutu.',
           'Bir düğme her basışta bir cephane kullanabilir veya bir bomba gibi kendi eşyasını azaltabilir.',
           'Bir düğmeyi yanlışlıkla mı kaldırdınız? Panel menüsündeki Kaldırmayı geri al düğmesini kullanın.',
+          'Bir saldırı düğmesi hedef sorabilir. ActionDeck bu durumda hedefin savunmasını göstermeden isabet mi ıska mı olduğunu söyler.',
+          'Şuraya kopyala... bir paneli başka bir karaktere kopyalar; saldırıları ve büyüleri ada göre eşleştirir.',
+          'Ortak paneller GM veya tüm grup için komut düğmeleri içerir.',
         ],
       },
       macros: {
@@ -9110,6 +13381,37 @@ const ActionDeckMod = (() => {
           'Bir paket, bir satırın alanlarını yeniden yazan tarifler içerebilir; böylece kâğıdın kendi zar düğmesi değiştirilmiş bir kart gönderir.',
           'Bir düğmeyi Düzenle ile açın ve Satırı dönüştür düğmesine basın (GM). Satırı geri koy alanları tam olarak eski haline getirir.',
           'ActionDeck kartlarının buna ihtiyacı yoktur. Bu, kâğıttan da zar atanlar içindir.',
+        ],
+      },
+      templates: {
+        heading: 'Satır şablonları',
+        points: [
+          'Satır şablonu, bir ana satırdan karakter kâğıdında her alanı doldurulmuş yeni bir satır oluşturur. Bir vuruşu, bomba saldırısını veya büyüyü bir kez hazırlayın, sonra tek düğmeyle herhangi bir karakterde oluşturun.',
+          'Ana satır, bu iş için ayırdığınız bir karakterin kâğıdına, herhangi bir yinelenen bölüme yazılmış sıradan bir satırdır. Ona Master ile başlayan bir ad verin.',
+          'Şunu yazın: !actiondeck templates (GM). Sonra o karakteri bir kez seçin, satırı alacak tokenı seçin ve Oluştur düğmesine basın. Panel menüsünde de aynı düğme vardır: Ana satırdan yeni kâğıt satırı.',
+          'Alanları Mod kopyalar ve alanlar sohbetten hiç geçmez; bu yüzden içlerindeki Roll20 kodları değişmeden ulaşır: }} {{info10_name=Traits}} gibi şablon metni, nitelik çağrıları, satır içi zarlar ve > işareti.',
+          "Her alan, kâğıdın kendi hesaplamaları çalışacak şekilde yazılır. Hangi alanların kâğıdın doldurmasına bırakıldığını paket belirtir. Pathfinder İkinci Sürüm kâğıdı bir Mod'un yazdığı satırı yeniden hesaplamaz; bu yüzden o kâğıtta zar formülleri dahil ana satırın her alanı kopyalanır.",
+          'Bir ana satır değerler ve eşleşeceği bir satır sorabilir; örneğin bir bomba saldırısının okuduğu bomba. Her biri için bir kez sorulur. Bir ana satırdaki Ayrıntılar ne sorduğunu gösterir ve yeni satırlara seçilen satırın adını vermenizi sağlar.',
+          'Yeni satıra hemen bir panel düğmesi verilebilir.',
+          'Her satır ana satırını ve yanıtlarınızı hatırlar. Ana satırı değiştirin, sonra Yeniden uygula ile değişikliği ondan oluşturulan her satıra aktarın. Sonradan elle değiştirdiğiniz bir alana, üzerine yazmayı seçmediğiniz sürece dokunulmaz.',
+          'template adopt, zaten sahip olduğunuz bir satırı şablon karakterine ana satır olarak kopyalar ve konuma göre başvurularını ($0, $1 ...) yer tutucularla değiştirir.',
+          'Bir ana satır, kâğıdın normalde hesaplayacağı bir sayıyı, örneğin saldırı toplamını, bir hesaplamayla bulabilir: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. İçindeki @{name} yeni satırın kendi alanıdır, yoksa karakterin bir niteliğidir. + - * / ile parantezleri, karşılaştırmaları ve floor, ceil, round, abs, min ve max işlevlerini kullanabilir.',
+          'Bir ana satır, satır oluşturulurken yazılan ve yeniden uygulamada hiç yazılmayan alanları listeleyebilir (--once); böylece satır var olduktan sonra kâğıdın kendi toplamları güvende olur.',
+          "Biçim RowForge Mod'u ile ortaktır; bu yüzden ana satırlar ve onlardan oluşturulan satırlar ikisinde de çalışır.",
+        ],
+        colPlaceholder: 'Ana satırda',
+        colMeaning: 'Şuna dönüşür',
+        placeholders: [
+          ['%%row%%', 'Yeni satırın ID değeri.'],
+          ['%%name%%', 'Yeni satırın adı.'],
+          ['%%character%%', 'Karakterin adı.'],
+          ['%%characterid%%', 'Karakterin ID değeri.'],
+          ['%%ask:Label%%', 'Yazdığınız bir değer. Her etiket için bir kez sorulur.'],
+          ['%%ask:Label|a|b|c%%', 'Listeden seçtiğiniz bir değer.'],
+          ['%%pick:section%%', 'Karakter kâğıdının o bölümünden seçtiğiniz satırın ID değeri.'],
+          ['%%pick:section|field%%', 'Seçilen satırdaki bir alanın değeri.'],
+          ['%%attr:name%%', 'Satır oluşturulurken karakterin o niteliğinin değeri.'],
+          ['%%calc:@{level}+2%%', 'Satır oluşturulurken hesaplanan bir işlemin sonucu.'],
         ],
       },
       commands: {
@@ -9150,6 +13452,7 @@ const ActionDeckMod = (() => {
       help: 'Довідка ActionDeck',
       macros: 'Макроси ActionDeck',
       packs: 'Пакети ActionDeck',
+      shared: 'Спільні пульти',
     },
     buttons: {
       manage: 'Керування',
@@ -9177,6 +13480,10 @@ const ActionDeckMod = (() => {
       remove: 'Прибрати',
       createMacro: 'Створити макрос Action Deck',
       undo: 'Повернути кнопку',
+      copyDeck: 'Копіювати до...',
+      likeSection: 'Застосувати',
+      shared: 'Спільні пульти',
+      sharedCreate: 'Новий спільний пульт',
       packs: 'Пакети',
       addAll: 'Додати всі',
       convert: 'Перетворити рядок',
@@ -9184,6 +13491,8 @@ const ActionDeckMod = (() => {
       packExport: 'Записати в матеріал',
       packLoad: 'Завантажити з матеріалу',
       packLoadNew: 'Завантажити інший пакет',
+      templates: 'Шаблони рядків',
+      newRow: 'Новий рядок аркуша зі зразка',
     },
     menu: {
       selected: 'Вибрані токени',
@@ -9203,6 +13512,8 @@ const ActionDeckMod = (() => {
       command: 'Текст для чату або команда',
       group: 'Назва розділу',
       packId: 'ID пакета як у назві роздаткового матеріалу',
+      copyTo: 'Якому персонажеві скопіювати цей пульт',
+      sharedName: 'Назва спільного пульта',
     },
     deck: {
       stale: 'більше немає на аркуші',
@@ -9220,6 +13531,7 @@ const ActionDeckMod = (() => {
       commands: 'Команди',
       noRows: 'На аркуші в цьому розділі нічого немає.',
       noItems: 'На аркуші немає предметів, які можна рахувати.',
+      templates: 'Нове на аркуші',
     },
     entry: {
       kind: 'Вид',
@@ -9236,6 +13548,10 @@ const ActionDeckMod = (() => {
       ammo: 'Витрачає боєприпаси',
       ammoNone: 'Немає',
       converted: 'Цей рядок перетворено',
+      target: 'Запитувати ціль',
+      targetOn: 'Так',
+      targetOff: 'Ні',
+      likeSection: 'Застосувати ці налаштування до всього розділу',
     },
     settings: {
       language: {
@@ -9286,6 +13602,11 @@ const ActionDeckMod = (() => {
           all: 'Усі гравці',
         },
       },
+      outcomes: {
+        label: 'Кому повідомляти результат кидка по цілі',
+        help: 'Коли кнопка запитує ціль, ActionDeck порівнює кидок із захистом цілі. Повідомляти Майстрові й тому, хто кидав, усім або нікому. Сам захист ніколи не показується.',
+        options: { gm: 'Майстер і автор кидка', public: 'Усі', off: 'Ніхто' },
+      },
       handoutEdit: {
         label: 'Хто може редагувати матеріал пульта',
         help: 'Зміни в тексті роздаткового матеріалу не змінюють пульт і зникають під час наступного оновлення. Найкраще залишити «Ніхто».',
@@ -9294,6 +13615,14 @@ const ActionDeckMod = (() => {
       deckFolder: {
         label: 'Тека журналу для пультів',
         help: 'Тека журналу, у якій ви тримаєте пульти. ActionDeck повідомляє Майстрові, які пульти лежать поза нею. Залиште порожнім, якщо тека не потрібна.',
+      },
+      templateCharacter: {
+        label: 'Персонаж із рядками-зразками',
+        help: 'Шаблони рядків: ім’я або ID персонажа, чиї рядки є зразками. Порожньо, доки ви не виберете персонажа.',
+      },
+      masterPrefix: {
+        label: 'Початок назв рядків-зразків',
+        help: 'Шаблони рядків: рядок цього персонажа потрапляє до списку зразків, якщо його назва починається з цього тексту. Залиште порожнім, щоб показувати всі рядки.',
       },
       deckName: {
         label: 'Назва матеріалу пульта',
@@ -9319,6 +13648,24 @@ const ActionDeckMod = (() => {
         'Переписати рядок аркуша за рецептом із пакета, щоб власний кидок аркуша виводив змінену картку (Майстер).',
       revert: 'Повернути перетворений рядок до попереднього вигляду (Майстер).',
       pack: 'Показати пакети, записати пакет у роздатковий матеріал, завантажити пакет із роздаткового матеріалу або прибрати завантажений (Майстер).',
+      copy: 'Скопіювати кнопки пульта іншому персонажеві, зіставляючи рядки за назвою.',
+      shared: 'Пульти з кнопками команд, які не належать жодному персонажеві (Майстер).',
+      templates:
+        'Шаблони рядків: показати рядки-зразки з кнопкою «Створити» для вказаного персонажа або вибраних токенів (Майстер).',
+      templateCreate:
+        'Створити новий рядок аркуша зі зразка. Додайте --name, --a Мітка|відповідь і --p розділ|рядок для того, що запитує зразок, та --deck yes, щоб рядок отримав кнопку на пульті (Майстер).',
+      templateMaster:
+        'Показати зразок: що він копіює, запитує і пропускає. --name задає, як називати нові рядки (ask, from <section> або шаблон назви), --skip задає поля, залишені аркушу (Майстер).',
+      templateRows: 'Показати рядки, створені зі зразків (Майстер).',
+      templateReapply: 'Перенести зміни зразка в усі рядки, створені з нього (Майстер).',
+      templatePreview: 'Показати, що змінить повторне застосування, нічого не змінюючи (Майстер).',
+      templateForce:
+        'Застосувати знову до одного рядка, перезаписавши поля, змінені вручну (Майстер).',
+      templateAdopt:
+        'Скопіювати наявний рядок персонажеві зі зразками як зразок, замінивши посилання $n на заповнювачі (Майстер).',
+      templateDelete: 'Видалити рядок, створений зі зразка, і його кнопку на пульті (Майстер).',
+      templateCharacter:
+        'Вибрати персонажа, який тримає рядки-зразки; "selected" бере вибраний токен (Майстер).',
     },
     macro: {
       kindMacro: 'Макрос',
@@ -9327,11 +13674,116 @@ const ActionDeckMod = (() => {
       promptKind: 'Створити як',
       none: 'ActionDeck ще не створив жодного макросу.',
     },
+    shared: {
+      intro:
+        'Спільний пульт — це роздатковий матеріал із кнопками команд, який не належить жодному персонажеві: пульт Майстра або пульт групи.',
+      empty:
+        'На цьому спільному пульті поки немає кнопок. Майстер може додати їх командою {command} shared.',
+      forGm: 'Бачать: лише Майстер',
+      forAll: 'Бачать: усі гравці',
+    },
     packs: {
       intro:
         'Пакет описує один аркуш персонажа. Запишіть пакет у роздатковий матеріал, щоб прочитати або змінити його, а потім завантажте назад.',
       replaced: 'завантажено з роздаткового матеріалу замість вбудованого',
       loaded: 'завантажено з роздаткового матеріалу',
+    },
+    templates: {
+      title: 'Шаблони рядків',
+      masterTitle: 'Зразок: {name}',
+      rowsTitle: 'Рядки, створені зі зразків',
+      createdTitle: 'Рядок створено',
+      reapplyTitle: 'Зразки застосовано знову',
+      previewTitle: 'Перегляд застосування',
+      adoptedTitle: 'Зразок створено',
+      holder: 'Зразки містить',
+      section: 'Розділ',
+      fieldsCopied: 'Скопійовано полів',
+      rowsMade: 'Створено рядків',
+      asks: 'Що запитує',
+      askList: 'Вводять або вибирають',
+      pickList: 'Рядки вибирають із',
+      naming: 'Назви нових рядків',
+      once: 'Записується один раз, знову не застосовується',
+      onceUsual:
+        'Звичайний список для цього аркуша персонажа. Дайте цьому зразку власний список через --once.',
+      onceOwn: 'Цей зразок має власний список. --once default повертає звичайний.',
+      skipped: 'Залишено аркушу',
+      skipUsual:
+        'Звичайний список для цього аркуша персонажа. Дайте цьому зразку власний список через --skip.',
+      skipOwn: 'Цей зразок має власний список. --skip default повертає звичайний.',
+      unknown: 'Залишено як написано (не заповнювач):',
+      noCharacter:
+        'Виберіть персонажа, який тримає ваші рядки-зразки. Зразок — це звичайний рядок на його аркуші, назва якого починається з Master.',
+      noMasters:
+        '{character} ще не має рядків-зразків. Додайте рядок на аркуші цього персонажа і дайте йому назву, що починається з {prefix}.',
+      selectTarget:
+        'Виберіть токен персонажа, який має отримати новий рядок, і знову натисніть «Шаблони рядків».',
+      createOn: 'Новий рядок для {character}',
+      noRowsToPick: 'немає рядків {section}',
+      noRows: 'Зі зразків ще не створено жодного рядка.',
+      more: 'І ще {count}.',
+      created: '<b>{name}</b> додано для {character} зі зразка {master}. Записано полів: {count}.',
+      deckAdded: 'Рядок має кнопку на пульті персонажа {character}.',
+      deckNotAdded:
+        'Кнопку на пульт не додано: {character} не має пульта, або пакет не знає цього розділу.',
+      changed: 'Змінено {count}',
+      wouldChange: 'Буде змінено {count}',
+      kept: 'Змінено вручну й залишено {count}',
+      keptHint: 'Перезапис замінює поля, змінені вручну.',
+      upToDate: 'Уже актуально.',
+      notDeleted: '{name} у персонажа {character} не видалено.',
+      deleted: '{name} видалено в персонажа {character}.',
+      adopted: '<b>{name}</b> створено в персонажа {character}. Скопійовано полів: {count}.',
+      adoptSelf: 'Замінено посилань на сам рядок: {count}.',
+      adoptLinked: 'Замінено посилань на пов’язані рядки: {list}.',
+      adoptLeft: 'Залишено як написано:',
+      useSelected: 'Узяти персонажа вибраного токена',
+      nameIt: 'Ввести ім’я персонажа',
+      details: 'Деталі',
+      create: 'Створити',
+      menu: 'Головне меню',
+      back: 'Шаблони рядків',
+      preview: 'Перегляд застосування',
+      previewAll: 'Перегляд для всіх',
+      reapply: 'Застосувати знову',
+      reapplyAll: 'Застосувати до всіх рядків',
+      reapplyNow: 'Застосувати зараз',
+      overwrite: 'Перезаписати ручні зміни',
+      delete: 'Видалити',
+      undo: 'Скасувати (видалити рядок)',
+      another: 'Ще один рядок',
+      nameAsk: 'Назва: запитувати щоразу',
+      nameFromPick: 'Назва: з вибраного рядка {section}',
+      promptPick: 'Який рядок {section}',
+      promptDeck: 'Додати кнопку на пульт',
+      promptDelete: 'Видалити цей рядок з аркуша',
+      promptCharacter: 'Ім’я персонажа з рядками-зразками',
+      yes: 'Так',
+      no: 'Ні',
+      errors: {
+        badRef: 'Вкажіть рядок як Персонаж|розділ|Рядок, за назвами або ID.',
+        noCharacter: 'Персонажа з таким іменем або ID не знайдено.',
+        noRow: 'У цього персонажа немає такого рядка в цьому розділі.',
+        noMaster: 'Рядок-зразок не знайдено. Вкажіть його як Персонаж|розділ|Назва рядка.',
+        noNameField: 'У цього рядка немає поля назви, відомого цьому Mod.',
+        noTarget: 'Виберіть токен, який представляє персонажа, або вкажіть персонажа через --to.',
+        noName: 'Новому рядку потрібна назва. Додайте --name.',
+        missing: 'Ще потрібно: {missing}.',
+        badPick: 'Рядка, вибраного для {picks}, немає в персонажа {character}.',
+        badCalc:
+          'Не вдалося виконати обчислення у зразку: {problems}. Назва в обчисленні має містити просте число.',
+        notTracked: 'Цей рядок не створено зі зразка.',
+        attached: 'Цей рядок було лише пов’язано зі зразком, тому його не видалено.',
+        masterGone: 'Його рядок-зразок більше не вдається знайти.',
+        masterExists: 'Персонаж зі зразками вже має рядок із назвою {name} у цьому розділі.',
+        noHolder:
+          'Спершу виберіть персонажа, який тримає рядки-зразки, або вкажіть його через --to.',
+        noAs: 'Дайте новому зразку назву через --as.',
+        badSkip: 'Дайте --skip список назв полів через кому, або default, або none.',
+        reapplyWhat: 'Вкажіть, що застосувати знову: --master, --row або --all.',
+        unknown: 'Невідома команда шаблонів рядків. Введіть {command} help.',
+      },
     },
     errors: {
       noEntry: 'Цієї кнопки більше немає на пульті.',
@@ -9375,6 +13827,11 @@ const ActionDeckMod = (() => {
       packLoaded: 'Пакет завантажено: {name}.',
       rowAdded: 'Кнопку {name} додано на пульт персонажа {character}.',
       rowFound: 'У персонажа {character} новий рядок на аркуші: {name}.',
+      sectionSet: 'Змінено кнопок: {count}.',
+      copied: 'Кнопок скопійовано персонажеві {character}: {count}.',
+      copiedSome:
+        'Кнопок скопійовано персонажеві {character}: {count}. Немає рядка з такою самою назвою для: {missing}.',
+      outcome: '{character} проти {target}: {result}',
     },
     handout: {
       versionLabel: 'Версія',
@@ -9402,6 +13859,9 @@ const ActionDeckMod = (() => {
           'Команда: будь-який текст для чату, макрос або команда Mod.',
           'Кнопка може витрачати один боєприпас за кожне натискання або зменшувати кількість власного предмета, як бомба.',
           'Прибрали кнопку помилково? Натисніть «Повернути кнопку» в меню пульта.',
+          'Кнопка атаки може запитувати ціль. Тоді ActionDeck повідомляє, влучання це чи промах, не показуючи захист цілі.',
+          '«Копіювати до...» копіює пульт іншому персонажеві, зіставляючи атаки й закляття за назвою.',
+          'Спільні пульти містять кнопки команд для Майстра або всієї групи.',
         ],
       },
       macros: {
@@ -9436,6 +13896,37 @@ const ActionDeckMod = (() => {
           'Пакет може містити рецепти, які переписують поля рядка, щоб власна кнопка кидка на аркуші виводила змінену картку.',
           'Відкрийте кнопку через «Змінити» і натисніть «Перетворити рядок» (Майстер). «Повернути рядок» точно відновлює поля.',
           'Карткам ActionDeck це не потрібно. Це для тих, хто також робить кидки з аркуша.',
+        ],
+      },
+      templates: {
+        heading: 'Шаблони рядків',
+        points: [
+          'Шаблон рядка створює новий рядок на аркуші персонажа з рядка-зразка, із заповненими всіма полями. Складіть удар, атаку бомбою чи закляття один раз, а потім створюйте їх у будь-якого персонажа однією кнопкою.',
+          'Зразок — це звичайний рядок, введений на аркуші персонажа, якого ви тримаєте для цього, у будь-якому повторюваному розділі. Дайте йому назву, що починається з Master.',
+          'Введіть !actiondeck templates (Майстер), один раз виберіть цього персонажа, виберіть токен, який має отримати рядок, і натисніть «Створити». У меню пульта є така сама кнопка: «Новий рядок аркуша зі зразка».',
+          'Поля копіює Mod, і вони не проходять через чат, тому коди Roll20 у них потрапляють без змін: текст шаблону на зразок }} {{info10_name=Traits}}, виклики атрибутів, вбудовані кидки та знак >.',
+          'Кожне поле записується так, щоб спрацювали власні обчислення аркуша. Пакет визначає, які поля залишаються для заповнення аркушем. Аркуш Pathfinder другої редакції не перераховує рядок, записаний Mod, тому на цьому аркуші копіюється кожне поле зразка разом із формулами кидків.',
+          'Зразок може запитувати значення, а також рядок для пари, наприклад бомбу, з якої читає атака бомбою. Про кожне вас запитають один раз. «Деталі» зразка показують, що він запитує, і дають змогу називати нові рядки за вибраним рядком.',
+          'Новий рядок може одразу отримати кнопку на пульті.',
+          'Кожен рядок пам’ятає свій зразок і ваші відповіді. Змініть зразок, а потім натисніть «Застосувати знову», щоб перенести зміну в усі рядки, створені з нього. Поле, яке ви відтоді змінили вручну, не чіпається, якщо ви не виберете перезапис.',
+          'template adopt копіює наявний у вас рядок персонажеві зі зразками як зразок, замінюючи його посилання за позицією ($0, $1 ...) на заповнювачі.',
+          'Зразок може обчислити число, яке зазвичай рахує аркуш, наприклад підсумок атаки, за допомогою обчислення: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. У ньому @{name} — це поле самого нового рядка або, якщо такого немає, атрибут персонажа. Можна використовувати + - * / і дужки, порівняння, а також floor, ceil, round, abs, min і max.',
+          'Зразок може містити список полів, які записуються під час створення рядка й ніколи під час повторного застосування (--once), тож власні підрахунки аркуша в безпеці, коли рядок уже існує.',
+          'Формат спільний із Mod RowForge, тому зразки та створені з них рядки працюють в обох.',
+        ],
+        colPlaceholder: 'У зразку',
+        colMeaning: 'Стає',
+        placeholders: [
+          ['%%row%%', 'ID нового рядка.'],
+          ['%%name%%', 'Назва нового рядка.'],
+          ['%%character%%', 'Ім’я персонажа.'],
+          ['%%characterid%%', 'ID персонажа.'],
+          ['%%ask:Label%%', 'Значення, яке ви вводите. Запитується один раз для кожної мітки.'],
+          ['%%ask:Label|a|b|c%%', 'Значення, яке ви вибираєте зі списку.'],
+          ['%%pick:section%%', 'ID рядка, який ви вибираєте в цьому розділі аркуша персонажа.'],
+          ['%%pick:section|field%%', 'Значення поля у вибраному рядку.'],
+          ['%%attr:name%%', 'Значення цього атрибута персонажа на момент створення рядка.'],
+          ['%%calc:@{level}+2%%', 'Результат обчислення, виконаного під час створення рядка.'],
         ],
       },
       commands: {
@@ -16536,7 +21027,7 @@ const ActionDeckMod = (() => {
   }
 
   /**
-   * Handles a sheet change: forgets remembered values and redraws the deck
+   * Handles a sheet change: keeps remembered attributes in step and redraws the deck
    * when what it shows has changed.
    *
    * @param {object} attr Roll20 attribute.
@@ -16544,7 +21035,7 @@ const ActionDeckMod = (() => {
    */
   function handleAttribute(attr) {
     const charId = attr.get('_characterid');
-    forgetAttrs(charId);
+    noteAttr(attr);
     if (getDeck(charId) && affectsDeck(charId, attr.get('name'))) {
       scheduleDraw(charId);
     }
@@ -16613,7 +21104,13 @@ const ActionDeckMod = (() => {
     on('chat:message', guarded('outcome', watchForOutcome));
     on('change:attribute', guarded('change:attribute', handleAttribute));
     on('add:attribute', guarded('add:attribute', handleNewAttribute));
-    on('destroy:attribute', guarded('destroy:attribute', handleAttribute));
+    on(
+      'destroy:attribute',
+      guarded('destroy:attribute', (attr) => {
+        dropAttr(attr);
+        handleAttribute(attr);
+      })
+    );
     on(
       'change:character',
       guarded('change:character', (character) => {
