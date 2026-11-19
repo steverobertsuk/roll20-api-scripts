@@ -50,6 +50,73 @@ export function forgetAttrs(charId) {
 }
 
 /**
+ * Rebuilds the name index of a remembered character from its list, without
+ * reading the game again.
+ *
+ * @param {{byName: Map<string, object>, list: object[], sections?: Map}} entry Index.
+ * @returns {void}
+ */
+function reindex(entry) {
+  entry.byName.clear();
+  for (const attr of entry.list) {
+    const key = String(attr.get('name') || '').toLowerCase();
+    if (!entry.byName.has(key)) {
+      entry.byName.set(key, attr);
+    }
+  }
+  entry.sections = undefined;
+}
+
+/**
+ * Keeps what is remembered about a character in step with one attribute that
+ * was added, renamed or changed, instead of forgetting the character.
+ *
+ * Reading a character's attributes means Roll20 looks at every object in the
+ * game. Forgetting on each event made a row of forty fields cost forty of
+ * those reads inside one chat command, which is long enough in a large game
+ * for Roll20 to stop the sandbox as a possible infinite loop.
+ *
+ * @param {object} attr Roll20 attribute.
+ * @returns {void}
+ */
+export function noteAttr(attr) {
+  const entry = cache.get(attr.get('_characterid'));
+  if (!entry) {
+    return;
+  }
+  const key = String(attr.get('name') || '').toLowerCase();
+  if (entry.byName.get(key) === attr) {
+    // Values are read from the attribute itself, so a changed value needs nothing.
+    return;
+  }
+  if (!entry.list.includes(attr)) {
+    entry.list.push(attr);
+    if (!entry.byName.has(key)) {
+      entry.byName.set(key, attr);
+    }
+    entry.sections = undefined;
+    return;
+  }
+  // Renamed, or a second attribute of the same name.
+  reindex(entry);
+}
+
+/**
+ * Takes a removed attribute out of what is remembered about its character.
+ *
+ * @param {object} attr Roll20 attribute.
+ * @returns {void}
+ */
+export function dropAttr(attr) {
+  const entry = cache.get(attr.get('_characterid'));
+  const at = entry ? entry.list.indexOf(attr) : -1;
+  if (at >= 0) {
+    entry.list.splice(at, 1);
+    reindex(entry);
+  }
+}
+
+/**
  * Returns an attribute object by name, ignoring case.
  *
  * @param {string} charId Character ID.
@@ -116,9 +183,11 @@ export function setAttr(charId, name, value) {
       obj.set('current', value);
     }
   } else {
-    createObj('attribute', { _characterid: charId, name, current: value, max: '' });
+    const made = createObj('attribute', { _characterid: charId, name, current: value, max: '' });
+    if (made) {
+      noteAttr(made);
+    }
   }
-  forgetAttrs(charId);
 }
 
 /**
@@ -424,6 +493,7 @@ export function writeRowField(charId, row, field, values, quiet = false) {
     if (!attr) {
       return;
     }
+    noteAttr(attr);
     row.fields.set(field, attr);
   }
   if (quiet || typeof attr.setWithWorker !== 'function') {

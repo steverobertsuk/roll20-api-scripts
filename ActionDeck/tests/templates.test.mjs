@@ -203,6 +203,47 @@ test('a master makes a new row through the sheet workers, codes intact', () => {
   );
 });
 
+test('making and re-applying a row reads the attributes of the game once, not once per field', () => {
+  // Roll20 looks at every object in the game for each read. One read per field
+  // written was slow enough in a large game for Roll20 to stop the sandbox
+  // with "Possible infinite loop detected" inside the chat command.
+  const api = startWithMaster();
+  // With a deck, each new attribute is checked against what the deck shows.
+  createDeck(api);
+  for (let i = 0; i < 40; i += 1) {
+    api.add('attribute', {
+      _characterid: 'mule',
+      name: `repeating_ranged-strikes_${MASTER}_extra${i}`,
+      current: `%%name%% ${i}`,
+      max: '',
+    });
+  }
+  let reads = 0;
+  const find = api.sandbox.findObjs;
+  api.sandbox.findObjs = (filter) => {
+    if (filter._type === 'attribute' && filter._characterid) {
+      reads += 1;
+    }
+    return find(filter);
+  };
+  const perCommand = (command) => {
+    // Past the moment attributes are remembered for, so each command starts cold.
+    api.advance(5000);
+    reads = 0;
+    api.command(command);
+    return reads;
+  };
+  const making = perCommand(CREATE);
+  const [row] = madeRows(api);
+  assert.ok(Object.keys(row.fields).length > 40, 'the row has more than forty fields');
+  assert.ok(making <= 3, `making the row read attributes ${making} times`);
+  attr(api, `repeating_ranged-strikes_${MASTER}_extra1`).set('current', 'changed %%name%%');
+  const again = perCommand(
+    '!actiondeck template reapply --master Actions mule|ranged-strikes|Master Bomb'
+  );
+  assert.ok(again <= 4, `re-applying read attributes ${again} times`);
+});
+
 test('a row is not made until everything the master asks is answered', () => {
   const api = startWithMaster();
   api.command(

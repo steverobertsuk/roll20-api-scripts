@@ -16,7 +16,7 @@ import { removeMacrosFor } from './macros.js';
 import { watchForOutcome } from './outcome.js';
 import { packFor } from './packs.js';
 import { drawDeck, removeDeckHandout, scheduleDraw } from './render.js';
-import { forgetAttrs, parseRowAttr } from './sheet.js';
+import { dropAttr, noteAttr, parseRowAttr } from './sheet.js';
 import { drawShared } from './shared.js';
 import { dropDeck, getDeck, getLang, getSettings, getState, initialiseState } from './state.js';
 import { escapeForChat } from './utils.js';
@@ -74,7 +74,7 @@ function affectsDeck(charId, name) {
 }
 
 /**
- * Handles a sheet change: forgets remembered values and redraws the deck
+ * Handles a sheet change: keeps remembered attributes in step and redraws the deck
  * when what it shows has changed.
  *
  * @param {object} attr Roll20 attribute.
@@ -82,7 +82,7 @@ function affectsDeck(charId, name) {
  */
 function handleAttribute(attr) {
   const charId = attr.get('_characterid');
-  forgetAttrs(charId);
+  noteAttr(attr);
   if (getDeck(charId) && affectsDeck(charId, attr.get('name'))) {
     scheduleDraw(charId);
   }
@@ -151,7 +151,13 @@ function start() {
   on('chat:message', guarded('outcome', watchForOutcome));
   on('change:attribute', guarded('change:attribute', handleAttribute));
   on('add:attribute', guarded('add:attribute', handleNewAttribute));
-  on('destroy:attribute', guarded('destroy:attribute', handleAttribute));
+  on(
+    'destroy:attribute',
+    guarded('destroy:attribute', (attr) => {
+      dropAttr(attr);
+      handleAttribute(attr);
+    })
+  );
   on(
     'change:character',
     guarded('change:character', (character) => {

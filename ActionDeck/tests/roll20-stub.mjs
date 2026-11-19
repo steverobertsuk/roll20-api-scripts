@@ -101,6 +101,8 @@ export function createSandbox({ state = {}, sheetDefaults = {} } = {}) {
     createObj: (type, attrs) => {
       const obj = new Obj(type, attrs);
       objects.set(obj.id, obj);
+      // Roll20 raises add:<type> for objects a Mod creates (but no change events).
+      fire(`add:${type}`, obj);
       return obj;
     },
     getAttrByName: (charId, name) => sheetDefaults[name],
