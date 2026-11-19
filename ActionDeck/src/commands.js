@@ -48,10 +48,12 @@ import { escapeForChat, toText } from './utils.js';
  * Splits a command line into words and --flags. A flag's value runs to the
  * next " --", so values can hold spaces. --q may be given many times and is
  * gathered into `answers` as key|answer. Row templates do the same with --a
- * (an answer, by its label) and --p (a chosen row, by its section).
+ * (an answer, by its label), --p (a chosen row, by its section) and --calc (a
+ * field a master works out, as field|text; `badCalc` says one was not written
+ * that way).
  *
  * @param {string} content Message text.
- * @returns {{command: string, words: string[], flags: Record<string, string>, answers: Record<string, string>, ask: Record<string, string>, pick: Record<string, string>}} Parts.
+ * @returns {{command: string, words: string[], flags: Record<string, string>, answers: Record<string, string>, ask: Record<string, string>, pick: Record<string, string>, calc: Record<string, string>, badCalc: boolean}} Parts.
  */
 export function parseCommand(content) {
   const [head, ...rest] = String(content ?? '').split(/\s+--/);
@@ -61,6 +63,8 @@ export function parseCommand(content) {
   const answers = {};
   const ask = {};
   const pick = {};
+  const calc = {};
+  let badCalc = false;
   for (const part of rest) {
     const space = part.search(/\s/);
     const name = (space < 0 ? part : part.slice(0, space)).toLowerCase();
@@ -80,11 +84,19 @@ export function parseCommand(content) {
           pick[key.toLowerCase()] = value.slice(bar + 1).trim();
         }
       }
+    } else if (name === 'calc') {
+      const bar = value.indexOf('|');
+      const field = (bar < 0 ? value : value.slice(0, bar)).trim();
+      if (bar > 0 && /^[\w-]+$/.test(field)) {
+        calc[field] = value.slice(bar + 1).trim();
+      } else {
+        badCalc = true;
+      }
     } else if (name) {
       flags[name] = value;
     }
   }
-  return { command, words, flags, answers, ask, pick };
+  return { command, words, flags, answers, ask, pick, calc, badCalc };
 }
 
 /**
@@ -319,7 +331,7 @@ export function handleChat(msg) {
   if (msg.type !== 'api') {
     return;
   }
-  const { command, words, flags, answers, ask, pick } = parseCommand(msg.content);
+  const { command, words, flags, answers, ask, pick, calc, badCalc } = parseCommand(msg.content);
   if (command !== COMMAND) {
     return;
   }
@@ -426,7 +438,7 @@ export function handleChat(msg) {
     case 'templates':
     case 'template':
       if (isGm) {
-        handleTemplates(msg, sub, { words, flags, ask, pick });
+        handleTemplates(msg, sub, { words, flags, ask, pick, calc, badCalc });
       } else {
         whisperError(msg.playerid, t('errors.gmOnly', lang));
       }

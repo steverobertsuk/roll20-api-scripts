@@ -62,6 +62,7 @@ export const COMMAND_LIST = [
   ['templates [character]', 'templates'],
   ['template create --master <master> --to <character>', 'templateCreate'],
   ['template master --master <master>', 'templateMaster'],
+  ['template master --master <master> --calc <field>|<text>', 'templateMasterCalc'],
   ['template rows', 'templateRows'],
   ['template reapply --master <master>', 'templateReapply'],
   ['template reapply --all --preview', 'templatePreview'],

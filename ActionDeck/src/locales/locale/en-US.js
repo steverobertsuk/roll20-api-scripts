@@ -216,6 +216,8 @@ export default {
       'Make a new sheet row from a master. Add --name, --a Label|answer and --p section|row for what the master asks, and --deck yes to give the row a deck button (GM).',
     templateMaster:
       'Show a master: what it copies, asks and skips. --name sets how new rows are named (ask, from <section>, or a pattern), --skip the fields left to the sheet (GM).',
+    templateMasterCalc:
+      'Give a field a text the master works out for each new row, kept in the master\u2019s options where the sheet cannot overwrite it. Inside %%calc:…%% write names bare, such as level+2. An empty text removes it. --calc-from and another master copies that master\u2019s; --calc-store moves calculations typed in the row itself (GM).',
     templateRows: 'List the rows made from masters (GM).',
     templateReapply: 'Push a changed master to every row made from it (GM).',
     templatePreview: 'Show what re-applying would change, without changing anything (GM).',
@@ -264,6 +266,9 @@ export default {
     askList: 'Typed or chosen',
     pickList: 'Rows picked from',
     naming: 'New rows are named',
+    calc: 'Fields the master works out',
+    calcNone:
+      'None. Add one with --calc field|text, or copy another master\u2019s with --calc-from.',
     once: 'Written once, never re-applied',
     onceUsual:
       'The usual list for this character sheet. Give this master its own list with --once.',
@@ -333,6 +338,8 @@ export default {
       badPick: 'The row chosen for {picks} is not on {character}.',
       badCalc:
         'A calculation in the master could not be worked out: {problems}. A name inside a calculation must hold a plain number.',
+      badCalcOption:
+        'A --calc option is written field|text, for example --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
       notTracked: 'That row was not made from a master.',
       attached: 'That row was only linked to a master, so it is not deleted.',
       masterGone: 'Its master row can no longer be found.',
@@ -468,6 +475,7 @@ export default {
         'template adopt copies a row you already have to the template character as a master, swapping its references by position ($0, $1 ...) for placeholders.',
         'A master can work out a number the sheet would normally calculate, such as an attack total, with a calculation: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Inside it @{name} is a field of the new row itself or, failing that, an attribute of the character. It can use + - * / and brackets, comparisons, and floor, ceil, round, abs, min and max.',
         'A master can list fields that are written when a row is made and never by a re-apply (--once), so the sheet\u2019s own sums are safe once the row exists.',
+        'Keep a master\u2019s calculations in its options, where the sheet cannot overwrite them: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. In a chat command write the names bare, as here, because Roll20 tries to fill in @{name} itself. --calc field| with nothing after the bar removes one, --calc-from <master> copies another master\u2019s, and --calc-store moves calculations typed into the row. %%field:weapon_traits%% brings in another field of the new row. Details on a master lists them.',
         'The format is shared with the RowForge Mod, so masters and the rows made from them work in both.',
       ],
       colPlaceholder: 'In a master',
@@ -486,6 +494,7 @@ export default {
         ['%%pick:section|field%%', 'The value of a field in that chosen row.'],
         ['%%attr:name%%', 'The value of that attribute of the character when the row is made.'],
         ['%%calc:@{level}+2%%', 'The answer to a sum, worked out when the row is made.'],
+        ['%%field:name%%', 'What another field of the new row will hold.'],
       ],
     },
     commands: {

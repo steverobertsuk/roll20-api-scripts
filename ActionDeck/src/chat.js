@@ -155,7 +155,7 @@ export function whisperWarning(playerId, message) {
  * Sends an error whispered to a player (or every GM).
  *
  * @param {string|null} playerId Roll20 player ID.
- * @param {string} message What went wrong.
+ * @param {string} message What went wrong (plain text: made safe for chat here).
  * @param {string} [hint] How to fix it.
  * @returns {void}
  */
@@ -169,9 +169,9 @@ export function whisperError(playerId, message, hint) {
     'font-size:0.95em',
   ].join(';');
   const hintHtml = hint
-    ? `<div style="margin-top:3px;font-size:0.9em">${escapeHtml(hint)}</div>`
+    ? `<div style="margin-top:3px;font-size:0.9em">${escapeForChat(hint)}</div>`
     : '';
-  const html = `<div style="${style}"><strong>${escapeHtml(message)}</strong>${hintHtml}</div>`;
+  const html = `<div style="${style}"><strong>${escapeForChat(message)}</strong>${hintHtml}</div>`;
   sendChat(SCRIPT_NAME, `/w ${whisperTarget(playerId)} ${html}`, null, { noarchive: true });
 }
 

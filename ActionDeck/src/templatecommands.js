@@ -32,6 +32,7 @@ import {
   resolveRow,
   onceFields,
   skippedFields,
+  storeCalcs,
   templateCharacter,
   templateRowName,
   trackedRows,
@@ -108,17 +109,16 @@ function describeMissing(missing) {
  * @returns {void}
  */
 function explain(msg, result, vars = {}) {
+  // whisperError makes the text safe for chat itself.
   whisperError(
     msg.playerid,
-    escapeForChat(
-      tr(`errors.${result.error}`, {
-        missing: describeMissing(result.missing || []),
-        picks: (result.badPicks || []).join(', '),
-        problems: (result.problems || []).join('; '),
-        command: COMMAND,
-        ...vars,
-      })
-    )
+    tr(`errors.${result.error}`, {
+      missing: describeMissing(result.missing || []),
+      picks: (result.badPicks || []).join(', '),
+      problems: (result.problems || []).join('; '),
+      command: COMMAND,
+      ...vars,
+    })
   );
 }
 
@@ -322,6 +322,13 @@ function showMaster(playerId, master) {
       ],
       1
     ),
+    buildSectionLabel(tr('calc')),
+    ...(Object.keys(master.options.calc).length
+      ? Object.entries(master.options.calc).map(
+          ([field, text]) =>
+            `<div style="font-size:0.9em"><b>${escapeForChat(field)}</b>: ${escapeForChat(truncate(text, 120))}</div>`
+        )
+      : [`<div style="font-size:0.85em">${escapeForChat(tr('calcNone'))}</div>`]),
     buildSectionLabel(tr('once')),
     `<div style="font-size:0.9em">${list(onceFields(master))}</div>`,
     `<div style="font-size:0.85em">${escapeForChat(tr(master.options.once ? 'onceOwn' : 'onceUsual'))}</div>`,
@@ -638,8 +645,38 @@ function handleMaster(msg, parsed) {
       changes[key] = items;
     }
   }
+  // Fields the master works out: copied from another master, set one at a
+  // time (an empty text removes one), or moved out of the row's own fields.
+  if (parsed.badCalc) {
+    explain(msg, { error: 'badCalcOption' });
+    return;
+  }
+  let calc = null;
+  if (toText(flags['calc-from'])) {
+    const from = masterFor(msg, flags['calc-from']);
+    if (!from) {
+      return;
+    }
+    calc = { ...from.options.calc };
+  }
+  for (const [field, text] of Object.entries(parsed.calc || {})) {
+    calc = calc || { ...master.options.calc };
+    const known = Object.keys(calc).find((k) => k.toLowerCase() === field.toLowerCase());
+    if (known) {
+      delete calc[known];
+    }
+    if (text) {
+      calc[field] = text;
+    }
+  }
+  if (calc) {
+    changes.calc = calc;
+  }
   if (Object.keys(changes).length) {
     writeMasterOptions(master, changes);
+  }
+  if ('calc-store' in flags) {
+    storeCalcs(master);
   }
   showMaster(msg.playerid, master);
 }
