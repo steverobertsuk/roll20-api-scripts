@@ -5,7 +5,7 @@
  * Name: ActionDeck
  * Script: ActionDeck.js
  * Version: 1.0.0
- * Built: 2026-11-19T02:41:38.972Z
+ * Built: 2026-11-19T05:39:26.596Z
  */
 const ActionDeckMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const ActionDeckMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'ActionDeck';
   const SCRIPT_VERSION = '1.0.0';
-  const SCRIPT_LAST_UPDATED = '2026-11-19T02:41:38.972Z';
+  const SCRIPT_LAST_UPDATED = '2026-11-19T05:39:26.596Z';
 
   const STATE_KEY = 'ActionDeck';
   const SCHEMA_VERSION = 1;
@@ -478,7 +478,7 @@ const ActionDeckMod = (() => {
    * Sends an error whispered to a player (or every GM).
    *
    * @param {string|null} playerId Roll20 player ID.
-   * @param {string} message What went wrong.
+   * @param {string} message What went wrong (plain text: made safe for chat here).
    * @param {string} [hint] How to fix it.
    * @returns {void}
    */
@@ -492,9 +492,9 @@ const ActionDeckMod = (() => {
       'font-size:0.95em',
     ].join(';');
     const hintHtml = hint
-      ? `<div style="margin-top:3px;font-size:0.9em">${escapeHtml(hint)}</div>`
+      ? `<div style="margin-top:3px;font-size:0.9em">${escapeForChat(hint)}</div>`
       : '';
-    const html = `<div style="${style}"><strong>${escapeHtml(message)}</strong>${hintHtml}</div>`;
+    const html = `<div style="${style}"><strong>${escapeForChat(message)}</strong>${hintHtml}</div>`;
     sendChat(SCRIPT_NAME, `/w ${whisperTarget(playerId)} ${html}`, null, { noarchive: true });
   }
 
@@ -1727,6 +1727,8 @@ const ActionDeckMod = (() => {
         "Maak 'n nuwe bladry uit 'n meester. Voeg --name, --a Etiket|antwoord en --p afdeling|ry by vir wat die meester vra, en --deck yes om die ry 'n deck-knoppie te gee (GM).",
       templateMaster:
         "Wys 'n meester: wat dit kopieer, vra en oorslaan. --name stel hoe nuwe rye genoem word (ask, from <section>, of 'n patroon), --skip die velde wat aan die blad oorgelaat word (GM).",
+      templateMasterCalc:
+        "Gee 'n veld 'n teks wat die meester vir elke nuwe ry uitwerk, gebêre in die meester se opsies, waar die blad dit nie kan oorskryf nie. Skryf name binne %%calc:…%% sonder iets daarom, soos level+2. 'n Leë teks verwyder dit. --calc-from en 'n ander meester kopieer daardie meester s'n; --calc-store skuif berekeninge wat in die ry self getik is (GM).",
       templateRows: 'Lys die rye wat uit meesters gemaak is (GM).',
       templateReapply: "Stoot 'n veranderde meester deur na elke ry wat daaruit gemaak is (GM).",
       templatePreview: 'Wys wat weer toepas sou verander, sonder om iets te verander (GM).',
@@ -1774,6 +1776,9 @@ const ActionDeckMod = (() => {
       askList: 'Getik of gekies',
       pickList: 'Rye gekies uit',
       naming: 'Nuwe rye word genoem',
+      calc: 'Velde wat die meester uitwerk',
+      calcNone:
+        "Geen. Voeg een by met --calc veld|teks, of kopieer 'n ander meester s'n met --calc-from.",
       once: 'Een keer geskryf, nooit weer toegepas nie',
       onceUsual:
         'Die gewone lys vir hierdie karakterblad. Gee hierdie meester sy eie lys met --once.',
@@ -1843,6 +1848,8 @@ const ActionDeckMod = (() => {
         badPick: 'Die ry wat vir {picks} gekies is, is nie op {character} nie.',
         badCalc:
           "'n Berekening in die meester kon nie uitgewerk word nie: {problems}. 'n Naam binne 'n berekening moet 'n gewone getal bevat.",
+        badCalcOption:
+          "'n Opsie --calc word as veld|teks geskryf, byvoorbeeld --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.",
         notTracked: "Daardie ry is nie uit 'n meester gemaak nie.",
         attached: "Daardie ry is net aan 'n meester gekoppel, dus word dit nie geskrap nie.",
         masterGone: 'Sy meesterry kan nie meer gevind word nie.',
@@ -1981,6 +1988,7 @@ const ActionDeckMod = (() => {
           "template adopt kopieer 'n ry wat jy reeds het as 'n meester na die sjabloonkarakter en vervang sy verwysings volgens posisie ($0, $1 ...) met plekhouers.",
           "'n Meester kan 'n getal uitwerk wat die blad gewoonlik sou bereken, soos 'n aanvalstotaal, met 'n berekening: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Daarbinne is @{name} 'n veld van die nuwe ry self of, as dit ontbreek, 'n attribuut van die karakter. Dit kan + - * / en hakies, vergelykings, en floor, ceil, round, abs, min en max gebruik.",
           "'n Meester kan velde lys wat geskryf word wanneer 'n ry gemaak word en nooit deur weer toepas nie (--once), sodat die blad se eie somme veilig is sodra die ry bestaan.",
+          "Bêre 'n meester se berekeninge in sy opsies, waar die blad hulle nie kan oorskryf nie: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Skryf die name in 'n kletsopdrag sonder iets daarom, soos hier, want Roll20 probeer @{name} self invul. --calc veld| met niks ná die streep nie verwyder een, --calc-from <master> kopieer 'n ander meester s'n, en --calc-store skuif berekeninge wat in die ry getik is. %%field:weapon_traits%% bring 'n ander veld van die nuwe ry in. Besonderhede by 'n meester lys hulle.",
           'Die formaat word met die RowForge-Mod gedeel, dus werk meesters en die rye wat daaruit gemaak is in albei.',
         ],
         colPlaceholder: "In 'n meester",
@@ -2002,6 +2010,7 @@ const ActionDeckMod = (() => {
             'Die waarde van daardie attribuut van die karakter wanneer die ry gemaak word.',
           ],
           ['%%calc:@{level}+2%%', "Die antwoord op 'n som, uitgewerk wanneer die ry gemaak word."],
+          ['%%field:name%%', "Wat 'n ander veld van die nuwe ry sal bevat."],
         ],
       },
       commands: {
@@ -2246,6 +2255,8 @@ const ActionDeckMod = (() => {
         "Crea una fila nova del full a partir d'una mestra. Afegeix --name, --a Etiqueta|resposta i --p secció|fila per al que demana la mestra, i --deck yes per donar a la fila un botó de panell (DJ).",
       templateMaster:
         "Mostra una mestra: què copia, què demana i què omet. --name fixa com s'anomenen les files noves (ask, from <section>, o un patró), --skip els camps que es deixen al full (DJ).",
+      templateMasterCalc:
+        "Dona a un camp un text que la mestra calcula per a cada fila nova, desat a les opcions de la mestra, on el full no el pot sobreescriure. Dins de %%calc:…%% escriu els noms tal qual, per exemple level+2. Un text buit el treu. --calc-from i una altra mestra copia els d'aquella mestra; --calc-store trasllada els càlculs escrits a la mateixa fila (DJ).",
       templateRows: 'Llista les files fetes a partir de mestres (DJ).',
       templateReapply: "Aplica una mestra canviada a totes les files fetes a partir d'ella (DJ).",
       templatePreview: 'Mostra què canviaria en tornar a aplicar, sense canviar res (DJ).',
@@ -2294,6 +2305,9 @@ const ActionDeckMod = (() => {
       askList: 'Escrit o triat',
       pickList: 'Files triades de',
       naming: "Les files noves s'anomenen",
+      calc: 'Camps que calcula la mestra',
+      calcNone:
+        "Cap. Afegeix-ne un amb --calc camp|text, o copia els d'una altra mestra amb --calc-from.",
       once: "S'escriu una vegada i no es torna a aplicar mai",
       onceUsual:
         "La llista habitual d'aquest full de personatge. Dona a aquesta mestra una llista pròpia amb --once.",
@@ -2365,6 +2379,8 @@ const ActionDeckMod = (() => {
         badPick: 'La fila triada per a {picks} no és a {character}.',
         badCalc:
           "No s'ha pogut resoldre un càlcul de la mestra: {problems}. Un nom dins d'un càlcul ha de contenir un nombre simple.",
+        badCalcOption:
+          "Una opció --calc s'escriu camp|text, per exemple --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.",
         notTracked: "Aquesta fila no s'ha fet a partir d'una mestra.",
         attached:
           'Aquesta fila només estava enllaçada a una mestra, de manera que no se suprimeix.',
@@ -2507,6 +2523,7 @@ const ActionDeckMod = (() => {
           'template adopt copia una fila que ja tens al personatge de plantilles com a mestra, canviant les seves referències per posició ($0, $1 ...) per marcadors.',
           "Una mestra pot calcular un nombre que normalment calcularia el full, com el total d'un atac, amb un càlcul: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. A dins, @{name} és un camp de la mateixa fila nova o, si no n'hi ha, un atribut del personatge. Pot fer servir + - * / i parèntesis, comparacions, i floor, ceil, round, abs, min i max.",
           "Una mestra pot llistar camps que s'escriuen quan es crea una fila i mai en tornar a aplicar (--once), perquè les sumes del mateix full estiguin segures un cop la fila existeix.",
+          "Desa els càlculs d'una mestra a les seves opcions, on el full no els pot sobreescriure: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. En una ordre de xat escriu els noms tal qual, com aquí, perquè Roll20 intenta omplir @{name} pel seu compte. --calc camp| sense res després de la barra en treu un, --calc-from <master> copia els d'una altra mestra, i --calc-store trasllada els càlculs escrits a la fila. %%field:weapon_traits%% porta un altre camp de la fila nova. Detalls, en una mestra, els llista.",
           "El format es comparteix amb el Mod RowForge, de manera que les mestres i les files fetes a partir d'elles funcionen en tots dos.",
         ],
         colPlaceholder: 'En una mestra',
@@ -2525,6 +2542,7 @@ const ActionDeckMod = (() => {
           ['%%pick:section|field%%', "El valor d'un camp d'aquesta fila triada."],
           ['%%attr:name%%', "El valor d'aquest atribut del personatge quan es crea la fila."],
           ['%%calc:@{level}+2%%', "El resultat d'una suma, calculat quan es crea la fila."],
+          ['%%field:name%%', 'El que contindrà un altre camp de la fila nova.'],
         ],
       },
       commands: {
@@ -2762,6 +2780,8 @@ const ActionDeckMod = (() => {
         '從母版建立新的角色卡條目。依母版詢問的內容加上 --name、--a 標籤|答案 和 --p 分區|條目，加上 --deck yes 可為條目新增面板按鈕（GM）。',
       templateMaster:
         '顯示母版：它複製、詢問和略過的內容。--name 設定新條目的命名方式（ask、from <section> 或名稱樣式），--skip 設定留給角色卡處理的欄位（GM）。',
+      templateMasterCalc:
+        '為欄位指定一段文字，由母版在每次建立新條目時算出；這段文字存放在母版的選項中，角色卡無法覆寫。在 %%calc:…%% 中直接寫名稱，例如 level+2。文字留空即可移除。--calc-from 加上另一個母版會複製該母版的計算；--calc-store 會把寫在條目本身的計算移過去（GM）。',
       templateRows: '列出從母版建立的條目（GM）。',
       templateReapply: '把變更過的母版套用到所有由它建立的條目（GM）。',
       templatePreview: '顯示重新套用會變更什麼，但不做任何變更（GM）。',
@@ -2804,6 +2824,8 @@ const ActionDeckMod = (() => {
       askList: '輸入或選擇',
       pickList: '選取條目的分區',
       naming: '新條目的命名方式',
+      calc: '由母版計算的欄位',
+      calcNone: '沒有。用 --calc 欄位|文字 新增一個，或用 --calc-from 複製另一個母版的計算。',
       once: '只寫入一次，不會重新套用',
       onceUsual: '這種角色卡的常用清單。用 --once 可為這個母版指定自己的清單。',
       onceOwn: '這個母版有自己的清單。--once default 會改回常用清單。',
@@ -2867,6 +2889,8 @@ const ActionDeckMod = (() => {
         missing: '還需要：{missing}。',
         badPick: '為 {picks} 選擇的條目不在 {character} 上。',
         badCalc: '母版中的計算無法算出：{problems}。計算中的名稱必須是純數字。',
+        badCalcOption:
+          '--calc 選項的寫法是 欄位|文字，例如 --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%。',
         notTracked: '那個條目不是從母版建立的。',
         attached: '那個條目只是連結到母版，所以不會刪除。',
         masterGone: '已找不到它的母版條目。',
@@ -3003,6 +3027,7 @@ const ActionDeckMod = (() => {
           'template adopt 會把你已有的條目複製到範本角色作為母版，並把其中依位置的參照（$0、$1 ...）換成預留位置。',
           '母版可以用計算式算出通常由角色卡計算的數字，例如攻擊總值：%%calc:@{weapon_ability}+@{weapon_proficiency}%%。其中的 @{name} 是新條目本身的欄位，若沒有則是角色的屬性。可以使用 + - * / 和括號、比較，以及 floor、ceil、round、abs、min 和 max。',
           '母版可以列出只在建立條目時寫入、重新套用時不再寫入的欄位（--once），這樣條目建立後角色卡本身的計算就不受影響。',
+          '請把母版的計算存放在它的選項中，角色卡就無法覆寫：!actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%。在聊天指令中，名稱要像這裡一樣直接寫，因為 Roll20 會試著自行填入 @{name}。--calc 欄位| 在直線後面不寫任何內容即可移除一個，--calc-from <master> 會複製另一個母版的計算，--calc-store 會把寫在條目中的計算移過去。%%field:weapon_traits%% 會帶入新條目的另一個欄位。母版的「詳細資料」會列出它們。',
           '這個格式與 RowForge Mod 共用，所以母版和由母版建立的條目在兩者中都能使用。',
         ],
         colPlaceholder: '母版中',
@@ -3018,6 +3043,7 @@ const ActionDeckMod = (() => {
           ['%%pick:section|field%%', '所選條目中某個欄位的數值。'],
           ['%%attr:name%%', '建立條目時角色該屬性的數值。'],
           ['%%calc:@{level}+2%%', '建立條目時算出的計算結果。'],
+          ['%%field:name%%', '新條目的另一個欄位將包含的內容。'],
         ],
       },
       commands: {
@@ -3262,6 +3288,8 @@ const ActionDeckMod = (() => {
         'Vytvoří nový řádek deníku ze vzoru. Přidej --name, --a Popisek|odpověď a --p sekce|řádek pro to, na co se vzor ptá, a --deck yes, aby řádek dostal tlačítko v decku (PJ).',
       templateMaster:
         'Ukáže vzor: co kopíruje, na co se ptá a co vynechává. --name určuje, jak se nové řádky jmenují (ask, from <section>, nebo předpis), --skip pole ponechaná deníku (PJ).',
+      templateMasterCalc:
+        'Dá poli text, který vzor vypočítá pro každý nový řádek; je uložen v nastavení vzoru, kde ho deník nemůže přepsat. Uvnitř %%calc:…%% piš názvy samotné, například level+2. Prázdný text ho odebere. --calc-from a jiný vzor zkopíruje výpočty toho vzoru; --calc-store přesune výpočty napsané přímo v řádku (PJ).',
       templateRows: 'Vypíše řádky vytvořené ze vzorů (PJ).',
       templateReapply: 'Promítne změněný vzor do všech řádků, které z něj vznikly (PJ).',
       templatePreview: 'Ukáže, co by opětovné použití změnilo, aniž by cokoli měnilo (PJ).',
@@ -3309,6 +3337,9 @@ const ActionDeckMod = (() => {
       askList: 'Napsané nebo vybrané',
       pickList: 'Řádky vybírané z',
       naming: 'Nové řádky se jmenují',
+      calc: 'Pole, která vzor vypočítá',
+      calcNone:
+        'Žádná. Přidej jedno pomocí --calc pole|text, nebo zkopíruj výpočty jiného vzoru pomocí --calc-from.',
       once: 'Zapsáno jednou, znovu se nepoužije',
       onceUsual:
         'Obvyklý seznam pro tento deník postavy. Vlastní seznam dáš tomuto vzoru pomocí --once.',
@@ -3379,6 +3410,8 @@ const ActionDeckMod = (() => {
         badPick: 'Řádek vybraný pro {picks} není u postavy {character}.',
         badCalc:
           'Výpočet ve vzoru se nepodařilo vyhodnotit: {problems}. Název uvnitř výpočtu musí obsahovat obyčejné číslo.',
+        badCalcOption:
+          'Volba --calc se píše jako pole|text, například --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
         notTracked: 'Tento řádek nebyl vytvořen ze vzoru.',
         attached: 'Tento řádek byl ke vzoru jen připojen, takže se nemaže.',
         masterGone: 'Jeho vzorový řádek už nelze najít.',
@@ -3518,6 +3551,7 @@ const ActionDeckMod = (() => {
           'template adopt zkopíruje řádek, který už máš, k šablonové postavě jako vzor a jeho odkazy podle pozice ($0, $1 ...) nahradí zástupnými symboly.',
           'Vzor umí výpočtem zjistit číslo, které by deník normálně spočítal, třeba celkový útok: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Uvnitř je @{name} pole samotného nového řádku, a pokud takové není, atribut postavy. Lze použít + - * / a závorky, porovnání a floor, ceil, round, abs, min a max.',
           'Vzor může uvést pole, která se zapíšou při vytvoření řádku a nikdy při opětovném použití (--once), takže vlastní součty deníku jsou v bezpečí, jakmile řádek existuje.',
+          'Výpočty vzoru uchovávej v jeho nastavení, kde je deník nemůže přepsat: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. V příkazu v chatu piš názvy samotné, jako tady, protože Roll20 se snaží @{name} doplnit sám. --calc pole| bez ničeho za svislítkem jeden odebere, --calc-from <master> zkopíruje výpočty jiného vzoru a --calc-store přesune výpočty napsané v řádku. %%field:weapon_traits%% přenese jiné pole nového řádku. Podrobnosti u vzoru je vypíšou.',
           'Formát je společný s Modem RowForge, takže vzory i řádky z nich vytvořené fungují v obou.',
         ],
         colPlaceholder: 'Ve vzoru',
@@ -3533,6 +3567,7 @@ const ActionDeckMod = (() => {
           ['%%pick:section|field%%', 'Hodnota pole ve vybraném řádku.'],
           ['%%attr:name%%', 'Hodnota tohoto atributu postavy ve chvíli, kdy řádek vzniká.'],
           ['%%calc:@{level}+2%%', 'Výsledek výpočtu, zjištěný ve chvíli, kdy řádek vzniká.'],
+          ['%%field:name%%', 'Co bude obsahovat jiné pole nového řádku.'],
         ],
       },
       commands: {
@@ -3777,6 +3812,8 @@ const ActionDeckMod = (() => {
         'Lav en ny arkrække fra en master. Tilføj --name, --a Etiket|svar og --p sektion|række til det, masteren spørger om, og --deck yes for at give rækken en deckknap (GM).',
       templateMaster:
         'Vis en master: hvad den kopierer, spørger om og springer over. --name bestemmer, hvordan nye rækker navngives (ask, from <section>, eller et mønster), --skip de felter, der overlades til arket (GM).',
+      templateMasterCalc:
+        'Giver et felt en tekst, som masteren regner ud for hver ny række; den gemmes i masterens indstillinger, hvor arket ikke kan overskrive den. Skriv navne inde i %%calc:…%% uden noget omkring, for eksempel level+2. En tom tekst fjerner den. --calc-from og en anden master kopierer den masters; --calc-store flytter beregninger, der er skrevet i selve rækken (GM).',
       templateRows: 'Vis de rækker, der er lavet fra mastere (GM).',
       templateReapply: 'Send en ændret master ud til alle rækker, der er lavet fra den (GM).',
       templatePreview: 'Vis, hvad en genanvendelse ville ændre, uden at ændre noget (GM).',
@@ -3823,6 +3860,9 @@ const ActionDeckMod = (() => {
       askList: 'Skrevet eller valgt',
       pickList: 'Rækker vælges fra',
       naming: 'Nye rækker navngives',
+      calc: 'Felter, som masteren regner ud',
+      calcNone:
+        'Ingen. Tilføj et med --calc felt|tekst, eller kopiér en anden masters med --calc-from.',
       once: 'Skrives én gang, anvendes aldrig igen',
       onceUsual:
         'Den sædvanlige liste for dette karakterark. Giv denne master sin egen liste med --once.',
@@ -3892,6 +3932,8 @@ const ActionDeckMod = (() => {
         badPick: 'Den række, der er valgt til {picks}, findes ikke på {character}.',
         badCalc:
           'En beregning i masteren kunne ikke regnes ud: {problems}. Et navn i en beregning skal indeholde et rent tal.',
+        badCalcOption:
+          'En indstilling --calc skrives felt|tekst, for eksempel --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
         notTracked: 'Den række er ikke lavet fra en master.',
         attached: 'Den række var kun knyttet til en master, så den slettes ikke.',
         masterGone: 'Dens masterrække kan ikke længere findes.',
@@ -4030,6 +4072,7 @@ const ActionDeckMod = (() => {
           'template adopt kopierer en række, du allerede har, til skabelonkarakteren som master og udskifter dens henvisninger efter position ($0, $1 ...) med pladsholdere.',
           'En master kan regne et tal ud, som arket normalt ville beregne, såsom et angrebstotal, med en beregning: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Inde i den er @{name} et felt på selve den nye række eller, hvis det ikke findes, en attribut hos karakteren. Den kan bruge + - * / og parenteser, sammenligninger samt floor, ceil, round, abs, min og max.',
           'En master kan angive felter, der skrives, når en række laves, og aldrig ved en genanvendelse (--once), så arkets egne summer er sikre, når rækken først findes.',
+          'Gem en masters beregninger i dens indstillinger, hvor arket ikke kan overskrive dem: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Skriv navnene i en chatkommando uden noget omkring, som her, fordi Roll20 selv prøver at udfylde @{name}. --calc felt| uden noget efter stregen fjerner en, --calc-from <master> kopierer en anden masters, og --calc-store flytter beregninger, der er skrevet i rækken. %%field:weapon_traits%% henter et andet felt på den nye række. Detaljer ved en master viser dem.',
           "Formatet deles med Mod'en RowForge, så mastere og de rækker, der er lavet fra dem, virker i begge.",
         ],
         colPlaceholder: 'I en master',
@@ -4045,6 +4088,7 @@ const ActionDeckMod = (() => {
           ['%%pick:section|field%%', 'Værdien af et felt i den valgte række.'],
           ['%%attr:name%%', 'Værdien af den attribut hos karakteren, når rækken laves.'],
           ['%%calc:@{level}+2%%', 'Resultatet af et regnestykke, regnet ud når rækken laves.'],
+          ['%%field:name%%', 'Det, et andet felt på den nye række kommer til at indeholde.'],
         ],
       },
       commands: {
@@ -4289,6 +4333,8 @@ const ActionDeckMod = (() => {
         'Een nieuwe bladrij maken vanuit een master. Voeg --name, --a Label|answer en --p section|row toe voor wat de master vraagt, en --deck yes om de rij een deckknop te geven (GM).',
       templateMaster:
         'Een master tonen: wat hij kopieert, vraagt en overslaat. --name bepaalt hoe nieuwe rijen heten (ask, from <section> of een patroon), --skip welke velden aan het blad worden overgelaten (GM).',
+      templateMasterCalc:
+        'Geeft een veld een tekst die de master voor elke nieuwe rij uitrekent, bewaard in de opties van de master, waar het blad hem niet kan overschrijven. Schrijf namen binnen %%calc:…%% zonder iets eromheen, zoals level+2. Een lege tekst haalt hem weg. --calc-from en een andere master kopieert die van die master; --calc-store verplaatst berekeningen die in de rij zelf staan (GM).',
       templateRows: 'De rijen tonen die vanuit masters zijn gemaakt (GM).',
       templateReapply: 'Een gewijzigde master doorvoeren in elke rij die ervan is gemaakt (GM).',
       templatePreview: 'Tonen wat opnieuw toepassen zou wijzigen, zonder iets te wijzigen (GM).',
@@ -4338,6 +4384,9 @@ const ActionDeckMod = (() => {
       askList: 'Getypt of gekozen',
       pickList: 'Rijen gekozen uit',
       naming: 'Nieuwe rijen heten',
+      calc: 'Velden die de master uitrekent',
+      calcNone:
+        'Geen. Voeg er een toe met --calc veld|tekst, of kopieer die van een andere master met --calc-from.',
       once: 'Eén keer geschreven, nooit opnieuw toegepast',
       onceUsual:
         'De gebruikelijke lijst voor dit karakterblad. Geef deze master een eigen lijst met --once.',
@@ -4410,6 +4459,8 @@ const ActionDeckMod = (() => {
         badPick: 'De rij die voor {picks} is gekozen staat niet op {character}.',
         badCalc:
           'Een berekening in de master kon niet worden uitgerekend: {problems}. Een naam in een berekening moet een gewoon getal bevatten.',
+        badCalcOption:
+          'Een optie --calc schrijf je als veld|tekst, bijvoorbeeld --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
         notTracked: 'Die rij is niet vanuit een master gemaakt.',
         attached: 'Die rij was alleen aan een master gekoppeld en wordt dus niet verwijderd.',
         masterGone: 'De masterrij ervan is niet meer te vinden.',
@@ -4550,6 +4601,7 @@ const ActionDeckMod = (() => {
           'template adopt kopieert een rij die je al hebt als master naar het sjabloonpersonage en vervangt de verwijzingen op positie ($0, $1 ...) door plaatshouders.',
           'Een master kan met een berekening een getal uitrekenen dat het blad normaal zelf berekent, zoals een aanvalstotaal: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Daarbinnen is @{name} een veld van de nieuwe rij zelf of, als dat er niet is, een attribuut van het personage. Je kunt + - * / en haakjes gebruiken, vergelijkingen, en floor, ceil, round, abs, min en max.',
           'Een master kan velden opgeven die worden geschreven wanneer een rij wordt gemaakt en nooit bij opnieuw toepassen (--once), zodat de eigen sommen van het blad veilig zijn zodra de rij bestaat.',
+          'Bewaar de berekeningen van een master in zijn opties, waar het blad ze niet kan overschrijven: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Schrijf de namen in een chatopdracht zonder iets eromheen, zoals hier, omdat Roll20 @{name} zelf probeert in te vullen. --calc veld| met niets na de streep haalt er een weg, --calc-from <master> kopieert die van een andere master, en --calc-store verplaatst berekeningen die in de rij staan. %%field:weapon_traits%% haalt een ander veld van de nieuwe rij erbij. Details bij een master somt ze op.',
           'De indeling wordt gedeeld met de Mod RowForge, dus masters en de rijen die ervan zijn gemaakt werken in beide.',
         ],
         colPlaceholder: 'In een master',
@@ -4574,6 +4626,7 @@ const ActionDeckMod = (() => {
             '%%calc:@{level}+2%%',
             'De uitkomst van een som, uitgerekend wanneer de rij wordt gemaakt.',
           ],
+          ['%%field:name%%', 'Wat een ander veld van de nieuwe rij zal bevatten.'],
         ],
       },
       commands: {
@@ -4820,6 +4873,8 @@ const ActionDeckMod = (() => {
         'Make a new sheet row from a master. Add --name, --a Label|answer and --p section|row for what the master asks, and --deck yes to give the row a deck button (GM).',
       templateMaster:
         'Show a master: what it copies, asks and skips. --name sets how new rows are named (ask, from <section>, or a pattern), --skip the fields left to the sheet (GM).',
+      templateMasterCalc:
+        'Give a field a text the master works out for each new row, kept in the master\u2019s options where the sheet cannot overwrite it. Inside %%calc:…%% write names bare, such as level+2. An empty text removes it. --calc-from and another master copies that master\u2019s; --calc-store moves calculations typed in the row itself (GM).',
       templateRows: 'List the rows made from masters (GM).',
       templateReapply: 'Push a changed master to every row made from it (GM).',
       templatePreview: 'Show what re-applying would change, without changing anything (GM).',
@@ -4868,6 +4923,9 @@ const ActionDeckMod = (() => {
       askList: 'Typed or chosen',
       pickList: 'Rows picked from',
       naming: 'New rows are named',
+      calc: 'Fields the master works out',
+      calcNone:
+        'None. Add one with --calc field|text, or copy another master\u2019s with --calc-from.',
       once: 'Written once, never re-applied',
       onceUsual:
         'The usual list for this character sheet. Give this master its own list with --once.',
@@ -4937,6 +4995,8 @@ const ActionDeckMod = (() => {
         badPick: 'The row chosen for {picks} is not on {character}.',
         badCalc:
           'A calculation in the master could not be worked out: {problems}. A name inside a calculation must hold a plain number.',
+        badCalcOption:
+          'A --calc option is written field|text, for example --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
         notTracked: 'That row was not made from a master.',
         attached: 'That row was only linked to a master, so it is not deleted.',
         masterGone: 'Its master row can no longer be found.',
@@ -5073,6 +5133,7 @@ const ActionDeckMod = (() => {
           'template adopt copies a row you already have to the template character as a master, swapping its references by position ($0, $1 ...) for placeholders.',
           'A master can work out a number the sheet would normally calculate, such as an attack total, with a calculation: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Inside it @{name} is a field of the new row itself or, failing that, an attribute of the character. It can use + - * / and brackets, comparisons, and floor, ceil, round, abs, min and max.',
           'A master can list fields that are written when a row is made and never by a re-apply (--once), so the sheet\u2019s own sums are safe once the row exists.',
+          'Keep a master\u2019s calculations in its options, where the sheet cannot overwrite them: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. In a chat command write the names bare, as here, because Roll20 tries to fill in @{name} itself. --calc field| with nothing after the bar removes one, --calc-from <master> copies another master\u2019s, and --calc-store moves calculations typed into the row. %%field:weapon_traits%% brings in another field of the new row. Details on a master lists them.',
           'The format is shared with the RowForge Mod, so masters and the rows made from them work in both.',
         ],
         colPlaceholder: 'In a master',
@@ -5091,6 +5152,7 @@ const ActionDeckMod = (() => {
           ['%%pick:section|field%%', 'The value of a field in that chosen row.'],
           ['%%attr:name%%', 'The value of that attribute of the character when the row is made.'],
           ['%%calc:@{level}+2%%', 'The answer to a sum, worked out when the row is made.'],
+          ['%%field:name%%', 'What another field of the new row will hold.'],
         ],
       },
       commands: {
@@ -5335,6 +5397,8 @@ const ActionDeckMod = (() => {
         'Tee uusi lomakerivi pohjarivistä. Lisää --name, --a Otsikko|vastaus ja --p osio|rivi sen mukaan, mitä pohjarivi kysyy, ja --deck yes, jos haluat riville pakan painikkeen (PJ).',
       templateMaster:
         'Näytä pohjarivi: mitä se kopioi, kysyy ja ohittaa. --name määrää, miten uudet rivit nimetään (ask, from <section> tai kaava), --skip lomakkeelle jätettävät kentät (PJ).',
+      templateMasterCalc:
+        'Antaa kentälle tekstin, jonka pohjarivi laskee jokaiselle uudelle riville; se säilytetään pohjarivin asetuksissa, missä lomake ei voi korvata sitä. Kirjoita nimet %%calc:…%% sisällä sellaisenaan, esimerkiksi level+2. Tyhjä teksti poistaa sen. --calc-from ja toinen pohjarivi kopioi sen pohjarivin laskut; --calc-store siirtää itse riville kirjoitetut laskutoimitukset (PJ).',
       templateRows: 'Luettele pohjariveistä tehdyt rivit (PJ).',
       templateReapply: 'Vie muutettu pohjarivi jokaiselle siitä tehdylle riville (PJ).',
       templatePreview: 'Näytä, mitä päivitys muuttaisi, muuttamatta mitään (PJ).',
@@ -5382,6 +5446,9 @@ const ActionDeckMod = (() => {
       askList: 'Kirjoitetaan tai valitaan',
       pickList: 'Rivi valitaan osiosta',
       naming: 'Uusien rivien nimi',
+      calc: 'Kentät, jotka pohjarivi laskee',
+      calcNone:
+        'Ei yhtään. Lisää sellainen valitsimella --calc kenttä|teksti tai kopioi toisen pohjarivin laskut valitsimella --calc-from.',
       once: 'Kirjoitetaan kerran, ei päivitetä koskaan',
       onceUsual:
         'Tämän hahmolomakkeen tavallinen luettelo. Anna tälle pohjariville oma luettelo valitsimella --once.',
@@ -5452,6 +5519,8 @@ const ActionDeckMod = (() => {
         badPick: 'Kohtaan {picks} valittu rivi ei ole hahmolla {character}.',
         badCalc:
           'Pohjarivin laskutoimitusta ei voitu laskea: {problems}. Laskutoimituksessa olevan nimen on sisällettävä pelkkä luku.',
+        badCalcOption:
+          'Valitsin --calc kirjoitetaan muodossa kenttä|teksti, esimerkiksi --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
         notTracked: 'Tuota riviä ei ole tehty pohjarivistä.',
         attached: 'Tuo rivi on vain linkitetty pohjariviin, joten sitä ei poisteta.',
         masterGone: 'Sen pohjariviä ei enää löydy.',
@@ -5592,6 +5661,7 @@ const ActionDeckMod = (() => {
           'template adopt kopioi sinulla jo olevan rivin mallihahmolle pohjariviksi ja vaihtaa sen sijaintiin perustuvat viittaukset ($0, $1 ...) paikkamerkeiksi.',
           'Pohjarivi voi laskea luvun, jonka lomake tavallisesti laskisi, esimerkiksi hyökkäyksen kokonaisarvon, laskutoimituksella: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Sen sisällä @{name} on uuden rivin oma kenttä tai, jos sellaista ei ole, hahmon attribuutti. Siinä voi käyttää merkkejä + - * / ja sulkeita, vertailuja sekä funktioita floor, ceil, round, abs, min ja max.',
           'Pohjarivi voi luetella kentät, jotka kirjoitetaan riviä tehtäessä mutta ei koskaan päivityksessä (--once), joten lomakkeen omat summat ovat turvassa, kun rivi on olemassa.',
+          'Säilytä pohjarivin laskutoimitukset sen asetuksissa, missä lomake ei voi korvata niitä: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Kirjoita nimet keskustelukomennossa sellaisenaan, kuten tässä, koska Roll20 yrittää täyttää @{name} itse. --calc kenttä| ilman mitään pystyviivan jälkeen poistaa yhden, --calc-from <master> kopioi toisen pohjarivin laskut, ja --calc-store siirtää riville kirjoitetut laskutoimitukset. %%field:weapon_traits%% tuo mukaan uuden rivin toisen kentän. Pohjarivin Tiedot luettelee ne.',
           'Muoto on yhteinen RowForge-Modin kanssa, joten pohjarivit ja niistä tehdyt rivit toimivat molemmissa.',
         ],
         colPlaceholder: 'Pohjarivissä',
@@ -5610,6 +5680,7 @@ const ActionDeckMod = (() => {
           ['%%pick:section|field%%', 'Valitun rivin kentän arvo.'],
           ['%%attr:name%%', 'Hahmon kyseisen attribuutin arvo sillä hetkellä, kun rivi tehdään.'],
           ['%%calc:@{level}+2%%', 'Laskun tulos, joka lasketaan, kun rivi tehdään.'],
+          ['%%field:name%%', 'Se, mitä uuden rivin toinen kenttä tulee sisältämään.'],
         ],
       },
       commands: {
@@ -5854,6 +5925,8 @@ const ActionDeckMod = (() => {
         'Créer une nouvelle ligne de fiche depuis une matrice. Ajoutez --name, --a Libellé|réponse et --p section|ligne pour ce que demande la matrice, et --deck yes pour donner à la ligne un bouton de panneau (MJ).',
       templateMaster:
         "Afficher une matrice : ce qu'elle copie, demande et ignore. --name définit le nom des nouvelles lignes (ask, from <section>, ou un motif), --skip les champs laissés à la fiche (MJ).",
+      templateMasterCalc:
+        "Donne à un champ un texte que la matrice calcule pour chaque nouvelle ligne, conservé dans les options de la matrice, là où la fiche ne peut pas l'écraser. Dans %%calc:…%%, écrivez les noms tels quels, par exemple level+2. Un texte vide le supprime. --calc-from suivi d'une autre matrice copie ceux de cette matrice ; --calc-store déplace les calculs saisis dans la ligne elle-même (MJ).",
       templateRows: 'Lister les lignes créées depuis des matrices (MJ).',
       templateReapply:
         'Reporter une matrice modifiée sur toutes les lignes créées depuis elle (MJ).',
@@ -5904,6 +5977,9 @@ const ActionDeckMod = (() => {
       askList: 'Saisi ou choisi',
       pickList: 'Lignes choisies dans',
       naming: 'Nom des nouvelles lignes',
+      calc: 'Champs calculés par la matrice',
+      calcNone:
+        "Aucun. Ajoutez-en un avec --calc champ|texte, ou copiez ceux d'une autre matrice avec --calc-from.",
       once: 'Écrit une seule fois, jamais réappliqué',
       onceUsual:
         'La liste habituelle pour cette fiche de personnage. Donnez à cette matrice sa propre liste avec --once.',
@@ -5973,6 +6049,8 @@ const ActionDeckMod = (() => {
         badPick: "La ligne choisie pour {picks} n'est pas sur {character}.",
         badCalc:
           "Un calcul de la matrice n'a pas pu être effectué : {problems}. Un nom dans un calcul doit contenir un simple nombre.",
+        badCalcOption:
+          "Une option --calc s'écrit champ|texte, par exemple --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.",
         notTracked: "Cette ligne n'a pas été créée depuis une matrice.",
         attached: "Cette ligne était seulement liée à une matrice : elle n'est donc pas supprimée.",
         masterGone: 'Sa matrice est introuvable.',
@@ -6116,6 +6194,7 @@ const ActionDeckMod = (() => {
           'template adopt copie une ligne que vous avez déjà vers le personnage des matrices comme matrice, en remplaçant ses références par position ($0, $1 ...) par des balises.',
           "Une matrice peut calculer un nombre que la fiche calculerait normalement, comme un total d'attaque, avec un calcul : %%calc:@{weapon_ability}+@{weapon_proficiency}%%. À l'intérieur, @{name} est un champ de la nouvelle ligne elle-même ou, à défaut, un attribut du personnage. Il accepte + - * / et les parenthèses, les comparaisons, ainsi que floor, ceil, round, abs, min et max.",
           "Une matrice peut lister des champs qui sont écrits à la création d'une ligne et jamais lors d'une réapplication (--once) : les sommes de la fiche sont ainsi protégées une fois la ligne créée.",
+          "Conservez les calculs d'une matrice dans ses options, là où la fiche ne peut pas les écraser : !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Dans une commande de chat, écrivez les noms tels quels, comme ici, car Roll20 essaie de remplir @{name} lui-même. --calc champ| sans rien après la barre en supprime un, --calc-from <master> copie ceux d'une autre matrice, et --calc-store déplace les calculs saisis dans la ligne. %%field:weapon_traits%% reprend un autre champ de la nouvelle ligne. Détails, sur une matrice, les affiche.",
           'Le format est partagé avec le Mod RowForge : les matrices et les lignes créées depuis elles fonctionnent donc dans les deux.',
         ],
         colPlaceholder: 'Dans une matrice',
@@ -6140,6 +6219,7 @@ const ActionDeckMod = (() => {
             '%%calc:@{level}+2%%',
             "Le résultat d'un calcul, effectué au moment où la ligne est créée.",
           ],
+          ['%%field:name%%', 'Ce que contiendra un autre champ de la nouvelle ligne.'],
         ],
       },
       commands: {
@@ -6384,6 +6464,8 @@ const ActionDeckMod = (() => {
         'Eine neue Bogenzeile aus einem Master erstellen. Füge --name, --a Bezeichnung|Antwort und --p Abschnitt|Zeile für das hinzu, was der Master abfragt, und --deck yes, um der Zeile eine Decktaste zu geben (SL).',
       templateMaster:
         'Einen Master zeigen: was er kopiert, abfragt und auslässt. --name legt fest, wie neue Zeilen benannt werden (ask, from <section> oder ein Muster), --skip die Felder, die dem Bogen überlassen bleiben (SL).',
+      templateMasterCalc:
+        'Gibt einem Feld einen Text, den der Master für jede neue Zeile ausrechnet; er steht in den Optionen des Masters, wo der Bogen ihn nicht überschreiben kann. In %%calc:…%% werden Namen ohne Klammern geschrieben, etwa level+2. Ein leerer Text entfernt ihn. --calc-from und ein anderer Master kopiert dessen Berechnungen; --calc-store verschiebt Berechnungen, die in der Zeile selbst stehen (SL).',
       templateRows: 'Die aus Mastern erstellten Zeilen auflisten (SL).',
       templateReapply: 'Einen geänderten Master auf jede daraus erstellte Zeile übertragen (SL).',
       templatePreview: 'Zeigen, was erneutes Anwenden ändern würde, ohne etwas zu ändern (SL).',
@@ -6432,6 +6514,9 @@ const ActionDeckMod = (() => {
       askList: 'Getippt oder gewählt',
       pickList: 'Zeilen gewählt aus',
       naming: 'Neue Zeilen heißen',
+      calc: 'Felder, die der Master ausrechnet',
+      calcNone:
+        'Keine. Füge eines mit --calc Feld|Text hinzu oder kopiere die eines anderen Masters mit --calc-from.',
       once: 'Einmal geschrieben, nie erneut angewendet',
       onceUsual:
         'Die übliche Liste für diesen Charakterbogen. Gib diesem Master mit --once eine eigene Liste.',
@@ -6502,6 +6587,8 @@ const ActionDeckMod = (() => {
         badPick: 'Die für {picks} gewählte Zeile ist nicht auf {character}.',
         badCalc:
           'Eine Berechnung im Master konnte nicht ausgerechnet werden: {problems}. Ein Name in einer Berechnung muss eine einfache Zahl enthalten.',
+        badCalcOption:
+          'Eine Option --calc wird als Feld|Text geschrieben, zum Beispiel --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
         notTracked: 'Diese Zeile wurde nicht aus einem Master erstellt.',
         attached: 'Diese Zeile wurde nur mit einem Master verknüpft und wird daher nicht gelöscht.',
         masterGone: 'Ihre Masterzeile ist nicht mehr zu finden.',
@@ -6645,6 +6732,7 @@ const ActionDeckMod = (() => {
           'template adopt kopiert eine Zeile, die du schon hast, als Master auf den Vorlagencharakter und ersetzt ihre Verweise nach Position ($0, $1 ...) durch Platzhalter.',
           'Ein Master kann eine Zahl ausrechnen, die der Bogen normalerweise berechnen würde, etwa eine Angriffssumme, mit einer Berechnung: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Darin ist @{name} ein Feld der neuen Zeile selbst oder, falls es das nicht gibt, ein Attribut des Charakters. Sie kann + - * / und Klammern, Vergleiche sowie floor, ceil, round, abs, min und max verwenden.',
           'Ein Master kann Felder auflisten, die beim Erstellen einer Zeile geschrieben werden und nie beim erneuten Anwenden (--once), sodass die eigenen Summen des Bogens sicher sind, sobald die Zeile existiert.',
+          'Bewahre die Berechnungen eines Masters in seinen Optionen auf, wo der Bogen sie nicht überschreiben kann: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. In einem Chatbefehl werden die Namen wie hier ohne Klammern geschrieben, weil Roll20 sonst versucht, @{name} selbst auszufüllen. --calc Feld| ohne etwas nach dem Strich entfernt eine, --calc-from <master> kopiert die eines anderen Masters, und --calc-store verschiebt Berechnungen, die in der Zeile stehen. %%field:weapon_traits%% holt ein anderes Feld der neuen Zeile herein. Details bei einem Master listet sie auf.',
           'Das Format wird mit dem Mod RowForge geteilt, daher funktionieren Master und die daraus erstellten Zeilen in beiden.',
         ],
         colPlaceholder: 'In einem Master',
@@ -6669,6 +6757,7 @@ const ActionDeckMod = (() => {
             '%%calc:@{level}+2%%',
             'Das Ergebnis einer Rechnung, ausgerechnet, wenn die Zeile erstellt wird.',
           ],
+          ['%%field:name%%', 'Was ein anderes Feld der neuen Zeile enthalten wird.'],
         ],
       },
       commands: {
@@ -6914,6 +7003,8 @@ const ActionDeckMod = (() => {
         'Δημιουργία νέας γραμμής φύλλου από πρωτότυπο. Προσθέστε --name, --a Ετικέτα|απάντηση και --p ενότητα|γραμμή για όσα ζητά το πρωτότυπο, και --deck yes για να αποκτήσει η γραμμή κουμπί ταμπλό (GM).',
       templateMaster:
         'Εμφάνιση ενός πρωτοτύπου: τι αντιγράφει, τι ζητά και τι παραλείπει. Το --name ορίζει πώς ονομάζονται οι νέες γραμμές (ask, from <section> ή ένα μοτίβο), το --skip τα πεδία που αφήνονται στο φύλλο (GM).',
+      templateMasterCalc:
+        'Δίνει σε ένα πεδίο ένα κείμενο που το πρωτότυπο υπολογίζει για κάθε νέα γραμμή· φυλάσσεται στις επιλογές του πρωτοτύπου, όπου το φύλλο δεν μπορεί να το αντικαταστήσει. Μέσα στο %%calc:…%% γράψτε τα ονόματα σκέτα, για παράδειγμα level+2. Ένα κενό κείμενο το αφαιρεί. Το --calc-from με ένα άλλο πρωτότυπο αντιγράφει τους υπολογισμούς εκείνου· το --calc-store μεταφέρει τους υπολογισμούς που είναι γραμμένοι στην ίδια τη γραμμή (GM).',
       templateRows: 'Λίστα των γραμμών που φτιάχτηκαν από πρωτότυπα (GM).',
       templateReapply:
         'Μεταφορά ενός αλλαγμένου πρωτοτύπου σε κάθε γραμμή που φτιάχτηκε από αυτό (GM).',
@@ -6964,6 +7055,9 @@ const ActionDeckMod = (() => {
       askList: 'Με πληκτρολόγηση ή επιλογή',
       pickList: 'Επιλογή γραμμής από',
       naming: 'Όνομα νέων γραμμών',
+      calc: 'Πεδία που υπολογίζει το πρωτότυπο',
+      calcNone:
+        'Κανένα. Προσθέστε ένα με το --calc πεδίο|κείμενο ή αντιγράψτε τα ενός άλλου πρωτοτύπου με το --calc-from.',
       once: 'Γράφονται μία φορά, δεν εφαρμόζονται ξανά',
       onceUsual:
         'Η συνήθης λίστα για αυτό το φύλλο χαρακτήρα. Δώστε σε αυτό το πρωτότυπο δική του λίστα με το --once.',
@@ -7035,6 +7129,8 @@ const ActionDeckMod = (() => {
         badPick: 'Η γραμμή που επιλέχθηκε για {picks} δεν υπάρχει στον χαρακτήρα {character}.',
         badCalc:
           'Ένας υπολογισμός στο πρωτότυπο δεν μπόρεσε να γίνει: {problems}. Ένα όνομα μέσα σε υπολογισμό πρέπει να περιέχει έναν απλό αριθμό.',
+        badCalcOption:
+          'Μια επιλογή --calc γράφεται πεδίο|κείμενο, για παράδειγμα --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
         notTracked: 'Αυτή η γραμμή δεν φτιάχτηκε από πρωτότυπο.',
         attached: 'Αυτή η γραμμή απλώς συνδέθηκε με πρωτότυπο, άρα δεν διαγράφεται.',
         masterGone: 'Το πρωτότυπό της δεν βρίσκεται πια.',
@@ -7175,6 +7271,7 @@ const ActionDeckMod = (() => {
           'Το template adopt αντιγράφει μια γραμμή που έχετε ήδη στον χαρακτήρα προτύπων ως πρωτότυπο, αντικαθιστώντας τις αναφορές της κατά θέση ($0, $1 ...) με σύμβολα κράτησης θέσης.',
           'Ένα πρωτότυπο μπορεί να υπολογίζει έναν αριθμό που κανονικά θα υπολόγιζε το φύλλο, όπως το σύνολο μιας επίθεσης, με έναν υπολογισμό: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Μέσα σε αυτόν το @{name} είναι πεδίο της ίδιας της νέας γραμμής ή, αν δεν υπάρχει, χαρακτηριστικό του χαρακτήρα. Μπορεί να χρησιμοποιεί + - * / και παρενθέσεις, συγκρίσεις, καθώς και floor, ceil, round, abs, min και max.',
           'Ένα πρωτότυπο μπορεί να απαριθμεί πεδία που γράφονται όταν φτιάχνεται μια γραμμή και ποτέ σε επανεφαρμογή (--once), ώστε τα αθροίσματα του ίδιου του φύλλου να είναι ασφαλή αφού υπάρχει η γραμμή.',
+          'Φυλάξτε τους υπολογισμούς ενός πρωτοτύπου στις επιλογές του, όπου το φύλλο δεν μπορεί να τους αντικαταστήσει: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Σε μια εντολή συνομιλίας γράψτε τα ονόματα σκέτα, όπως εδώ, επειδή το Roll20 προσπαθεί να συμπληρώσει μόνο του το @{name}. Το --calc πεδίο| χωρίς τίποτα μετά την κάθετο αφαιρεί έναν, το --calc-from <master> αντιγράφει τους υπολογισμούς ενός άλλου πρωτοτύπου και το --calc-store μεταφέρει τους υπολογισμούς που είναι γραμμένοι στη γραμμή. Το %%field:weapon_traits%% φέρνει ένα άλλο πεδίο της νέας γραμμής. Οι Λεπτομέρειες ενός πρωτοτύπου τους απαριθμούν.',
           'Η μορφή είναι κοινή με το Mod RowForge, άρα τα πρωτότυπα και οι γραμμές που φτιάχνονται από αυτά δουλεύουν και στα δύο.',
         ],
         colPlaceholder: 'Σε ένα πρωτότυπο',
@@ -7199,6 +7296,7 @@ const ActionDeckMod = (() => {
             '%%calc:@{level}+2%%',
             'Το αποτέλεσμα μιας πράξης, υπολογισμένο όταν φτιάχνεται η γραμμή.',
           ],
+          ['%%field:name%%', 'Αυτό που θα περιέχει ένα άλλο πεδίο της νέας γραμμής.'],
         ],
       },
       commands: {
@@ -7438,6 +7536,8 @@ const ActionDeckMod = (() => {
         'יצירת שורת גיליון חדשה משורת אב. הוסיפו --name וגם --a תווית|תשובה וגם --p מדור|שורה עבור מה ששורת האב מבקשת, והוסיפו --deck yes כדי לתת לשורה כפתור בלוח (שה״ם).',
       templateMaster:
         'הצגת שורת אב: מה היא מעתיקה, מה היא מבקשת ועל מה היא מדלגת. --name קובע איך ייקראו שורות חדשות (ask, from <section>, או תבנית שם), --skip קובע אילו שדות נשארים לגיליון (שה״ם).',
+      templateMasterCalc:
+        'נותן לשדה טקסט ששורת האב מחשבת לכל שורה חדשה; הוא נשמר באפשרויות של שורת האב, שם הגיליון אינו יכול לדרוס אותו. בתוך %%calc:…%% כותבים את השמות כמות שהם, למשל level+2. טקסט ריק מסיר אותו. --calc-from ושורת אב אחרת מעתיק את החישובים של אותה שורת אב; --calc-store מעביר חישובים שנכתבו בשורה עצמה (שה״ם).',
       templateRows: 'רשימת השורות שנוצרו משורות אב (שה״ם).',
       templateReapply: 'החלת שורת אב ששונתה על כל שורה שנוצרה ממנה (שה״ם).',
       templatePreview: 'הצגת מה שהחלה מחדש הייתה משנה, בלי לשנות דבר (שה״ם).',
@@ -7483,6 +7583,9 @@ const ActionDeckMod = (() => {
       askList: 'מוקלד או נבחר',
       pickList: 'שורות נבחרות מתוך',
       naming: 'שמות השורות החדשות',
+      calc: 'שדות ששורת האב מחשבת',
+      calcNone:
+        'אין. אפשר להוסיף אחד עם --calc שדה|טקסט, או להעתיק את אלה של שורת אב אחרת עם --calc-from.',
       once: 'נכתב פעם אחת, לא מוחל מחדש',
       onceUsual: 'הרשימה הרגילה לגיליון הדמות הזה. אפשר לתת לשורת האב הזאת רשימה משלה עם --once.',
       onceOwn: 'לשורת האב הזאת יש רשימה משלה. --once default מחזיר את הרשימה הרגילה.',
@@ -7550,6 +7653,8 @@ const ActionDeckMod = (() => {
         badPick: 'השורה שנבחרה עבור {picks} לא נמצאת אצל {character}.',
         badCalc:
           'לא ניתן היה לבצע חישוב בשורת האב: {problems}. שם בתוך חישוב חייב להכיל מספר פשוט.',
+        badCalcOption:
+          'אפשרות --calc נכתבת כך: שדה|טקסט, למשל --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
         notTracked: 'השורה הזאת לא נוצרה משורת אב.',
         attached: 'השורה הזאת רק קושרה לשורת אב, ולכן היא לא נמחקת.',
         masterGone: 'שורת האב שלה כבר לא נמצאת.',
@@ -7687,6 +7792,7 @@ const ActionDeckMod = (() => {
           'template adopt מעתיק שורה שכבר יש לכם אל דמות התבניות בתור שורת אב, ומחליף את ההפניות שלה לפי מיקום ($0, $1 ...) במצייני מקום.',
           'שורת אב יכולה לחשב מספר שהגיליון היה מחשב בדרך כלל, כמו סך ההתקפה, בעזרת חישוב: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. בתוכו @{name} הוא שדה של השורה החדשה עצמה או, אם אין כזה, תכונה של הדמות. אפשר להשתמש בו בסימנים + - * / ובסוגריים, בהשוואות, ובפונקציות floor, ceil, round, abs, min ו-max.',
           'שורת אב יכולה לפרט שדות שנכתבים כשהשורה נוצרת ולעולם לא בהחלה מחדש (--once), כך שהסכומים של הגיליון עצמו בטוחים מרגע שהשורה קיימת.',
+          "כדאי לשמור את החישובים של שורת אב באפשרויות שלה, שם הגיליון אינו יכול לדרוס אותם: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. בפקודת צ'אט כותבים את השמות כמות שהם, כמו כאן, כי Roll20 מנסה למלא את @{name} בעצמו. --calc שדה| בלי שום דבר אחרי הקו מסיר אחד, --calc-from <master> מעתיק את אלה של שורת אב אחרת, ואילו --calc-store מעביר חישובים שנכתבו בשורה. %%field:weapon_traits%% מביא שדה אחר של השורה החדשה. הכפתור פרטים בשורת אב מציג אותם.",
           'הפורמט משותף עם ה-Mod RowForge, ולכן שורות אב והשורות שנוצרו מהן פועלות בשניהם.',
         ],
         colPlaceholder: 'בשורת אב',
@@ -7702,6 +7808,7 @@ const ActionDeckMod = (() => {
           ['%%pick:section|field%%', 'הערך של שדה בשורה שנבחרה.'],
           ['%%attr:name%%', 'הערך של התכונה הזאת של הדמות בזמן יצירת השורה.'],
           ['%%calc:@{level}+2%%', 'התוצאה של חישוב, שמחושבת בזמן יצירת השורה.'],
+          ['%%field:name%%', 'מה שיכיל שדה אחר של השורה החדשה.'],
         ],
       },
       commands: {
@@ -7946,6 +8053,8 @@ const ActionDeckMod = (() => {
         'Új sort készít a lapon egy mestersorból. Add meg a --name, a --a Címke|válasz és a --p szakasz|sor kapcsolót ahhoz, amit a mestersor kér, és a --deck yes kapcsolót, ha a sor pakligombot is kapjon (KM).',
       templateMaster:
         'Megmutat egy mestersort: mit másol, mit kér és mit hagy ki. A --name megadja, hogyan kapnak nevet az új sorok (ask, from <section>, vagy egy minta), a --skip pedig a lapra hagyott mezőket (KM).',
+      templateMasterCalc:
+        'Olyan szöveget ad egy mezőnek, amelyet a mestersor minden új sorhoz kiszámol; a mestersor beállításai őrzik, ahol a lap nem tudja felülírni. A %%calc:…%% belsejében a neveket önmagukban írd, például level+2. Az üres szöveg eltávolítja. A --calc-from és egy másik mestersor annak a számításait másolja; a --calc-store áthelyezi a magába a sorba írt számításokat (KM).',
       templateRows: 'Felsorolja a mestersorokból készült sorokat (KM).',
       templateReapply: 'A módosított mestersort átvezeti minden belőle készült sorra (KM).',
       templatePreview:
@@ -7994,6 +8103,9 @@ const ActionDeckMod = (() => {
       askList: 'Beírt vagy választott',
       pickList: 'Sorválasztás innen',
       naming: 'Az új sorok neve',
+      calc: 'A mestersor által kiszámolt mezők',
+      calcNone:
+        'Nincs. Adj hozzá egyet így: --calc mező|szöveg, vagy másold át egy másik mestersorét a --calc-from kapcsolóval.',
       once: 'Egyszer íródik, újraalkalmazáskor soha',
       onceUsual:
         'A karakterlap szokásos listája. Ennek a mestersornak a --once kapcsolóval adhatsz saját listát.',
@@ -8066,6 +8178,8 @@ const ActionDeckMod = (() => {
         badPick: 'A(z) {picks} helyére választott sor nincs ezen a lapon: {character}.',
         badCalc:
           'A mestersor egyik számítását nem sikerült elvégezni: {problems}. A számításban szereplő névnek sima számot kell tartalmaznia.',
+        badCalcOption:
+          'A --calc kapcsolót mező|szöveg alakban kell írni, például --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
         notTracked: 'Ez a sor nem mestersorból készült.',
         attached: 'Ez a sor csak össze volt kapcsolva egy mestersorral, ezért nem törlődik.',
         masterGone: 'A mestersora már nem található.',
@@ -8207,6 +8321,7 @@ const ActionDeckMod = (() => {
           'A template adopt egy meglévő sorodat mestersorként a sablonkarakterre másolja, a pozíció szerinti hivatkozásait ($0, $1 ...) helyőrzőkre cserélve.',
           'A mestersor ki tud számolni egy olyan számot, amelyet rendesen a lap számolna, például a támadás összegét, egy számítással: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Ebben az @{name} magának az új sornak egy mezője, vagy ha ilyen nincs, a karakter egy attribútuma. Használható benne + - * / és zárójel, összehasonlítás, valamint floor, ceil, round, abs, min és max.',
           'A mestersor felsorolhat mezőket, amelyek a sor készítésekor íródnak, újraalkalmazáskor soha (--once), így a lap saját összegei biztonságban vannak, ha a sor már létezik.',
+          'A mestersor számításait a beállításaiban tartsd, ahol a lap nem tudja felülírni őket: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Csevegőparancsban a neveket önmagukban írd, ahogy itt, mert a Roll20 maga próbálja kitölteni az @{name} hivatkozást. A --calc mező| a vonal után semmivel eltávolít egyet, a --calc-from <master> egy másik mestersorét másolja, a --calc-store pedig áthelyezi a sorba írt számításokat. A %%field:weapon_traits%% az új sor egy másik mezőjét hozza be. A mestersor Részletek kártyája felsorolja őket.',
           'A formátum ugyanaz, mint a RowForge Mod esetében, így a mestersorok és a belőlük készült sorok mindkettőben működnek.',
         ],
         colPlaceholder: 'A mestersorban',
@@ -8225,6 +8340,7 @@ const ActionDeckMod = (() => {
           ['%%pick:section|field%%', 'Egy mező értéke abban a választott sorban.'],
           ['%%attr:name%%', 'A karakter adott attribútumának értéke a sor készítésekor.'],
           ['%%calc:@{level}+2%%', 'Egy számítás eredménye, a sor készítésekor kiszámolva.'],
+          ['%%field:name%%', 'Amit az új sor egy másik mezője tartalmazni fog.'],
         ],
       },
       commands: {
@@ -8469,6 +8585,8 @@ const ActionDeckMod = (() => {
         'Crea una nuova riga di scheda da un master. Aggiungi --name, --a Etichetta|risposta e --p sezione|riga per ciò che il master chiede, e --deck yes per dare alla riga un pulsante del pannello (GM).',
       templateMaster:
         'Mostra un master: che cosa copia, chiede e salta. --name stabilisce come si chiamano le nuove righe (ask, from <section>, o uno schema), --skip i campi lasciati alla scheda (GM).',
+      templateMasterCalc:
+        'Assegna a un campo un testo che il master calcola per ogni nuova riga, conservato nelle opzioni del master, dove la scheda non può sovrascriverlo. Dentro %%calc:…%% scrivi i nomi così come sono, per esempio level+2. Un testo vuoto lo rimuove. --calc-from seguito da un altro master copia quelli di quel master; --calc-store sposta i calcoli scritti nella riga stessa (GM).',
       templateRows: 'Elenca le righe create dai master (GM).',
       templateReapply: 'Riporta un master modificato su ogni riga creata da esso (GM).',
       templatePreview: 'Mostra che cosa cambierebbe riapplicando, senza cambiare nulla (GM).',
@@ -8516,6 +8634,9 @@ const ActionDeckMod = (() => {
       askList: 'Scritto o scelto',
       pickList: 'Righe scelte da',
       naming: 'Nome delle nuove righe',
+      calc: 'Campi calcolati dal master',
+      calcNone:
+        'Nessuno. Aggiungine uno con --calc campo|testo, oppure copia quelli di un altro master con --calc-from.',
       once: 'Scritto una volta, mai riapplicato',
       onceUsual:
         "L'elenco abituale per questa scheda del personaggio. Dai a questo master un elenco tutto suo con --once.",
@@ -8585,6 +8706,8 @@ const ActionDeckMod = (() => {
         badPick: 'La riga scelta per {picks} non è su {character}.',
         badCalc:
           'Non è stato possibile eseguire un calcolo nel master: {problems}. Un nome dentro un calcolo deve contenere un numero semplice.',
+        badCalcOption:
+          "Un'opzione --calc si scrive campo|testo, per esempio --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.",
         notTracked: 'Quella riga non è stata creata da un master.',
         attached: 'Quella riga era solo collegata a un master, quindi non viene eliminata.',
         masterGone: 'La sua riga master non si trova più.',
@@ -8727,6 +8850,7 @@ const ActionDeckMod = (() => {
           'template adopt copia una riga che hai già sul personaggio dei master come master, sostituendo i suoi riferimenti per posizione ($0, $1 ...) con segnaposto.',
           'Un master può calcolare un numero che normalmente calcolerebbe la scheda, come il totale di un attacco, con un calcolo: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Al suo interno @{name} è un campo della nuova riga stessa o, in mancanza, un attributo del personaggio. Può usare + - * / e parentesi, confronti, e floor, ceil, round, abs, min e max.',
           'Un master può elencare campi che vengono scritti quando la riga viene creata e mai da una riapplicazione (--once), così le somme della scheda sono al sicuro una volta che la riga esiste.',
+          'Conserva i calcoli di un master nelle sue opzioni, dove la scheda non può sovrascriverli: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. In un comando di chat scrivi i nomi così come sono, come qui, perché Roll20 cerca di riempire @{name} da solo. --calc campo| senza nulla dopo la barra ne rimuove uno, --calc-from <master> copia quelli di un altro master, e --calc-store sposta i calcoli scritti nella riga. %%field:weapon_traits%% riporta un altro campo della nuova riga. Dettagli, su un master, li elenca.',
           'Il formato è condiviso con il Mod RowForge, quindi i master e le righe create da essi funzionano in entrambi.',
         ],
         colPlaceholder: 'In un master',
@@ -8751,6 +8875,7 @@ const ActionDeckMod = (() => {
             '%%calc:@{level}+2%%',
             'Il risultato di un calcolo, eseguito quando la riga viene creata.',
           ],
+          ['%%field:name%%', 'Ciò che conterrà un altro campo della nuova riga.'],
         ],
       },
       commands: {
@@ -8995,6 +9120,8 @@ const ActionDeckMod = (() => {
         'マスターからシートに新しい行を作ります。マスターが尋ねる内容には --name、--a Label|answer、--p section|row を付け、行にデッキのボタンを付けるには --deck yes を付けます（GM）。',
       templateMaster:
         'マスターを表示します：コピーするもの、尋ねるもの、飛ばすもの。--name は新しい行の名前の付け方（ask、from <section>、またはパターン）を、--skip はシートに任せる欄を設定します（GM）。',
+      templateMasterCalc:
+        'マスターが新しい行ごとに計算するテキストを欄に設定します。テキストはマスターのオプションに保存され、シートに上書きされません。%%calc:…%% の中では名前をそのまま書きます（例：level+2）。空のテキストを指定すると削除されます。--calc-from と別のマスターを指定すると、そのマスターの計算をコピーします。--calc-store は行そのものに書かれた計算を移します（GM）。',
       templateRows: 'マスターから作った行を一覧表示します（GM）。',
       templateReapply: '変更したマスターを、そこから作ったすべての行に反映します（GM）。',
       templatePreview: '再適用で変わる内容を、何も変更せずに表示します（GM）。',
@@ -9041,6 +9168,9 @@ const ActionDeckMod = (() => {
       askList: '入力または選択',
       pickList: '行の選択元',
       naming: '新しい行の名前',
+      calc: 'マスターが計算する欄',
+      calcNone:
+        'ありません。--calc 欄|テキスト で追加するか、--calc-from で別のマスターのものをコピーしてください。',
       once: '一度だけ書き込み、再適用しない',
       onceUsual:
         'このキャラクターシートの通常のリストです。--once でこのマスター専用のリストを指定できます。',
@@ -9111,6 +9241,8 @@ const ActionDeckMod = (() => {
         badPick: '{picks} に選んだ行は {character} にありません。',
         badCalc:
           'マスター内の計算を求められませんでした：{problems}。計算の中の名前は単純な数値を持っている必要があります。',
+        badCalcOption:
+          '--calc オプションは 欄|テキスト の形で書きます。例：--calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%。',
         notTracked: 'その行はマスターから作ったものではありません。',
         attached: 'その行はマスターにリンクされただけなので、削除されません。',
         masterGone: 'そのマスター行が見つからなくなりました。',
@@ -9252,6 +9384,7 @@ const ActionDeckMod = (() => {
           'template adopt は、すでにある行をマスターとしてテンプレート用キャラクターにコピーし、位置による参照（$0, $1 ...）をプレースホルダーに置き換えます。',
           'マスターは、攻撃の合計値など、通常はシートが計算する数値を計算で求められます：%%calc:@{weapon_ability}+@{weapon_proficiency}%%。その中の @{name} は新しい行自身の欄で、なければキャラクターの属性です。+ - * / と括弧、比較、floor、ceil、round、abs、min、max が使えます。',
           'マスターには、行の作成時に書き込まれ、再適用では書き込まれない欄を指定できます（--once）。行ができたあとは、シート自身の計算結果が守られます。',
+          'マスターの計算はオプションに保存しておくと、シートに上書きされません：!actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%。チャットコマンドでは、この例のように名前をそのまま書きます。Roll20 が @{name} を自分で埋めようとするためです。--calc 欄| のように縦棒のあとに何も書かなければ削除され、--calc-from <master> は別のマスターのものをコピーし、--calc-store は行に書かれた計算を移します。%%field:weapon_traits%% は新しい行の別の欄を取り込みます。マスターの「詳細」に一覧が表示されます。',
           'この形式は RowForge Mod と共通なので、マスターとそこから作った行はどちらでも使えます。',
         ],
         colPlaceholder: 'マスター内',
@@ -9267,6 +9400,7 @@ const ActionDeckMod = (() => {
           ['%%pick:section|field%%', '選んだその行にある欄の値。'],
           ['%%attr:name%%', '行の作成時点での、キャラクターのその属性の値。'],
           ['%%calc:@{level}+2%%', '行の作成時に求めた計算の答え。'],
+          ['%%field:name%%', '新しい行の別の欄に入る値。'],
         ],
       },
       commands: {
@@ -9511,6 +9645,8 @@ const ActionDeckMod = (() => {
         '마스터로 시트에 새 행을 만듭니다. 마스터가 묻는 내용은 --name, --a Label|answer, --p section|row 로 주고, 행에 덱 버튼을 달려면 --deck yes 를 붙입니다 (GM).',
       templateMaster:
         '마스터를 표시합니다: 복사하는 것, 묻는 것, 건너뛰는 것. --name 은 새 행의 이름을 짓는 방식(ask, from <section>, 또는 패턴)을, --skip 은 시트에 맡기는 칸을 정합니다 (GM).',
+      templateMasterCalc:
+        '마스터가 새 행마다 계산하는 텍스트를 칸에 지정합니다. 이 텍스트는 마스터의 옵션에 보관되어 시트가 덮어쓸 수 없습니다. %%calc:…%% 안에서는 level+2 처럼 이름을 그대로 씁니다. 빈 텍스트를 주면 지워집니다. --calc-from 과 다른 마스터를 주면 그 마스터의 계산을 복사하고, --calc-store 는 행 자체에 적힌 계산을 옮깁니다 (GM).',
       templateRows: '마스터로 만든 행 목록을 표시합니다 (GM).',
       templateReapply: '바뀐 마스터를 그 마스터로 만든 모든 행에 반영합니다 (GM).',
       templatePreview: '다시 적용하면 바뀔 내용을 아무것도 바꾸지 않고 표시합니다 (GM).',
@@ -9558,6 +9694,9 @@ const ActionDeckMod = (() => {
       askList: '입력 또는 선택',
       pickList: '행을 고르는 구역',
       naming: '새 행의 이름',
+      calc: '마스터가 계산하는 칸',
+      calcNone:
+        '없습니다. --calc 칸|텍스트 로 추가하거나 --calc-from 으로 다른 마스터의 것을 복사하세요.',
       once: '한 번만 쓰고 다시 적용하지 않음',
       onceUsual: '이 캐릭터 시트의 기본 목록입니다. --once 로 이 마스터만의 목록을 줄 수 있습니다.',
       onceOwn: '이 마스터에는 자체 목록이 있습니다. --once default 로 기본 목록으로 돌아갑니다.',
@@ -9626,6 +9765,8 @@ const ActionDeckMod = (() => {
         badPick: '{picks} 에 고른 행이 {character} 캐릭터에 없습니다.',
         badCalc:
           '마스터의 계산을 풀 수 없습니다: {problems}. 계산 안의 이름은 단순한 숫자를 담고 있어야 합니다.',
+        badCalcOption:
+          '--calc 옵션은 칸|텍스트 형식으로 씁니다. 예: --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
         notTracked: '그 행은 마스터로 만든 것이 아닙니다.',
         attached: '그 행은 마스터에 연결만 된 것이라 삭제하지 않습니다.',
         masterGone: '그 행의 마스터 행을 더 이상 찾을 수 없습니다.',
@@ -9764,6 +9905,7 @@ const ActionDeckMod = (() => {
           'template adopt 는 이미 있는 행을 템플릿 캐릭터에 마스터로 복사하고, 위치로 가리키는 참조($0, $1 ...)를 자리표시자로 바꿉니다.',
           '마스터는 공격 합계처럼 보통은 시트가 계산하는 숫자를 계산식으로 구할 수 있습니다: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. 그 안의 @{name} 은 새 행 자체의 칸이고, 없으면 캐릭터의 속성입니다. + - * / 와 괄호, 비교, 그리고 floor, ceil, round, abs, min, max 를 쓸 수 있습니다.',
           '마스터는 행을 만들 때만 쓰고 다시 적용할 때는 쓰지 않는 칸을 지정할 수 있습니다 (--once). 그러면 행이 생긴 뒤에는 시트 자체의 계산 결과가 안전합니다.',
+          '마스터의 계산은 시트가 덮어쓸 수 없는 마스터의 옵션에 보관하세요: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. 채팅 명령에서는 여기처럼 이름을 그대로 씁니다. Roll20 이 @{name} 을 스스로 채우려 하기 때문입니다. --calc 칸| 처럼 세로선 뒤에 아무것도 없으면 하나를 지우고, --calc-from <master> 는 다른 마스터의 것을 복사하며, --calc-store 는 행에 적힌 계산을 옮깁니다. %%field:weapon_traits%% 는 새 행의 다른 칸을 가져옵니다. 마스터의 자세히 카드에 목록이 나옵니다.',
           '이 형식은 RowForge Mod와 공유하므로, 마스터와 마스터로 만든 행은 양쪽에서 모두 작동합니다.',
         ],
         colPlaceholder: '마스터에 쓴 것',
@@ -9779,6 +9921,7 @@ const ActionDeckMod = (() => {
           ['%%pick:section|field%%', '고른 그 행에 있는 칸의 값.'],
           ['%%attr:name%%', '행을 만들 때 캐릭터의 그 속성 값.'],
           ['%%calc:@{level}+2%%', '행을 만들 때 계산한 식의 답.'],
+          ['%%field:name%%', '새 행의 다른 칸에 들어갈 값.'],
         ],
       },
       commands: {
@@ -10023,6 +10166,8 @@ const ActionDeckMod = (() => {
         'Tworzy nowy wiersz arkusza ze wzorca. Dodaj --name, --a Label|answer i --p section|row dla tego, o co pyta wzorzec, oraz --deck yes, aby dać wierszowi przycisk na panelu (MG).',
       templateMaster:
         'Pokazuje wzorzec: co kopiuje, o co pyta i co pomija. --name ustawia sposób nazywania nowych wierszy (ask, from <section> albo wzór), --skip pola pozostawione arkuszowi (MG).',
+      templateMasterCalc:
+        'Nadaje polu tekst, który wzorzec oblicza dla każdego nowego wiersza; jest przechowywany w opcjach wzorca, gdzie arkusz nie może go nadpisać. Wewnątrz %%calc:…%% wpisuj same nazwy, na przykład level+2. Pusty tekst go usuwa. --calc-from i inny wzorzec kopiuje obliczenia tamtego wzorca; --calc-store przenosi obliczenia wpisane w samym wierszu (MG).',
       templateRows: 'Wypisuje wiersze utworzone ze wzorców (MG).',
       templateReapply:
         'Przenosi zmieniony wzorzec do każdego wiersza, który z niego utworzono (MG).',
@@ -10072,6 +10217,9 @@ const ActionDeckMod = (() => {
       askList: 'Wpisywane lub wybierane',
       pickList: 'Wiersze wybierane z',
       naming: 'Nazwy nowych wierszy',
+      calc: 'Pola obliczane przez wzorzec',
+      calcNone:
+        'Brak. Dodaj jedno przez --calc pole|tekst albo skopiuj obliczenia innego wzorca przez --calc-from.',
       once: 'Zapisywane raz, nigdy nie stosowane ponownie',
       onceUsual:
         'Zwykła lista dla tego arkusza postaci. Nadaj temu wzorcowi własną listę przez --once.',
@@ -10142,6 +10290,8 @@ const ActionDeckMod = (() => {
         badPick: 'Wiersza wybranego dla {picks} nie ma na postaci {character}.',
         badCalc:
           'Nie udało się wykonać obliczenia we wzorcu: {problems}. Nazwa w obliczeniu musi zawierać zwykłą liczbę.',
+        badCalcOption:
+          'Opcję --calc zapisuje się jako pole|tekst, na przykład --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
         notTracked: 'Ten wiersz nie został utworzony ze wzorca.',
         attached: 'Ten wiersz był tylko powiązany ze wzorcem, więc nie zostaje usunięty.',
         masterGone: 'Nie można już znaleźć jego wiersza wzorcowego.',
@@ -10283,6 +10433,7 @@ const ActionDeckMod = (() => {
           'template adopt kopiuje wiersz, który już masz, do postaci szablonowej jako wzorzec, zamieniając jego odwołania według pozycji ($0, $1 ...) na symbole zastępcze.',
           'Wzorzec może obliczyć liczbę, którą zwykle wylicza arkusz, na przykład sumę ataku, za pomocą obliczenia: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Wewnątrz niego @{name} to pole samego nowego wiersza, a gdy takiego nie ma, atrybut postaci. Można używać + - * / i nawiasów, porównań oraz floor, ceil, round, abs, min i max.',
           'Wzorzec może wymienić pola, które są zapisywane przy tworzeniu wiersza i nigdy przy ponownym zastosowaniu (--once), dzięki czemu własne sumy arkusza są bezpieczne, gdy wiersz już istnieje.',
+          'Trzymaj obliczenia wzorca w jego opcjach, gdzie arkusz nie może ich nadpisać: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. W poleceniu na czacie wpisuj same nazwy, tak jak tutaj, bo Roll20 próbuje sam wypełnić @{name}. --calc pole| bez niczego po kresce usuwa jedno, --calc-from <master> kopiuje obliczenia innego wzorca, a --calc-store przenosi obliczenia wpisane w wierszu. %%field:weapon_traits%% wstawia inne pole nowego wiersza. Szczegóły przy wzorcu wymieniają je.',
           'Format jest wspólny z Modem RowForge, więc wzorce i utworzone z nich wiersze działają w obu.',
         ],
         colPlaceholder: 'We wzorcu',
@@ -10298,6 +10449,7 @@ const ActionDeckMod = (() => {
           ['%%pick:section|field%%', 'Wartość pola w tym wybranym wierszu.'],
           ['%%attr:name%%', 'Wartość tego atrybutu postaci w chwili tworzenia wiersza.'],
           ['%%calc:@{level}+2%%', 'Wynik działania obliczony przy tworzeniu wiersza.'],
+          ['%%field:name%%', 'To, co będzie zawierać inne pole nowego wiersza.'],
         ],
       },
       commands: {
@@ -10542,6 +10694,8 @@ const ActionDeckMod = (() => {
         'Criar uma linha nova na ficha a partir de uma matriz. Adiciona --name, --a Etiqueta|resposta e --p secção|linha para o que a matriz pede, e --deck yes para dar à linha um botão de painel (Mestre).',
       templateMaster:
         'Mostrar uma matriz: o que copia, pede e ignora. --name define como as linhas novas recebem o nome (ask, from <section>, ou um padrão), --skip os campos deixados para a ficha (Mestre).',
+      templateMasterCalc:
+        'Dá a um campo um texto que a matriz calcula para cada linha nova, guardado nas opções da matriz, onde a ficha não o pode substituir. Dentro de %%calc:…%% escreve os nomes sem mais nada, como level+2. Um texto vazio remove-o. --calc-from e outra matriz copia os dessa matriz; --calc-store move os cálculos escritos na própria linha (Mestre).',
       templateRows: 'Listar as linhas criadas a partir de matrizes (Mestre).',
       templateReapply:
         'Levar uma matriz alterada a todas as linhas criadas a partir dela (Mestre).',
@@ -10591,6 +10745,9 @@ const ActionDeckMod = (() => {
       askList: 'Escrito ou escolhido',
       pickList: 'Linhas escolhidas em',
       naming: 'Nome das linhas novas',
+      calc: 'Campos que a matriz calcula',
+      calcNone:
+        'Nenhum. Acrescenta um com --calc campo|texto, ou copia os de outra matriz com --calc-from.',
       once: 'Escritos uma vez, nunca reaplicados',
       onceUsual:
         'A lista habitual desta ficha de personagem. Dá a esta matriz uma lista própria com --once.',
@@ -10661,6 +10818,8 @@ const ActionDeckMod = (() => {
         badPick: 'A linha escolhida para {picks} não está em {character}.',
         badCalc:
           'Não foi possível resolver um cálculo da matriz: {problems}. Um nome dentro de um cálculo tem de conter um número simples.',
+        badCalcOption:
+          'Uma opção --calc escreve-se campo|texto, por exemplo --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
         notTracked: 'Essa linha não foi criada a partir de uma matriz.',
         attached: 'Essa linha só foi ligada a uma matriz, por isso não é eliminada.',
         masterGone: 'A sua linha matriz já não pode ser encontrada.',
@@ -10800,6 +10959,7 @@ const ActionDeckMod = (() => {
           'template adopt copia uma linha que já tens para a personagem de modelos como matriz, trocando as suas referências por posição ($0, $1 ...) por marcadores.',
           'Uma matriz pode calcular um número que a ficha normalmente calcularia, como o total de um ataque, com um cálculo: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Dentro dele, @{name} é um campo da própria linha nova ou, na falta dele, um atributo da personagem. Pode usar + - * / e parênteses, comparações, e floor, ceil, round, abs, min e max.',
           'Uma matriz pode listar campos que são escritos quando a linha é criada e nunca por uma reaplicação (--once), por isso as somas da própria ficha ficam seguras depois de a linha existir.',
+          'Guarda os cálculos de uma matriz nas opções dela, onde a ficha não os pode substituir: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Num comando de chat escreve os nomes sem mais nada, como aqui, porque o Roll20 tenta preencher @{name} por si. --calc campo| sem nada depois da barra remove um, --calc-from <master> copia os de outra matriz, e --calc-store move os cálculos escritos na linha. %%field:weapon_traits%% traz outro campo da linha nova. Detalhes, numa matriz, lista-os.',
           'O formato é partilhado com o Mod RowForge, por isso as matrizes e as linhas criadas a partir delas funcionam nos dois.',
         ],
         colPlaceholder: 'Numa matriz',
@@ -10818,6 +10978,7 @@ const ActionDeckMod = (() => {
           ['%%pick:section|field%%', 'O valor de um campo dessa linha escolhida.'],
           ['%%attr:name%%', 'O valor desse atributo da personagem quando a linha é criada.'],
           ['%%calc:@{level}+2%%', 'O resultado de uma conta, calculado quando a linha é criada.'],
+          ['%%field:name%%', 'O que outro campo da linha nova vai conter.'],
         ],
       },
       commands: {
@@ -11062,6 +11223,8 @@ const ActionDeckMod = (() => {
         'Criar uma linha nova na ficha a partir de uma matriz. Adicione --name, --a Rótulo|resposta e --p seção|linha para o que a matriz pede, e --deck yes para dar à linha um botão de painel (Mestre).',
       templateMaster:
         'Mostrar uma matriz: o que ela copia, pede e ignora. --name define como as linhas novas são nomeadas (ask, from <section>, ou um padrão), --skip os campos deixados para a ficha (Mestre).',
+      templateMasterCalc:
+        'Dá a um campo um texto que a matriz calcula para cada linha nova, guardado nas opções da matriz, onde a ficha não pode sobrescrevê-lo. Dentro de %%calc:…%% escreva os nomes sem nada em volta, como level+2. Um texto vazio o remove. --calc-from e outra matriz copia os daquela matriz; --calc-store move os cálculos digitados na própria linha (Mestre).',
       templateRows: 'Listar as linhas criadas a partir de matrizes (Mestre).',
       templateReapply:
         'Levar uma matriz alterada a todas as linhas criadas a partir dela (Mestre).',
@@ -11111,6 +11274,9 @@ const ActionDeckMod = (() => {
       askList: 'Digitado ou escolhido',
       pickList: 'Linhas escolhidas em',
       naming: 'Nome das linhas novas',
+      calc: 'Campos que a matriz calcula',
+      calcNone:
+        'Nenhum. Adicione um com --calc campo|texto, ou copie os de outra matriz com --calc-from.',
       once: 'Escritos uma vez, nunca reaplicados',
       onceUsual:
         'A lista habitual desta ficha de personagem. Dê a esta matriz uma lista própria com --once.',
@@ -11181,6 +11347,8 @@ const ActionDeckMod = (() => {
         badPick: 'A linha escolhida para {picks} não está em {character}.',
         badCalc:
           'Não foi possível resolver um cálculo da matriz: {problems}. Um nome dentro de um cálculo deve conter um número simples.',
+        badCalcOption:
+          'Uma opção --calc se escreve campo|texto, por exemplo --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
         notTracked: 'Essa linha não foi criada a partir de uma matriz.',
         attached: 'Essa linha só foi vinculada a uma matriz, por isso não é excluída.',
         masterGone: 'A linha matriz dela não pode mais ser encontrada.',
@@ -11320,6 +11488,7 @@ const ActionDeckMod = (() => {
           'template adopt copia uma linha que você já tem para o personagem de modelos como matriz, trocando as referências por posição ($0, $1 ...) por marcadores.',
           'Uma matriz pode calcular um número que a ficha normalmente calcularia, como o total de um ataque, com um cálculo: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Dentro dele, @{name} é um campo da própria linha nova ou, na falta dele, um atributo do personagem. Ele pode usar + - * / e parênteses, comparações, e floor, ceil, round, abs, min e max.',
           'Uma matriz pode listar campos que são escritos quando a linha é criada e nunca por uma reaplicação (--once), então as somas da própria ficha ficam seguras depois que a linha existe.',
+          'Guarde os cálculos de uma matriz nas opções dela, onde a ficha não pode sobrescrevê-los: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Em um comando de chat escreva os nomes sem nada em volta, como aqui, porque o Roll20 tenta preencher @{name} por conta própria. --calc campo| sem nada depois da barra remove um, --calc-from <master> copia os de outra matriz, e --calc-store move os cálculos digitados na linha. %%field:weapon_traits%% traz outro campo da linha nova. Detalhes, em uma matriz, lista todos.',
           'O formato é compartilhado com o Mod RowForge, então as matrizes e as linhas criadas a partir delas funcionam nos dois.',
         ],
         colPlaceholder: 'Em uma matriz',
@@ -11338,6 +11507,7 @@ const ActionDeckMod = (() => {
           ['%%pick:section|field%%', 'O valor de um campo dessa linha escolhida.'],
           ['%%attr:name%%', 'O valor desse atributo do personagem quando a linha é criada.'],
           ['%%calc:@{level}+2%%', 'O resultado de uma conta, calculado quando a linha é criada.'],
+          ['%%field:name%%', 'O que outro campo da linha nova vai conter.'],
         ],
       },
       commands: {
@@ -11582,6 +11752,8 @@ const ActionDeckMod = (() => {
         'Создать новую строку листа по образцу. Добавьте --name, --a Метка|ответ и --p раздел|строка для того, что запрашивает образец, и --deck yes, чтобы дать строке кнопку на пульте (Мастер).',
       templateMaster:
         'Показать образец: что он копирует, запрашивает и пропускает. --name задаёт, как называются новые строки (ask, from <section> или шаблон названия), --skip задаёт поля, оставленные листу (Мастер).',
+      templateMasterCalc:
+        'Задаёт полю текст, который образец вычисляет для каждой новой строки; он хранится в параметрах образца, где лист не может его перезаписать. Внутри %%calc:…%% пишите имена как есть, например level+2. Пустой текст удаляет его. --calc-from и другой образец копирует вычисления того образца; --calc-store переносит вычисления, записанные в самой строке (Мастер).',
       templateRows: 'Показать строки, созданные по образцам (Мастер).',
       templateReapply: 'Перенести изменения образца во все строки, созданные по нему (Мастер).',
       templatePreview: 'Показать, что изменит повторное применение, ничего не меняя (Мастер).',
@@ -11630,6 +11802,9 @@ const ActionDeckMod = (() => {
       askList: 'Вводится или выбирается',
       pickList: 'Строки выбираются из',
       naming: 'Названия новых строк',
+      calc: 'Поля, которые вычисляет образец',
+      calcNone:
+        'Нет. Добавьте поле через --calc поле|текст или скопируйте вычисления другого образца через --calc-from.',
       once: 'Записываются один раз, повторно не применяются',
       onceUsual:
         'Обычный список для этого листа персонажа. Задайте этому образцу свой список через --once.',
@@ -11701,6 +11876,8 @@ const ActionDeckMod = (() => {
         badPick: 'Строки, выбранной для {picks}, нет у персонажа {character}.',
         badCalc:
           'Не удалось выполнить вычисление в образце: {problems}. Имя внутри вычисления должно содержать обычное число.',
+        badCalcOption:
+          'Параметр --calc записывается как поле|текст, например --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
         notTracked: 'Эта строка создана не по образцу.',
         attached: 'Эта строка была только привязана к образцу, поэтому она не удаляется.',
         masterGone: 'Её строку-образец больше не удаётся найти.',
@@ -11840,6 +12017,7 @@ const ActionDeckMod = (() => {
           'template adopt копирует уже существующую строку персонажу с шаблонами как образец, заменяя её ссылки по позиции ($0, $1 ...) на подстановки.',
           'Образец может вычислить число, которое обычно считает лист, например итог атаки, с помощью вычисления: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Внутри него @{name} — это поле самой новой строки, а если такого нет, атрибут персонажа. Можно использовать + - * / и скобки, сравнения, а также floor, ceil, round, abs, min и max.',
           'Образец может перечислить поля, которые записываются при создании строки и никогда при повторном применении (--once), чтобы собственные суммы листа были в безопасности, когда строка уже существует.',
+          'Храните вычисления образца в его параметрах, где лист не может их перезаписать: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. В команде чата пишите имена как есть, как здесь, потому что Roll20 пытается сам подставить @{name}. --calc поле| без текста после черты удаляет одно, --calc-from <master> копирует вычисления другого образца, а --calc-store переносит вычисления, записанные в строке. %%field:weapon_traits%% подставляет другое поле новой строки. «Подробности» у образца показывают их список.',
           'Формат общий с Mod RowForge, поэтому образцы и созданные по ним строки работают в обоих.',
         ],
         colPlaceholder: 'В образце',
@@ -11858,6 +12036,7 @@ const ActionDeckMod = (() => {
           ['%%pick:section|field%%', 'Значение поля в этой выбранной строке.'],
           ['%%attr:name%%', 'Значение этого атрибута персонажа на момент создания строки.'],
           ['%%calc:@{level}+2%%', 'Результат вычисления, полученный при создании строки.'],
+          ['%%field:name%%', 'То, что будет содержать другое поле новой строки.'],
         ],
       },
       commands: {
@@ -12102,6 +12281,8 @@ const ActionDeckMod = (() => {
         'Crear una fila nueva en la hoja desde una maestra. Añade --name, --a Etiqueta|respuesta y --p sección|fila para lo que pide la maestra, y --deck yes para dar a la fila un botón de panel (DJ).',
       templateMaster:
         'Mostrar una maestra: qué copia, qué pide y qué omite. --name fija cómo se nombran las filas nuevas (ask, from <section> o un patrón), --skip los campos que se dejan a la hoja (DJ).',
+      templateMasterCalc:
+        'Da a un campo un texto que la maestra resuelve para cada fila nueva, guardado en las opciones de la maestra, donde la hoja no puede sobrescribirlo. Dentro de %%calc:…%% escribe los nombres sin más, por ejemplo level+2. Un texto vacío lo quita. --calc-from y otra maestra copia los de esa maestra; --calc-store traslada los cálculos escritos en la propia fila (DJ).',
       templateRows: 'Listar las filas creadas desde maestras (DJ).',
       templateReapply: 'Llevar una maestra cambiada a todas las filas creadas desde ella (DJ).',
       templatePreview: 'Mostrar qué cambiaría al reaplicar, sin cambiar nada (DJ).',
@@ -12149,6 +12330,9 @@ const ActionDeckMod = (() => {
       askList: 'Escrito o elegido',
       pickList: 'Filas elegidas de',
       naming: 'Las filas nuevas se llaman',
+      calc: 'Campos que resuelve la maestra',
+      calcNone:
+        'Ninguno. Añade uno con --calc campo|texto, o copia los de otra maestra con --calc-from.',
       once: 'Se escribe una vez, nunca se reaplica',
       onceUsual:
         'La lista habitual de esta hoja de personaje. Dale a esta maestra su propia lista con --once.',
@@ -12220,6 +12404,8 @@ const ActionDeckMod = (() => {
         badPick: 'La fila elegida para {picks} no está en {character}.',
         badCalc:
           'No se ha podido resolver un cálculo de la maestra: {problems}. Un nombre dentro de un cálculo debe contener un número simple.',
+        badCalcOption:
+          'Una opción --calc se escribe campo|texto, por ejemplo --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
         notTracked: 'Esa fila no se creó desde una maestra.',
         attached: 'Esa fila solo se enlazó a una maestra, así que no se elimina.',
         masterGone: 'Ya no se encuentra su fila maestra.',
@@ -12361,6 +12547,7 @@ const ActionDeckMod = (() => {
           'template adopt copia una fila que ya tienes al personaje de plantillas como maestra, cambiando sus referencias por posición ($0, $1 ...) por marcadores.',
           'Una maestra puede resolver un número que la hoja calcularía normalmente, como el total de un ataque, con un cálculo: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. Dentro de él, @{name} es un campo de la propia fila nueva o, si no existe, un atributo del personaje. Puede usar + - * / y paréntesis, comparaciones, y floor, ceil, round, abs, min y max.',
           'Una maestra puede listar campos que se escriben al crear una fila y nunca al reaplicar (--once), de modo que las sumas de la propia hoja están a salvo una vez que la fila existe.',
+          'Guarda los cálculos de una maestra en sus opciones, donde la hoja no puede sobrescribirlos: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. En un comando de chat escribe los nombres sin más, como aquí, porque Roll20 intenta rellenar @{name} por su cuenta. --calc campo| sin nada tras la barra quita uno, --calc-from <master> copia los de otra maestra, y --calc-store traslada los cálculos escritos en la fila. %%field:weapon_traits%% trae otro campo de la fila nueva. Detalles, en una maestra, los enumera.',
           'El formato se comparte con el Mod RowForge, así que las maestras y las filas creadas desde ellas funcionan en ambos.',
         ],
         colPlaceholder: 'En una maestra',
@@ -12379,6 +12566,7 @@ const ActionDeckMod = (() => {
           ['%%pick:section|field%%', 'El valor de un campo de esa fila elegida.'],
           ['%%attr:name%%', 'El valor de ese atributo del personaje cuando se crea la fila.'],
           ['%%calc:@{level}+2%%', 'El resultado de una suma, resuelto cuando se crea la fila.'],
+          ['%%field:name%%', 'Lo que contendrá otro campo de la fila nueva.'],
         ],
       },
       commands: {
@@ -12623,6 +12811,8 @@ const ActionDeckMod = (() => {
         'Skapa en ny formulärrad från en förlaga. Lägg till --name, --a Etikett|svar och --p sektion|rad för det förlagan frågar efter, och --deck yes för att ge raden en deckknapp (SL).',
       templateMaster:
         'Visa en förlaga: vad den kopierar, frågar efter och hoppar över. --name anger hur nya rader namnges (ask, from <section> eller ett mönster), --skip vilka fält som lämnas åt formuläret (SL).',
+      templateMasterCalc:
+        'Ger ett fält en text som förlagan räknar ut för varje ny rad; den sparas i förlagans alternativ, där formuläret inte kan skriva över den. Skriv namn i %%calc:…%% utan något runt om, till exempel level+2. En tom text tar bort den. --calc-from och en annan förlaga kopierar den förlagans; --calc-store flyttar beräkningar som skrivits i själva raden (SL).',
       templateRows: 'Lista de rader som skapats från förlagor (SL).',
       templateReapply: 'För över en ändrad förlaga till alla rader som skapats från den (SL).',
       templatePreview: 'Visa vad en ny tillämpning skulle ändra, utan att ändra något (SL).',
@@ -12670,6 +12860,9 @@ const ActionDeckMod = (() => {
       askList: 'Skrivs eller väljs',
       pickList: 'Rader väljs från',
       naming: 'Nya rader namnges',
+      calc: 'Fält som förlagan räknar ut',
+      calcNone:
+        'Inga. Lägg till ett med --calc fält|text, eller kopiera en annan förlagas med --calc-from.',
       once: 'Skrivs en gång, tillämpas aldrig igen',
       onceUsual:
         'Den vanliga listan för det här rollformuläret. Ge förlagan en egen lista med --once.',
@@ -12739,6 +12932,8 @@ const ActionDeckMod = (() => {
         badPick: 'Raden som valts för {picks} finns inte hos {character}.',
         badCalc:
           'En beräkning i förlagan gick inte att räkna ut: {problems}. Ett namn i en beräkning måste innehålla ett vanligt tal.',
+        badCalcOption:
+          'Ett alternativ --calc skrivs fält|text, till exempel --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
         notTracked: 'Den raden skapades inte från en förlaga.',
         attached: 'Den raden var bara länkad till en förlaga, så den tas inte bort.',
         masterGone: 'Dess förlagsrad går inte längre att hitta.',
@@ -12879,6 +13074,7 @@ const ActionDeckMod = (() => {
           'template adopt kopierar en rad du redan har till mallrollpersonen som förlaga och byter dess positionsreferenser ($0, $1 ...) mot platshållare.',
           'En förlaga kan räkna ut ett tal som formuläret normalt skulle beräkna, till exempel en attacksumma, med en beräkning: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. I den är @{name} ett fält på den nya raden själv eller, om det inte finns, ett attribut hos rollpersonen. Den kan använda + - * / och parenteser, jämförelser samt floor, ceil, round, abs, min och max.',
           'En förlaga kan lista fält som skrivs när en rad skapas och aldrig vid en ny tillämpning (--once), så att formulärets egna summor är trygga när raden väl finns.',
+          'Spara en förlagas beräkningar i dess alternativ, där formuläret inte kan skriva över dem: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Skriv namnen i ett chattkommando utan något runt om, som här, eftersom Roll20 själv försöker fylla i @{name}. --calc fält| utan något efter strecket tar bort en, --calc-from <master> kopierar en annan förlagas, och --calc-store flyttar beräkningar som skrivits i raden. %%field:weapon_traits%% hämtar ett annat fält på den nya raden. Detaljer vid en förlaga listar dem.',
           'Formatet delas med Mod:en RowForge, så förlagor och raderna som skapats från dem fungerar i båda.',
         ],
         colPlaceholder: 'I en förlaga',
@@ -12897,6 +13093,7 @@ const ActionDeckMod = (() => {
           ['%%pick:section|field%%', 'Värdet i ett fält på den valda raden.'],
           ['%%attr:name%%', 'Värdet på det attributet hos rollpersonen när raden skapas.'],
           ['%%calc:@{level}+2%%', 'Svaret på en uträkning, framräknat när raden skapas.'],
+          ['%%field:name%%', 'Det som ett annat fält på den nya raden kommer att innehålla.'],
         ],
       },
       commands: {
@@ -13141,6 +13338,8 @@ const ActionDeckMod = (() => {
         'Bir ana satırdan yeni bir kâğıt satırı oluşturur. Ana satırın sordukları için --name, --a Etiket|yanıt ve --p bölüm|satır ekleyin; satıra panel düğmesi vermek için --deck yes ekleyin (GM).',
       templateMaster:
         'Bir ana satırı gösterir: neyi kopyaladığını, sorduğunu ve atladığını. --name yeni satırların nasıl adlandırılacağını (ask, from <section> veya bir kalıp), --skip kâğıda bırakılan alanları belirler (GM).',
+      templateMasterCalc:
+        'Bir alana, ana satırın her yeni satır için hesapladığı bir metin verir; metin ana satırın seçeneklerinde saklanır ve kâğıt onun üzerine yazamaz. %%calc:…%% içinde adları yalın yazın, örneğin level+2. Boş bir metin onu kaldırır. --calc-from ve başka bir ana satır, o ana satırın hesaplamalarını kopyalar; --calc-store satırın kendisine yazılmış hesaplamaları taşır (GM).',
       templateRows: 'Ana satırlardan oluşturulan satırları listeler (GM).',
       templateReapply: 'Değiştirilmiş bir ana satırı ondan oluşturulan her satıra aktarır (GM).',
       templatePreview:
@@ -13189,6 +13388,9 @@ const ActionDeckMod = (() => {
       askList: 'Yazılan veya seçilen',
       pickList: 'Satır seçilen bölümler',
       naming: 'Yeni satırların adı',
+      calc: 'Ana satırın hesapladığı alanlar',
+      calcNone:
+        'Yok. --calc alan|metin ile bir tane ekleyin veya --calc-from ile başka bir ana satırınkileri kopyalayın.',
       once: 'Bir kez yazılır, yeniden uygulanmaz',
       onceUsual:
         'Bu karakter kâğıdı için olağan liste. Bu ana satıra --once ile kendi listesini verin.',
@@ -13259,6 +13461,8 @@ const ActionDeckMod = (() => {
         badPick: '{picks} için seçilen satır {character} karakterinde değil.',
         badCalc:
           'Ana satırdaki bir hesaplama yapılamadı: {problems}. Hesaplama içindeki bir ad düz bir sayı içermelidir.',
+        badCalcOption:
+          'Bir --calc seçeneği alan|metin biçiminde yazılır, örneğin --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
         notTracked: 'O satır bir ana satırdan oluşturulmadı.',
         attached: 'O satır bir ana satıra yalnızca bağlanmıştı; bu yüzden silinmedi.',
         masterGone: 'Ana satırı artık bulunamıyor.',
@@ -13397,6 +13601,7 @@ const ActionDeckMod = (() => {
           'template adopt, zaten sahip olduğunuz bir satırı şablon karakterine ana satır olarak kopyalar ve konuma göre başvurularını ($0, $1 ...) yer tutucularla değiştirir.',
           'Bir ana satır, kâğıdın normalde hesaplayacağı bir sayıyı, örneğin saldırı toplamını, bir hesaplamayla bulabilir: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. İçindeki @{name} yeni satırın kendi alanıdır, yoksa karakterin bir niteliğidir. + - * / ile parantezleri, karşılaştırmaları ve floor, ceil, round, abs, min ve max işlevlerini kullanabilir.',
           'Bir ana satır, satır oluşturulurken yazılan ve yeniden uygulamada hiç yazılmayan alanları listeleyebilir (--once); böylece satır var olduktan sonra kâğıdın kendi toplamları güvende olur.',
+          'Bir ana satırın hesaplamalarını, kâğıdın üzerine yazamayacağı seçeneklerinde saklayın: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. Bir sohbet komutunda adları buradaki gibi yalın yazın, çünkü Roll20 @{name} ifadesini kendisi doldurmaya çalışır. Çizgiden sonra hiçbir şey olmadan --calc alan| birini kaldırır, --calc-from <master> başka bir ana satırınkileri kopyalar ve --calc-store satıra yazılmış hesaplamaları taşır. %%field:weapon_traits%% yeni satırın başka bir alanını getirir. Bir ana satırdaki Ayrıntılar bunları listeler.',
           "Biçim RowForge Mod'u ile ortaktır; bu yüzden ana satırlar ve onlardan oluşturulan satırlar ikisinde de çalışır.",
         ],
         colPlaceholder: 'Ana satırda',
@@ -13412,6 +13617,7 @@ const ActionDeckMod = (() => {
           ['%%pick:section|field%%', 'Seçilen satırdaki bir alanın değeri.'],
           ['%%attr:name%%', 'Satır oluşturulurken karakterin o niteliğinin değeri.'],
           ['%%calc:@{level}+2%%', 'Satır oluşturulurken hesaplanan bir işlemin sonucu.'],
+          ['%%field:name%%', 'Yeni satırın başka bir alanının içereceği değer.'],
         ],
       },
       commands: {
@@ -13656,6 +13862,8 @@ const ActionDeckMod = (() => {
         'Створити новий рядок аркуша зі зразка. Додайте --name, --a Мітка|відповідь і --p розділ|рядок для того, що запитує зразок, та --deck yes, щоб рядок отримав кнопку на пульті (Майстер).',
       templateMaster:
         'Показати зразок: що він копіює, запитує і пропускає. --name задає, як називати нові рядки (ask, from <section> або шаблон назви), --skip задає поля, залишені аркушу (Майстер).',
+      templateMasterCalc:
+        'Задає полю текст, який зразок обчислює для кожного нового рядка; він зберігається в параметрах зразка, де аркуш не може його перезаписати. У %%calc:…%% пишіть назви як є, наприклад level+2. Порожній текст вилучає його. --calc-from та інший зразок копіює обчислення того зразка; --calc-store переносить обчислення, записані в самому рядку (Майстер).',
       templateRows: 'Показати рядки, створені зі зразків (Майстер).',
       templateReapply: 'Перенести зміни зразка в усі рядки, створені з нього (Майстер).',
       templatePreview: 'Показати, що змінить повторне застосування, нічого не змінюючи (Майстер).',
@@ -13704,6 +13912,9 @@ const ActionDeckMod = (() => {
       askList: 'Вводять або вибирають',
       pickList: 'Рядки вибирають із',
       naming: 'Назви нових рядків',
+      calc: 'Поля, які обчислює зразок',
+      calcNone:
+        'Немає. Додайте поле через --calc поле|текст або скопіюйте обчислення іншого зразка через --calc-from.',
       once: 'Записується один раз, знову не застосовується',
       onceUsual:
         'Звичайний список для цього аркуша персонажа. Дайте цьому зразку власний список через --once.',
@@ -13773,6 +13984,8 @@ const ActionDeckMod = (() => {
         badPick: 'Рядка, вибраного для {picks}, немає в персонажа {character}.',
         badCalc:
           'Не вдалося виконати обчислення у зразку: {problems}. Назва в обчисленні має містити просте число.',
+        badCalcOption:
+          'Параметр --calc записують як поле|текст, наприклад --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%.',
         notTracked: 'Цей рядок не створено зі зразка.',
         attached: 'Цей рядок було лише пов’язано зі зразком, тому його не видалено.',
         masterGone: 'Його рядок-зразок більше не вдається знайти.',
@@ -13912,6 +14125,7 @@ const ActionDeckMod = (() => {
           'template adopt копіює наявний у вас рядок персонажеві зі зразками як зразок, замінюючи його посилання за позицією ($0, $1 ...) на заповнювачі.',
           'Зразок може обчислити число, яке зазвичай рахує аркуш, наприклад підсумок атаки, за допомогою обчислення: %%calc:@{weapon_ability}+@{weapon_proficiency}%%. У ньому @{name} — це поле самого нового рядка або, якщо такого немає, атрибут персонажа. Можна використовувати + - * / і дужки, порівняння, а також floor, ceil, round, abs, min і max.',
           'Зразок може містити список полів, які записуються під час створення рядка й ніколи під час повторного застосування (--once), тож власні підрахунки аркуша в безпеці, коли рядок уже існує.',
+          'Зберігайте обчислення зразка в його параметрах, де аркуш не може їх перезаписати: !actiondeck template master --master <master> --calc weapon_strike|%%calc:weapon_ability+weapon_proficiency%%. У команді чату пишіть назви як є, як тут, бо Roll20 намагається сам підставити @{name}. --calc поле| без тексту після риски вилучає одне, --calc-from <master> копіює обчислення іншого зразка, а --calc-store переносить обчислення, записані в рядку. %%field:weapon_traits%% підставляє інше поле нового рядка. «Деталі» у зразка показують їх перелік.',
           'Формат спільний із Mod RowForge, тому зразки та створені з них рядки працюють в обох.',
         ],
         colPlaceholder: 'У зразку',
@@ -13927,6 +14141,7 @@ const ActionDeckMod = (() => {
           ['%%pick:section|field%%', 'Значення поля у вибраному рядку.'],
           ['%%attr:name%%', 'Значення цього атрибута персонажа на момент створення рядка.'],
           ['%%calc:@{level}+2%%', 'Результат обчислення, виконаного під час створення рядка.'],
+          ['%%field:name%%', 'Те, що міститиме інше поле нового рядка.'],
         ],
       },
       commands: {
@@ -17075,6 +17290,7 @@ const ActionDeckMod = (() => {
     ['templates [character]', 'templates'],
     ['template create --master <master> --to <character>', 'templateCreate'],
     ['template master --master <master>', 'templateMaster'],
+    ['template master --master <master> --calc <field>|<text>', 'templateMasterCalc'],
     ['template rows', 'templateRows'],
     ['template reapply --master <master>', 'templateReapply'],
     ['template reapply --all --preview', 'templatePreview'],
@@ -18449,13 +18665,14 @@ const ActionDeckMod = (() => {
 
   /**
    * @typedef {object} Placeholder
-   * @property {'row'|'name'|'character'|'characterid'|'ask'|'pick'|'attr'|'calc'} kind What it is.
+   * @property {'row'|'name'|'character'|'characterid'|'ask'|'pick'|'attr'|'field'|'calc'} kind What it is.
    * @property {string} [label] ask: the label.
    * @property {string[]} [options] ask: the options (one is a starting value, more a list).
    * @property {string} [key] pick: "section" or "section#tag".
    * @property {string} [section] pick: the section.
    * @property {string} [field] pick: the field to read, when the value is wanted and not the ID.
    * @property {string} [attr] attr: the attribute of the target character.
+   * @property {string} [name] field: the field of the new row itself.
    * @property {'current'|'max'} [which] attr: which value.
    * @property {object} [tree] calc: the calculation, read into a tree.
    */
@@ -18471,14 +18688,15 @@ const ActionDeckMod = (() => {
     max: Math.max,
   };
   const CALC_TOKEN =
-    /\s*(?:(\d+(?:\.\d+)?|\.\d+)|@\{([^}|]+)(?:\|(max))?\}|([a-z]+)|(<=|>=|==|!=|[-+*/(),<>]))/giy;
+    /\s*(?:(\d+(?:\.\d+)?|\.\d+)|@\{([^}|]+)(?:\|(max))?\}|([a-z_]\w*)|(<=|>=|==|!=|[-+*/(),<>]))/giy;
   // How many times a value that is itself one reference is followed.
   const CALC_FOLLOW = 5;
 
   /**
    * Reads a calculation into a tree. Numbers, + - * /, brackets, comparisons
    * (which give 1 or 0), the functions floor, ceil, round, abs, min and max, and
-   * @{name} references.
+   * references: @{name}, @{name|max}, or a bare name, which can be typed in a
+   * chat command where Roll20 would try to fill in @{name} itself.
    *
    * @param {string} text The calculation.
    * @returns {object|null} The tree, or null when the text is not a calculation.
@@ -18503,7 +18721,7 @@ const ActionDeckMod = (() => {
       } else if (m[2] !== undefined) {
         tokens.push({ type: 'ref', name: m[2].trim(), which: m[3] ? 'max' : 'current' });
       } else if (m[4] !== undefined) {
-        tokens.push({ type: 'id', value: m[4].toLowerCase() });
+        tokens.push({ type: 'id', value: m[4] });
       } else {
         tokens.push({ type: 'op', value: m[5] });
       }
@@ -18528,8 +18746,10 @@ const ActionDeckMod = (() => {
         return { ref: token.name, which: token.which };
       }
       if (token.type === 'id') {
-        if (!Object.hasOwn(CALC_FUNCTIONS, token.value) || !take('(')) {
-          fail();
+        const fn = token.value.toLowerCase();
+        // A name is a function only when a bracket follows; otherwise it is a reference.
+        if (!Object.hasOwn(CALC_FUNCTIONS, fn) || !take('(')) {
+          return { ref: token.value, which: 'current' };
         }
         const args = [];
         do {
@@ -18538,7 +18758,7 @@ const ActionDeckMod = (() => {
         if (!take(')')) {
           fail();
         }
-        return { fn: token.value, args };
+        return { fn, args };
       }
       if (token.value === '(') {
         const inner = additive();
@@ -18676,6 +18896,10 @@ const ActionDeckMod = (() => {
       const tree = parseCalc(body);
       return tree ? { kind, tree } : null;
     }
+    if (kind === 'field') {
+      const name = body.trim();
+      return /^[\w-]+$/.test(name) ? { kind, name } : null;
+    }
     if (kind === 'attr') {
       const m = /^([^|{}]+?)\s*(?:\|\s*(max)\s*)?$/i.exec(body.trim());
       return m ? { kind, attr: m[1].trim(), which: m[2] ? 'max' : 'current' } : null;
@@ -18740,6 +18964,7 @@ const ActionDeckMod = (() => {
    * @property {(section: string, rowId: string, field: string) => string|undefined} [readField] Reads a field of a chosen row.
    * @property {(name: string, which: string) => string|undefined} [readAttr] Reads an attribute of the target character.
    * @property {(name: string, which: string) => string|undefined} [lookup] Finds what a reference in a calculation stands for.
+   * @property {(name: string) => string|undefined} [field] Reads a field of the new row itself, as it will be written.
    */
 
   /**
@@ -18778,6 +19003,14 @@ const ActionDeckMod = (() => {
       }
       if (found.kind === 'attr') {
         return ctx.readAttr?.(found.attr, found.which) ?? '';
+      }
+      if (found.kind === 'field') {
+        try {
+          return ctx.field?.(found.name) ?? '';
+        } catch (e) {
+          problems?.add(e.message);
+          return whole;
+        }
       }
       if (found.kind === 'calc') {
         try {
@@ -18916,7 +19149,7 @@ const ActionDeckMod = (() => {
    * @property {string} section Section name.
    * @property {string} nameField The field that holds a row's name.
    * @property {string} name The master's name.
-   * @property {{name: string, skip: string[]|null, once: string[]|null}} options The master's options.
+   * @property {{name: string, skip: string[]|null, once: string[]|null, calc: Record<string, string>}} options The master's options.
    */
 
   /**
@@ -19001,7 +19234,7 @@ const ActionDeckMod = (() => {
    * Reads a master's options from its row.
    *
    * @param {Row} row Master row.
-   * @returns {{name: string, skip: string[]|null, once: string[]|null}} Options, with defaults filled in.
+   * @returns {{name: string, skip: string[]|null, once: string[]|null, calc: Record<string, string>}} Options, with defaults filled in.
    */
   function readMasterOptions(row) {
     const raw = parseRecord(fieldValue(row, TEMPLATE_MASTER_FIELD)) || {};
@@ -19010,14 +19243,34 @@ const ActionDeckMod = (() => {
         typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : TEMPLATE_DEFAULT_NAME,
       skip: Array.isArray(raw.skip) ? splitList(raw.skip) : null,
       once: Array.isArray(raw.once) ? splitList(raw.once) : null,
+      calc: readCalc(raw.calc),
     };
+  }
+
+  /**
+   * Reads the "calc" option: for each field named, the text the master gives it
+   * in place of what its row holds.
+   *
+   * @param {unknown} raw Stored value.
+   * @returns {Record<string, string>} Text by field name.
+   */
+  function readCalc(raw) {
+    const calc = {};
+    if (isRecord(raw)) {
+      for (const [field, text] of Object.entries(raw)) {
+        if (/^[\w-]+$/.test(field) && typeof text === 'string' && text !== '') {
+          calc[field] = text;
+        }
+      }
+    }
+    return calc;
   }
 
   /**
    * Changes a master's options.
    *
    * @param {Master} master Master.
-   * @param {{name?: string, skip?: string[]|null, once?: string[]|null}} changes New values; a null list goes back to the usual one.
+   * @param {{name?: string, skip?: string[]|null, once?: string[]|null, calc?: Record<string, string>}} changes New values; a null list goes back to the usual one.
    * @returns {void}
    */
   function writeMasterOptions(master, changes) {
@@ -19031,6 +19284,10 @@ const ActionDeckMod = (() => {
     }
     if (Array.isArray(next.once)) {
       stored.once = next.once;
+    }
+    next.calc = readCalc(next.calc);
+    if (Object.keys(next.calc).length) {
+      stored.calc = next.calc;
     }
     writeRowField(
       master.character.id,
@@ -19219,7 +19476,42 @@ const ActionDeckMod = (() => {
         });
       }
     }
+    // What the master's options give a field wins over what its row holds, so
+    // the sheet may overwrite the row's own copy without harm.
+    for (const [name, text] of Object.entries(master.options.calc || {})) {
+      const known = fields.find((f) => f.field.toLowerCase() === name.toLowerCase());
+      if (known) {
+        if (known.field !== master.nameField) {
+          known.current = text;
+        }
+      } else if (!skipped(name)) {
+        fields.push({ field: name, current: text, max: '' });
+      }
+    }
     return fields;
+  }
+
+  /**
+   * Moves every calculation typed into a field of the master's row into the
+   * master's options, where the sheet cannot overwrite it.
+   *
+   * @param {Master} master Master.
+   * @returns {string[]} The fields moved.
+   */
+  function storeCalcs(master) {
+    const calc = { ...master.options.calc };
+    const moved = [];
+    for (const [field, attr] of master.row.fields) {
+      const text = String(attr.get('current') ?? '');
+      if (field !== master.nameField && !isReserved(field) && /%%(calc|field):/i.test(text)) {
+        calc[field] = text;
+        moved.push(field);
+      }
+    }
+    if (moved.length) {
+      writeMasterOptions(master, { calc });
+    }
+    return moved;
   }
 
   /**
@@ -19333,6 +19625,8 @@ const ActionDeckMod = (() => {
       return worked.get(key);
     };
     const readAttr = ctx.readAttr || (() => undefined);
+    // %%field:name%%: what another field of the row itself will hold.
+    ctx.field = (name) => rowField(name);
     ctx.lookup = (name, which) => {
       const own = which === 'max' ? undefined : rowField(name);
       return own === undefined ? readAttr(name, which) : own;
@@ -19743,17 +20037,16 @@ const ActionDeckMod = (() => {
    * @returns {void}
    */
   function explain(msg, result, vars = {}) {
+    // whisperError makes the text safe for chat itself.
     whisperError(
       msg.playerid,
-      escapeForChat(
-        tr(`errors.${result.error}`, {
-          missing: describeMissing(result.missing || []),
-          picks: (result.badPicks || []).join(', '),
-          problems: (result.problems || []).join('; '),
-          command: COMMAND,
-          ...vars,
-        })
-      )
+      tr(`errors.${result.error}`, {
+        missing: describeMissing(result.missing || []),
+        picks: (result.badPicks || []).join(', '),
+        problems: (result.problems || []).join('; '),
+        command: COMMAND,
+        ...vars,
+      })
     );
   }
 
@@ -19957,6 +20250,13 @@ const ActionDeckMod = (() => {
         ],
         1
       ),
+      buildSectionLabel(tr('calc')),
+      ...(Object.keys(master.options.calc).length
+        ? Object.entries(master.options.calc).map(
+            ([field, text]) =>
+              `<div style="font-size:0.9em"><b>${escapeForChat(field)}</b>: ${escapeForChat(truncate(text, 120))}</div>`
+          )
+        : [`<div style="font-size:0.85em">${escapeForChat(tr('calcNone'))}</div>`]),
       buildSectionLabel(tr('once')),
       `<div style="font-size:0.9em">${list(onceFields(master))}</div>`,
       `<div style="font-size:0.85em">${escapeForChat(tr(master.options.once ? 'onceOwn' : 'onceUsual'))}</div>`,
@@ -20276,8 +20576,38 @@ const ActionDeckMod = (() => {
         changes[key] = items;
       }
     }
+    // Fields the master works out: copied from another master, set one at a
+    // time (an empty text removes one), or moved out of the row's own fields.
+    if (parsed.badCalc) {
+      explain(msg, { error: 'badCalcOption' });
+      return;
+    }
+    let calc = null;
+    if (toText(flags['calc-from'])) {
+      const from = masterFor(msg, flags['calc-from']);
+      if (!from) {
+        return;
+      }
+      calc = { ...from.options.calc };
+    }
+    for (const [field, text] of Object.entries(parsed.calc || {})) {
+      calc = calc || { ...master.options.calc };
+      const known = Object.keys(calc).find((k) => k.toLowerCase() === field.toLowerCase());
+      if (known) {
+        delete calc[known];
+      }
+      if (text) {
+        calc[field] = text;
+      }
+    }
+    if (calc) {
+      changes.calc = calc;
+    }
     if (Object.keys(changes).length) {
       writeMasterOptions(master, changes);
+    }
+    if ('calc-store' in flags) {
+      storeCalcs(master);
     }
     showMaster(msg.playerid, master);
   }
@@ -20462,10 +20792,12 @@ const ActionDeckMod = (() => {
    * Splits a command line into words and --flags. A flag's value runs to the
    * next " --", so values can hold spaces. --q may be given many times and is
    * gathered into `answers` as key|answer. Row templates do the same with --a
-   * (an answer, by its label) and --p (a chosen row, by its section).
+   * (an answer, by its label), --p (a chosen row, by its section) and --calc (a
+   * field a master works out, as field|text; `badCalc` says one was not written
+   * that way).
    *
    * @param {string} content Message text.
-   * @returns {{command: string, words: string[], flags: Record<string, string>, answers: Record<string, string>, ask: Record<string, string>, pick: Record<string, string>}} Parts.
+   * @returns {{command: string, words: string[], flags: Record<string, string>, answers: Record<string, string>, ask: Record<string, string>, pick: Record<string, string>, calc: Record<string, string>, badCalc: boolean}} Parts.
    */
   function parseCommand(content) {
     const [head, ...rest] = String(content ?? '').split(/\s+--/);
@@ -20475,6 +20807,8 @@ const ActionDeckMod = (() => {
     const answers = {};
     const ask = {};
     const pick = {};
+    const calc = {};
+    let badCalc = false;
     for (const part of rest) {
       const space = part.search(/\s/);
       const name = (space < 0 ? part : part.slice(0, space)).toLowerCase();
@@ -20494,11 +20828,19 @@ const ActionDeckMod = (() => {
             pick[key.toLowerCase()] = value.slice(bar + 1).trim();
           }
         }
+      } else if (name === 'calc') {
+        const bar = value.indexOf('|');
+        const field = (bar < 0 ? value : value.slice(0, bar)).trim();
+        if (bar > 0 && /^[\w-]+$/.test(field)) {
+          calc[field] = value.slice(bar + 1).trim();
+        } else {
+          badCalc = true;
+        }
       } else if (name) {
         flags[name] = value;
       }
     }
-    return { command, words, flags, answers, ask, pick };
+    return { command, words, flags, answers, ask, pick, calc, badCalc };
   }
 
   /**
@@ -20737,7 +21079,7 @@ const ActionDeckMod = (() => {
     if (msg.type !== 'api') {
       return;
     }
-    const { command, words, flags, answers, ask, pick } = parseCommand(msg.content);
+    const { command, words, flags, answers, ask, pick, calc, badCalc } = parseCommand(msg.content);
     if (command !== COMMAND) {
       return;
     }
@@ -20844,7 +21186,7 @@ const ActionDeckMod = (() => {
       case 'templates':
       case 'template':
         if (isGm) {
-          handleTemplates(msg, sub, { words, flags, ask, pick });
+          handleTemplates(msg, sub, { words, flags, ask, pick, calc, badCalc });
         } else {
           whisperError(msg.playerid, t('errors.gmOnly', lang));
         }
