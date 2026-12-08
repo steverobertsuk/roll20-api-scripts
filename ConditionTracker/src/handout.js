@@ -198,9 +198,11 @@ function buildMarkersTable(profile, colCondition, colMarker, locale) {
  * @param {string} colCommand Command column label.
  * @param {string} colDesc Description column label.
  * @param {string[][]} rows Quick-start rows.
+ * @param {string} locale Locale code.
  * @returns {string} Quick-start table HTML.
  */
-function buildQuickStartTable(colCommand, colDesc, rows) {
+function buildQuickStartTable(colCommand, colDesc, rows, locale) {
+  const thStyle = getThStyle(locale);
   const bodyRows = rows
     .map(([cmd, desc], i) => {
       const bg = row(i % 2 === 0);
@@ -208,11 +210,16 @@ function buildQuickStartTable(colCommand, colDesc, rows) {
         `<tr>` +
         `<td style="padding:7px 10px;background-color:${bg};border-radius:4px;font-family:monospace;color:#E9D5FF;white-space:nowrap;width:45%;">${cmd}</td>` +
         `<td style="padding:7px 10px;color:#B8AFCF;background-color:${bg};">${desc}</td>` +
+        `</tr>` +
         `<tr><td colspan="2" style="${STYLE.spacer}"></td></tr>`
       );
     })
     .join('');
-  return `<table style="${STYLE.table}"><tbody>${bodyRows}</tbody></table>`;
+  return (
+    `<table style="${STYLE.table}"><thead><tr style="${STYLE.thRow}">` +
+    `<th style="${thStyle}width:45%;">${colCommand}</th><th style="${thStyle}">${colDesc}</th>` +
+    `</tr></thead><tbody>${bodyRows}</tbody></table>`
+  );
 }
 
 /**
@@ -444,7 +451,7 @@ function buildHandoutHtml(locale) {
 
   const quickStart = `
     <h2 style="${STYLE.h2}">${hs('quickStart.heading')}</h2>
-    ${buildQuickStartTable(hs('quickStart.colCommand'), hs('quickStart.colDesc'), hr('quickStart.rows'))}`;
+    ${buildQuickStartTable(hs('quickStart.colCommand'), hs('quickStart.colDesc'), hr('quickStart.rows'), lang)}`;
 
   const examples = buildExamplesSection(hs, hr, lang);
 
@@ -468,7 +475,7 @@ function buildHandoutHtml(locale) {
   const modApi = `
     <h2 style="${STYLE.h2}">${hs('modApi.heading')}</h2>
     <p style="${STYLE.intro}">${hs('modApi.intro')}</p>
-    ${buildQuickStartTable(hs('modApi.colFunction'), hs('modApi.colDesc'), hr('modApi.rows'))}`;
+    ${buildQuickStartTable(hs('modApi.colFunction'), hs('modApi.colDesc'), hr('modApi.rows'), lang)}`;
 
   const availableLocales = `
     <h2 style="${STYLE.h2}">${hs('availableLocales.heading')}</h2>
