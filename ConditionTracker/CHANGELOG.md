@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-08
+
+### Fixed
+
+- The Quick Start and For Mod Authors tables in the Help handout now show their column headings. The headings were translated into every language but never added to the tables.
+- Each row of those tables is now closed properly, so the HTML is valid.
+
+### Removed
+
+- The unused `src/handout.html` template and the build step that tried to inline it. No released version used it: the handout is built in `src/handout.js`, so the Mod is unchanged.
+
 ## [1.3.0] - 2026-12-06
 
 ### Added
