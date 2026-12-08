@@ -1,6 +1,6 @@
 {
   "name": "taskautomation-roll20",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Roll20 API Mod that runs GM-defined automation tasks: schedules, waits, loops, conditions, parallel branches and event triggers, with a handout dashboard and restart recovery.",
   "private": true,
   "type": "module",
