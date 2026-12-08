@@ -74,7 +74,6 @@ Scope notes:
 | `src/locales/`                | Locale metadata and one translation module per supported Roll20 account language.                                   |
 | `src/systems/`                | Game-system profiles (condition sets, markers, and labels) and system registry exports.                             |
 | `src/handout.js`              | Generates and installs/updates the localized in-game help handout.                                                  |
-| `src/handout.html`            | Handout HTML template source.                                                                                       |
 | `src/savedEffects.js`         | Saved-effects state CRUD helpers and combat snooze lifecycle utilities.                                             |
 | `src/savedEffectsCommands.js` | Saved-effects command handlers, menus/wizards, promotion flow, and GM reminder processing.                          |
 | `src/utils.js`                | Shared utility helpers (text conversion, JSON parsing, object lookups, player/GM helpers).                          |
