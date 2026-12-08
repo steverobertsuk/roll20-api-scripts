@@ -4,7 +4,7 @@ A Roll20 Mod that runs automation you describe as data instead of JavaScript: cy
 
 Tasks survive API restarts. Work missed while the sandbox was off is reported and handled the way you choose. Everything runs on one timer, so an idle game costs nothing.
 
-Version 1.0.0 works in Jumpgate and Legacy games and needs no other Mods.
+Version 1.0.1 works in Jumpgate and Legacy games and needs no other Mods.
 
 ## Installation
 

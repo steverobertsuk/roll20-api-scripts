@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1
+
+Tidying from a SonarQube scan. There is no change in behaviour.
+
+### Changed
+
+- Repairing the dashboard handout no longer passes an argument that `markDirty` ignored.
+
 ## 1.0.0
 
 First release, by MidNiteShadow7.
