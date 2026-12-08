@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1 (2026-12-08)
+
+A fix to a developer tool. The Mod itself is unchanged.
+
+### Fixed
+
+- The locale check (`scripts/check-locale.mjs`) never compared `!dt` between languages, because its pattern held a stray backspace character where a word boundary was meant.
+
 ## 1.0.0 (2026-11-04)
 
 A full rewrite by MidNiteShadow7 of Robin Kuiper's DeathTracker 0.1.8, which had not changed since 2018. Version 0.1 settings are carried over and `!dead` still works.

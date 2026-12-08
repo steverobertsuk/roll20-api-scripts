@@ -21,7 +21,7 @@ ROLL20_GAME_ID=22182976 PW_PROFILE_DIR=P:/Code/Dnd-Roll20/.dt-auth/gm PW_PLAYER_
 
 ### Checklist
 
-- [ ] Install `DeathTracker.js`; the console shows `-=> DeathTracker v1.0.0 … <=- Mod Script Sandbox v1.5` and the GM gets "DeathTracker is ready."
+- [ ] Install `DeathTracker.js`; the console shows `-=> DeathTracker v1.0.1 … <=- Mod Script Sandbox v1.5` and the GM gets "DeathTracker is ready."
 - [ ] The Journal has **DeathTracker - Help** and **DeathTracker - Command Deck**, neither visible to players; every Command Deck button works.
 - [ ] NPC: bubble to half → Bloodied marker and tint; to 0 → Dead marker.
 - [ ] PC with no controller (sheet says PC): bubble to 0 → Dying marker and a GM announcement.
