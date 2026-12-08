@@ -34,7 +34,7 @@ const CALC_FUNCTIONS = {
   max: Math.max,
 };
 const CALC_TOKEN =
-  /\s*(?:(\d+(?:\.\d+)?|\.\d+)|@\{([^}|]+)(?:\|(max))?\}|([a-z_]\w*)|(<=|>=|==|!=|[-+*/(),<>]))/giy;
+  /\s*(?:(\d+(?:\.\d+)?|\.\d+)|@\{([^}|]+)(?:\|(max))?\}|([a-z_]\w*)|(<=|>=|==|!=|[-+*/(),<>]))/iy;
 // How many times a value that is itself one reference is followed.
 const CALC_FOLLOW = 5;
 
