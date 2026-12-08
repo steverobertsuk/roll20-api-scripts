@@ -875,7 +875,7 @@ export function repairDashboard() {
   getState().dashboard.drift = null;
   // Content may be stale after the drift: write it again.
   getState().dashboard.lastHash = null;
-  markDirty('repair');
+  markDirty();
   return true;
 }
 
