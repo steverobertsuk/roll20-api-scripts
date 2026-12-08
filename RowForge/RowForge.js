@@ -5,7 +5,7 @@
  * Name: RowForge
  * Script: RowForge.js
  * Version: 1.0.0
- * Built: 2026-11-19T02:48:25.336Z
+ * Built: 2026-12-08T17:58:06.726Z
  */
 const RowForgeMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const RowForgeMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'RowForge';
   const SCRIPT_VERSION = '1.0.0';
-  const SCRIPT_LAST_UPDATED = '2026-11-19T02:48:25.336Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-08T17:58:06.726Z';
 
   const STATE_KEY = SCRIPT_NAME;
   const SCHEMA_VERSION = 1;
@@ -1442,7 +1442,7 @@ const RowForgeMod = (() => {
     max: Math.max,
   };
   const CALC_TOKEN =
-    /\s*(?:(\d+(?:\.\d+)?|\.\d+)|@\{([^}|]+)(?:\|(max))?\}|([a-z_]\w*)|(<=|>=|==|!=|[-+*/(),<>]))/giy;
+    /\s*(?:(\d+(?:\.\d+)?|\.\d+)|@\{([^}|]+)(?:\|(max))?\}|([a-z_]\w*)|(<=|>=|==|!=|[-+*/(),<>]))/iy;
   // How many times a value that is itself one reference is followed.
   const CALC_FOLLOW = 5;
 
