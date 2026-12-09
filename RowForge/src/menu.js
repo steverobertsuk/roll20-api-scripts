@@ -3,12 +3,13 @@
 import {
   buildButton,
   buildButtonGrid,
-  buildButtonRow,
+  buildButtonRows,
   buildDivider,
   buildNote,
   buildRow,
   buildSecondaryButton,
   buildSectionLabel,
+  rowButtonLines,
   whisper,
 } from './chat.js';
 import {
@@ -115,7 +116,8 @@ export function createCommand(master, target) {
 }
 
 /**
- * Builds the Create buttons of every master for one target.
+ * Builds the Create buttons of every master for one target, grouped by
+ * section. Every section's buttons share one width and height.
  *
  * @param {import('./forge.js').Master[]} masters Masters.
  * @param {object} target Target character.
@@ -123,24 +125,30 @@ export function createCommand(master, target) {
  */
 function masterButtons(masters, target) {
   const lang = getLang();
-  const parts = [];
-  let section = '';
+  const sections = new Map();
   for (const master of masters) {
-    if (master.section !== section) {
-      section = master.section;
-      parts.push(buildNote(t('labels.section', lang, { section })));
-    }
     const { command, blocked } = createCommand(master, target);
     const details = buildSecondaryButton(
       t('buttons.details', lang),
       `${COMMAND} master --master ${refOf(master.character, master.row)}`
     );
     // A master that cannot make a row here keeps its Create slot free and says why.
-    const create = blocked ? '' : buildButton(t('buttons.create', lang), command);
-    const why = blocked
+    const create = blocked ? null : buildButton(t('buttons.create', lang), command);
+    const noteHtml = blocked
       ? escapeForChat(t('messages.noRowsToPick', lang, { section: blocked }))
       : '';
-    parts.push(buildButtonRow(master.name, [create, details], why));
+    if (!sections.has(master.section)) {
+      sections.set(master.section, []);
+    }
+    sections.get(master.section).push({ label: master.name, noteHtml, buttons: [create, details] });
+  }
+  const lines = rowButtonLines([...sections.values()].flat(), 2);
+  const parts = [];
+  for (const [section, rows] of sections) {
+    parts.push(
+      buildNote(t('labels.section', lang, { section })),
+      buildButtonRows(rows, { columns: 2, lines })
+    );
   }
   return parts.join('');
 }
@@ -172,16 +180,19 @@ export function showMenu(playerId, targets) {
       );
     } else if (targets.length === 0) {
       body.push(`<div>${escapeForChat(t('messages.selectTarget', lang))}</div>`);
-      for (const master of masters) {
-        body.push(
-          buildButtonRow(`${master.name} (${master.section})`, [
-            buildSecondaryButton(
-              t('buttons.details', lang),
-              `${COMMAND} master --master ${refOf(master.character, master.row)}`
-            ),
-          ])
-        );
-      }
+      body.push(
+        buildButtonRows(
+          masters.map((master) => ({
+            label: `${master.name} (${master.section})`,
+            buttons: [
+              buildSecondaryButton(
+                t('buttons.details', lang),
+                `${COMMAND} master --master ${refOf(master.character, master.row)}`
+              ),
+            ],
+          }))
+        )
+      );
     }
     for (const target of targets) {
       body.push(
@@ -297,12 +308,12 @@ function groupByMaster(rows) {
 }
 
 /**
- * Builds one line of the rows list: the row's name and its buttons.
+ * Describes one line of the rows list: the row's name and its buttons.
  *
  * @param {{character: object, row: object, tracking: object}} item Tracked row.
  * @param {string[]} candidates Name fields.
  * @param {string} lang Language.
- * @returns {string} HTML.
+ * @returns {{label: string, buttons: Array<object|null>}} Row for buildButtonRows.
  */
 function rowLine({ character, row, tracking }, candidates, lang) {
   const ref = refOf(character, row);
@@ -314,13 +325,13 @@ function rowLine({ character, row, tracking }, candidates, lang) {
   const prompt = `?{${queryText(t('prompts.delete', lang))}|${t('prompts.no', lang)},no|${t('prompts.yes', lang)},yes}`;
   buttons.push(
     tracking.attached
-      ? ''
+      ? null
       : buildSecondaryButton(
           t('buttons.delete', lang),
           `${COMMAND} delete --row ${ref} --confirm ${prompt}`
         )
   );
-  return buildButtonRow(`${character.get('name')}: ${rowName(row, candidates) || row.id}`, buttons);
+  return { label: `${character.get('name')}: ${rowName(row, candidates) || row.id}`, buttons };
 }
 
 /**
@@ -338,17 +349,27 @@ export function showRows(playerId, master) {
   if (rows.length === 0) {
     body.push(`<div>${escapeForChat(t('messages.noRows', lang))}</div>`);
   }
+  // Work out the rows first, so every group's buttons share one height.
+  const groups = [];
   let shown = 0;
   for (const [title, items] of groupByMaster(rows)) {
+    const room = Math.max(0, LIST_LIMIT - shown);
+    const lines = items.slice(0, room).map((item) => rowLine(item, candidates, lang));
+    groups.push({ title, gone: !masterOf(items[0].tracking), lines });
+    shown += Math.min(room, items.length);
+  }
+  const height = rowButtonLines(
+    groups.flatMap((g) => g.lines),
+    3
+  );
+  for (const { title, gone, lines } of groups) {
     body.push(buildSectionLabel(title));
-    if (!masterOf(items[0].tracking)) {
+    if (gone) {
       body.push(buildNote(t('messages.masterGone', lang)));
     }
-    const room = Math.max(0, LIST_LIMIT - shown);
-    for (const item of items.slice(0, room)) {
-      body.push(rowLine(item, candidates, lang));
+    if (lines.length > 0) {
+      body.push(buildButtonRows(lines, { columns: 3, lines: height }));
     }
-    shown += Math.min(room, items.length);
   }
   if (rows.length > shown) {
     body.push(
@@ -408,19 +429,22 @@ function settingCommand(key, value, label, lang) {
 export function showSettings(playerId) {
   const lang = getLang();
   const settings = getSettings();
-  const body = [];
-  for (const key of Object.keys(DEFAULT_SETTINGS).filter((k) => k !== 'language')) {
-    const label = t(`settings.${key}.label`, lang);
-    body.push(
-      buildButtonRow(`${label}: ${settingText(key, settings[key], lang)}`, [
-        buildSecondaryButton(
-          t('buttons.change', lang),
-          settingCommand(key, settings[key], label, lang)
-        ),
-      ]),
-      buildNote(t(`settings.${key}.help`, lang))
-    );
-  }
+  const rows = Object.keys(DEFAULT_SETTINGS)
+    .filter((k) => k !== 'language')
+    .map((key) => {
+      const label = t(`settings.${key}.label`, lang);
+      return {
+        label: `${label}: ${settingText(key, settings[key], lang)}`,
+        noteHtml: escapeForChat(t(`settings.${key}.help`, lang)),
+        buttons: [
+          buildSecondaryButton(
+            t('buttons.change', lang),
+            settingCommand(key, settings[key], label, lang)
+          ),
+        ],
+      };
+    });
+  const body = [buildButtonRows(rows)];
   body.push(
     buildDivider(),
     buildButtonGrid([
