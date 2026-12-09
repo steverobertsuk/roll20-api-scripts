@@ -5,7 +5,7 @@
  * Name: TokenController
  * Script: TokenController.js
  * Version: 5.1.0
- * Built: 2026-12-09T06:18:15.932Z
+ * Built: 2026-12-09T06:25:42.391Z
  */
 const TokenControllerMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const TokenControllerMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TokenController';
   const SCRIPT_VERSION = '5.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T06:18:15.932Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T06:25:42.391Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -18232,6 +18232,102 @@ const TokenControllerMod = (() => {
   }
 
   /**
+   * Works out a patrol's next step along its track, allowing for walls. A patrol
+   * that meets a wall waits (hold) or turns back (turn), as its route says.
+   *
+   * @param {object} token Roll20 graphic.
+   * @param {object} patrol Patrol record; its direction flips when it turns back.
+   * @param {object} route Route record.
+   * @param {object[]} frames Track.
+   * @param {number} index Current frame index.
+   * @param {object} ctx Page context.
+   * @returns {{index: number, dir: number, finished: boolean}|null} The step, or
+   *          null when the patrol cannot move this tick.
+   */
+  function nextPatrolStep(token, patrol, route, frames, index, ctx) {
+    const mode = wallModeFor(route);
+    const segment = getConfig().movement === 'segment';
+    const step = nextFrame(frames, index, patrol.dir, route.mode, segment);
+    if (mode === 'ignore' || !moveIsBlocked(token, frames[step.index], ctx)) {
+      return step;
+    }
+    if (mode === 'hold') {
+      // Wait for the way to clear, for example for a door to open.
+      return null;
+    }
+    // Turn back, and take the first step back now if that way is clear.
+    patrol.dir = -patrol.dir;
+    const back = nextFrame(frames, index, patrol.dir, route.mode, segment);
+    return moveIsBlocked(token, frames[back.index], ctx) ? null : back;
+  }
+
+  /**
+   * Carries out one track frame: toggles stealth, turns the token, or moves it.
+   * Waits do nothing.
+   *
+   * @param {object} token Roll20 graphic.
+   * @param {object} target Track frame.
+   * @param {object} ctx Page context.
+   * @returns {void}
+   */
+  function applyFrame(token, target, ctx) {
+    if (target.stealth) {
+      toggleStealth(token);
+    } else if (target.face !== undefined) {
+      const facing = getConfig().facing;
+      if (facing !== 'off') {
+        token.set('rotation', rotationFor(target.face, facing));
+      }
+    } else if (!target.wait && onPage(target, ctx)) {
+      // Frames off the page are skipped; the patrol keeps its place on the track
+      // and rejoins it when the route comes back on to the page.
+      moveTokenTo(token, [target.x, target.y]);
+    }
+  }
+
+  /**
+   * Moves a patrol on a step-code or waypoint route to its next frame.
+   *
+   * @param {string} tokenId Token ID.
+   * @param {object} token Roll20 graphic.
+   * @param {object} patrol Patrol record.
+   * @param {object} route Route record.
+   * @param {object} ctx Page context.
+   * @returns {void}
+   */
+  function advanceOnTrack(tokenId, token, patrol, route, ctx) {
+    const s = getState();
+    if (!patrol.anchor) {
+      patrol.anchor = positionOf(token);
+    }
+    const frames = trackFor(patrol, route, ctx);
+    if (frames.length < 2) {
+      delete s.patrols[tokenId];
+      log(`${SCRIPT_NAME}: route "${route.name}" has no moves; stopped ${tokenId}.`);
+      return;
+    }
+
+    const index = Math.min(patrol.index, frames.length - 1);
+    if (route.mode === 'once' && patrol.dir < 0 && index <= 0) {
+      // A run-once patrol that turned back at a wall is home again.
+      delete s.patrols[tokenId];
+      return;
+    }
+
+    const step = nextPatrolStep(token, patrol, route, frames, index, ctx);
+    if (!step) {
+      return;
+    }
+    patrol.index = step.index;
+    patrol.dir = step.dir;
+    applyFrame(token, frames[step.index], ctx);
+
+    if (step.finished) {
+      delete s.patrols[tokenId];
+    }
+  }
+
+  /**
    * Moves one patrol to its next frame.
    *
    * @param {string} tokenId Token ID.
@@ -18261,58 +18357,7 @@ const TokenControllerMod = (() => {
       advanceBounce(token, patrol, route, ctx);
       return;
     }
-    if (!patrol.anchor) {
-      patrol.anchor = positionOf(token);
-    }
-    const frames = trackFor(patrol, route, ctx);
-    if (frames.length < 2) {
-      delete s.patrols[tokenId];
-      log(`${SCRIPT_NAME}: route "${route.name}" has no moves; stopped ${tokenId}.`);
-      return;
-    }
-
-    const mode = wallModeFor(route);
-    const segment = getConfig().movement === 'segment';
-    const index = Math.min(patrol.index, frames.length - 1);
-    if (route.mode === 'once' && patrol.dir < 0 && index <= 0) {
-      // A run-once patrol that turned back at a wall is home again.
-      delete s.patrols[tokenId];
-      return;
-    }
-
-    let step = nextFrame(frames, index, patrol.dir, route.mode, segment);
-    if (mode !== 'ignore' && moveIsBlocked(token, frames[step.index], ctx)) {
-      if (mode === 'hold') {
-        // Wait for the way to clear, for example for a door to open.
-        return;
-      }
-      // Turn back, and take the first step back now if that way is clear.
-      patrol.dir = -patrol.dir;
-      step = nextFrame(frames, index, patrol.dir, route.mode, segment);
-      if (moveIsBlocked(token, frames[step.index], ctx)) {
-        return;
-      }
-    }
-    patrol.index = step.index;
-    patrol.dir = step.dir;
-    const target = frames[step.index];
-
-    if (target.stealth) {
-      toggleStealth(token);
-    } else if (target.face !== undefined) {
-      const facing = getConfig().facing;
-      if (facing !== 'off') {
-        token.set('rotation', rotationFor(target.face, facing));
-      }
-    } else if (!target.wait && onPage(target, ctx)) {
-      // Frames off the page are skipped; the patrol keeps its place on the track
-      // and rejoins it when the route comes back on to the page.
-      moveTokenTo(token, [target.x, target.y]);
-    }
-
-    if (step.finished) {
-      delete s.patrols[tokenId];
-    }
+    advanceOnTrack(tokenId, token, patrol, route, ctx);
   }
 
   /**
@@ -18432,6 +18477,70 @@ const TokenControllerMod = (() => {
   }
 
   /**
+   * Returns a function that tells whether a token shows a Stop Marker,
+   * remembering each answer.
+   *
+   * @returns {Function} Takes a token ID and returns true when it is marked.
+   */
+  function stopMarkerChecker() {
+    const marked = new Map();
+    return (tokenId) => {
+      if (!marked.has(tokenId)) {
+        const token = getObj('graphic', tokenId);
+        marked.set(tokenId, token ? Boolean(stopMarkerOf(token)) : false);
+      }
+      return marked.get(tokenId);
+    };
+  }
+
+  /**
+   * Takes marked tokens off their routes, stopping them or sending them back.
+   *
+   * @param {object} s State.
+   * @param {Function} isMarked Stop Marker check.
+   * @param {boolean} reset True to send tokens back to where they started.
+   * @returns {{stopped: string[], sentBack: string[]}} Token IDs.
+   */
+  function stopMarkedPatrols(s, isMarked, reset) {
+    const stopped = [];
+    const sentBack = [];
+    for (const tokenId of Object.keys(s.patrols)) {
+      if (!isMarked(tokenId)) {
+        continue;
+      }
+      if (reset) {
+        sentBack.push(tokenId);
+        resetPatrol(tokenId);
+      } else {
+        stopped.push(tokenId);
+        stopPatrol(tokenId);
+      }
+    }
+    return { stopped, sentBack };
+  }
+
+  /**
+   * Stops marked followers, and followers of marked leaders, from following.
+   *
+   * @param {object} s State.
+   * @param {Function} isMarked Stop Marker check.
+   * @param {{stopped: string[], sentBack: string[]}} result Tokens already
+   *        stopped; followers not yet listed are added to `stopped`.
+   * @returns {void}
+   */
+  function stopMarkedFollowers(s, isMarked, { stopped, sentBack }) {
+    for (const [followerId, follow] of Object.entries(s.follows)) {
+      if (!isMarked(followerId) && !isMarked(follow.leaderId)) {
+        continue;
+      }
+      delete s.follows[followerId];
+      if (!stopped.includes(followerId) && !sentBack.includes(followerId)) {
+        stopped.push(followerId);
+      }
+    }
+  }
+
+  /**
    * Takes tokens that show a Stop Marker off their routes (stopping them or
    * sending them back, as Stop Marker Action says), and stops them following.
    * Followers of a leader that shows one stop too. Tells the GM who stopped.
@@ -18446,36 +18555,11 @@ const TokenControllerMod = (() => {
       return 0;
     }
     const s = getState();
-    const marked = new Map();
-    const isMarked = (tokenId) => {
-      if (!marked.has(tokenId)) {
-        const token = getObj('graphic', tokenId);
-        marked.set(tokenId, token ? Boolean(stopMarkerOf(token)) : false);
-      }
-      return marked.get(tokenId);
-    };
-
-    const stopped = [];
-    const sentBack = [];
+    const isMarked = stopMarkerChecker();
     const reset = getConfig().markerAction === 'reset';
-    for (const tokenId of Object.keys(s.patrols)) {
-      if (isMarked(tokenId)) {
-        (reset ? sentBack : stopped).push(tokenId);
-        if (reset) {
-          resetPatrol(tokenId);
-        } else {
-          stopPatrol(tokenId);
-        }
-      }
-    }
-    for (const [followerId, follow] of Object.entries(s.follows)) {
-      if (isMarked(followerId) || isMarked(follow.leaderId)) {
-        delete s.follows[followerId];
-        if (!stopped.includes(followerId) && !sentBack.includes(followerId)) {
-          stopped.push(followerId);
-        }
-      }
-    }
+    const result = stopMarkedPatrols(s, isMarked, reset);
+    stopMarkedFollowers(s, isMarked, result);
+    const { stopped, sentBack } = result;
 
     const names = (ids) => ids.map((id) => tokenLabel(getObj('graphic', id), id)).join(', ');
     if (stopped.length > 0) {
@@ -18834,6 +18918,53 @@ const TokenControllerMod = (() => {
   // ---------------------------------------------------------------------------
 
   /**
+   * Keeps a patrol going after a person drags its token: stops it, when Manual
+   * Moves says so, or carries it on from where it was dropped.
+   *
+   * @param {object} s State.
+   * @param {string} tokenId Token ID.
+   * @param {number[]} from [x, y] before the drag.
+   * @param {number[]} to [x, y] after the drag.
+   * @returns {void}
+   */
+  function carryPatrolAfterDrag(s, tokenId, from, to) {
+    const patrol = s.patrols[tokenId];
+    if (!patrol) {
+      return;
+    }
+    const route = s.routes[patrol.routeId];
+    if (getConfig().manualMove === 'stop') {
+      delete s.patrols[tokenId];
+    } else if (route?.kind === ROUTE_KIND_AREA) {
+      // Bounce on from where it was dropped.
+      patrol.line = to;
+    } else if (patrol.anchor && route?.anchor !== ANCHOR_PAGE) {
+      // Carry on along the same route from the new spot.
+      patrol.anchor = [patrol.anchor[0] + to[0] - from[0], patrol.anchor[1] + to[1] - from[1]];
+    }
+  }
+
+  /**
+   * Moves a dragged follower's place in the formation, when following in formation.
+   *
+   * @param {object} s State.
+   * @param {string} tokenId Token ID.
+   * @param {number[]} to [x, y] after the drag.
+   * @returns {void}
+   */
+  function adjustFormationAfterDrag(s, tokenId, to) {
+    const follow = s.follows[tokenId];
+    if (!follow || getConfig().followMode !== 'formation') {
+      return;
+    }
+    const leader = getObj('graphic', follow.leaderId);
+    if (leader) {
+      const [lx, ly] = positionOf(leader);
+      follow.offset = [to[0] - lx, to[1] - ly];
+    }
+  }
+
+  /**
    * Handles a token changed by a person (the API reports no changes it makes
    * itself): keeps locks, records moves, re-anchors patrols and moves followers.
    *
@@ -18872,28 +19003,9 @@ const TokenControllerMod = (() => {
       }
     }
 
-    const patrol = s.patrols[tokenId];
-    if (patrol) {
-      if (getConfig().manualMove === 'stop') {
-        delete s.patrols[tokenId];
-      } else if (s.routes[patrol.routeId]?.kind === ROUTE_KIND_AREA) {
-        // Bounce on from where it was dropped.
-        patrol.line = to;
-      } else if (patrol.anchor && s.routes[patrol.routeId]?.anchor !== ANCHOR_PAGE) {
-        // Carry on along the same route from the new spot.
-        patrol.anchor = [patrol.anchor[0] + to[0] - from[0], patrol.anchor[1] + to[1] - from[1]];
-      }
-    }
-
-    const follow = s.follows[tokenId];
-    if (follow && getConfig().followMode === 'formation') {
-      // Dragging a follower adjusts its place in the formation.
-      const leader = getObj('graphic', follow.leaderId);
-      if (leader) {
-        const [lx, ly] = positionOf(leader);
-        follow.offset = [to[0] - lx, to[1] - ly];
-      }
-    }
+    carryPatrolAfterDrag(s, tokenId, from, to);
+    // Dragging a follower adjusts its place in the formation.
+    adjustFormationAfterDrag(s, tokenId, to);
 
     rememberTrail(tokenId, [...route].reverse());
     moveFollowers(token, new Set());
