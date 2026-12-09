@@ -5,7 +5,7 @@
  * Name: SmartAoE
  * Script: SmartAoE.js
  * Version: 1.1.0
- * Built: 2026-12-09T06:30:49.757Z
+ * Built: 2026-12-09T06:34:40.372Z
  */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 const SmartAoEMod = (() => {
@@ -1671,7 +1671,7 @@ const SmartAoEMod = (() => {
       cPt.y <= midY && { x: (minY - cPt.y) / m + cPt.x, y: minY }, // "top" side
       cPt.y >= midY && { x: (maxY - cPt.y) / m + cPt.x, y: maxY }, // "bottom" side
     ];
-    return candidates.filter((c) => c && inX(c.x) && inY(c.y)).at(-1);
+    return candidates.findLast((c) => c && inX(c.x) && inY(c.y));
   };
 
   /**

@@ -1198,7 +1198,7 @@ const boxCrossing = function (cPt, minX, minY, maxX, maxY) {
     cPt.y <= midY && { x: (minY - cPt.y) / m + cPt.x, y: minY }, // "top" side
     cPt.y >= midY && { x: (maxY - cPt.y) / m + cPt.x, y: maxY }, // "bottom" side
   ];
-  return candidates.filter((c) => c && inX(c.x) && inY(c.y)).at(-1);
+  return candidates.findLast((c) => c && inX(c.x) && inY(c.y));
 };
 
 /**
