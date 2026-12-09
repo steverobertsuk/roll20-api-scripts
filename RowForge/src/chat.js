@@ -70,9 +70,31 @@ const LINE_STYLE = [
 // Small print under an item or at the foot of a card.
 const NOTE_STYLE = `color:${COLOR_MUTED};font-size:0.85em;line-height:1.35;margin:2px 0`;
 
-// How a button sits in a line of text, and how it fills a cell of a button grid.
+// How a button sits in a line of text, and how it fills a cell of a button
+// grid: the whole cell, so buttons side by side share the tallest one's height.
+// Roll20's chat drops display:flex, so the button is a block stretched to the
+// cell's height.
 const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
-const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
+const BUTTON_GRID_LAYOUT = [
+  'display:block',
+  'height:100%',
+  'box-sizing:border-box',
+  'margin:0',
+  'text-align:center',
+].join(';');
+
+// Every button in a row of label and buttons has this one width, so the buttons
+// of a card form straight columns whatever their labels say (house style).
+const ROW_BUTTON_WIDTH = 72;
+const ROW_BUTTON_LAYOUT = [
+  'display:inline-block',
+  `width:${ROW_BUTTON_WIDTH - 4}px`,
+  'box-sizing:border-box',
+  'margin:1px 2px',
+  'text-align:center',
+  'white-space:normal',
+  'vertical-align:middle',
+].join(';');
 
 const BUTTON_STYLE = [
   `background:${COLOR_BUTTON_BG}`,
@@ -283,7 +305,7 @@ export function buildButtonGrid(buttons, columns = 2) {
       `<tr>${row
         .map(
           (button) =>
-            `<td${span} style="width:${span ? 100 : width}%;padding:2px">${button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT)}</td>`
+            `<td${span} style="width:${span ? 100 : width}%;height:1px;padding:2px">${button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT)}</td>`
         )
         .join('')}</tr>`
     );
@@ -311,22 +333,47 @@ export function buildDivider() {
 }
 
 /**
- * Builds a label/value row. The value may be trusted HTML (e.g. a button).
- * The label is shown as written, so sheet text in it cannot run as chat
- * commands.
+ * Builds a label/value row. The value may be trusted HTML. The label is shown
+ * as written, so sheet text in it cannot run as chat commands. Rows with
+ * buttons use buildButtonRow.
  *
  * @param {string} label Label text (escaped).
  * @param {string} valueHtml Value HTML.
- * @param {boolean} [keepTogether=false] Keeps the value on one line and lets the label take what is left, for a row of buttons.
  * @returns {string} HTML string.
  */
-export function buildRow(label, valueHtml, keepTogether = false) {
-  const labelWidth = keepTogether ? '' : 'width:50%;';
-  const valueWidth = keepTogether ? 'white-space:nowrap;' : 'width:50%;';
+export function buildRow(label, valueHtml) {
   return [
     '<table style="width:100%;border-collapse:collapse;margin:1px 0"><tr>',
-    `<td style="color:${COLOR_MUTED};${labelWidth}font-size:0.9em;vertical-align:middle">${escapeForChat(label)}</td>`,
-    `<td style="text-align:right;${valueWidth}vertical-align:middle">${valueHtml}</td>`,
+    `<td style="color:${COLOR_MUTED};width:50%;font-size:0.9em;vertical-align:middle">${escapeForChat(label)}</td>`,
+    `<td style="text-align:right;width:50%;vertical-align:middle">${valueHtml}</td>`,
+    '</tr></table>',
+  ].join('');
+}
+
+/**
+ * Builds a row of a label and buttons. Every button has the one fixed width
+ * and the row's right edge is shared with every other such row, so the
+ * buttons of a card form straight columns. An empty item keeps its slot
+ * free, so a row with fewer buttons still lines up with the others.
+ *
+ * @param {string} label Label text (escaped).
+ * @param {string[]} buttons Button HTML from buildButton or buildSecondaryButton; '' for a free slot.
+ * @param {string} [noteHtml=''] Trusted small print shown under the label.
+ * @returns {string} HTML string.
+ */
+export function buildButtonRow(label, buttons, noteHtml = '') {
+  const cells = buttons
+    .map((button) =>
+      button
+        ? button.replace(BUTTON_INLINE_LAYOUT, ROW_BUTTON_LAYOUT)
+        : `<span style="${ROW_BUTTON_LAYOUT}"></span>`
+    )
+    .join('');
+  const note = noteHtml ? `<div style="${NOTE_STYLE}">${noteHtml}</div>` : '';
+  return [
+    '<table style="width:100%;border-collapse:collapse;margin:1px 0"><tr>',
+    `<td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle">${escapeForChat(label)}${note}</td>`,
+    `<td style="text-align:right;width:${ROW_BUTTON_WIDTH * buttons.length}px;white-space:nowrap;vertical-align:middle">${cells}</td>`,
     '</tr></table>',
   ].join('');
 }

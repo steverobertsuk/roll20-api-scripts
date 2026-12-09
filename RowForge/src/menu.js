@@ -3,6 +3,7 @@
 import {
   buildButton,
   buildButtonGrid,
+  buildButtonRow,
   buildDivider,
   buildNote,
   buildRow,
@@ -134,15 +135,12 @@ function masterButtons(masters, target) {
       t('buttons.details', lang),
       `${COMMAND} master --master ${refOf(master.character, master.row)}`
     );
-    parts.push(
-      buildRow(
-        master.name,
-        blocked
-          ? `<span style="font-size:0.85em">${escapeForChat(t('messages.noRowsToPick', lang, { section: blocked }))}</span> ${details}`
-          : `${buildButton(t('buttons.create', lang), command)} ${details}`,
-        true
-      )
-    );
+    // A master that cannot make a row here keeps its Create slot free and says why.
+    const create = blocked ? '' : buildButton(t('buttons.create', lang), command);
+    const why = blocked
+      ? escapeForChat(t('messages.noRowsToPick', lang, { section: blocked }))
+      : '';
+    parts.push(buildButtonRow(master.name, [create, details], why));
   }
   return parts.join('');
 }
@@ -176,14 +174,12 @@ export function showMenu(playerId, targets) {
       body.push(`<div>${escapeForChat(t('messages.selectTarget', lang))}</div>`);
       for (const master of masters) {
         body.push(
-          buildRow(
-            `${master.name} (${master.section})`,
+          buildButtonRow(`${master.name} (${master.section})`, [
             buildSecondaryButton(
               t('buttons.details', lang),
               `${COMMAND} master --master ${refOf(master.character, master.row)}`
             ),
-            true
-          )
+          ])
         );
       }
     }
@@ -314,20 +310,17 @@ function rowLine({ character, row, tracking }, candidates, lang) {
     buildSecondaryButton(t('buttons.reapply', lang), `${COMMAND} reapply --row ${ref}`),
     buildSecondaryButton(t('buttons.forget', lang), `${COMMAND} forget --row ${ref}`),
   ];
-  if (!tracking.attached) {
-    const prompt = `?{${queryText(t('prompts.delete', lang))}|${t('prompts.no', lang)},no|${t('prompts.yes', lang)},yes}`;
-    buttons.push(
-      buildSecondaryButton(
-        t('buttons.delete', lang),
-        `${COMMAND} delete --row ${ref} --confirm ${prompt}`
-      )
-    );
-  }
-  return buildRow(
-    `${character.get('name')}: ${rowName(row, candidates) || row.id}`,
-    buttons.join(''),
-    true
+  // A linked row cannot be deleted by RowForge: its Delete slot stays free.
+  const prompt = `?{${queryText(t('prompts.delete', lang))}|${t('prompts.no', lang)},no|${t('prompts.yes', lang)},yes}`;
+  buttons.push(
+    tracking.attached
+      ? ''
+      : buildSecondaryButton(
+          t('buttons.delete', lang),
+          `${COMMAND} delete --row ${ref} --confirm ${prompt}`
+        )
   );
+  return buildButtonRow(`${character.get('name')}: ${rowName(row, candidates) || row.id}`, buttons);
 }
 
 /**
@@ -419,21 +412,19 @@ export function showSettings(playerId) {
   for (const key of Object.keys(DEFAULT_SETTINGS).filter((k) => k !== 'language')) {
     const label = t(`settings.${key}.label`, lang);
     body.push(
-      buildRow(
-        `${label}: ${settingText(key, settings[key], lang)}`,
+      buildButtonRow(`${label}: ${settingText(key, settings[key], lang)}`, [
         buildSecondaryButton(
           t('buttons.change', lang),
           settingCommand(key, settings[key], label, lang)
         ),
-        true
-      ),
+      ]),
       buildNote(t(`settings.${key}.help`, lang))
     );
   }
   body.push(
     buildDivider(),
     buildButtonGrid([
-      buildSecondaryButton(t('buttons.useSelected', lang), `${COMMAND} set template selected`),
+      buildSecondaryButton(t('buttons.useSelectedShort', lang), `${COMMAND} set template selected`),
       buildSecondaryButton(t('buttons.menu', lang), COMMAND),
     ])
   );
