@@ -67,43 +67,18 @@ export const getNewControlPt = function (oPt, rad, angle) {
  */
 export const getAngle2ControlToken = function (oPt, cPt) {
   const deg2rad = Math.PI / 180;
-  let cAngle; //return value (angle from originPt to controlPt)
-
   if (cPt.x === oPt.x && cPt.y === oPt.y) {
     return 0; //same point: no direction, treat as straight up (was NaN)
   }
-
-  const dX = Math.abs(cPt.x - oPt.x);
-  const dY = Math.abs(cPt.y - oPt.y);
-  const smallAngle = Math.atan(dY / dX); //this does not take into account the quadrant in which the angle lies. More tests req'd to determine correct relative angle
-
-  if (cPt.x < oPt.x && cPt.y < oPt.y) {
-    //UL quadrant
-    cAngle = 270 * deg2rad + smallAngle;
-  } else if (cPt.x > oPt.x && cPt.y < oPt.y) {
-    //UR quadrant
-    cAngle = 90 * deg2rad - smallAngle;
-  } else if (cPt.x > oPt.x && cPt.y > oPt.y) {
-    //LR quadrant
-    cAngle = 90 * deg2rad + smallAngle;
-  } else if (cPt.x < oPt.x && cPt.y > oPt.y) {
-    //LL quadrant
-    cAngle = 270 * deg2rad - smallAngle;
-  } else if (cPt.x === oPt.x && cPt.y < oPt.y) {
-    //straight up
-    cAngle = 0 * deg2rad;
-  } else if (cPt.x > oPt.x && cPt.y === oPt.y) {
-    //straight right
-    cAngle = 90 * deg2rad;
-  } else if (cPt.x === oPt.x && cPt.y > oPt.y) {
-    //straight down
-    cAngle = 180 * deg2rad;
-  } else if (cPt.x < oPt.x && cPt.y === oPt.y) {
-    //straight left
-    cAngle = 270 * deg2rad;
+  const down = cPt.y > oPt.y;
+  if (cPt.x === oPt.x) {
+    return ((down ? 180 : 0) * deg2rad) / deg2rad; //straight down or up
   }
-
-  return cAngle / deg2rad; //angle expressed in degrees
+  //the angle from the horizontal, added to or taken from 90 (right) or 270 (left) depending on the quadrant
+  const smallAngle = Math.atan(Math.abs(cPt.y - oPt.y) / Math.abs(cPt.x - oPt.x));
+  const right = cPt.x > oPt.x;
+  const sign = right === down ? 1 : -1;
+  return ((right ? 90 : 270) * deg2rad + sign * smallAngle) / deg2rad; //angle expressed in degrees
 };
 
 /**
@@ -139,6 +114,38 @@ export const convertLocationsArrUnits2Pixels = function (obj, pageGridIncrement)
 };
 
 /**
+ * One Bresenham walk along a line's major axis, one cell at a time, stepping the minor axis when the error says so.
+ *
+ * @param {number} startA - Start on the major axis.
+ * @param {number} startB - Start on the minor axis.
+ * @param {number} endA - End on the major axis (not less than startA).
+ * @param {number} majorDelta - Length along the major axis (positive).
+ * @param {number} minorDelta - Length along the minor axis (positive).
+ * @param {boolean} sameSign - Whether both axes move the same way (the minor axis then steps +1, else -1).
+ * @param {boolean} strict - Keep the minor axis while the error is below 0 (x-dominant) rather than at most 0.
+ * @returns {number[][]} The cells as [major, minor] pairs, the start included.
+ */
+const walkMajorAxis = function (startA, startB, endA, majorDelta, minorDelta, sameSign, strict) {
+  const cells = [[startA, startB]];
+  const minorStep = sameSign ? 1 : -1;
+  let a = startA;
+  let b = startB;
+  let err = 2 * minorDelta - majorDelta;
+  while (a < endA) {
+    a += 1;
+    const keep = strict ? err < 0 : err <= 0;
+    if (keep) {
+      err += 2 * minorDelta;
+    } else {
+      b += minorStep;
+      err += 2 * (minorDelta - majorDelta);
+    }
+    cells.push([a, b]);
+  }
+  return cells;
+};
+
+/**
  * Rasterises a line AoE onto the grid using Bresenham's algorithm, stepping one cell at a time between the two end
  * cells, then converts the result to pixels. Inputs are in grid units (as returned by convertPtPixels2Units) so the
  * output is the pixel centre of each covered cell.
@@ -151,97 +158,24 @@ export const convertLocationsArrUnits2Pixels = function (obj, pageGridIncrement)
  * @returns {{xVals:number[], yVals:number[]}} Pixel centres of the cells the line passes through.
  */
 export const getLineLocations = function (x1, y1, x2, y2, pageGridIncrement) {
-  let lineCoords = {
-    xVals: [],
-    yVals: [],
-  };
-  // Iterators, counters required by algorithm
-  let x, y, dx, dy, dx1, dy1, px, py, xe, ye, i;
-  // Calculate line deltas
-  dx = x2 - x1;
-  dy = y2 - y1;
-  // Create a positive copy of deltas (makes iterating easier)
-  dx1 = Math.abs(dx);
-  dy1 = Math.abs(dy);
-  // Calculate error intervals for both axis
-  px = 2 * dy1 - dx1;
-  py = 2 * dx1 - dy1;
-  // The line is X-axis dominant
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const dx1 = Math.abs(dx);
+  const dy1 = Math.abs(dy);
+  const sameSign = (dx < 0 && dy < 0) || (dx > 0 && dy > 0);
+  let lineCoords;
   if (dy1 <= dx1) {
-    // Line is drawn left to right
-    if (dx >= 0) {
-      x = x1;
-      y = y1;
-      xe = x2;
-    } else {
-      // Line is drawn right to left (swap ends)
-      x = x2;
-      y = y2;
-      xe = x1;
-    }
-    //pixel(x, y); // Draw first pixel
-    lineCoords.xVals.push(x);
-    lineCoords.yVals.push(y);
-    // Rasterize the line
-    for (i = 0; x < xe; i++) {
-      x = x + 1;
-      // Deal with octants...
-      if (px < 0) {
-        px = px + 2 * dy1;
-      } else {
-        if ((dx < 0 && dy < 0) || (dx > 0 && dy > 0)) {
-          y = y + 1;
-        } else {
-          y = y - 1;
-        }
-        px = px + 2 * (dy1 - dx1);
-      }
-      // Draw pixel from line span at
-      // currently rasterized position
-      lineCoords.xVals.push(x);
-      lineCoords.yVals.push(y);
-    }
+    // The line is X-axis dominant, drawn left to right
+    const [sx, sy, ex] = dx >= 0 ? [x1, y1, x2] : [x2, y2, x1];
+    const cells = walkMajorAxis(sx, sy, ex, dx1, dy1, sameSign, true);
+    lineCoords = { xVals: cells.map((c) => c[0]), yVals: cells.map((c) => c[1]) };
   } else {
-    // The line is Y-axis dominant
-    // Line is drawn bottom to top
-    if (dy >= 0) {
-      x = x1;
-      y = y1;
-      ye = y2;
-    } else {
-      // Line is drawn top to bottom
-      x = x2;
-      y = y2;
-      ye = y1;
-    }
-    //pixel(x, y); // Draw first pixel
-    lineCoords.xVals.push(x);
-    lineCoords.yVals.push(y);
-
-    // Rasterize the line
-    for (i = 0; y < ye; i++) {
-      y = y + 1;
-      // Deal with octants...
-      if (py <= 0) {
-        py = py + 2 * dx1;
-      } else {
-        if ((dx < 0 && dy < 0) || (dx > 0 && dy > 0)) {
-          x = x + 1;
-        } else {
-          x = x - 1;
-        }
-        py = py + 2 * (dx1 - dy1);
-      }
-      // Draw pixel from line span at
-      // currently rasterized position
-      lineCoords.xVals.push(x);
-      lineCoords.yVals.push(y);
-    }
+    // The line is Y-axis dominant, drawn top to bottom
+    const [sx, sy, ey] = dy >= 0 ? [x1, y1, y2] : [x2, y2, y1];
+    const cells = walkMajorAxis(sy, sx, ey, dy1, dx1, sameSign, false);
+    lineCoords = { xVals: cells.map((c) => c[1]), yVals: cells.map((c) => c[0]) };
   }
-
-  lineCoords = convertLocationsArrUnits2Pixels(lineCoords, pageGridIncrement);
-
-  return lineCoords;
+  return convertLocationsArrUnits2Pixels(lineCoords, pageGridIncrement);
 };
 
 /**

@@ -3,7 +3,18 @@
 // layer) and at closed doors and windows. Doors and windows are placed by x and -y (y measured upwards), with two
 // handles relative to that point. The wall geometry matches TokenController's.
 
-import { convertPtPixels2Units, distBetweenPts, getAngle2ControlToken, getCircleLocations, getConeLocations, getIntersectionPt, getLineLocations, getNewControlPt, getSquareLocations, getWallLocations } from './geometry.js';
+import {
+  convertPtPixels2Units,
+  distBetweenPts,
+  getAngle2ControlToken,
+  getCircleLocations,
+  getConeLocations,
+  getIntersectionPt,
+  getLineLocations,
+  getNewControlPt,
+  getSquareLocations,
+  getWallLocations,
+} from './geometry.js';
 import { pt } from './points.js';
 
 export const WALL_CURVE_SEGMENTS = 8;
@@ -106,7 +117,7 @@ export const wallLines = function (wall, page) {
     if (!Array.isArray(cmd)) continue;
     const [type, ...args] = cmd;
     const n = args.map(Number);
-    const prev = line[line.length - 1];
+    const prev = line.at(-1);
     if (type === 'M' && prevType !== 'M') {
       if (line.length > 0) lines.push(line);
       line = [[n[0], n[1]]];

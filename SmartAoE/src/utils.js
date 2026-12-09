@@ -65,7 +65,7 @@ export const modifyTurnTracker = function (
   }
 
   switch (operation) {
-    case 'add':
+    case 'add': {
       //Add custom turn immediately after the current turn.
       //      NOTE: we add an additional parameter "smartaoeid". This is to allow removal of the turn when the controlTok is deleted
       //      We could have used the normal "id" parameter, but the turn tracker won't allow us to override the name if we do so. Defaulting to the name of the controlTok rather than the AoE effect name
@@ -85,13 +85,15 @@ export const modifyTurnTracker = function (
       turnOrder.splice(1, 0, newTurn);
       Campaign().set('turnorder', JSON.stringify(turnOrder));
       break;
-    case 'remove':
+    }
+    case 'remove': {
       const turnIndex = turnOrder.findIndex((t) => t.smartaoeid === controlTokID);
       if (turnIndex > -1) {
         turnOrder.splice(turnIndex, 1);
         Campaign().set('turnorder', JSON.stringify(turnOrder));
       }
       break;
+    }
     default:
       break;
   }
