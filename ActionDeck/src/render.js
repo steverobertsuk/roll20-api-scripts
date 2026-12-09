@@ -4,8 +4,8 @@
 import {
   COLOR_ACCENT,
   COLOR_BORDER,
-  COLOR_BUTTON2_BG,
-  COLOR_BUTTON2_BORDER,
+  COLOR_BUTTON_ALT_BG,
+  COLOR_BUTTON_ALT_BORDER,
   COLOR_BUTTON_BG,
   COLOR_BUTTON_TEXT,
   COLOR_CARD_BG_BOTTOM,
@@ -40,7 +40,7 @@ const STYLE = {
   buttons: `padding:4px 6px;border-bottom:1px solid ${COLOR_BORDER};text-align:right;white-space:nowrap;`,
   value: `color:${COLOR_HEADER_TEXT};font-weight:bold;font-size:1.1em;margin:0 8px;`,
   btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:3px 10px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:1px 2px;font-weight:bold;`,
-  btnDark: `background:${COLOR_BUTTON2_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON2_BORDER};padding:2px 8px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:1px 2px;`,
+  btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:2px 8px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:1px 2px;`,
   empty: `color:${COLOR_MUTED};text-align:center;margin:14px 0;`,
   footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:14px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
 };

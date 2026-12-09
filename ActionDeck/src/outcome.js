@@ -6,7 +6,7 @@
 // carries a tag. When the finished message comes back through chat, the tag
 // says which target it was for.
 
-import { whisper } from './chat.js';
+import { buildLine, whisper } from './chat.js';
 import { SCRIPT_NAME } from './constants.js';
 import { t } from './i18n.js';
 import { packFor } from './packs.js';
@@ -109,7 +109,7 @@ export function watchForOutcome(msg) {
     result: escapeForChat(rule.labels?.[step] || String(step)),
   });
   if (getSettings().outcomes === 'public') {
-    sendChat(SCRIPT_NAME, `<div>${text}</div>`);
+    sendChat(SCRIPT_NAME, buildLine(text));
   } else {
     whisper(null, SCRIPT_NAME, `<div>${text}</div>`);
     if (!playerIsGM(item.playerId)) {
