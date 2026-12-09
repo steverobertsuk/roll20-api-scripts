@@ -2,7 +2,7 @@
 // every start and when the language changes, so they always match the
 // installed version.
 
-import { buildLocaleFlag } from './chat.js';
+import { button, buildButtonGrid, buildLocaleFlag } from './chat.js';
 import {
   AUTHOR_LINKS,
   COLOR_ACCENT,
@@ -46,11 +46,19 @@ const STYLE = {
   code: 'font-family:monospace;color:#d9c2ff;',
   link: `color:${COLOR_ACCENT};`,
   footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:16px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
-  btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
+  btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};border:1px solid ${COLOR_BUTTON_BG};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
   btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
   section: `background:${COLOR_HEADER_BG};color:${COLOR_ACCENT};padding:4px 8px;font-variant:small-caps;font-weight:bold;letter-spacing:0.05em;border-left:3px solid ${COLOR_ACCENT};margin:12px 0 4px 0;`,
   desc: `color:${COLOR_MUTED};font-size:0.85em;margin:0 0 4px 8px;`,
 };
+
+// Aligned buttons: the Command Deck's groups are grids of four equal columns
+// (the handout body is about 460 px wide), and every language button in the
+// Help handout has one width.
+const DECK_COLUMNS = 4;
+const HANDOUT_BODY_PX = 460;
+const LOCALE_BUTTON_LAYOUT =
+  'display:block;width:6em;box-sizing:border-box;text-align:center;margin:0;white-space:nowrap;';
 
 // Settings rows in the Help handout: every setting, then the three kinds of
 // setting that have their own cards.
@@ -135,7 +143,8 @@ export function handoutHeader(title, subtitle) {
 export function buildLocaleButton(locale, current) {
   const style = locale.code === current ? STYLE.btn : STYLE.btnDark;
   const command = `${COMMAND} config language ${locale.code}`;
-  return `<a href="${escapeHtml(command)}" style="${style}white-space:nowrap;">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
+  // One width for every code, so the buttons form a straight column.
+  return `<a href="${escapeHtml(command)}" style="${style}${LOCALE_BUTTON_LAYOUT}">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
 }
 
 /**
@@ -252,12 +261,11 @@ export function buildHelpHtml(locale) {
 export function buildDeckHtml(locale) {
   const lang = getLocale(locale);
   const tr = (key, vars) => t(key, lang, vars);
-  const btn = (key, cmd, dark = false) => {
-    const command = (COMMAND + ' ' + cmd).trim();
-    return `<a href="${escapeHtml(command)}" style="${dark ? STYLE.btnDark : STYLE.btn}">${escapeHtml(tr('buttons.' + key))}</a>`;
-  };
+  const btn = (key, cmd, dark = false) =>
+    button(tr('buttons.' + key), (COMMAND + ' ' + cmd).trim(), { primary: !dark });
+  // Every group is a grid of four equal columns, so the buttons line up down the handout.
   const group = (titleKey, descKey, buttons) =>
-    `<div style="${STYLE.section}">${escapeHtml(tr(titleKey))}</div><div style="${STYLE.desc}">${escapeHtml(tr(descKey))}</div><div>${buttons.join('')}</div>`;
+    `<div style="${STYLE.section}">${escapeHtml(tr(titleKey))}</div><div style="${STYLE.desc}">${escapeHtml(tr(descKey))}</div>${buildButtonGrid(buttons, DECK_COLUMNS, HANDOUT_BODY_PX)}`;
 
   return [
     `<div style="${STYLE.outer}${getDirectionStyle(lang)}">`,

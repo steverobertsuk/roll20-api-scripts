@@ -3,7 +3,7 @@
 // MidNiteShadow7's Mods: off by default; Menu, Help, Settings and
 // Hide-at-load buttons.
 
-import { buildButton, buildButtonGrid, buildNote, buildSecondaryButton, whisper } from './chat.js';
+import { button, buildButtonGrid, buildNote, whisper } from './chat.js';
 import { COMMAND, SCRIPT_NAME, SCRIPT_VERSION } from './constants.js';
 import { t } from './i18n.js';
 import { helpHandoutLink } from './journals.js';
@@ -15,10 +15,10 @@ import { escapeHtml } from './utils.js';
  * handout is missing.
  *
  * @param {string} lang Locale.
- * @returns {string} HTML anchor.
+ * @returns {object} Button from button().
  */
 function helpButton(lang) {
-  return buildSecondaryButton(t('buttons.help', lang), helpHandoutLink() || `${COMMAND} help`);
+  return button(t('buttons.help', lang), helpHandoutLink() || `${COMMAND} help`);
 }
 
 /**
@@ -42,13 +42,10 @@ export function buildReadyBody() {
     readyLine(lang),
     buildButtonGrid(
       [
-        buildButton(t('buttons.menu', lang), COMMAND),
+        button(t('buttons.menu', lang), COMMAND, { primary: true }),
         helpButton(lang),
-        buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} config`),
-        buildSecondaryButton(
-          t('buttons.hideReady', lang),
-          `${COMMAND} config showReadyMessage off`
-        ),
+        button(t('buttons.settings', lang), `${COMMAND} config`),
+        button(t('buttons.hideReady', lang), `${COMMAND} config showReadyMessage off`),
       ],
       2
     ),
@@ -67,10 +64,10 @@ export function buildWelcomeBody() {
     `<div>${t('messages.readyHint', lang, { command: COMMAND })}</div>`,
     buildButtonGrid(
       [
-        buildButton(t('buttons.menu', lang), COMMAND),
-        buildButton(t('buttons.status', lang), `${COMMAND} status`),
+        button(t('buttons.menu', lang), COMMAND, { primary: true }),
+        button(t('buttons.status', lang), `${COMMAND} status`, { primary: true }),
         helpButton(lang),
-        buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} config`),
+        button(t('buttons.settings', lang), `${COMMAND} config`),
       ],
       2
     ),

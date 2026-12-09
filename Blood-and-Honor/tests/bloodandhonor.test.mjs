@@ -1459,3 +1459,63 @@ test('every chat message and handout sets its own background and text colour (li
     }
   }
 });
+
+test('every button in a card lines up: one width and one height per grid or column', () => {
+  const api = createSandbox();
+  api.ready();
+  api.command('!blood level add 20 light');
+  api.command('!blood image set spatter2 off');
+  api.command('!blood image set pool1 https://example.com/a.png');
+  api.command('!blood config language de');
+  for (const command of [
+    '!blood',
+    '!blood config',
+    '!blood level',
+    '!blood amount',
+    '!blood image list',
+    '!blood status',
+    '!blood help',
+  ]) {
+    api.command(command);
+  }
+  const cards = api.chat.map((c) => c.text);
+  const fresh = createSandbox();
+  fresh.ready();
+  cards.push(...fresh.chat.map((c) => c.text));
+  assert.ok(cards.length >= 8);
+  for (const card of cards) {
+    // Every command button is drawn by a table cell with a fixed height.
+    const inCells = [...card.matchAll(/<td\b[^>]*style="[^"]*height:[^"]*"[^>]*><a href="!blood/g)];
+    const all = [...card.matchAll(/<a href="!blood/g)];
+    assert.equal(
+      inCells.length,
+      all.length,
+      `every button sits in a button cell: ${card.slice(0, 120)}`
+    );
+    // Within one table, the buttons share one height.
+    for (const [table] of card.matchAll(/<table\b.*?<\/table>/g)) {
+      const cells = [...table.matchAll(/<td\b[^>]*style="([^"]*height:[^"]*)"[^>]*><a /g)];
+      if (cells.length > 0) {
+        const heights = new Set(cells.map(([, s]) => /height:([\d.]+em)/.exec(s)[1]));
+        assert.equal(heights.size, 1, `one height in ${table.slice(0, 160)}`);
+        assert.match(table, /table-layout:fixed/);
+      }
+    }
+  }
+  // The settings card's value buttons are one width and one height across all its sections.
+  const settings = cards.findLast((c) => c.includes('>Blood and Honor - Einstellungen</div>'));
+  assert.ok(settings);
+  const valueCells = [...settings.matchAll(/<td style="([^"]*width:\d+px[^"]*)"><a /g)].map(
+    (m) => m[1]
+  );
+  assert.ok(valueCells.length >= 17, String(valueCells.length));
+  assert.equal(new Set(valueCells.map((s) => /width:(\d+px)/.exec(s)[1])).size, 1);
+  assert.equal(new Set(valueCells.map((s) => /height:([\d.]+em)/.exec(s)[1])).size, 1);
+  // The Command Deck's groups are grids, and the language buttons share one width.
+  const deck = handoutNotes(api, 'Command Deck');
+  assert.doesNotMatch(deck, /display:inline-block/);
+  const help = handoutNotes(api, 'Help');
+  const codes = [...help.matchAll(/<a href="!blood config language [^"]*" style="([^"]*)"/g)];
+  assert.ok(codes.length >= 20);
+  assert.ok(codes.every(([, style]) => style.includes('display:block;width:6em')));
+});

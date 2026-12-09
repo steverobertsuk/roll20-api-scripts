@@ -2,12 +2,15 @@
 // and help.
 
 import {
-  buildButton,
+  button,
+  buildButtonGrid,
+  buildButtonRows,
   buildDivider,
   buildNote,
   buildRow,
-  buildSecondaryButton,
   buildSectionLabel,
+  buttonLines,
+  VALUE_BUTTON_PX,
   whisper,
 } from './chat.js';
 import {
@@ -15,7 +18,6 @@ import {
   AMOUNT_NAMES,
   AMOUNT_RANGES,
   BOOLEAN_SETTINGS,
-  COLOR_MUTED,
   COLOR_FAILURE,
   COLOR_SUCCESS,
   COLOUR_NAMES,
@@ -64,6 +66,13 @@ export const COMMAND_LIST = [
   ['journal rebuild', 'journal'],
   ['help', 'help'],
 ];
+
+// Button columns of the menu (On/Off value, then one button), the levels card
+// (percent, amount, remove) and the images card (Replace, Default, Off), in
+// pixels. Within a card every button column has the same width.
+const MENU_VALUE_PX = 56;
+const LEVEL_BUTTON_PX = [62, 62, 62];
+const IMAGE_BUTTON_PX = [56, 56, 56];
 
 // The settings card's sections and what is in each.
 export const SETTING_SECTIONS = [
@@ -228,51 +237,65 @@ export function showMenu(playerId) {
   const settings = getSettings();
   const pageId = pageOf(playerId);
   const pageOn = !isPageOff(pageId);
-  const b = (key, cmd) => buildButton(t(`buttons.${key}`, lang), `${COMMAND} ${cmd}`);
-  const b2 = (key, cmd) => buildSecondaryButton(t(`buttons.${key}`, lang), `${COMMAND} ${cmd}`);
+  const b = (key, cmd) => button(t(`buttons.${key}`, lang), `${COMMAND} ${cmd}`, { primary: true });
+  const b2 = (key, cmd) => button(t(`buttons.${key}`, lang), `${COMMAND} ${cmd}`);
   const pageCommand = pageOn ? 'page off' : 'page on';
   whisper(playerId, t('titles.menu', lang), [
-    buildRow(
-      t('menu.blood', lang),
-      `${onOff(settings.enabled, lang)} ${b2(settings.enabled ? 'turnOff' : 'turnOn', settings.enabled ? 'off' : 'on')}`
-    ),
-    buildRow(
-      t('menu.page', lang, { page: pageName(pageId, lang) }),
-      `${onOff(pageOn, lang)} ${b2(pageOn ? 'turnOff' : 'turnOn', pageCommand)}`
+    buildButtonRows(
+      [
+        {
+          label: t('menu.blood', lang),
+          value: onOff(settings.enabled, lang),
+          buttons: [b2(settings.enabled ? 'turnOff' : 'turnOn', settings.enabled ? 'off' : 'on')],
+        },
+        {
+          labelHtml: escapeHtml(t('menu.page', lang, { page: pageName(pageId, lang) })),
+          value: onOff(pageOn, lang),
+          buttons: [b2(pageOn ? 'turnOff' : 'turnOn', pageCommand)],
+        },
+      ],
+      { valuePx: MENU_VALUE_PX }
     ),
     buildRow(t('menu.count', lang), `<strong>${countBlood(pageId)}</strong> / ${settings.pageCap}`),
     buildSectionLabel(t('sections.clear', lang)),
-    b('clearPage', 'clear page'),
-    b('clearSelected', 'clear selected'),
-    b2(
-      'clearAll',
-      'clear ' + confirmQuery('prompts.clearAll', 'buttons.clearAll', 'all', 'none', lang)
-    ),
-    b2('undo', 'undo'),
-    b2('front', 'front'),
+    buildButtonGrid([
+      b('clearPage', 'clear page'),
+      b('clearSelected', 'clear selected'),
+      b2(
+        'clearAll',
+        'clear ' + confirmQuery('prompts.clearAll', 'buttons.clearAll', 'all', 'none', lang)
+      ),
+      b2('undo', 'undo'),
+      b2('front', 'front'),
+    ]),
     buildSectionLabel(t('sections.byHand', lang)),
-    b('spatter', 'spatter ' + amountQuery(lang)),
-    b('pool', 'pool'),
-    b('trail', 'trail'),
-    buildSectionLabel(t('sections.selected', lang)),
-    b2(
-      'colour',
-      'set colour ' +
-        query(t('prompts.colour', lang), [
-          option(t('choices.defaultColour', lang), 'default'),
-          colourOptions(lang),
-        ])
+    buildButtonGrid(
+      [b('spatter', 'spatter ' + amountQuery(lang)), b('pool', 'pool'), b('trail', 'trail')],
+      3
     ),
-    b2('bleedOn', 'set bleed on'),
-    b2('bleedOff', 'set bleed off'),
-    b2('clearRule', 'set clear'),
+    buildSectionLabel(t('sections.selected', lang)),
+    buildButtonGrid([
+      b2(
+        'colour',
+        'set colour ' +
+          query(t('prompts.colour', lang), [
+            option(t('choices.defaultColour', lang), 'default'),
+            colourOptions(lang),
+          ])
+      ),
+      b2('bleedOn', 'set bleed on'),
+      b2('bleedOff', 'set bleed off'),
+      b2('clearRule', 'set clear'),
+    ]),
     buildSectionLabel(t('sections.setUp', lang)),
-    b2('settings', 'config'),
-    b2('levels', 'level'),
-    b2('amounts', 'amount'),
-    b2('images', 'image list'),
-    b2('status', 'status'),
-    b2('help', 'help'),
+    buildButtonGrid([
+      b2('settings', 'config'),
+      b2('levels', 'level'),
+      b2('amounts', 'amount'),
+      b2('images', 'image list'),
+      b2('status', 'status'),
+      b2('help', 'help'),
+    ]),
     note(`v${SCRIPT_VERSION}`),
   ]);
 }
@@ -358,41 +381,70 @@ function settingCommand(key, value, lang) {
 }
 
 /**
- * Builds the settings card's row for one setting, with any note under it.
+ * Builds the button of one setting, showing its value.
  *
  * @param {string} key Setting.
  * @param {object} s Settings.
  * @param {string} lang Locale.
- * @returns {string[]} HTML parts.
+ * @returns {object} Button from button().
  */
-function settingRow(key, s, lang) {
-  const prefix = key === 'colour' ? swatch(s.colour) : '';
-  const parts = [
-    buildRow(
-      t(`settings.${key}`, lang),
-      buildSecondaryButton(
-        truncate(describeValue(key, s[key], lang), 26),
-        settingCommand(key, s[key], lang),
-        prefix
-      )
-    ),
-  ];
+function settingButton(key, s, lang) {
+  return button(truncate(describeValue(key, s[key], lang), 26), settingCommand(key, s[key], lang), {
+    prefixHtml: key === 'colour' ? swatch(s.colour) : '',
+  });
+}
+
+/**
+ * Returns the small print shown under a setting, if any.
+ *
+ * @param {string} key Setting.
+ * @param {object} s Settings.
+ * @param {string} lang Locale.
+ * @returns {string} Note HTML, or ''.
+ */
+function settingNote(key, s, lang) {
   if (key === 'hpBar' && s.hpBar === 'auto') {
     const from = hpBarSource().from;
-    parts.push(
-      note(
-        from === 'default' ? t('notes.barDefault', lang) : t('notes.barFrom', lang, { mod: from })
-      )
+    return note(
+      from === 'default' ? t('notes.barDefault', lang) : t('notes.barFrom', lang, { mod: from })
     );
   }
   if ((key === 'followBloodied' || key === 'poolOn') && !deathTrackerInstalled()) {
-    parts.push(note(t('notes.needsDeathTracker', lang)));
+    return note(t('notes.needsDeathTracker', lang));
+  }
+  return '';
+}
+
+/**
+ * Builds one section of the settings card: its rows, split where a note
+ * sits under a setting.
+ *
+ * @param {string[]} keys Settings in the section.
+ * @param {object} s Settings.
+ * @param {string} lang Locale.
+ * @param {number} lines Button height in lines.
+ * @returns {string[]} HTML parts.
+ */
+function settingSection(keys, s, lang, lines) {
+  const parts = [];
+  let rows = [];
+  for (const key of keys) {
+    rows.push({ label: t(`settings.${key}`, lang), buttons: [settingButton(key, s, lang)] });
+    const extra = settingNote(key, s, lang);
+    if (extra) {
+      parts.push(buildButtonRows(rows, { lines }), extra);
+      rows = [];
+    }
+  }
+  if (rows.length) {
+    parts.push(buildButtonRows(rows, { lines }));
   }
   return parts;
 }
 
 /**
- * Sends the settings card.
+ * Sends the settings card. Every value button has one width and one height
+ * (enough for the longest value), so they form one straight column.
  *
  * @param {string} playerId GM's player ID.
  * @returns {void}
@@ -400,24 +452,28 @@ function settingRow(key, s, lang) {
 export function showSettings(playerId) {
   const lang = getLang();
   const s = getSettings();
-  const parts = [];
-  for (const [section, keys] of SETTING_SECTIONS) {
-    parts.push(
-      buildSectionLabel(t(`sections.${section}`, lang)),
-      ...keys.flatMap((key) => settingRow(key, s, lang))
-    );
-  }
+  const allKeys = SETTING_SECTIONS.flatMap(([, keys]) => keys);
+  const lines = buttonLines(
+    allKeys.map((key) => settingButton(key, s, lang)),
+    VALUE_BUTTON_PX
+  );
+  const parts = SETTING_SECTIONS.flatMap(([section, keys]) => [
+    buildSectionLabel(t(`sections.${section}`, lang)),
+    ...settingSection(keys, s, lang, lines),
+  ]);
   parts.push(
     buildDivider(),
-    buildSecondaryButton(t('buttons.levels', lang), `${COMMAND} level`),
-    buildSecondaryButton(t('buttons.amounts', lang), `${COMMAND} amount`),
-    buildSecondaryButton(t('buttons.images', lang), `${COMMAND} image list`),
-    buildSecondaryButton(t('buttons.rebuild', lang), `${COMMAND} journal rebuild`),
-    buildSecondaryButton(
-      t('buttons.reset', lang),
-      `${COMMAND} config ` + confirmQuery('prompts.reset', 'buttons.reset', 'reset', 'none', lang)
-    ),
-    buildButton(t('buttons.back', lang), COMMAND)
+    buildButtonGrid([
+      button(t('buttons.levels', lang), `${COMMAND} level`),
+      button(t('buttons.amounts', lang), `${COMMAND} amount`),
+      button(t('buttons.images', lang), `${COMMAND} image list`),
+      button(t('buttons.rebuild', lang), `${COMMAND} journal rebuild`),
+      button(
+        t('buttons.reset', lang),
+        `${COMMAND} config ` + confirmQuery('prompts.reset', 'buttons.reset', 'reset', 'none', lang)
+      ),
+      button(t('buttons.back', lang), COMMAND, { primary: true }),
+    ])
   );
   whisper(playerId, t('titles.settings', lang), parts);
 }
@@ -433,46 +489,45 @@ export function showLevels(playerId) {
   const levels = getState().levels;
   const askAmount = amountQuery(lang, LEVEL_AMOUNTS);
   const askPercent = (value) => query(t('prompts.percent', lang), String(value));
-  const parts = [note(t('notes.levels', lang))];
-  levels.forEach((level, i) => {
+  const rows = levels.map((level, i) => {
     const n = i + 1;
-    parts.push(
-      buildRow(
-        t('levels.row', lang, { n }),
-        [
-          buildSecondaryButton(
-            `≤ ${level.percent}%`,
-            `${COMMAND} level ${n} ${askPercent(level.percent)} ${level.amount} --menu`
-          ),
-          buildSecondaryButton(
-            t(`amounts.${level.amount}`, lang),
-            `${COMMAND} level ${n} ${level.percent} ${askAmount} --menu`
-          ),
-          levels.length > 1 ? buildSecondaryButton('✕', `${COMMAND} level remove ${n} --menu`) : '',
-        ].join('')
-      )
-    );
+    return {
+      label: t('levels.row', lang, { n }),
+      buttons: [
+        button(
+          `≤ ${level.percent}%`,
+          `${COMMAND} level ${n} ${askPercent(level.percent)} ${level.amount} --menu`
+        ),
+        button(
+          t(`amounts.${level.amount}`, lang),
+          `${COMMAND} level ${n} ${level.percent} ${askAmount} --menu`
+        ),
+        levels.length > 1 ? button('✕', `${COMMAND} level remove ${n} --menu`) : null,
+      ],
+    };
   });
-  parts.push(
-    buildRow(t('levels.pool', lang), `<span>${escapeHtml(t('levels.poolAt', lang))}</span>`)
-  );
+  const parts = [
+    note(t('notes.levels', lang)),
+    buildButtonRows(rows, { widths: LEVEL_BUTTON_PX }),
+    buildRow(t('levels.pool', lang), `<span>${escapeHtml(t('levels.poolAt', lang))}</span>`),
+  ];
   const bloodied = deathTrackerBloodied();
   if (getSettings().followBloodied && bloodied !== null) {
     parts.push(note(t('notes.followBloodied', lang, { percent: activeLevels()[0].percent })));
   }
-  parts.push(buildDivider());
-  if (levels.length < MAX_LEVELS) {
-    parts.push(
-      buildSecondaryButton(
-        t('buttons.addLevel', lang),
-        `${COMMAND} level add ${askPercent(20)} ${askAmount} --menu`
-      )
-    );
-  }
   parts.push(
-    buildSecondaryButton(t('buttons.reset', lang), `${COMMAND} level reset --menu`),
-    buildSecondaryButton(t('buttons.amounts', lang), `${COMMAND} amount`),
-    buildButton(t('buttons.back', lang), COMMAND)
+    buildDivider(),
+    buildButtonGrid([
+      levels.length < MAX_LEVELS
+        ? button(
+            t('buttons.addLevel', lang),
+            `${COMMAND} level add ${askPercent(20)} ${askAmount} --menu`
+          )
+        : null,
+      button(t('buttons.reset', lang), `${COMMAND} level reset --menu`),
+      button(t('buttons.amounts', lang), `${COMMAND} amount`),
+      button(t('buttons.back', lang), COMMAND, { primary: true }),
+    ])
   );
   whisper(playerId, t('titles.levels', lang), parts);
 }
@@ -488,29 +543,34 @@ export function showAmounts(playerId) {
   const amounts = getState().amounts;
   const parts = [note(t('notes.amounts', lang))];
   for (const name of AMOUNT_NAMES) {
-    parts.push(buildSectionLabel(t(`amounts.${name}`, lang)));
-    for (const field of AMOUNT_FIELDS) {
+    const rows = AMOUNT_FIELDS.map((field) => {
       const [min, max] = AMOUNT_RANGES[field];
       const value = amounts[name][field];
       const unit = field === 'min' || field === 'max' ? '' : '%';
-      parts.push(
-        buildRow(
-          t(`amountFields.${field}`, lang),
-          buildSecondaryButton(
+      return {
+        label: t(`amountFields.${field}`, lang),
+        buttons: [
+          button(
             `${value}${unit}`,
             `${COMMAND} amount ${name} ${field} ` +
               query(`${t('amountFields.' + field, lang)} ${min}-${max}`, String(value)) +
               ' --menu'
-          )
-        )
-      );
-    }
+          ),
+        ],
+      };
+    });
+    parts.push(buildSectionLabel(t(`amounts.${name}`, lang)), buildButtonRows(rows));
   }
   parts.push(
     buildDivider(),
-    buildSecondaryButton(t('buttons.reset', lang), `${COMMAND} amount reset --menu`),
-    buildSecondaryButton(t('buttons.levels', lang), `${COMMAND} level`),
-    buildButton(t('buttons.back', lang), COMMAND)
+    buildButtonGrid(
+      [
+        button(t('buttons.reset', lang), `${COMMAND} amount reset --menu`),
+        button(t('buttons.levels', lang), `${COMMAND} level`),
+        button(t('buttons.back', lang), COMMAND, { primary: true }),
+      ],
+      3
+    )
   );
   whisper(playerId, t('titles.amounts', lang), parts);
 }
@@ -526,19 +586,43 @@ function thumb(address) {
 }
 
 /**
- * Builds a row whose value side is wide enough for a picture and three buttons.
+ * Builds the label of an image row: the picture, then the slot and what is
+ * in it.
  *
- * @param {string} label Label text (escaped here).
- * @param {string} valueHtml Value HTML.
+ * @param {string} picture Picture HTML, or ''.
+ * @param {string} text Text (escaped here).
  * @returns {string} HTML.
  */
-function wideRow(label, valueHtml) {
-  return [
-    '<table style="width:100%;border-collapse:collapse;margin:1px 0"><tr>',
-    `<td style="color:${COLOR_MUTED};width:30%;font-size:0.85em">${escapeHtml(label)}</td>`,
-    `<td style="text-align:right;width:70%;white-space:nowrap">${valueHtml}</td>`,
-    '</tr></table>',
-  ].join('');
+function imageLabel(picture, text) {
+  return `${picture}<span style="font-size:0.95em">${escapeHtml(text)}</span>`;
+}
+
+/**
+ * Builds the row of one of the nine image slots: Replace, Default and Off
+ * always sit in the same three columns, left empty when they do not apply.
+ *
+ * @param {string} slot Slot.
+ * @param {*} value Stored value: '' (default), 'off' or an address.
+ * @param {string} lang Locale.
+ * @returns {object} Row for buildButtonRows.
+ */
+function imageSlotRow(slot, value, lang) {
+  let stateKey = 'default';
+  if (value === 'off') {
+    stateKey = 'off';
+  } else if (value) {
+    stateKey = 'replaced';
+  }
+  const picture = value === 'off' ? '' : thumb(value || defaultAddress(slot));
+  const cmd = `${COMMAND} image set ${slot}`;
+  return {
+    labelHtml: imageLabel(picture, `${slot} · ${t('images.' + stateKey, lang)}`),
+    buttons: [
+      button(t('buttons.replace', lang), `${cmd} ${query(t('prompts.address', lang), '')} --menu`),
+      value ? button(t('buttons.default', lang), `${cmd} default --menu`) : null,
+      value === 'off' ? null : button(t('buttons.off', lang), `${cmd} off --menu`),
+    ],
+  };
 }
 
 /**
@@ -550,52 +634,34 @@ function wideRow(label, valueHtml) {
 export function showImages(playerId) {
   const lang = getLang();
   const images = getState().images;
-  const parts = [note(t('notes.images', lang))];
-  for (const slot of IMAGE_SLOTS) {
-    const value = images[slot];
-    let stateKey = 'default';
-    if (value === 'off') {
-      stateKey = 'off';
-    } else if (value) {
-      stateKey = 'replaced';
-    }
-    const picture = value === 'off' ? '' : thumb(value || defaultAddress(slot));
-    const cmd = `${COMMAND} image set ${slot}`;
-    parts.push(
-      wideRow(
-        `${slot} · ${t('images.' + stateKey, lang)}`,
-        [
-          picture,
-          buildSecondaryButton(
-            t('buttons.replace', lang),
-            `${cmd} ${query(t('prompts.address', lang), '')} --menu`
-          ),
-          value ? buildSecondaryButton(t('buttons.default', lang), `${cmd} default --menu`) : '',
-          value === 'off' ? '' : buildSecondaryButton(t('buttons.off', lang), `${cmd} off --menu`),
-        ].join('')
-      )
-    );
-  }
+  const parts = [
+    note(t('notes.images', lang)),
+    buildButtonRows(
+      IMAGE_SLOTS.map((slot) => imageSlotRow(slot, images[slot], lang)),
+      { widths: IMAGE_BUTTON_PX }
+    ),
+  ];
   for (const kind of ['spatter', 'pool']) {
     parts.push(buildSectionLabel(t(`images.extra.${kind}`, lang)));
     const list = images.extra[kind];
-    if (!list.length) {
-      parts.push(note(t('images.none', lang)));
-    }
-    list.forEach((address, i) => {
+    if (list.length) {
       parts.push(
-        buildRow(
-          `${i + 1}`,
-          thumb(address) +
-            buildSecondaryButton(
-              t('buttons.remove', lang),
-              `${COMMAND} image remove ${kind} ${i + 1} --menu`
-            )
+        buildButtonRows(
+          list.map((address, i) => ({
+            labelHtml: imageLabel(thumb(address), `${i + 1}`),
+            buttons: [
+              button(t('buttons.remove', lang), `${COMMAND} image remove ${kind} ${i + 1} --menu`),
+            ],
+          }))
         )
       );
-    });
+    } else {
+      parts.push(note(t('images.none', lang)));
+    }
     parts.push(
-      buildSecondaryButton(t('buttons.addSelected', lang), `${COMMAND} image add ${kind} --menu`)
+      buildButtonGrid([
+        button(t('buttons.addSelected', lang), `${COMMAND} image add ${kind} --menu`),
+      ])
     );
   }
   parts.push(
@@ -606,13 +672,15 @@ export function showImages(playerId) {
         pools: candidates('pool').length,
       })
     ),
-    buildSecondaryButton(
-      t('buttons.reset', lang),
-      `${COMMAND} image ` +
-        confirmQuery('prompts.resetImages', 'buttons.reset', 'reset', 'list', lang) +
-        ' --menu'
-    ),
-    buildButton(t('buttons.back', lang), COMMAND)
+    buildButtonGrid([
+      button(
+        t('buttons.reset', lang),
+        `${COMMAND} image ` +
+          confirmQuery('prompts.resetImages', 'buttons.reset', 'reset', 'list', lang) +
+          ' --menu'
+      ),
+      button(t('buttons.back', lang), COMMAND, { primary: true }),
+    ])
   );
   whisper(playerId, t('titles.images', lang), parts);
 }
@@ -702,7 +770,7 @@ export function showStatus(playerId) {
       })
     ),
     buildDivider(),
-    buildSecondaryButton(t('buttons.menu', lang), COMMAND)
+    buildButtonGrid([button(t('buttons.menu', lang), COMMAND)])
   );
   whisper(playerId, t('titles.status', lang), parts);
 }
@@ -723,6 +791,6 @@ export function showHelp(playerId) {
     ...rows,
     note(t('help.ids', lang)),
     buildDivider(),
-    buildButton(t('buttons.menu', lang), COMMAND),
+    buildButtonGrid([button(t('buttons.menu', lang), COMMAND, { primary: true })]),
   ]);
 }

@@ -5,7 +5,7 @@
  * Name: Blood and Honor
  * Script: BloodAndHonor.js
  * Version: 1.1.0
- * Built: 2026-12-09T06:22:59.238Z
+ * Built: 2026-12-09T15:15:17.199Z
  */
 const BloodandHonorMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const BloodandHonorMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'Blood and Honor';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T06:22:59.238Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T15:15:17.199Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -547,33 +547,6 @@ const BloodandHonorMod = (() => {
   const CHAT_ICON_STYLE =
     'width:18px;height:18px;vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px';
 
-  // How a button sits in a line of text, and how it fills a cell of a button grid.
-  const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
-  const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
-
-  const BUTTON_STYLE = [
-    `background:${COLOR_BUTTON_BG}`,
-    `color:${COLOR_BUTTON_TEXT}`,
-    // Same width of border as the secondary button, so both are the same height.
-    `border:1px solid ${COLOR_BUTTON_BG}`,
-    'padding:2px 7px',
-    'border-radius:3px',
-    'text-decoration:none',
-    'font-size:0.9em',
-    BUTTON_INLINE_LAYOUT,
-  ].join(';');
-
-  const BUTTON_SECONDARY_STYLE = [
-    `background:${COLOR_BUTTON_ALT_BG}`,
-    `color:${COLOR_TEXT}`,
-    `border:1px solid ${COLOR_BUTTON_ALT_BORDER}`,
-    'padding:2px 7px',
-    'border-radius:3px',
-    'text-decoration:none',
-    'font-size:0.9em',
-    BUTTON_INLINE_LAYOUT,
-  ].join(';');
-
   // Matches the section headings of the Help and Command Deck handouts.
   const SECTION_LABEL_STYLE = [
     `background:${COLOR_HEADER_BG}`,
@@ -685,58 +658,172 @@ const BloodandHonorMod = (() => {
     ].join('');
   }
 
+  // Aligned buttons (house rule, 2026-12-09): every button in a grid or a
+  // column of rows has the same width and height and lines up with its
+  // neighbours. The button is drawn by its table cell, so all cells of a row
+  // share one height; widths are fixed, so labels wrap instead of widening a
+  // button; and the height is set from the longest label, so a wrapped label
+  // does not leave the other buttons shorter.
+
+  // Usable width of a chat card's body, and a character's width at the
+  // buttons' font size, used to guess how many lines a label needs.
+  const CHAT_BODY_PX = 250;
+  const CHAR_PX = 6.5;
+  const BUTTON_LINE_EM = 1.35;
+  const BUTTON_CELL_PAD_EM = 0.45;
+
+  // The width of the button column in rows of a label and a button.
+  const VALUE_BUTTON_PX = 120;
+
+  // Rows and grids use the same spacing, so their buttons share a right-hand edge.
+  const BUTTON_TABLE_STYLE =
+    'width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0';
+  const GRID_TABLE_STYLE = BUTTON_TABLE_STYLE;
+
   /**
-   * Builds a primary action button.
+   * Describes a button for buildButtonGrid and buildButtonRows.
    *
-   * @param {string} label Button label.
-   * @param {string} command Chat command the button runs.
-   * @returns {string} HTML anchor.
+   * @param {string} label Button label (escaped when drawn).
+   * @param {string} command Chat command or link the button runs.
+   * @param {{primary?: boolean, prefixHtml?: string}} [options] Main colour, and trusted HTML before the label (a swatch).
+   * @returns {{label: string, command: string, primary: boolean, prefixHtml: string}} Button.
    */
-  function buildButton(label, command) {
-    return `<a href="${escapeHtml(command)}" style="${BUTTON_STYLE}">${escapeHtml(label)}</a>`;
+  function button(label, command, options = {}) {
+    return {
+      label: String(label),
+      command,
+      primary: Boolean(options.primary),
+      prefixHtml: options.prefixHtml || '',
+    };
   }
 
   /**
-   * Builds a secondary action button.
+   * Guesses how many lines the longest label needs in a button of a given width.
    *
-   * @param {string} label Button label.
-   * @param {string} command Chat command the button runs.
-   * @param {string} [prefixHtml=''] Trusted HTML shown before the label, such as a swatch.
-   * @returns {string} HTML anchor.
+   * @param {Array<object|null|undefined>} buttons Buttons from button(); empty items are skipped.
+   * @param {number} widthPx Button width in pixels.
+   * @returns {number} Lines, at least 1.
    */
-  function buildSecondaryButton(label, command, prefixHtml = '') {
-    return `<a href="${escapeHtml(command)}" style="${BUTTON_SECONDARY_STYLE}">${prefixHtml}${escapeHtml(label)}</a>`;
+  function buttonLines(buttons, widthPx) {
+    const perLine = Math.max(3, Math.floor((widthPx - 10) / CHAR_PX));
+    const lengths = buttons.filter(Boolean).map((b) => b.label.length + (b.prefixHtml ? 2 : 0));
+    return Math.max(1, ...lengths.map((n) => Math.ceil(n / perLine)));
   }
 
   /**
-   * Lays buttons out in equal columns, each button filling its cell, so a set
-   * of buttons lines up instead of wrapping wherever the labels happen to end.
-   * A button left over on the last row takes the whole row.
+   * Draws one button as a table cell.
    *
-   * @param {string[]} buttons Button HTML from buildButton or buildSecondaryButton; empty items are skipped.
+   * @param {object} b Button from button().
+   * @param {{lines: number, width?: string, colspan?: number}} layout Height in lines, width and span.
+   * @returns {string} HTML table cell.
+   */
+  function buttonCell(b, { lines, width = '', colspan = 1 }) {
+    const height = (lines * BUTTON_LINE_EM * 0.9 + BUTTON_CELL_PAD_EM).toFixed(2);
+    const cell = [
+      `background:${b.primary ? COLOR_BUTTON_BG : COLOR_BUTTON_ALT_BG}`,
+      `border:1px solid ${b.primary ? COLOR_BUTTON_BG : COLOR_BUTTON_ALT_BORDER}`,
+      'border-radius:3px',
+      'padding:0',
+      'text-align:center',
+      'vertical-align:middle',
+      `height:${height}em`,
+      width ? `width:${width}` : '',
+    ]
+      .filter(Boolean)
+      .join(';');
+    const anchor = [
+      `color:${b.primary ? COLOR_BUTTON_TEXT : COLOR_TEXT}`,
+      'background:transparent',
+      'border:none',
+      'display:block',
+      'padding:1px 4px',
+      'text-decoration:none',
+      'font-size:0.9em',
+      `line-height:${BUTTON_LINE_EM}`,
+      'white-space:normal',
+      'overflow-wrap:anywhere',
+    ].join(';');
+    const span = colspan > 1 ? ` colspan="${colspan}"` : '';
+    return `<td${span} style="${cell}"><a href="${escapeHtml(b.command)}" style="${anchor}">${b.prefixHtml}${escapeHtml(b.label)}</a></td>`;
+  }
+
+  /**
+   * Lays buttons out in equal columns, every button the same size. A single
+   * button left over on the last row takes the whole row; other short rows
+   * keep the column widths.
+   *
+   * @param {Array<object|null|undefined>} buttons Buttons from button(); empty items are skipped.
    * @param {number} [columns=2] Buttons per row.
+   * @param {number} [widthPx=CHAT_BODY_PX] Width the grid has, to work out the height.
    * @returns {string} HTML table, or an empty string when there are no buttons.
    */
-  function buildButtonGrid(buttons, columns = 2) {
+  function buildButtonGrid(buttons, columns = 2, widthPx = CHAT_BODY_PX) {
     const list = buttons.filter(Boolean);
     if (list.length === 0) {
       return '';
     }
-    const width = Math.floor(100 / columns);
+    const lines = buttonLines(list, widthPx / columns);
+    const width = `${(100 / columns).toFixed(2)}%`;
     const rows = [];
     for (let i = 0; i < list.length; i += columns) {
       const row = list.slice(i, i + columns);
-      const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
-      rows.push(
-        `<tr>${row
-          .map(
-            (button) =>
-              `<td${span} style="width:${span ? 100 : width}%;padding:2px">${button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT)}</td>`
-          )
-          .join('')}</tr>`
-      );
+      if (row.length === 1 && columns > 1) {
+        rows.push(`<tr>${buttonCell(row[0], { lines, colspan: columns })}</tr>`);
+        continue;
+      }
+      const cells = row.map((b) => buttonCell(b, { lines, width }));
+      while (cells.length < columns) {
+        cells.push(`<td style="width:${width}"></td>`);
+      }
+      rows.push(`<tr>${cells.join('')}</tr>`);
     }
-    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+    return `<table style="${GRID_TABLE_STYLE}">${rows.join('')}</table>`;
+  }
+
+  /**
+   * Builds rows of a label (and an optional value) with buttons in fixed-width
+   * columns at the right-hand edge, so the buttons of every row form straight
+   * columns of one width and height. A row may leave a column empty.
+   *
+   * @param {Array<{label: string, labelHtml?: string, value?: string, buttons?: Array<object|null|undefined>}>} rows
+   *   Rows: label text (escaped), or trusted labelHtml; trusted value HTML; buttons from button().
+   * @param {{widths?: number[], valuePx?: number, lines?: number}} [layout] Button column widths in pixels,
+   *   the value column's width (0 for none) and a height in lines (worked out from the labels when left out).
+   * @returns {string} HTML table.
+   */
+  function buildButtonRows(rows, layout = {}) {
+    const widths = layout.widths || [VALUE_BUTTON_PX];
+    const valuePx = layout.valuePx || 0;
+    const lines =
+      layout.lines ||
+      Math.max(
+        1,
+        ...widths.map((w, i) =>
+          buttonLines(
+            rows.map((r) => (r.buttons || [])[i]),
+            w
+          )
+        )
+      );
+    const body = rows.map((row) => {
+      const label = row.labelHtml ?? escapeHtml(row.label);
+      const cells = [
+        `<td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;padding-right:4px">${label}</td>`,
+      ];
+      if (valuePx) {
+        cells.push(
+          `<td style="width:${valuePx}px;text-align:right;white-space:nowrap;vertical-align:middle;padding-right:6px">${row.value || ''}</td>`
+        );
+      }
+      widths.forEach((w, i) => {
+        const b = (row.buttons || [])[i];
+        cells.push(
+          b ? buttonCell(b, { lines, width: `${w}px` }) : `<td style="width:${w}px;padding:0"></td>`
+        );
+      });
+      return `<tr>${cells.join('')}</tr>`;
+    });
+    return `<table style="${BUTTON_TABLE_STYLE}">${body.join('')}</table>`;
   }
 
   /**
@@ -14767,6 +14854,13 @@ const BloodandHonorMod = (() => {
     ['help', 'help'],
   ];
 
+  // Button columns of the menu (On/Off value, then one button), the levels card
+  // (percent, amount, remove) and the images card (Replace, Default, Off), in
+  // pixels. Within a card every button column has the same width.
+  const MENU_VALUE_PX = 56;
+  const LEVEL_BUTTON_PX = [62, 62, 62];
+  const IMAGE_BUTTON_PX = [56, 56, 56];
+
   // The settings card's sections and what is in each.
   const SETTING_SECTIONS = [
     ['general', ['enabled', 'bleeders', 'colour', 'language', 'showReadyMessage']],
@@ -14930,54 +15024,69 @@ const BloodandHonorMod = (() => {
     const settings = getSettings();
     const pageId = pageOf(playerId);
     const pageOn = !isPageOff(pageId);
-    const b = (key, cmd) => buildButton(t(`buttons.${key}`, lang), `${COMMAND} ${cmd}`);
-    const b2 = (key, cmd) => buildSecondaryButton(t(`buttons.${key}`, lang), `${COMMAND} ${cmd}`);
+    const b = (key, cmd) =>
+      button(t(`buttons.${key}`, lang), `${COMMAND} ${cmd}`, { primary: true });
+    const b2 = (key, cmd) => button(t(`buttons.${key}`, lang), `${COMMAND} ${cmd}`);
     const pageCommand = pageOn ? 'page off' : 'page on';
     whisper(playerId, t('titles.menu', lang), [
-      buildRow(
-        t('menu.blood', lang),
-        `${onOff(settings.enabled, lang)} ${b2(settings.enabled ? 'turnOff' : 'turnOn', settings.enabled ? 'off' : 'on')}`
-      ),
-      buildRow(
-        t('menu.page', lang, { page: pageName(pageId, lang) }),
-        `${onOff(pageOn, lang)} ${b2(pageOn ? 'turnOff' : 'turnOn', pageCommand)}`
+      buildButtonRows(
+        [
+          {
+            label: t('menu.blood', lang),
+            value: onOff(settings.enabled, lang),
+            buttons: [b2(settings.enabled ? 'turnOff' : 'turnOn', settings.enabled ? 'off' : 'on')],
+          },
+          {
+            labelHtml: escapeHtml(t('menu.page', lang, { page: pageName(pageId, lang) })),
+            value: onOff(pageOn, lang),
+            buttons: [b2(pageOn ? 'turnOff' : 'turnOn', pageCommand)],
+          },
+        ],
+        { valuePx: MENU_VALUE_PX }
       ),
       buildRow(
         t('menu.count', lang),
         `<strong>${countBlood(pageId)}</strong> / ${settings.pageCap}`
       ),
       buildSectionLabel(t('sections.clear', lang)),
-      b('clearPage', 'clear page'),
-      b('clearSelected', 'clear selected'),
-      b2(
-        'clearAll',
-        'clear ' + confirmQuery('prompts.clearAll', 'buttons.clearAll', 'all', 'none', lang)
-      ),
-      b2('undo', 'undo'),
-      b2('front', 'front'),
+      buildButtonGrid([
+        b('clearPage', 'clear page'),
+        b('clearSelected', 'clear selected'),
+        b2(
+          'clearAll',
+          'clear ' + confirmQuery('prompts.clearAll', 'buttons.clearAll', 'all', 'none', lang)
+        ),
+        b2('undo', 'undo'),
+        b2('front', 'front'),
+      ]),
       buildSectionLabel(t('sections.byHand', lang)),
-      b('spatter', 'spatter ' + amountQuery(lang)),
-      b('pool', 'pool'),
-      b('trail', 'trail'),
-      buildSectionLabel(t('sections.selected', lang)),
-      b2(
-        'colour',
-        'set colour ' +
-          query(t('prompts.colour', lang), [
-            option(t('choices.defaultColour', lang), 'default'),
-            colourOptions(lang),
-          ])
+      buildButtonGrid(
+        [b('spatter', 'spatter ' + amountQuery(lang)), b('pool', 'pool'), b('trail', 'trail')],
+        3
       ),
-      b2('bleedOn', 'set bleed on'),
-      b2('bleedOff', 'set bleed off'),
-      b2('clearRule', 'set clear'),
+      buildSectionLabel(t('sections.selected', lang)),
+      buildButtonGrid([
+        b2(
+          'colour',
+          'set colour ' +
+            query(t('prompts.colour', lang), [
+              option(t('choices.defaultColour', lang), 'default'),
+              colourOptions(lang),
+            ])
+        ),
+        b2('bleedOn', 'set bleed on'),
+        b2('bleedOff', 'set bleed off'),
+        b2('clearRule', 'set clear'),
+      ]),
       buildSectionLabel(t('sections.setUp', lang)),
-      b2('settings', 'config'),
-      b2('levels', 'level'),
-      b2('amounts', 'amount'),
-      b2('images', 'image list'),
-      b2('status', 'status'),
-      b2('help', 'help'),
+      buildButtonGrid([
+        b2('settings', 'config'),
+        b2('levels', 'level'),
+        b2('amounts', 'amount'),
+        b2('images', 'image list'),
+        b2('status', 'status'),
+        b2('help', 'help'),
+      ]),
       note(`v${SCRIPT_VERSION}`),
     ]);
   }
@@ -15063,41 +15172,74 @@ const BloodandHonorMod = (() => {
   }
 
   /**
-   * Builds the settings card's row for one setting, with any note under it.
+   * Builds the button of one setting, showing its value.
    *
    * @param {string} key Setting.
    * @param {object} s Settings.
    * @param {string} lang Locale.
-   * @returns {string[]} HTML parts.
+   * @returns {object} Button from button().
    */
-  function settingRow(key, s, lang) {
-    const prefix = key === 'colour' ? swatch(s.colour) : '';
-    const parts = [
-      buildRow(
-        t(`settings.${key}`, lang),
-        buildSecondaryButton(
-          truncate(describeValue(key, s[key], lang), 26),
-          settingCommand(key, s[key], lang),
-          prefix
-        )
-      ),
-    ];
+  function settingButton(key, s, lang) {
+    return button(
+      truncate(describeValue(key, s[key], lang), 26),
+      settingCommand(key, s[key], lang),
+      {
+        prefixHtml: key === 'colour' ? swatch(s.colour) : '',
+      }
+    );
+  }
+
+  /**
+   * Returns the small print shown under a setting, if any.
+   *
+   * @param {string} key Setting.
+   * @param {object} s Settings.
+   * @param {string} lang Locale.
+   * @returns {string} Note HTML, or ''.
+   */
+  function settingNote(key, s, lang) {
     if (key === 'hpBar' && s.hpBar === 'auto') {
       const from = hpBarSource().from;
-      parts.push(
-        note(
-          from === 'default' ? t('notes.barDefault', lang) : t('notes.barFrom', lang, { mod: from })
-        )
+      return note(
+        from === 'default' ? t('notes.barDefault', lang) : t('notes.barFrom', lang, { mod: from })
       );
     }
     if ((key === 'followBloodied' || key === 'poolOn') && !deathTrackerInstalled()) {
-      parts.push(note(t('notes.needsDeathTracker', lang)));
+      return note(t('notes.needsDeathTracker', lang));
+    }
+    return '';
+  }
+
+  /**
+   * Builds one section of the settings card: its rows, split where a note
+   * sits under a setting.
+   *
+   * @param {string[]} keys Settings in the section.
+   * @param {object} s Settings.
+   * @param {string} lang Locale.
+   * @param {number} lines Button height in lines.
+   * @returns {string[]} HTML parts.
+   */
+  function settingSection(keys, s, lang, lines) {
+    const parts = [];
+    let rows = [];
+    for (const key of keys) {
+      rows.push({ label: t(`settings.${key}`, lang), buttons: [settingButton(key, s, lang)] });
+      const extra = settingNote(key, s, lang);
+      if (extra) {
+        parts.push(buildButtonRows(rows, { lines }), extra);
+        rows = [];
+      }
+    }
+    if (rows.length) {
+      parts.push(buildButtonRows(rows, { lines }));
     }
     return parts;
   }
 
   /**
-   * Sends the settings card.
+   * Sends the settings card. Every value button has one width and one height
+   * (enough for the longest value), so they form one straight column.
    *
    * @param {string} playerId GM's player ID.
    * @returns {void}
@@ -15105,24 +15247,29 @@ const BloodandHonorMod = (() => {
   function showSettings(playerId) {
     const lang = getLang();
     const s = getSettings();
-    const parts = [];
-    for (const [section, keys] of SETTING_SECTIONS) {
-      parts.push(
-        buildSectionLabel(t(`sections.${section}`, lang)),
-        ...keys.flatMap((key) => settingRow(key, s, lang))
-      );
-    }
+    const allKeys = SETTING_SECTIONS.flatMap(([, keys]) => keys);
+    const lines = buttonLines(
+      allKeys.map((key) => settingButton(key, s, lang)),
+      VALUE_BUTTON_PX
+    );
+    const parts = SETTING_SECTIONS.flatMap(([section, keys]) => [
+      buildSectionLabel(t(`sections.${section}`, lang)),
+      ...settingSection(keys, s, lang, lines),
+    ]);
     parts.push(
       buildDivider(),
-      buildSecondaryButton(t('buttons.levels', lang), `${COMMAND} level`),
-      buildSecondaryButton(t('buttons.amounts', lang), `${COMMAND} amount`),
-      buildSecondaryButton(t('buttons.images', lang), `${COMMAND} image list`),
-      buildSecondaryButton(t('buttons.rebuild', lang), `${COMMAND} journal rebuild`),
-      buildSecondaryButton(
-        t('buttons.reset', lang),
-        `${COMMAND} config ` + confirmQuery('prompts.reset', 'buttons.reset', 'reset', 'none', lang)
-      ),
-      buildButton(t('buttons.back', lang), COMMAND)
+      buildButtonGrid([
+        button(t('buttons.levels', lang), `${COMMAND} level`),
+        button(t('buttons.amounts', lang), `${COMMAND} amount`),
+        button(t('buttons.images', lang), `${COMMAND} image list`),
+        button(t('buttons.rebuild', lang), `${COMMAND} journal rebuild`),
+        button(
+          t('buttons.reset', lang),
+          `${COMMAND} config ` +
+            confirmQuery('prompts.reset', 'buttons.reset', 'reset', 'none', lang)
+        ),
+        button(t('buttons.back', lang), COMMAND, { primary: true }),
+      ])
     );
     whisper(playerId, t('titles.settings', lang), parts);
   }
@@ -15138,48 +15285,45 @@ const BloodandHonorMod = (() => {
     const levels = getState().levels;
     const askAmount = amountQuery(lang, LEVEL_AMOUNTS);
     const askPercent = (value) => query(t('prompts.percent', lang), String(value));
-    const parts = [note(t('notes.levels', lang))];
-    levels.forEach((level, i) => {
+    const rows = levels.map((level, i) => {
       const n = i + 1;
-      parts.push(
-        buildRow(
-          t('levels.row', lang, { n }),
-          [
-            buildSecondaryButton(
-              `≤ ${level.percent}%`,
-              `${COMMAND} level ${n} ${askPercent(level.percent)} ${level.amount} --menu`
-            ),
-            buildSecondaryButton(
-              t(`amounts.${level.amount}`, lang),
-              `${COMMAND} level ${n} ${level.percent} ${askAmount} --menu`
-            ),
-            levels.length > 1
-              ? buildSecondaryButton('✕', `${COMMAND} level remove ${n} --menu`)
-              : '',
-          ].join('')
-        )
-      );
+      return {
+        label: t('levels.row', lang, { n }),
+        buttons: [
+          button(
+            `≤ ${level.percent}%`,
+            `${COMMAND} level ${n} ${askPercent(level.percent)} ${level.amount} --menu`
+          ),
+          button(
+            t(`amounts.${level.amount}`, lang),
+            `${COMMAND} level ${n} ${level.percent} ${askAmount} --menu`
+          ),
+          levels.length > 1 ? button('✕', `${COMMAND} level remove ${n} --menu`) : null,
+        ],
+      };
     });
-    parts.push(
-      buildRow(t('levels.pool', lang), `<span>${escapeHtml(t('levels.poolAt', lang))}</span>`)
-    );
+    const parts = [
+      note(t('notes.levels', lang)),
+      buildButtonRows(rows, { widths: LEVEL_BUTTON_PX }),
+      buildRow(t('levels.pool', lang), `<span>${escapeHtml(t('levels.poolAt', lang))}</span>`),
+    ];
     const bloodied = deathTrackerBloodied();
     if (getSettings().followBloodied && bloodied !== null) {
       parts.push(note(t('notes.followBloodied', lang, { percent: activeLevels()[0].percent })));
     }
-    parts.push(buildDivider());
-    if (levels.length < MAX_LEVELS) {
-      parts.push(
-        buildSecondaryButton(
-          t('buttons.addLevel', lang),
-          `${COMMAND} level add ${askPercent(20)} ${askAmount} --menu`
-        )
-      );
-    }
     parts.push(
-      buildSecondaryButton(t('buttons.reset', lang), `${COMMAND} level reset --menu`),
-      buildSecondaryButton(t('buttons.amounts', lang), `${COMMAND} amount`),
-      buildButton(t('buttons.back', lang), COMMAND)
+      buildDivider(),
+      buildButtonGrid([
+        levels.length < MAX_LEVELS
+          ? button(
+              t('buttons.addLevel', lang),
+              `${COMMAND} level add ${askPercent(20)} ${askAmount} --menu`
+            )
+          : null,
+        button(t('buttons.reset', lang), `${COMMAND} level reset --menu`),
+        button(t('buttons.amounts', lang), `${COMMAND} amount`),
+        button(t('buttons.back', lang), COMMAND, { primary: true }),
+      ])
     );
     whisper(playerId, t('titles.levels', lang), parts);
   }
@@ -15195,29 +15339,34 @@ const BloodandHonorMod = (() => {
     const amounts = getState().amounts;
     const parts = [note(t('notes.amounts', lang))];
     for (const name of AMOUNT_NAMES) {
-      parts.push(buildSectionLabel(t(`amounts.${name}`, lang)));
-      for (const field of AMOUNT_FIELDS) {
+      const rows = AMOUNT_FIELDS.map((field) => {
         const [min, max] = AMOUNT_RANGES[field];
         const value = amounts[name][field];
         const unit = field === 'min' || field === 'max' ? '' : '%';
-        parts.push(
-          buildRow(
-            t(`amountFields.${field}`, lang),
-            buildSecondaryButton(
+        return {
+          label: t(`amountFields.${field}`, lang),
+          buttons: [
+            button(
               `${value}${unit}`,
               `${COMMAND} amount ${name} ${field} ` +
                 query(`${t('amountFields.' + field, lang)} ${min}-${max}`, String(value)) +
                 ' --menu'
-            )
-          )
-        );
-      }
+            ),
+          ],
+        };
+      });
+      parts.push(buildSectionLabel(t(`amounts.${name}`, lang)), buildButtonRows(rows));
     }
     parts.push(
       buildDivider(),
-      buildSecondaryButton(t('buttons.reset', lang), `${COMMAND} amount reset --menu`),
-      buildSecondaryButton(t('buttons.levels', lang), `${COMMAND} level`),
-      buildButton(t('buttons.back', lang), COMMAND)
+      buildButtonGrid(
+        [
+          button(t('buttons.reset', lang), `${COMMAND} amount reset --menu`),
+          button(t('buttons.levels', lang), `${COMMAND} level`),
+          button(t('buttons.back', lang), COMMAND, { primary: true }),
+        ],
+        3
+      )
     );
     whisper(playerId, t('titles.amounts', lang), parts);
   }
@@ -15233,19 +15382,46 @@ const BloodandHonorMod = (() => {
   }
 
   /**
-   * Builds a row whose value side is wide enough for a picture and three buttons.
+   * Builds the label of an image row: the picture, then the slot and what is
+   * in it.
    *
-   * @param {string} label Label text (escaped here).
-   * @param {string} valueHtml Value HTML.
+   * @param {string} picture Picture HTML, or ''.
+   * @param {string} text Text (escaped here).
    * @returns {string} HTML.
    */
-  function wideRow(label, valueHtml) {
-    return [
-      '<table style="width:100%;border-collapse:collapse;margin:1px 0"><tr>',
-      `<td style="color:${COLOR_MUTED};width:30%;font-size:0.85em">${escapeHtml(label)}</td>`,
-      `<td style="text-align:right;width:70%;white-space:nowrap">${valueHtml}</td>`,
-      '</tr></table>',
-    ].join('');
+  function imageLabel(picture, text) {
+    return `${picture}<span style="font-size:0.95em">${escapeHtml(text)}</span>`;
+  }
+
+  /**
+   * Builds the row of one of the nine image slots: Replace, Default and Off
+   * always sit in the same three columns, left empty when they do not apply.
+   *
+   * @param {string} slot Slot.
+   * @param {*} value Stored value: '' (default), 'off' or an address.
+   * @param {string} lang Locale.
+   * @returns {object} Row for buildButtonRows.
+   */
+  function imageSlotRow(slot, value, lang) {
+    let stateKey = 'default';
+    if (value === 'off') {
+      stateKey = 'off';
+    } else if (value) {
+      stateKey = 'replaced';
+    }
+    const picture = value === 'off' ? '' : thumb(value || defaultAddress(slot));
+    const cmd = `${COMMAND} image set ${slot}`;
+    return {
+      labelHtml: imageLabel(picture, `${slot} · ${t('images.' + stateKey, lang)}`),
+      buttons: [
+        button(
+          t('buttons.replace', lang),
+          `${cmd} ${query(t('prompts.address', lang), '')} --menu`
+        ),
+        value ? button(t('buttons.default', lang), `${cmd} default --menu`) : null,
+        value === 'off' ? null : button(t('buttons.off', lang), `${cmd} off --menu`),
+      ],
+    };
   }
 
   /**
@@ -15257,54 +15433,37 @@ const BloodandHonorMod = (() => {
   function showImages(playerId) {
     const lang = getLang();
     const images = getState().images;
-    const parts = [note(t('notes.images', lang))];
-    for (const slot of IMAGE_SLOTS) {
-      const value = images[slot];
-      let stateKey = 'default';
-      if (value === 'off') {
-        stateKey = 'off';
-      } else if (value) {
-        stateKey = 'replaced';
-      }
-      const picture = value === 'off' ? '' : thumb(value || defaultAddress(slot));
-      const cmd = `${COMMAND} image set ${slot}`;
-      parts.push(
-        wideRow(
-          `${slot} · ${t('images.' + stateKey, lang)}`,
-          [
-            picture,
-            buildSecondaryButton(
-              t('buttons.replace', lang),
-              `${cmd} ${query(t('prompts.address', lang), '')} --menu`
-            ),
-            value ? buildSecondaryButton(t('buttons.default', lang), `${cmd} default --menu`) : '',
-            value === 'off'
-              ? ''
-              : buildSecondaryButton(t('buttons.off', lang), `${cmd} off --menu`),
-          ].join('')
-        )
-      );
-    }
+    const parts = [
+      note(t('notes.images', lang)),
+      buildButtonRows(
+        IMAGE_SLOTS.map((slot) => imageSlotRow(slot, images[slot], lang)),
+        { widths: IMAGE_BUTTON_PX }
+      ),
+    ];
     for (const kind of ['spatter', 'pool']) {
       parts.push(buildSectionLabel(t(`images.extra.${kind}`, lang)));
       const list = images.extra[kind];
-      if (!list.length) {
-        parts.push(note(t('images.none', lang)));
-      }
-      list.forEach((address, i) => {
+      if (list.length) {
         parts.push(
-          buildRow(
-            `${i + 1}`,
-            thumb(address) +
-              buildSecondaryButton(
-                t('buttons.remove', lang),
-                `${COMMAND} image remove ${kind} ${i + 1} --menu`
-              )
+          buildButtonRows(
+            list.map((address, i) => ({
+              labelHtml: imageLabel(thumb(address), `${i + 1}`),
+              buttons: [
+                button(
+                  t('buttons.remove', lang),
+                  `${COMMAND} image remove ${kind} ${i + 1} --menu`
+                ),
+              ],
+            }))
           )
         );
-      });
+      } else {
+        parts.push(note(t('images.none', lang)));
+      }
       parts.push(
-        buildSecondaryButton(t('buttons.addSelected', lang), `${COMMAND} image add ${kind} --menu`)
+        buildButtonGrid([
+          button(t('buttons.addSelected', lang), `${COMMAND} image add ${kind} --menu`),
+        ])
       );
     }
     parts.push(
@@ -15315,13 +15474,15 @@ const BloodandHonorMod = (() => {
           pools: candidates('pool').length,
         })
       ),
-      buildSecondaryButton(
-        t('buttons.reset', lang),
-        `${COMMAND} image ` +
-          confirmQuery('prompts.resetImages', 'buttons.reset', 'reset', 'list', lang) +
-          ' --menu'
-      ),
-      buildButton(t('buttons.back', lang), COMMAND)
+      buildButtonGrid([
+        button(
+          t('buttons.reset', lang),
+          `${COMMAND} image ` +
+            confirmQuery('prompts.resetImages', 'buttons.reset', 'reset', 'list', lang) +
+            ' --menu'
+        ),
+        button(t('buttons.back', lang), COMMAND, { primary: true }),
+      ])
     );
     whisper(playerId, t('titles.images', lang), parts);
   }
@@ -15411,7 +15572,7 @@ const BloodandHonorMod = (() => {
         })
       ),
       buildDivider(),
-      buildSecondaryButton(t('buttons.menu', lang), COMMAND)
+      buildButtonGrid([button(t('buttons.menu', lang), COMMAND)])
     );
     whisper(playerId, t('titles.status', lang), parts);
   }
@@ -15432,7 +15593,7 @@ const BloodandHonorMod = (() => {
       ...rows,
       note(t('help.ids', lang)),
       buildDivider(),
-      buildButton(t('buttons.menu', lang), COMMAND),
+      buildButtonGrid([button(t('buttons.menu', lang), COMMAND, { primary: true })]),
     ]);
   }
 
@@ -15455,11 +15616,19 @@ const BloodandHonorMod = (() => {
     code: 'font-family:monospace;color:#d9c2ff;',
     link: `color:${COLOR_ACCENT};`,
     footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:16px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
-    btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
+    btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};border:1px solid ${COLOR_BUTTON_BG};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
     btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
     section: `background:${COLOR_HEADER_BG};color:${COLOR_ACCENT};padding:4px 8px;font-variant:small-caps;font-weight:bold;letter-spacing:0.05em;border-left:3px solid ${COLOR_ACCENT};margin:12px 0 4px 0;`,
     desc: `color:${COLOR_MUTED};font-size:0.85em;margin:0 0 4px 8px;`,
   };
+
+  // Aligned buttons: the Command Deck's groups are grids of four equal columns
+  // (the handout body is about 460 px wide), and every language button in the
+  // Help handout has one width.
+  const DECK_COLUMNS = 4;
+  const HANDOUT_BODY_PX = 460;
+  const LOCALE_BUTTON_LAYOUT =
+    'display:block;width:6em;box-sizing:border-box;text-align:center;margin:0;white-space:nowrap;';
 
   // Settings rows in the Help handout: every setting, then the three kinds of
   // setting that have their own cards.
@@ -15544,7 +15713,8 @@ const BloodandHonorMod = (() => {
   function buildLocaleButton(locale, current) {
     const style = locale.code === current ? STYLE.btn : STYLE.btnDark;
     const command = `${COMMAND} config language ${locale.code}`;
-    return `<a href="${escapeHtml(command)}" style="${style}white-space:nowrap;">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
+    // One width for every code, so the buttons form a straight column.
+    return `<a href="${escapeHtml(command)}" style="${style}${LOCALE_BUTTON_LAYOUT}">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
   }
 
   /**
@@ -15661,12 +15831,11 @@ const BloodandHonorMod = (() => {
   function buildDeckHtml(locale) {
     const lang = getLocale(locale);
     const tr = (key, vars) => t(key, lang, vars);
-    const btn = (key, cmd, dark = false) => {
-      const command = (COMMAND + ' ' + cmd).trim();
-      return `<a href="${escapeHtml(command)}" style="${dark ? STYLE.btnDark : STYLE.btn}">${escapeHtml(tr('buttons.' + key))}</a>`;
-    };
+    const btn = (key, cmd, dark = false) =>
+      button(tr('buttons.' + key), (COMMAND + ' ' + cmd).trim(), { primary: !dark });
+    // Every group is a grid of four equal columns, so the buttons line up down the handout.
     const group = (titleKey, descKey, buttons) =>
-      `<div style="${STYLE.section}">${escapeHtml(tr(titleKey))}</div><div style="${STYLE.desc}">${escapeHtml(tr(descKey))}</div><div>${buttons.join('')}</div>`;
+      `<div style="${STYLE.section}">${escapeHtml(tr(titleKey))}</div><div style="${STYLE.desc}">${escapeHtml(tr(descKey))}</div>${buildButtonGrid(buttons, DECK_COLUMNS, HANDOUT_BODY_PX)}`;
 
     return [
       `<div style="${STYLE.outer}${getDirectionStyle(lang)}">`,
@@ -16526,10 +16695,10 @@ const BloodandHonorMod = (() => {
    * handout is missing.
    *
    * @param {string} lang Locale.
-   * @returns {string} HTML anchor.
+   * @returns {object} Button from button().
    */
   function helpButton(lang) {
-    return buildSecondaryButton(t('buttons.help', lang), helpHandoutLink() || `${COMMAND} help`);
+    return button(t('buttons.help', lang), helpHandoutLink() || `${COMMAND} help`);
   }
 
   /**
@@ -16553,13 +16722,10 @@ const BloodandHonorMod = (() => {
       readyLine(lang),
       buildButtonGrid(
         [
-          buildButton(t('buttons.menu', lang), COMMAND),
+          button(t('buttons.menu', lang), COMMAND, { primary: true }),
           helpButton(lang),
-          buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} config`),
-          buildSecondaryButton(
-            t('buttons.hideReady', lang),
-            `${COMMAND} config showReadyMessage off`
-          ),
+          button(t('buttons.settings', lang), `${COMMAND} config`),
+          button(t('buttons.hideReady', lang), `${COMMAND} config showReadyMessage off`),
         ],
         2
       ),
@@ -16578,10 +16744,10 @@ const BloodandHonorMod = (() => {
       `<div>${t('messages.readyHint', lang, { command: COMMAND })}</div>`,
       buildButtonGrid(
         [
-          buildButton(t('buttons.menu', lang), COMMAND),
-          buildButton(t('buttons.status', lang), `${COMMAND} status`),
+          button(t('buttons.menu', lang), COMMAND, { primary: true }),
+          button(t('buttons.status', lang), `${COMMAND} status`, { primary: true }),
           helpButton(lang),
-          buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} config`),
+          button(t('buttons.settings', lang), `${COMMAND} config`),
         ],
         2
       ),
