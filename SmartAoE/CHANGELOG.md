@@ -7,6 +7,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Dates f
 
 Tidying from a SonarQube scan. There is no change in behaviour.
 
+### Changed
+
+- Applying damage reads each bar with `forEach` instead of a `map` whose result was thrown away.
+
 ## [1.0.3] – 2026-11-02
 
 A crash fix from user feedback. There are no breaking changes.

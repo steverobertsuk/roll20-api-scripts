@@ -4793,7 +4793,7 @@ const SmartAoE = (() => {
 
     //Multiple bar values may be present. bar is an array of 1 to 3 elements. Damage will apply to them in order, cascading down if more damage remains.
     if (bar.length > 0) {
-      bar.map((b) => {
+      bar.forEach((b) => {
         currentHP.push(parseInt(tok.get(`bar${b}_value`)) || 0);
         maxHP.push(parseInt(tok.get(`bar${b}_max`)) || 99999);
       });
