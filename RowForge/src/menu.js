@@ -14,6 +14,9 @@ import {
 } from './chat.js';
 import {
   BOOLEAN_SETTINGS,
+  COLOR_BORDER,
+  COLOR_HEADER_BG,
+  COLOR_TEXT,
   COMMAND,
   DEFAULT_NAME_PATTERN,
   DEFAULT_SETTINGS,
@@ -455,6 +458,10 @@ export function showSettings(playerId) {
   whisper(playerId, t('titles.settings', lang), body);
 }
 
+// A command in the help card sets its own colours, so Roll20's light theme does
+// not draw it as red text on a white box.
+const CODE_STYLE = `background:${COLOR_HEADER_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BORDER};border-radius:3px;padding:0 3px`;
+
 /**
  * Shows the list of commands and where the Help handout is.
  *
@@ -466,7 +473,7 @@ export function showHelp(playerId) {
   const lines = COMMAND_LIST.map(([cmd, key]) => {
     const usage = escapeForChat(`${COMMAND} ${cmd}`.trim());
     const text = escapeForChat(t(`help.${key}`, lang));
-    return `<div style="margin:2px 0"><code>${usage}</code><br><span style="font-size:0.85em">${text}</span></div>`;
+    return `<div style="margin:2px 0"><code style="${CODE_STYLE}">${usage}</code><br><span style="font-size:0.85em">${text}</span></div>`;
   });
   const handout = findObjs({ _type: 'handout', name: HANDOUT_HELP_NAME })[0];
   const link = handout
