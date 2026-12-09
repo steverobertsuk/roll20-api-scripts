@@ -150,8 +150,7 @@ export function decrementDuration(condition, endedTurnTokenId) {
 export function expiresAtTurnStart(condition, startedTurnTokenId) {
   const duration = condition.duration;
   return Boolean(
-    duration &&
-    duration.type === DURATION_TURN_START &&
+    duration?.type === DURATION_TURN_START &&
     startedTurnTokenId &&
     duration.anchor === startedTurnTokenId
   );

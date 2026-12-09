@@ -5,7 +5,7 @@
  * Name: Condition Tracker
  * Script: ConditionTracker.js
  * Version: 1.4.0
- * Built: 2026-12-09T13:08:09.859Z
+ * Built: 2026-12-09T14:11:39.002Z
  */
 const ConditionTrackerMod = (() => {
   'use strict';
@@ -256,7 +256,7 @@ const ConditionTrackerMod = (() => {
 
   const SCRIPT_NAME = 'Condition Tracker';
   const SCRIPT_VERSION = '1.4.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T13:08:09.859Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T14:11:39.002Z';
 
   const COLOR_BG_SOFT_BLACK = '#0A0A12';
   const COLOR_TEXT_ARCANE_SILVER = '#E6DFFF';
@@ -30970,74 +30970,97 @@ const ConditionTrackerMod = (() => {
     return Boolean(toText(token.get?.('represents')));
   }
 
+  // Values of the generic NPC attributes and what they mean.
+  const GENERIC_ATTR_VALUES = new Map([
+    ['1', ACTOR_TYPE_NPC],
+    ['true', ACTOR_TYPE_NPC],
+    ['npc', ACTOR_TYPE_NPC],
+    ['0', ACTOR_TYPE_PC],
+    ['false', ACTOR_TYPE_PC],
+    ['pc', ACTOR_TYPE_PC],
+    ['character', ACTOR_TYPE_PC],
+  ]);
+
+  /**
+   * Reads the first attribute of a character with the given name.
+   *
+   * @param {string} characterId Roll20 character id.
+   * @param {string} name Attribute name.
+   * @returns {object|undefined} Roll20 attribute, if there is one.
+   */
+  function findCharacterAttr(characterId, name) {
+    return queryObjects({
+      _type: 'attribute',
+      _characterid: characterId,
+      name,
+    })[0];
+  }
+
   /**
    * Checks the game-system adapter attribute for the configured system.
-   * Returns pc, npc, or null when the attribute is absent.
    *
    * @param {string} characterId Roll20 character id.
    * @param {string} systemId Active game system id.
-   * @returns {string|null} pc, npc, or null.
+   * @returns {{type: string, source: string, reason: string}|null} Detail, or null when the attribute is absent.
    */
-  function classifyWithAdapter(characterId, systemId) {
+  function adapterDetail(characterId, systemId) {
     const adapter = SHEET_ADAPTERS[systemId];
-    if (!adapter) return null;
+    const attr = adapter ? findCharacterAttr(characterId, adapter.npcAttr) : undefined;
+    if (!attr) return null;
 
-    const attrs = queryObjects({
-      _type: 'attribute',
-      _characterid: characterId,
-      name: adapter.npcAttr,
-    });
-    if (attrs.length === 0) return null;
-
-    return String(attrs[0].get('current')) === adapter.npcValue ? ACTOR_TYPE_NPC : ACTOR_TYPE_PC;
+    const val = attr.get('current');
+    return {
+      type: String(val) === adapter.npcValue ? ACTOR_TYPE_NPC : ACTOR_TYPE_PC,
+      source: 'game-system adapter',
+      reason: `${adapter.npcAttr}=${val} (${systemId})`,
+    };
   }
 
   /**
    * Checks a list of common NPC indicator attributes as a system-agnostic fallback.
-   * Returns pc, npc, or null when no matching attribute is found.
    *
    * @param {string} characterId Roll20 character id.
-   * @returns {string|null} pc, npc, or null.
+   * @returns {{type: string, source: string, reason: string}|null} Detail, or null when no matching attribute is found.
    */
-  function classifyWithGenericAttrs(characterId) {
+  function genericAttrDetail(characterId) {
     for (const attrName of GENERIC_NPC_ATTRS) {
-      const attrs = queryObjects({
-        _type: 'attribute',
-        _characterid: characterId,
-        name: attrName,
-      });
-      if (attrs.length === 0) continue;
-
-      const val = toText(attrs[0].get('current')).toLowerCase();
-      if (val === '1' || val === 'true' || val === 'npc') return ACTOR_TYPE_NPC;
-      if (val === '0' || val === 'false' || val === 'pc' || val === 'character') {
-        return ACTOR_TYPE_PC;
+      const attr = findCharacterAttr(characterId, attrName);
+      const val = attr ? toText(attr.get('current')).toLowerCase() : '';
+      const type = GENERIC_ATTR_VALUES.get(val);
+      if (type) {
+        return {
+          type,
+          source: 'generic attribute',
+          reason: `${attrName}=${val}`,
+        };
       }
     }
     return null;
   }
 
   /**
-   * Uses the character's controlledby field as a last resort.
-   * Returns pc when a non-GM player controls the character, npc otherwise.
+   * Uses the character's controlledby field: pc when a non-GM player (or
+   * everyone) controls the character, npc otherwise.
    *
    * @param {object} character Roll20 character object.
-   * @returns {string} pc or npc.
+   * @returns {{type: string, source: string, reason: string}|null} Detail, or null when nobody controls it.
    */
-  function classifyWithControlledBy(character) {
+  function controlledByDetail(character) {
     const controlledBy = toText(character.get('controlledby'));
-    if (!controlledBy) return ACTOR_TYPE_NPC;
+    if (!controlledBy) return null;
 
-    // If controlled by 'all', it's player-controlled (PC)
-    if (controlledBy === 'all') return ACTOR_TYPE_PC;
-
-    const isPlayerControlled = controlledBy
-      .split(',')
-      .map((id) => id.trim())
-      .filter((id) => id)
-      .some((id) => !playerIsGM(id));
-
-    return isPlayerControlled ? ACTOR_TYPE_PC : ACTOR_TYPE_NPC;
+    const isPlayerControlled =
+      controlledBy === 'all' ||
+      controlledBy
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean)
+        .some((id) => !playerIsGM(id));
+    return {
+      type: isPlayerControlled ? ACTOR_TYPE_PC : ACTOR_TYPE_NPC,
+      source: 'controlledby fallback',
+      reason: `character.controlledby = "${controlledBy}"`,
+    };
   }
 
   /**
@@ -31056,13 +31079,11 @@ const ConditionTrackerMod = (() => {
 
     const systemId = getConfig().gameSystem;
 
-    const adapterResult = classifyWithAdapter(characterId, systemId);
-    if (adapterResult) return adapterResult;
-
-    const genericResult = classifyWithGenericAttrs(characterId);
-    if (genericResult) return genericResult;
-
-    return classifyWithControlledBy(character);
+    const detail =
+      adapterDetail(characterId, systemId) ||
+      genericAttrDetail(characterId) ||
+      controlledByDetail(character);
+    return detail ? detail.type : ACTOR_TYPE_NPC;
   }
 
   /**
@@ -31105,35 +31126,41 @@ const ConditionTrackerMod = (() => {
     }
 
     const tokenId = token.id;
-    const name = tokenName || tokenId;
-
     const tokenOverride = getActorTokenOverride(tokenId);
     if (tokenOverride) {
       return {
         type: tokenOverride,
         source: 'token override',
-        reason: `state override for token ${name}`,
+        reason: `state override for token ${tokenName || tokenId}`,
       };
     }
 
     const characterId = toText(token.get?.('represents'));
-
-    if (characterId) {
-      const charOverride = getCharacterOverrideAttr(characterId);
-      if (charOverride) {
-        return {
-          type: charOverride,
-          source: 'character override',
-          reason: `${ACTOR_OVERRIDE_ATTR} attribute on character`,
-        };
-      }
-    }
-
     if (!characterId) {
       return {
         type: ACTOR_TYPE_IGNORED,
         source: 'eligibility',
         reason: 'unlinked token — no character sheet',
+      };
+    }
+
+    return characterDetail(characterId);
+  }
+
+  /**
+   * Classifies the character a token represents, with the reason, for
+   * classifyTokenDetail.
+   *
+   * @param {string} characterId Roll20 character id.
+   * @returns {{type: string, source: string, reason: string}} Classification detail.
+   */
+  function characterDetail(characterId) {
+    const charOverride = getCharacterOverrideAttr(characterId);
+    if (charOverride) {
+      return {
+        type: charOverride,
+        source: 'character override',
+        reason: `${ACTOR_OVERRIDE_ATTR} attribute on character`,
       };
     }
 
@@ -31146,79 +31173,15 @@ const ConditionTrackerMod = (() => {
       };
     }
 
-    const systemId = getConfig().gameSystem;
-    const adapter = SHEET_ADAPTERS[systemId];
-
-    if (adapter) {
-      const attrs = queryObjects({
-        _type: 'attribute',
-        _characterid: characterId,
-        name: adapter.npcAttr,
-      });
-      if (attrs.length > 0) {
-        const val = attrs[0].get('current');
-        const type = String(val) === adapter.npcValue ? ACTOR_TYPE_NPC : ACTOR_TYPE_PC;
-        return {
-          type,
-          source: 'game-system adapter',
-          reason: `${adapter.npcAttr}=${val} (${systemId})`,
-        };
+    return (
+      adapterDetail(characterId, getConfig().gameSystem) ||
+      genericAttrDetail(characterId) ||
+      controlledByDetail(character) || {
+        type: ACTOR_TYPE_NPC,
+        source: 'final fallback',
+        reason: 'linked token, no detection data found',
       }
-    }
-
-    for (const attrName of GENERIC_NPC_ATTRS) {
-      const attrs = queryObjects({
-        _type: 'attribute',
-        _characterid: characterId,
-        name: attrName,
-      });
-      if (attrs.length === 0) continue;
-
-      const val = toText(attrs[0].get('current')).toLowerCase();
-      if (val === '1' || val === 'true' || val === 'npc') {
-        return {
-          type: ACTOR_TYPE_NPC,
-          source: 'generic attribute',
-          reason: `${attrName}=${val}`,
-        };
-      }
-      if (val === '0' || val === 'false' || val === 'pc' || val === 'character') {
-        return {
-          type: ACTOR_TYPE_PC,
-          source: 'generic attribute',
-          reason: `${attrName}=${val}`,
-        };
-      }
-    }
-
-    const controlledBy = toText(character.get('controlledby'));
-    if (controlledBy) {
-      // If controlled by 'all', it's player-controlled (PC)
-      if (controlledBy === 'all') {
-        return {
-          type: ACTOR_TYPE_PC,
-          source: 'controlledby fallback',
-          reason: `character.controlledby = "${controlledBy}"`,
-        };
-      }
-      const playerIds = controlledBy
-        .split(',')
-        .map((id) => id.trim())
-        .filter((id) => id);
-      const isPlayerControlled = playerIds.some((id) => !playerIsGM(id));
-      const type = isPlayerControlled ? ACTOR_TYPE_PC : ACTOR_TYPE_NPC;
-      return {
-        type,
-        source: 'controlledby fallback',
-        reason: `character.controlledby = "${controlledBy}"`,
-      };
-    }
-
-    return {
-      type: ACTOR_TYPE_NPC,
-      source: 'final fallback',
-      reason: 'linked token, no detection data found',
-    };
+    );
   }
 
   /**
@@ -31829,8 +31792,7 @@ const ConditionTrackerMod = (() => {
   function expiresAtTurnStart(condition, startedTurnTokenId) {
     const duration = condition.duration;
     return Boolean(
-      duration &&
-      duration.type === DURATION_TURN_START &&
+      duration?.type === DURATION_TURN_START &&
       startedTurnTokenId &&
       duration.anchor === startedTurnTokenId
     );
@@ -33171,29 +33133,31 @@ const ConditionTrackerMod = (() => {
     const half = Math.ceil(conditions.length / 2);
     const left = conditions.slice(0, half);
     const right = conditions.slice(half);
-    const maxRows = Math.max(left.length, right.length);
-    const rows = [];
-    for (let i = 0; i < maxRows; i++) {
-      const lc = left[i];
-      const rc = right[i];
-      const lData = lc ? profile.CONDITION_DATA[lc] : null;
-      const rData = rc ? profile.CONDITION_DATA[rc] : null;
-      const l = lc
-        ? `${lData ? lData.emoji : '✨'} ${getConditionDisplayName(lc, profile, locale)}`
-        : '';
-      const r = rc
-        ? `${rData ? rData.emoji : '✨'} ${getConditionDisplayName(rc, profile, locale)}`
-        : '';
+    const rows = left.map((lc, i) => {
       const bg = row(i % 2 === 0);
-      rows.push(
-        `<tr><td style="padding:7px 10px;color:#E6DFFF;background-color:${bg};">${escapeHtml(l)}</td>` +
-          `<td style="padding:7px 10px;color:#E6DFFF;background-color:${bg};">${escapeHtml(r)}</td></tr>`
-      );
-    }
+      const cell = (condition) =>
+        `<td style="padding:7px 10px;color:#E6DFFF;background-color:${bg};">${escapeHtml(conditionLabel(condition, profile, locale))}</td>`;
+      return `<tr>${cell(lc)}${cell(right[i])}</tr>`;
+    });
 
     const thStyle = `${getThStyle(locale)}width:50%;`;
     const safeLabel = escapeHtml(colLabel);
     return `<table style="${STYLE.tableSmall}"><thead><tr style="${STYLE.thRow}"><th style="${thStyle}">${safeLabel}</th><th style="${thStyle}">${safeLabel}</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  }
+
+  /**
+   * Builds a condition's label for the standard conditions table: its emoji
+   * (or ✨) and its name in the locale.
+   *
+   * @param {string|undefined} condition Condition key; empty cell when missing.
+   * @param {object} profile Active system profile.
+   * @param {string} locale Locale code.
+   * @returns {string} Plain-text label.
+   */
+  function conditionLabel(condition, profile, locale) {
+    if (!condition) return '';
+    const emoji = profile.CONDITION_DATA[condition]?.emoji || '✨';
+    return `${emoji} ${getConditionDisplayName(condition, profile, locale)}`;
   }
 
   /**
@@ -35637,9 +35601,10 @@ const ConditionTrackerMod = (() => {
    * @returns {string} Intro text ending before the locale table.
    */
   function invalidLocaleIntro(locale) {
-    return t('ui.msg.invalidLocale', locale, { locales: '' })
-      .replace(/\s*:?\s*\.?$/, ':')
-      .trim();
+    let text = t('ui.msg.invalidLocale', locale, { locales: '' }).trimEnd();
+    if (text.endsWith('.')) text = text.slice(0, -1).trimEnd();
+    if (text.endsWith(':')) text = text.slice(0, -1).trimEnd();
+    return `${text}:`.trim();
   }
 
   /**
@@ -36059,8 +36024,10 @@ const ConditionTrackerMod = (() => {
         );
       }
     }
-    body.push(...(options.extraButtons || []));
-    body.push(htmlTable([t('ui.col.players', locale), t('ui.col.npcs', locale)], tableRows));
+    body.push(
+      ...(options.extraButtons || []),
+      htmlTable([t('ui.col.players', locale), t('ui.col.npcs', locale)], tableRows)
+    );
     whisper(playerId, title, body);
   }
 
@@ -36676,76 +36643,40 @@ const ConditionTrackerMod = (() => {
    * @returns {boolean} True when a command handler ran.
    */
   function routePrimaryCommand(msg, args) {
-    if (args['multi-target'] !== undefined) {
-      handleMultiTargetTrigger(msg);
-      return true;
-    }
-    if (args.preset !== undefined) {
-      handlePreset(msg.playerid, args);
-      return true;
-    }
-    if (args.prompt !== undefined) {
-      showPromptUi(msg.playerid, args);
-      return true;
-    }
-    if (args.used) {
-      handleUsed(msg.playerid, args.used);
-      return true;
-    }
-    if (args.menu) {
-      showMenu(msg.playerid, args.menu);
-      return true;
-    }
-    if (args.remove) {
-      handleRemove(msg.playerid, args.remove);
-      return true;
-    }
-    if (args.cleanup) {
-      runCleanup(msg.playerid);
-      return true;
-    }
-    if (args['reorder-conditions'] !== undefined) {
-      handleReorderConditions(msg.playerid);
-      return true;
-    }
-    if (args['reinstall-macro']) {
-      handleReinstallMacro(msg.playerid);
-      return true;
-    }
-    if (args['reinstall-handout']) {
-      handleReinstallHandout(msg.playerid);
-      return true;
-    }
-    if (args['report-token'] !== undefined) {
-      handleReportToken(msg);
-      return true;
-    }
-    if (args.saved !== undefined) {
-      handleSaved(msg, args);
-      return true;
-    }
-    if (args.classify !== undefined) {
-      handleClassify(msg, args);
-      return true;
-    }
-    if (args['create-macro-last'] !== undefined) {
-      handleCreateMacroLast(msg.playerid, args);
-      return true;
-    }
-    if (args.config) {
-      handleConfig(msg.playerid, args.config);
-      return true;
-    }
-    if (args.targets) {
-      handleMultiApply(msg.playerid, args);
-      return true;
-    }
-    if (args.source || args.target || args.subject || args.condition) {
-      handleApply(msg.playerid, args);
-      return true;
-    }
-    return false;
+    const route = PRIMARY_ROUTES.find(([matches]) => matches(args));
+    if (!route) return false;
+    route[1](msg, args);
+    return true;
   }
+
+  /** True when a flag was given at all, even with no value. */
+  const given = (flag) => (args) => args[flag] !== undefined;
+  /** True when a flag was given with a value. */
+  const filled = (flag) => (args) => Boolean(args[flag]);
+
+  // Primary commands, in the order they are tried: [matches, handler].
+  const PRIMARY_ROUTES = [
+    [given('multi-target'), (msg) => handleMultiTargetTrigger(msg)],
+    [given('preset'), (msg, args) => handlePreset(msg.playerid, args)],
+    [given('prompt'), (msg, args) => showPromptUi(msg.playerid, args)],
+    [filled('used'), (msg, args) => handleUsed(msg.playerid, args.used)],
+    [filled('menu'), (msg, args) => showMenu(msg.playerid, args.menu)],
+    [filled('remove'), (msg, args) => handleRemove(msg.playerid, args.remove)],
+    [filled('cleanup'), (msg) => runCleanup(msg.playerid)],
+    [given('reorder-conditions'), (msg) => handleReorderConditions(msg.playerid)],
+    [filled('reinstall-macro'), (msg) => handleReinstallMacro(msg.playerid)],
+    [filled('reinstall-handout'), (msg) => handleReinstallHandout(msg.playerid)],
+    [given('report-token'), (msg) => handleReportToken(msg)],
+    [given('saved'), (msg, args) => handleSaved(msg, args)],
+    [given('classify'), (msg, args) => handleClassify(msg, args)],
+    [given('create-macro-last'), (msg, args) => handleCreateMacroLast(msg.playerid, args)],
+    [filled('config'), (msg, args) => handleConfig(msg.playerid, args.config)],
+    [filled('targets'), (msg, args) => handleMultiApply(msg.playerid, args)],
+    [
+      (args) => Boolean(args.source || args.target || args.subject || args.condition),
+      (msg, args) => handleApply(msg.playerid, args),
+    ],
+  ];
 
   /**
    * Dispatches zero-HP event commands, falling back to the main menu.
@@ -38175,65 +38106,69 @@ const ConditionTrackerMod = (() => {
   function buildTokenReportSections(tokenId, tokenName, locale) {
     const appliedTo = getActiveByTarget(tokenId);
     const appliedBy = getActiveBySource(tokenId).filter((c) => c.targetTokenId !== tokenId);
-
-    const lines = [heading(tokenName)];
-
-    lines.push(heading(t('ui.heading.appliedTo', locale)));
-    if (appliedTo.length === 0) {
-      lines.push(t('ui.msg.noConditionsAppliedTo', locale, { name: tokenName }));
-    } else {
-      lines.push(
-        htmlTable(
-          [t('ui.col.condition', locale), t('ui.col.duration', locale), ''],
-          appliedTo.map((c) => [
-            escapeHtml(c.displayText),
-            escapeHtml(formatDuration(c.duration, locale)),
-            buildButton('🗑', `${COMMAND} --remove ${c.id}`),
-          ])
-        )
-      );
-    }
-
-    lines.push(heading(t('ui.heading.appliedBy', locale)));
-    if (appliedBy.length === 0) {
-      lines.push(t('ui.msg.noConditionsAppliedBy', locale, { name: tokenName }));
-    } else {
-      lines.push(
-        htmlTable(
-          [t('ui.col.condition', locale), t('ui.col.duration', locale), ''],
-          appliedBy.map((c) => [
-            escapeHtml(c.displayText),
-            escapeHtml(formatDuration(c.duration, locale)),
-            buildButton('🗑', `${COMMAND} --remove ${c.id}`),
-          ])
-        )
-      );
-    }
-
     const savedEffects = getSavedEffectsForToken(tokenId);
-    lines.push(heading(t('ui.heading.savedEffectsFor', locale, { name: tokenName })));
-    if (savedEffects.length === 0) {
-      lines.push(t('ui.msg.noSavedEffects', locale, { name: tokenName }));
-    } else {
-      lines.push(
-        htmlTable(
-          [t('ui.saved.field.gmLabel', locale), t('ui.saved.field.visibility', locale), ''],
-          savedEffects.map((effect) => {
-            const label = effect.gmLabel || effect.condition || '';
-            const snoozedLabel = effect.snooze
-              ? `${label} (${t('ui.saved.snoozed', locale)})`
-              : label;
-            return [
-              escapeHtml(snoozedLabel),
-              escapeHtml(t(`ui.saved.visibility.${effect.visibility}`, locale)),
-              buildButton('🗑', `${COMMAND} --saved remove ${effect.id}`),
-            ];
-          })
-        )
-      );
-    }
 
-    return lines;
+    return [
+      heading(tokenName),
+      heading(t('ui.heading.appliedTo', locale)),
+      conditionReportTable(
+        appliedTo,
+        t('ui.msg.noConditionsAppliedTo', locale, { name: tokenName }),
+        locale
+      ),
+      heading(t('ui.heading.appliedBy', locale)),
+      conditionReportTable(
+        appliedBy,
+        t('ui.msg.noConditionsAppliedBy', locale, { name: tokenName }),
+        locale
+      ),
+      heading(t('ui.heading.savedEffectsFor', locale, { name: tokenName })),
+      savedEffectsReportTable(savedEffects, tokenName, locale),
+    ];
+  }
+
+  /**
+   * Builds the table of a token report's conditions, or the line saying there are none.
+   *
+   * @param {object[]} conditions Active conditions.
+   * @param {string} emptyText Line shown when there are none.
+   * @param {string} locale Output locale.
+   * @returns {string|object} Body line.
+   */
+  function conditionReportTable(conditions, emptyText, locale) {
+    if (conditions.length === 0) return emptyText;
+    return htmlTable(
+      [t('ui.col.condition', locale), t('ui.col.duration', locale), ''],
+      conditions.map((c) => [
+        escapeHtml(c.displayText),
+        escapeHtml(formatDuration(c.duration, locale)),
+        buildButton('🗑', `${COMMAND} --remove ${c.id}`),
+      ])
+    );
+  }
+
+  /**
+   * Builds the table of a token report's saved effects, or the line saying there are none.
+   *
+   * @param {object[]} savedEffects Saved effects of the token.
+   * @param {string} tokenName Token display name.
+   * @param {string} locale Output locale.
+   * @returns {string|object} Body line.
+   */
+  function savedEffectsReportTable(savedEffects, tokenName, locale) {
+    if (savedEffects.length === 0) return t('ui.msg.noSavedEffects', locale, { name: tokenName });
+    return htmlTable(
+      [t('ui.saved.field.gmLabel', locale), t('ui.saved.field.visibility', locale), ''],
+      savedEffects.map((effect) => {
+        const label = effect.gmLabel || effect.condition || '';
+        const snoozedLabel = effect.snooze ? `${label} (${t('ui.saved.snoozed', locale)})` : label;
+        return [
+          escapeHtml(snoozedLabel),
+          escapeHtml(t(`ui.saved.visibility.${effect.visibility}`, locale)),
+          buildButton('🗑', `${COMMAND} --saved remove ${effect.id}`),
+        ];
+      })
+    );
   }
 
   /**
@@ -38609,23 +38544,23 @@ const ConditionTrackerMod = (() => {
    * @returns {object} Plain copy.
    */
   function publicRecord(c) {
-    return JSON.parse(
-      JSON.stringify({
-        id: c.id,
-        condition: c.condition,
-        customText: c.customText || '',
-        sourceTokenId: c.sourceTokenId,
-        targetTokenId: c.targetTokenId,
-        sourceName: c.sourceName,
-        targetName: c.targetName,
-        displayText: c.displayText,
-        marker: c.marker || '',
-        duration: c.duration,
-        reference: c.reference || '',
-        origin: c.origin || '',
-        createdAt: c.createdAt,
-      })
-    );
+    const record = {
+      id: c.id,
+      condition: c.condition,
+      customText: c.customText || '',
+      sourceTokenId: c.sourceTokenId,
+      targetTokenId: c.targetTokenId,
+      sourceName: c.sourceName,
+      targetName: c.targetName,
+      displayText: c.displayText,
+      marker: c.marker || '',
+      duration: c.duration ? { ...c.duration } : undefined,
+      reference: c.reference || '',
+      origin: c.origin || '',
+      createdAt: c.createdAt,
+    };
+    // Leave out empty fields, as a JSON copy would.
+    return Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined));
   }
 
   /**

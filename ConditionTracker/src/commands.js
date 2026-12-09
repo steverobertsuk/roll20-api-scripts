@@ -220,9 +220,10 @@ function localeDisplayName(localeCode) {
  * @returns {string} Intro text ending before the locale table.
  */
 function invalidLocaleIntro(locale) {
-  return t('ui.msg.invalidLocale', locale, { locales: '' })
-    .replace(/\s*:?\s*\.?$/, ':')
-    .trim();
+  let text = t('ui.msg.invalidLocale', locale, { locales: '' }).trimEnd();
+  if (text.endsWith('.')) text = text.slice(0, -1).trimEnd();
+  if (text.endsWith(':')) text = text.slice(0, -1).trimEnd();
+  return `${text}:`.trim();
 }
 
 /**
@@ -668,8 +669,10 @@ function showTokenStep(playerId, title, args, slot, description, options = {}) {
       );
     }
   }
-  body.push(...(options.extraButtons || []));
-  body.push(htmlTable([t('ui.col.players', locale), t('ui.col.npcs', locale)], tableRows));
+  body.push(
+    ...(options.extraButtons || []),
+    htmlTable([t('ui.col.players', locale), t('ui.col.npcs', locale)], tableRows)
+  );
   whisper(playerId, title, body);
 }
 
@@ -1285,76 +1288,40 @@ function prepareSelectedTargetArg(msg, args) {
  * @returns {boolean} True when a command handler ran.
  */
 function routePrimaryCommand(msg, args) {
-  if (args['multi-target'] !== undefined) {
-    handleMultiTargetTrigger(msg);
-    return true;
-  }
-  if (args.preset !== undefined) {
-    handlePreset(msg.playerid, args);
-    return true;
-  }
-  if (args.prompt !== undefined) {
-    showPromptUi(msg.playerid, args);
-    return true;
-  }
-  if (args.used) {
-    handleUsed(msg.playerid, args.used);
-    return true;
-  }
-  if (args.menu) {
-    showMenu(msg.playerid, args.menu);
-    return true;
-  }
-  if (args.remove) {
-    handleRemove(msg.playerid, args.remove);
-    return true;
-  }
-  if (args.cleanup) {
-    runCleanup(msg.playerid);
-    return true;
-  }
-  if (args['reorder-conditions'] !== undefined) {
-    handleReorderConditions(msg.playerid);
-    return true;
-  }
-  if (args['reinstall-macro']) {
-    handleReinstallMacro(msg.playerid);
-    return true;
-  }
-  if (args['reinstall-handout']) {
-    handleReinstallHandout(msg.playerid);
-    return true;
-  }
-  if (args['report-token'] !== undefined) {
-    handleReportToken(msg);
-    return true;
-  }
-  if (args.saved !== undefined) {
-    handleSaved(msg, args);
-    return true;
-  }
-  if (args.classify !== undefined) {
-    handleClassify(msg, args);
-    return true;
-  }
-  if (args['create-macro-last'] !== undefined) {
-    handleCreateMacroLast(msg.playerid, args);
-    return true;
-  }
-  if (args.config) {
-    handleConfig(msg.playerid, args.config);
-    return true;
-  }
-  if (args.targets) {
-    handleMultiApply(msg.playerid, args);
-    return true;
-  }
-  if (args.source || args.target || args.subject || args.condition) {
-    handleApply(msg.playerid, args);
-    return true;
-  }
-  return false;
+  const route = PRIMARY_ROUTES.find(([matches]) => matches(args));
+  if (!route) return false;
+  route[1](msg, args);
+  return true;
 }
+
+/** True when a flag was given at all, even with no value. */
+const given = (flag) => (args) => args[flag] !== undefined;
+/** True when a flag was given with a value. */
+const filled = (flag) => (args) => Boolean(args[flag]);
+
+// Primary commands, in the order they are tried: [matches, handler].
+const PRIMARY_ROUTES = [
+  [given('multi-target'), (msg) => handleMultiTargetTrigger(msg)],
+  [given('preset'), (msg, args) => handlePreset(msg.playerid, args)],
+  [given('prompt'), (msg, args) => showPromptUi(msg.playerid, args)],
+  [filled('used'), (msg, args) => handleUsed(msg.playerid, args.used)],
+  [filled('menu'), (msg, args) => showMenu(msg.playerid, args.menu)],
+  [filled('remove'), (msg, args) => handleRemove(msg.playerid, args.remove)],
+  [filled('cleanup'), (msg) => runCleanup(msg.playerid)],
+  [given('reorder-conditions'), (msg) => handleReorderConditions(msg.playerid)],
+  [filled('reinstall-macro'), (msg) => handleReinstallMacro(msg.playerid)],
+  [filled('reinstall-handout'), (msg) => handleReinstallHandout(msg.playerid)],
+  [given('report-token'), (msg) => handleReportToken(msg)],
+  [given('saved'), (msg, args) => handleSaved(msg, args)],
+  [given('classify'), (msg, args) => handleClassify(msg, args)],
+  [given('create-macro-last'), (msg, args) => handleCreateMacroLast(msg.playerid, args)],
+  [filled('config'), (msg, args) => handleConfig(msg.playerid, args.config)],
+  [filled('targets'), (msg, args) => handleMultiApply(msg.playerid, args)],
+  [
+    (args) => Boolean(args.source || args.target || args.subject || args.condition),
+    (msg, args) => handleApply(msg.playerid, args),
+  ],
+];
 
 /**
  * Dispatches zero-HP event commands, falling back to the main menu.
@@ -2771,65 +2738,69 @@ export function whisperApplySummary(
 function buildTokenReportSections(tokenId, tokenName, locale) {
   const appliedTo = getActiveByTarget(tokenId);
   const appliedBy = getActiveBySource(tokenId).filter((c) => c.targetTokenId !== tokenId);
-
-  const lines = [heading(tokenName)];
-
-  lines.push(heading(t('ui.heading.appliedTo', locale)));
-  if (appliedTo.length === 0) {
-    lines.push(t('ui.msg.noConditionsAppliedTo', locale, { name: tokenName }));
-  } else {
-    lines.push(
-      htmlTable(
-        [t('ui.col.condition', locale), t('ui.col.duration', locale), ''],
-        appliedTo.map((c) => [
-          escapeHtml(c.displayText),
-          escapeHtml(formatDuration(c.duration, locale)),
-          buildButton('🗑', `${COMMAND} --remove ${c.id}`),
-        ])
-      )
-    );
-  }
-
-  lines.push(heading(t('ui.heading.appliedBy', locale)));
-  if (appliedBy.length === 0) {
-    lines.push(t('ui.msg.noConditionsAppliedBy', locale, { name: tokenName }));
-  } else {
-    lines.push(
-      htmlTable(
-        [t('ui.col.condition', locale), t('ui.col.duration', locale), ''],
-        appliedBy.map((c) => [
-          escapeHtml(c.displayText),
-          escapeHtml(formatDuration(c.duration, locale)),
-          buildButton('🗑', `${COMMAND} --remove ${c.id}`),
-        ])
-      )
-    );
-  }
-
   const savedEffects = getSavedEffectsForToken(tokenId);
-  lines.push(heading(t('ui.heading.savedEffectsFor', locale, { name: tokenName })));
-  if (savedEffects.length === 0) {
-    lines.push(t('ui.msg.noSavedEffects', locale, { name: tokenName }));
-  } else {
-    lines.push(
-      htmlTable(
-        [t('ui.saved.field.gmLabel', locale), t('ui.saved.field.visibility', locale), ''],
-        savedEffects.map((effect) => {
-          const label = effect.gmLabel || effect.condition || '';
-          const snoozedLabel = effect.snooze
-            ? `${label} (${t('ui.saved.snoozed', locale)})`
-            : label;
-          return [
-            escapeHtml(snoozedLabel),
-            escapeHtml(t(`ui.saved.visibility.${effect.visibility}`, locale)),
-            buildButton('🗑', `${COMMAND} --saved remove ${effect.id}`),
-          ];
-        })
-      )
-    );
-  }
 
-  return lines;
+  return [
+    heading(tokenName),
+    heading(t('ui.heading.appliedTo', locale)),
+    conditionReportTable(
+      appliedTo,
+      t('ui.msg.noConditionsAppliedTo', locale, { name: tokenName }),
+      locale
+    ),
+    heading(t('ui.heading.appliedBy', locale)),
+    conditionReportTable(
+      appliedBy,
+      t('ui.msg.noConditionsAppliedBy', locale, { name: tokenName }),
+      locale
+    ),
+    heading(t('ui.heading.savedEffectsFor', locale, { name: tokenName })),
+    savedEffectsReportTable(savedEffects, tokenName, locale),
+  ];
+}
+
+/**
+ * Builds the table of a token report's conditions, or the line saying there are none.
+ *
+ * @param {object[]} conditions Active conditions.
+ * @param {string} emptyText Line shown when there are none.
+ * @param {string} locale Output locale.
+ * @returns {string|object} Body line.
+ */
+function conditionReportTable(conditions, emptyText, locale) {
+  if (conditions.length === 0) return emptyText;
+  return htmlTable(
+    [t('ui.col.condition', locale), t('ui.col.duration', locale), ''],
+    conditions.map((c) => [
+      escapeHtml(c.displayText),
+      escapeHtml(formatDuration(c.duration, locale)),
+      buildButton('🗑', `${COMMAND} --remove ${c.id}`),
+    ])
+  );
+}
+
+/**
+ * Builds the table of a token report's saved effects, or the line saying there are none.
+ *
+ * @param {object[]} savedEffects Saved effects of the token.
+ * @param {string} tokenName Token display name.
+ * @param {string} locale Output locale.
+ * @returns {string|object} Body line.
+ */
+function savedEffectsReportTable(savedEffects, tokenName, locale) {
+  if (savedEffects.length === 0) return t('ui.msg.noSavedEffects', locale, { name: tokenName });
+  return htmlTable(
+    [t('ui.saved.field.gmLabel', locale), t('ui.saved.field.visibility', locale), ''],
+    savedEffects.map((effect) => {
+      const label = effect.gmLabel || effect.condition || '';
+      const snoozedLabel = effect.snooze ? `${label} (${t('ui.saved.snoozed', locale)})` : label;
+      return [
+        escapeHtml(snoozedLabel),
+        escapeHtml(t(`ui.saved.visibility.${effect.visibility}`, locale)),
+        buildButton('🗑', `${COMMAND} --saved remove ${effect.id}`),
+      ];
+    })
+  );
 }
 
 /**

@@ -29,23 +29,23 @@ const MAX_TEXT = 200;
  * @returns {object} Plain copy.
  */
 function publicRecord(c) {
-  return JSON.parse(
-    JSON.stringify({
-      id: c.id,
-      condition: c.condition,
-      customText: c.customText || '',
-      sourceTokenId: c.sourceTokenId,
-      targetTokenId: c.targetTokenId,
-      sourceName: c.sourceName,
-      targetName: c.targetName,
-      displayText: c.displayText,
-      marker: c.marker || '',
-      duration: c.duration,
-      reference: c.reference || '',
-      origin: c.origin || '',
-      createdAt: c.createdAt,
-    })
-  );
+  const record = {
+    id: c.id,
+    condition: c.condition,
+    customText: c.customText || '',
+    sourceTokenId: c.sourceTokenId,
+    targetTokenId: c.targetTokenId,
+    sourceName: c.sourceName,
+    targetName: c.targetName,
+    displayText: c.displayText,
+    marker: c.marker || '',
+    duration: c.duration ? { ...c.duration } : undefined,
+    reference: c.reference || '',
+    origin: c.origin || '',
+    createdAt: c.createdAt,
+  };
+  // Leave out empty fields, as a JSON copy would.
+  return Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined));
 }
 
 /**

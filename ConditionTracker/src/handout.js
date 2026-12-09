@@ -129,29 +129,31 @@ function buildConditionTable(profile, colLabel, locale) {
   const half = Math.ceil(conditions.length / 2);
   const left = conditions.slice(0, half);
   const right = conditions.slice(half);
-  const maxRows = Math.max(left.length, right.length);
-  const rows = [];
-  for (let i = 0; i < maxRows; i++) {
-    const lc = left[i];
-    const rc = right[i];
-    const lData = lc ? profile.CONDITION_DATA[lc] : null;
-    const rData = rc ? profile.CONDITION_DATA[rc] : null;
-    const l = lc
-      ? `${lData ? lData.emoji : '✨'} ${getConditionDisplayName(lc, profile, locale)}`
-      : '';
-    const r = rc
-      ? `${rData ? rData.emoji : '✨'} ${getConditionDisplayName(rc, profile, locale)}`
-      : '';
+  const rows = left.map((lc, i) => {
     const bg = row(i % 2 === 0);
-    rows.push(
-      `<tr><td style="padding:7px 10px;color:#E6DFFF;background-color:${bg};">${escapeHtml(l)}</td>` +
-        `<td style="padding:7px 10px;color:#E6DFFF;background-color:${bg};">${escapeHtml(r)}</td></tr>`
-    );
-  }
+    const cell = (condition) =>
+      `<td style="padding:7px 10px;color:#E6DFFF;background-color:${bg};">${escapeHtml(conditionLabel(condition, profile, locale))}</td>`;
+    return `<tr>${cell(lc)}${cell(right[i])}</tr>`;
+  });
 
   const thStyle = `${getThStyle(locale)}width:50%;`;
   const safeLabel = escapeHtml(colLabel);
   return `<table style="${STYLE.tableSmall}"><thead><tr style="${STYLE.thRow}"><th style="${thStyle}">${safeLabel}</th><th style="${thStyle}">${safeLabel}</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+}
+
+/**
+ * Builds a condition's label for the standard conditions table: its emoji
+ * (or ✨) and its name in the locale.
+ *
+ * @param {string|undefined} condition Condition key; empty cell when missing.
+ * @param {object} profile Active system profile.
+ * @param {string} locale Locale code.
+ * @returns {string} Plain-text label.
+ */
+function conditionLabel(condition, profile, locale) {
+  if (!condition) return '';
+  const emoji = profile.CONDITION_DATA[condition]?.emoji || '✨';
+  return `${emoji} ${getConditionDisplayName(condition, profile, locale)}`;
 }
 
 /**
