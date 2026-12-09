@@ -172,28 +172,38 @@ export function handleShared(msg, words, flags) {
     showShared(msg.playerid);
     return;
   }
-  if (action === 'add' && toText(flags.cmd)) {
-    deck.entries.push({
-      id: shortId(),
-      label: toText(flags.label) || toText(flags.cmd),
-      command: toText(flags.cmd),
-      group: toText(flags.group),
-    });
-  } else if (action === 'remove') {
-    deck.entries = deck.entries.filter((e) => e.id !== arg);
-  } else if (action === 'audience') {
-    deck.audience = arg === 'all' ? 'all' : 'gm';
-  } else if (action === 'delete') {
+  if (action === 'delete') {
     if (arg === 'yes') {
       const handout = deck.handoutId ? getObj('handout', deck.handoutId) : null;
-      if (handout) {
-        handout.remove();
-      }
+      handout?.remove();
       delete shared[id];
       showShared(msg.playerid);
     }
     return;
   }
+  if (Object.hasOwn(SHARED_CHANGES, action)) {
+    SHARED_CHANGES[action](deck, arg, flags);
+  }
   drawShared(id);
   showShared(msg.playerid, id);
 }
+
+// Changes to one shared deck, by the word after `shared`.
+const SHARED_CHANGES = {
+  add: (deck, arg, flags) => {
+    if (toText(flags.cmd)) {
+      deck.entries.push({
+        id: shortId(),
+        label: toText(flags.label) || toText(flags.cmd),
+        command: toText(flags.cmd),
+        group: toText(flags.group),
+      });
+    }
+  },
+  remove: (deck, arg) => {
+    deck.entries = deck.entries.filter((e) => e.id !== arg);
+  },
+  audience: (deck, arg) => {
+    deck.audience = arg === 'all' ? 'all' : 'gm';
+  },
+};

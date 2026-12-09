@@ -43,6 +43,54 @@ export function queryDefault(query) {
 }
 
 /**
+ * Splits a reference into the character, the name and which value.
+ *
+ * @param {string} inner Text between the braces.
+ * @param {ResolveContext} ctx Context.
+ * @returns {{charId: string, sameCharacter: boolean, name: string, which: 'current'|'max'}|null} The parts, or null when the character cannot be read.
+ */
+function splitReference(inner, ctx) {
+  const parts = inner.split('|').map((p) => p.trim());
+  let which = 'current';
+  if (parts.length > 1 && parts.at(-1).toLowerCase() === 'max') {
+    which = 'max';
+    parts.pop();
+  }
+  if (parts.length === 1) {
+    return { charId: ctx.charId, sameCharacter: true, name: parts[0], which };
+  }
+  const who = parts.shift();
+  // Selected and targeted tokens cannot be read from a Mod's message.
+  const character = /^(selected|target)$/i.test(who) ? null : findCharacter(who);
+  if (!character) {
+    return null;
+  }
+  return {
+    charId: character.id,
+    sameCharacter: character.id === ctx.charId,
+    name: parts.join('|'),
+    which,
+  };
+}
+
+/**
+ * Reads a name as a field of the row being resolved: the stored value, or the
+ * starting value of a field the row has not stored yet.
+ *
+ * @param {string} name Field name.
+ * @param {'current'|'max'} which Which value.
+ * @param {ResolveContext} ctx Context.
+ * @returns {string|undefined} Value, or undefined when the row has no such field.
+ */
+function rowField(name, which, ctx) {
+  const inRow = getAttr(ctx.charId, rowAttrName(ctx.section, ctx.rowId, name), which);
+  if (inRow !== undefined) {
+    return ctx.onRowField ? ctx.onRowField(name, inRow) : inRow;
+  }
+  return which === 'current' ? ctx.defaults?.[ctx.section]?.[name.toLowerCase()] : undefined;
+}
+
+/**
  * Looks up one @{...} reference.
  *
  * @param {string} inner Text between the braces.
@@ -50,28 +98,12 @@ export function queryDefault(query) {
  * @returns {string} Value, or an empty string when there is none.
  */
 function lookup(inner, ctx) {
-  const parts = inner.split('|').map((p) => p.trim());
-  let which = 'current';
-  if (parts.length > 1 && parts.at(-1).toLowerCase() === 'max') {
-    which = 'max';
-    parts.pop();
+  const ref = splitReference(inner, ctx);
+  if (!ref) {
+    return '';
   }
-  let charId = ctx.charId;
-  let sameCharacter = true;
-  if (parts.length > 1) {
-    const who = parts.shift();
-    // Selected and targeted tokens cannot be read from a Mod's message.
-    if (/^(selected|target)$/i.test(who)) {
-      return '';
-    }
-    const character = findCharacter(who);
-    if (!character) {
-      return '';
-    }
-    sameCharacter = character.id === ctx.charId;
-    charId = character.id;
-  }
-  let name = parts.join('|');
+  const { charId, which } = ref;
+  let name = ref.name;
   const lower = name.toLowerCase();
   if (lower === 'character_name') {
     return getObj('character', charId)?.get('name') || '';
@@ -86,15 +118,10 @@ function lookup(inner, ctx) {
       return '';
     }
     name = rowAttrName(indexed[1], id, indexed[3]);
-  } else if (sameCharacter && ctx.rowId && !lower.startsWith('repeating_')) {
-    const inRow = getAttr(charId, rowAttrName(ctx.section, ctx.rowId, name), which);
+  } else if (ref.sameCharacter && ctx.rowId && !lower.startsWith('repeating_')) {
+    const inRow = rowField(name, which, ctx);
     if (inRow !== undefined) {
-      return ctx.onRowField ? ctx.onRowField(name, inRow) : inRow;
-    }
-    // A field the row has not stored yet still has its starting value.
-    const starting = which === 'current' ? ctx.defaults?.[ctx.section]?.[lower] : undefined;
-    if (starting !== undefined) {
-      return starting;
+      return inRow;
     }
   }
   const value = getAttr(charId, name, which);

@@ -42,6 +42,59 @@ export function macroAction(button, character) {
 }
 
 /**
+ * Updates the macro or token action made before, or makes a new one.
+ *
+ * @param {object} spec What to write.
+ * @param {object} [spec.known] The record of the one made before.
+ * @param {boolean} spec.asAction A token action rather than a macro.
+ * @param {string} spec.playerId Player the macro is for.
+ * @param {string} spec.charId Character the token action is on.
+ * @param {string} spec.name Name.
+ * @param {string} spec.action Macro text.
+ * @returns {object|null} The macro or ability.
+ */
+function writeMacro({ known, asAction, playerId, charId, name, action }) {
+  const type = asAction ? 'ability' : 'macro';
+  const old = known ? getObj(type, known.id) : null;
+  if (old) {
+    old.set({ name, action });
+    return old;
+  }
+  if (asAction) {
+    return createObj('ability', { _characterid: charId, name, action, istokenaction: true });
+  }
+  return createObj('macro', {
+    _playerid: playerId,
+    name,
+    action,
+    visibleto: playerId,
+    istokenaction: false,
+  });
+}
+
+/**
+ * Records a macro or token action in state, so it can be updated or removed later.
+ *
+ * @param {object} spec What was made.
+ * @returns {void}
+ */
+function rememberMacro({ known, obj, asAction, playerId, charId, ref, name }) {
+  if (known) {
+    known.id = obj.id;
+    known.name = name;
+    return;
+  }
+  getState().macros.push({
+    id: obj.id,
+    kind: asAction ? 'action' : 'macro',
+    playerId,
+    charId,
+    ref,
+    name,
+  });
+}
+
+/**
  * Creates or updates a macro (or token action) for a deck button.
  *
  * @param {object} msg Chat message.
@@ -74,45 +127,28 @@ export function createMacro(msg, charId, ref, kind) {
   const name = macroName(
     asAction ? `${label}${suffix}` : `${character.get('name')}-${label}${suffix}`
   );
-  const macros = getState().macros;
-  const known = macros.find(
+  const macroRef = `${entryId}:${buttonId}`;
+  const known = getState().macros.find(
     (m) =>
       m.charId === charId &&
-      m.ref === `${entryId}:${buttonId}` &&
+      m.ref === macroRef &&
       m.kind === kind &&
       (asAction || m.playerId === msg.playerid)
   );
-  let obj = known ? getObj(asAction ? 'ability' : 'macro', known.id) : null;
-  if (obj) {
-    obj.set({ name, action });
-  } else if (asAction) {
-    obj = createObj('ability', { _characterid: charId, name, action, istokenaction: true });
-  } else {
-    obj = createObj('macro', {
-      _playerid: msg.playerid,
-      name,
-      action,
-      visibleto: msg.playerid,
-      istokenaction: false,
-    });
-  }
+  const obj = writeMacro({ known, asAction, playerId: msg.playerid, charId, name, action });
   if (!obj) {
     whisperError(msg.playerid, t('errors.macroFailed', lang));
     return null;
   }
-  if (known) {
-    known.id = obj.id;
-    known.name = name;
-  } else {
-    macros.push({
-      id: obj.id,
-      kind: asAction ? 'action' : 'macro',
-      playerId: msg.playerid,
-      charId,
-      ref: `${entryId}:${buttonId}`,
-      name,
-    });
-  }
+  rememberMacro({
+    known,
+    obj,
+    asAction,
+    playerId: msg.playerid,
+    charId,
+    ref: macroRef,
+    name,
+  });
   whisper(
     msg.playerid,
     SCRIPT_NAME,

@@ -45,6 +45,29 @@ export function packFor(charId) {
 }
 
 /**
+ * Checks the sections of a pack read from a handout.
+ *
+ * @param {*} raw The pack's sections.
+ * @returns {{sections?: object, error?: string}} The sections, or which one is wrong.
+ */
+function checkSections(raw) {
+  const sections = {};
+  for (const [key, def] of Object.entries(isRecord(raw) ? raw : {})) {
+    if (!isRecord(def) || !toText(def.nameField) || !Array.isArray(def.buttons)) {
+      return { error: `sections.${key}` };
+    }
+    const buttons = def.buttons.filter(
+      (b) => isRecord(b) && toText(b.id) && toText(b.label) && toText(b.roll)
+    );
+    if (buttons.length !== def.buttons.length || !buttons.some((b) => b.id === 'main')) {
+      return { error: `sections.${key}.buttons` };
+    }
+    sections[key] = { ...def, label: toText(def.label) || key, buttons };
+  }
+  return { sections };
+}
+
+/**
  * Checks a pack read from a handout and fills in the parts it leaves out.
  *
  * @param {*} raw Parsed JSON.
@@ -58,18 +81,9 @@ export function checkPack(raw) {
   if (!/^[\w-]{1,40}$/.test(id) || id === 'auto') {
     return { error: 'id' };
   }
-  const sections = {};
-  for (const [key, def] of Object.entries(isRecord(raw.sections) ? raw.sections : {})) {
-    if (!isRecord(def) || !toText(def.nameField) || !Array.isArray(def.buttons)) {
-      return { error: `sections.${key}` };
-    }
-    const buttons = def.buttons.filter(
-      (b) => isRecord(b) && toText(b.id) && toText(b.label) && toText(b.roll)
-    );
-    if (buttons.length !== def.buttons.length || !buttons.some((b) => b.id === 'main')) {
-      return { error: `sections.${key}.buttons` };
-    }
-    sections[key] = { ...def, label: toText(def.label) || key, buttons };
+  const { sections, error } = checkSections(raw.sections);
+  if (error) {
+    return { error };
   }
   const record = (value) => (isRecord(value) ? value : {});
   return {

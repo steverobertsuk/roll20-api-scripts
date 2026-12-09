@@ -507,45 +507,8 @@ export function copyDeck(fromId, toId) {
     return { copied, missing };
   }
   getDeck(toId, true);
-  const pack = packFor(toId);
-  const same = (a, b) => toText(a).toLowerCase() === toText(b).toLowerCase();
-  const itemAttr = (label) => listItems(toId).find((i) => same(i.name, label))?.attr || '';
   for (const entry of source.entries) {
-    let made = null;
-    if (entry.kind === ENTRY_KIND.ROW) {
-      const name = entryRowName(fromId, entry);
-      const rowId = rowIds(toId, entry.section).find((id) =>
-        same(rowName(toId, pack, entry.section, id), name)
-      );
-      made = rowId ? addRowEntry(toId, entry.section, rowId) : null;
-      if (made) {
-        made.mode = entry.mode;
-        made.target = entry.target;
-        if (entry.ammoAttr && entry.ammoAttr === ownQuantityAttr(fromId, entry)) {
-          made.ammoAttr = ownQuantityAttr(toId, made);
-          made.ammoLabel = entryLabel(toId, made);
-        } else if (entry.ammoAttr) {
-          made.ammoAttr = itemAttr(entry.ammoLabel);
-          made.ammoLabel = made.ammoAttr ? entry.ammoLabel : '';
-        }
-      }
-    } else if (entry.kind === ENTRY_KIND.CHECK) {
-      made = addCheckEntry(toId, entry.key);
-    } else if (entry.kind === ENTRY_KIND.RESOURCE) {
-      // A counted item is found by name; any other counter has the same attribute.
-      const attr = parseRowAttr(entry.attr) ? itemAttr(entry.label) : entry.attr;
-      made = attr
-        ? addResourceEntry(toId, {
-            attr,
-            label: entry.label,
-            min: entry.min,
-            max: entry.max,
-            group: entry.group,
-          })
-        : null;
-    } else {
-      made = addCommandEntry(toId, entry.label, entry.command, entry.group);
-    }
+    const made = COPY_ENTRY[entry.kind](fromId, toId, entry);
     if (made) {
       made.group = entry.group;
       if (entry.label && entry.kind !== ENTRY_KIND.ROW) {
@@ -558,6 +521,73 @@ export function copyDeck(fromId, toId) {
   }
   return { copied, missing };
 }
+
+const sameName = (a, b) => toText(a).toLowerCase() === toText(b).toLowerCase();
+
+/**
+ * Finds the attribute of a counted item on a character by the item's name.
+ *
+ * @param {string} charId Character ID.
+ * @param {string} label Item name.
+ * @returns {string} Attribute name, or empty when the character has no such item.
+ */
+function itemAttrByName(charId, label) {
+  return listItems(charId).find((i) => sameName(i.name, label))?.attr || '';
+}
+
+/**
+ * Copies a row button to the row of the same name on another character.
+ *
+ * @param {string} fromId Character the button belongs to.
+ * @param {string} toId Character to copy it to.
+ * @param {object} entry Row entry.
+ * @returns {object|null} The new entry, or null when the other sheet has no such row.
+ */
+function copyRowEntry(fromId, toId, entry) {
+  const pack = packFor(toId);
+  const name = entryRowName(fromId, entry);
+  const rowId = rowIds(toId, entry.section).find((id) =>
+    sameName(rowName(toId, pack, entry.section, id), name)
+  );
+  const made = rowId ? addRowEntry(toId, entry.section, rowId) : null;
+  if (!made) {
+    return null;
+  }
+  made.mode = entry.mode;
+  made.target = entry.target;
+  if (!entry.ammoAttr) {
+    return made;
+  }
+  if (entry.ammoAttr === ownQuantityAttr(fromId, entry)) {
+    made.ammoAttr = ownQuantityAttr(toId, made);
+    made.ammoLabel = entryLabel(toId, made);
+  } else {
+    made.ammoAttr = itemAttrByName(toId, entry.ammoLabel);
+    made.ammoLabel = made.ammoAttr ? entry.ammoLabel : '';
+  }
+  return made;
+}
+
+// How each kind of button is copied to another character; null when it cannot be.
+const COPY_ENTRY = {
+  [ENTRY_KIND.ROW]: copyRowEntry,
+  [ENTRY_KIND.CHECK]: (fromId, toId, entry) => addCheckEntry(toId, entry.key),
+  [ENTRY_KIND.RESOURCE]: (fromId, toId, entry) => {
+    // A counted item is found by name; any other counter has the same attribute.
+    const attr = parseRowAttr(entry.attr) ? itemAttrByName(toId, entry.label) : entry.attr;
+    return attr
+      ? addResourceEntry(toId, {
+          attr,
+          label: entry.label,
+          min: entry.min,
+          max: entry.max,
+          group: entry.group,
+        })
+      : null;
+  },
+  [ENTRY_KIND.COMMAND]: (fromId, toId, entry) =>
+    addCommandEntry(toId, entry.label, entry.command, entry.group),
+};
 
 /**
  * Returns the sheet's own name for a row entry, whatever the entry was renamed to.
