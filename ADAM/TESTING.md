@@ -2,7 +2,11 @@
 
 ## Baseline
 
-- [ ] Script ready whisper appears in GM chat on sandbox start.
+- [ ] New game: the welcome card (Menu, Install macro, Help, Settings) appears in GM chat on first sandbox start; later starts are quiet.
+- [ ] `!adam --config show-ready-message on`, restart: the ready card (Menu, Help, Settings, Hide at load) appears; Hide at load turns it off again.
+- [ ] The GM-only **ADAM - Help** handout exists with the A.D.A.M. icon as its avatar; clicking a code in its Languages table switches the language and the handout is rebuilt in it.
+- [ ] One-Click options (grid size, move distance, auto-face, humour, language, show ready message) are applied after a restart; an unticked checkbox counts as off.
+- [ ] Every card and the handout read well in Roll20 Settings > Accessibility light and dark modes.
 - [ ] `!adam --help` whispers help to sender.
 - [ ] `!adam --version` whispers version info.
 - [ ] `!adam --credits` whispers credits.

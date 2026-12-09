@@ -20,6 +20,8 @@ A Roll20 API mod for directional token movement, token facing, movement states, 
 !adam --help
 ```
 
+On first install A.D.A.M. whispers the GM a welcome card with **Menu**, **Install macro**, **Help** and **Settings** buttons, and makes the GM-only **ADAM - Help** handout (every command, the settings and the languages). Later sandbox starts are quiet unless you turn on **Show the ready message at load**.
+
 ---
 
 ## Commands
@@ -30,7 +32,7 @@ A Roll20 API mod for directional token movement, token facing, movement states, 
 !adam --move <direction>
 ```
 
-Moves the selected token one step in the given direction.
+Moves the selected token one step in the given direction. A move never takes the token off the edge of its page.
 
 Supported directions: `n`, `ne`, `e`, `se`, `s`, `sw`, `w`, `nw`  
 Long forms also accepted: `north`, `northeast`, `east`, etc.
@@ -67,7 +69,7 @@ Alias for `--state`. Accepts additional action names: `spellcast`, `mage-hand`.
 !adam --menu
 ```
 
-Opens a whispered control deck for the selected token with clickable movement, facing, and state buttons.
+Opens a whispered control deck for the selected token: its state, facing and profile, compass buttons to move and face, and state buttons (the current facing and state are highlighted).
 
 ### Info
 
@@ -79,6 +81,8 @@ Opens a whispered control deck for the selected token with clickable movement, f
 
 ### Configuration (GM only)
 
+Anyone can view the settings; only the GM can change them. The GM's settings card has buttons that switch the on/off settings. Most settings can also be set in the Mod's One-Click options; a One-Click value is applied when it changes, so later changes in chat are kept.
+
 ```text
 !adam --config
 !adam --config grid-size 70
@@ -87,17 +91,19 @@ Opens a whispered control deck for the selected token with clickable movement, f
 !adam --config humour on
 !adam --config language en-US
 !adam --config profile-creation-mode gm-only
+!adam --config show-ready-message off
 !adam --config reset
 ```
 
-| Setting                 | Default | Description                                                     |
-| ----------------------- | ------- | --------------------------------------------------------------- |
-| `grid-size`             | 70      | Pixels per grid square                                          |
-| `move-distance`         | 1       | Squares per move step                                           |
-| `auto-face`             | on      | Rotate token toward movement direction                          |
-| `humour`                | on      | Enable easter egg responses                                     |
-| `language`              | en-US   | Chat output locale (see `!adam --help` for list)                |
-| `profile-creation-mode` | gm-only | Who can create profiles (`gm-only`, `gm-approved`, `all-users`) |
+| Setting                 | Default | Description                                                                                  |
+| ----------------------- | ------- | -------------------------------------------------------------------------------------------- |
+| `grid-size`             | 70      | Pixels per grid square                                                                       |
+| `move-distance`         | 1       | Squares per move step                                                                        |
+| `auto-face`             | on      | Rotate token toward movement direction                                                       |
+| `humour`                | on      | Enable easter egg responses                                                                  |
+| `language`              | en-US   | Language of chat messages and the Help handout (see [Languages](#languages))                 |
+| `profile-creation-mode` | gm-only | Who can create profiles (`gm-only`, `gm-approved`, `all-users`)                              |
+| `show-ready-message`    | off     | Whisper the GM a short ready card (Menu, Help, Settings, Hide at load) at each sandbox start |
 
 #### Profile creation modes
 
@@ -187,6 +193,12 @@ Each button links to an API command:
 
 ---
 
+## Help Handout
+
+A.D.A.M. keeps a GM-only handout, **ADAM - Help**, with the A.D.A.M. icon as its journal avatar. It lists every command, the settings with their commands and defaults, and the languages. It is rebuilt at every sandbox start and whenever the language changes. Players get the same command list with `!adam --help`.
+
+---
+
 ## Easter Egg Alias
 
 ```text
@@ -201,6 +213,39 @@ Executes the equivalent `!adam` command, then whispers:
 > ...and don't call me Simon!
 
 Humour responses can be disabled with `!adam --config humour off`.
+
+---
+
+## Languages
+
+Chat messages and the Help handout come in 24 languages; the command reference stays in English. Choose one with `!adam --config language <code>`, the **Language** One-Click option, or by clicking its code in the Languages table of the **ADAM - Help** handout.
+
+| Code       | Language              | Native name          |
+| ---------- | --------------------- | -------------------- |
+| 🇿🇦 `af`    | Afrikaans             | Afrikaans            |
+| 🇪🇸 `ca`    | Catalan               | Català               |
+| 🇹🇼 `zh-TW` | Chinese (Traditional) | 正體中文             |
+| 🇨🇿 `cs`    | Czech                 | Čeština              |
+| 🇩🇰 `da`    | Danish                | Dansk                |
+| 🇳🇱 `nl`    | Dutch                 | Nederlands           |
+| 🇺🇸 `en-US` | English               | English              |
+| 🇫🇮 `fi`    | Finnish               | Suomeksi             |
+| 🇫🇷 `fr`    | French                | Français             |
+| 🇩🇪 `de`    | German                | Deutsch              |
+| 🇬🇷 `el`    | Greek                 | Ελληνικά             |
+| 🇮🇱 `he`    | Hebrew                | עברית                |
+| 🇭🇺 `hu`    | Hungarian             | Magyar               |
+| 🇮🇹 `it`    | Italian               | Italiano             |
+| 🇯🇵 `ja`    | Japanese              | 日本語               |
+| 🇰🇷 `ko`    | Korean                | 한국어               |
+| 🇵🇱 `pl`    | Polish                | Polski               |
+| 🇵🇹 `pt-PT` | Portuguese (Portugal) | Português - Portugal |
+| 🇧🇷 `pt-BR` | Portuguese (Brazil)   | Português - Brasil   |
+| 🇷🇺 `ru`    | Russian               | Русский              |
+| 🇪🇸 `es`    | Spanish               | Español              |
+| 🇸🇪 `sv`    | Swedish               | Svenska              |
+| 🇹🇷 `tr`    | Turkish               | Türkçe               |
+| 🇺🇦 `uk`    | Ukrainian             | Українська           |
 
 ---
 

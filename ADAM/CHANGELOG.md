@@ -1,22 +1,31 @@
-# A.D.A.M. Changelog
+# Changelog
 
-## 1.0.0 — 4 June 2026
+All notable changes to this project will be documented in this file.
 
-Initial release.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-### Features
+## [1.0.0] - 2026-12-09
 
-- Directional token movement (`!adam --move <direction>`) for all 8 compass directions.
+First release of A.D.A.M. (Animated Direction And Movement): directional movement, facing, states and animated token sides for any token, from chat, menus, macros or journal buttons.
+
+### Added
+
+- Directional token movement (`!adam --move <direction>`) for all 8 compass directions; a move never takes a token off its page.
 - Token facing/rotation without movement (`!adam --face <direction>`).
 - Token state management (`!adam --state <state>`): idle, combat, walk, dash, sneak, rage, spellcasting, help.
 - Action alias (`!adam --action <action>`) maps common action names to states.
-- Whispered control deck menu (`!adam --menu`) with clickable direction and state buttons.
+- Whispered control deck menu (`!adam --menu`) with the token's state, facing and profile, compass buttons to move and face, and state buttons.
 - Animated token profile support — maps state + facing direction to rollable token side numbers.
 - In-chat profile management: `create`, `edit-side`, `rename`, `delete`, `assign`, `remove`, `list`, `show`.
 - Profile creation modes: `gm-only` (default), `gm-approved` (draft/review/approve/reject workflow), `all-users`.
-- GM configuration (`!adam --config`) for grid size, move distance, auto-facing, humour, language, and profile creation mode.
+- GM configuration (`!adam --config`) for grid size, move distance, auto-facing, humour, language, profile creation mode and the ready message, with switch buttons for the on/off settings.
+- One-Click options for grid size, move distance, auto-face, humour, language and the ready message; each is applied when it changes, so later chat changes are kept.
+- GM-only **ADAM - Help** handout with every command, the settings and a Languages table whose codes switch the language; the A.D.A.M. icon is its journal avatar.
+- Welcome card on first install (Menu, Install macro, Help, Settings) and an optional ready card at each sandbox start (Menu, Help, Settings, Hide at load), set with "Show the ready message at load" (off by default).
+- Chat cards, one-line messages and errors in the house style of MidNiteShadow7's Mods, with the A.D.A.M. icon, readable in Roll20's light and dark themes; whispers are not archived.
+- Chat messages and the Help handout in 24 languages.
 - Easter eggs: movement pattern detection, state spam responses, escalating no-token messages.
-- SIMON easter egg alias (`!simon says <command>`) with "...and don't call me Simon!" response.
+- SIMON easter egg alias (`!simon says <command>`) with "...and don't call me Simon!" response after a command that worked.
 - `!adam --help`, `!adam --version`, `!adam --credits`.
 - `!adam --install-macro` creates a shared `ADAM-Menu` macro.
 - Journal Command Deck compatible — all commands work from journal buttons.

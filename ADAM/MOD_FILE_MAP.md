@@ -16,26 +16,37 @@
 
 ## src/
 
-| File                  | Purpose                                                                |
-| --------------------- | ---------------------------------------------------------------------- |
-| `index.js`            | Entry point — registers on('ready') and chat handlers                  |
-| `constants.js`        | All constants: colours, directions, states, flags                      |
-| `messages.js`         | Styled chat card helpers (whisperSender, whisperGM, etc.)              |
-| `parsers.js`          | Flag value parsers (string, boolean, integer)                          |
-| `state.js`            | Roll20 state init, settings, token states, profiles, player stats      |
-| `token.js`            | Token selection and validation from chat message                       |
-| `direction.js`        | Direction normalization, pixel deltas, rotation angles, animation sets |
-| `movement.js`         | Token movement (left/top pixel updates + auto-face + animation)        |
-| `facing.js`           | Token rotation without position change                                 |
-| `tokenState.js`       | Token state transitions (idle/combat/walk/etc.) + easter egg tracking  |
-| `animation.js`        | Rollable token side switching via animation profiles                   |
-| `menu.js`             | Whispered control deck renderer with clickable buttons                 |
-| `easter.js`           | Pattern detection and easter egg whispers                              |
-| `help.js`             | Help text, version, credits                                            |
-| `commands.js`         | !adam command router and !simon alias handler                          |
-| `i18n.js`             | Translation lookup (`t()`), locale normalisation, RTL detection        |
-| `locales/metadata.js` | Locale definitions, codes, aliases, labels                             |
-| `locales/locale/*.js` | Per-locale translation objects (24 locales)                            |
+| File                  | Purpose                                                                                             |
+| --------------------- | --------------------------------------------------------------------------------------------------- |
+| `index.js`            | Entry point — ready sequence (state, One-Click options, Help handout, start card) and chat handlers |
+| `constants.js`        | All constants: house colours, icon, directions, states, flags                                       |
+| `messages.js`         | House chat helpers: cards, one-line messages, errors, buttons, grids                                |
+| `config.js`           | `--config` options table, settings card, One-Click (`globalconfig`) options                         |
+| `profiles.js`         | `--profile` subcommands as a handler table, draft workflow                                          |
+| `handouts.js`         | GM-only Help handout, Languages table with switch buttons                                           |
+| `ready.js`            | Welcome card (first install) and optional ready card                                                |
+| `parsers.js`          | Flag value parsers (free string, boolean, integer)                                                  |
+| `state.js`            | Roll20 state init, settings, token states, profiles, player stats                                   |
+| `token.js`            | Token selection and validation from chat message                                                    |
+| `direction.js`        | Direction normalization, pixel deltas, rotation angles, animation sets                              |
+| `movement.js`         | Token movement (left/top pixel updates + auto-face + animation)                                     |
+| `facing.js`           | Token rotation without position change                                                              |
+| `tokenState.js`       | Token state transitions (idle/combat/walk/etc.) + easter egg tracking                               |
+| `animation.js`        | Rollable token side switching via animation profiles                                                |
+| `menu.js`             | Whispered control deck renderer with clickable buttons                                              |
+| `easter.js`           | Pattern detection and easter egg whispers                                                           |
+| `help.js`             | Command reference (shared with the Help handout), help, version, credits                            |
+| `commands.js`         | !adam command router and !simon alias handler                                                       |
+| `i18n.js`             | Translation lookup (`t()`), locale normalisation, RTL detection                                     |
+| `locales/metadata.js` | Locale definitions, codes, aliases, labels                                                          |
+| `locales/locale/*.js` | Per-locale translation objects (24 locales)                                                         |
+
+## tests/
+
+| File              | Purpose                                               |
+| ----------------- | ----------------------------------------------------- |
+| `roll20-stub.mjs` | Minimal Roll20 sandbox that loads the built `ADAM.js` |
+| `adam.test.mjs`   | Unit tests (`npm test`; build first)                  |
 
 ## scripts/
 
