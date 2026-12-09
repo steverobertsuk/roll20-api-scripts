@@ -5,7 +5,7 @@
  * Name: Blood and Honor
  * Script: BloodAndHonor.js
  * Version: 1.1.0
- * Built: 2026-12-09T05:52:15.074Z
+ * Built: 2026-12-09T06:03:24.365Z
  */
 const BloodandHonorMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const BloodandHonorMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'Blood and Honor';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T05:52:15.074Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T06:03:24.365Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -214,27 +214,29 @@ const BloodandHonorMod = (() => {
     'startupMessage',
   ];
 
-  // Colour palette for chat cards and handouts.
-  const COLOR_HEADER_BG = '#1d1638';
-  const COLOR_HEADER_TEXT = '#e6dfff';
-  const COLOR_CARD_BG_TOP = '#2a1f4f';
-  const COLOR_CARD_BG_BOTTOM = '#151027';
-  const COLOR_BORDER = '#4b3a85';
-  const COLOR_TEXT = '#ece8f7';
-  const COLOR_MUTED = '#a99fc9';
+  // Colour palette for chat cards and handouts: the house layout shared by
+  // MidNiteShadow7's Mods (dark slate), with Blood and Honor's own purple for
+  // the accent and the main buttons.
+  const COLOR_HEADER_BG = '#1e2733';
+  const COLOR_HEADER_TEXT = '#eef3f8';
+  const COLOR_CARD_BG_TOP = '#33414f';
+  const COLOR_CARD_BG_BOTTOM = '#19212b';
+  const COLOR_BORDER = '#4f6276';
+  const COLOR_TEXT = '#e7edf3';
+  const COLOR_MUTED = '#a7b5c3';
   const COLOR_ACCENT = '#b388ff';
   const COLOR_BUTTON_BG = '#6a0dad';
   const COLOR_BUTTON_TEXT = '#ffffff';
-  const COLOR_BUTTON2_BG = '#2f2556';
-  const COLOR_BUTTON2_BORDER = '#5b4a99';
+  const COLOR_BUTTON_ALT_BG = '#26303c';
+  const COLOR_BUTTON_ALT_BORDER = '#5d7186';
+  const COLOR_SUCCESS = '#5fd38d';
+  const COLOR_FAILURE = '#ff7b7b';
   const COLOR_WARNING_BG = '#fef3c7';
   const COLOR_WARNING_BORDER = '#92400e';
   const COLOR_WARNING_TEXT = '#92400e';
   const COLOR_ERROR_BG = '#fee2e2';
   const COLOR_ERROR_BORDER = '#991b1b';
   const COLOR_ERROR_TEXT = '#991b1b';
-  const COLOR_ON = '#6fcf97';
-  const COLOR_OFF = '#eb5757';
 
   /**
    * Returns true when a value is a plain non-null, non-array object.
@@ -540,43 +542,52 @@ const BloodandHonorMod = (() => {
 
   const CHAT_CONTENT_STYLE = 'padding:5px 8px;line-height:1.5';
 
+  // The Mod's icon at the left of every card header (house style).
+  const CHAT_ICON_STYLE =
+    'width:18px;height:18px;vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px';
+
+  // How a button sits in a line of text, and how it fills a cell of a button grid.
+  const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
+
   const BUTTON_STYLE = [
     `background:${COLOR_BUTTON_BG}`,
     `color:${COLOR_BUTTON_TEXT}`,
+    // Same width of border as the secondary button, so both are the same height.
+    `border:1px solid ${COLOR_BUTTON_BG}`,
     'padding:2px 7px',
     'border-radius:3px',
     'text-decoration:none',
     'font-size:0.9em',
-    'display:inline-block',
-    'margin:1px 2px',
+    BUTTON_INLINE_LAYOUT,
   ].join(';');
 
   const BUTTON_SECONDARY_STYLE = [
-    `background:${COLOR_BUTTON2_BG}`,
+    `background:${COLOR_BUTTON_ALT_BG}`,
     `color:${COLOR_TEXT}`,
-    `border:1px solid ${COLOR_BUTTON2_BORDER}`,
+    `border:1px solid ${COLOR_BUTTON_ALT_BORDER}`,
     'padding:2px 7px',
     'border-radius:3px',
     'text-decoration:none',
     'font-size:0.9em',
-    'display:inline-block',
-    'margin:1px 2px',
+    BUTTON_INLINE_LAYOUT,
   ].join(';');
 
-  // Section headers look the same in chat cards, the Help handout and the
-  // Command Deck: a dark band with the accent colour and a bar on the left.
+  // Matches the section headings of the Help and Command Deck handouts.
   const SECTION_LABEL_STYLE = [
     `background:${COLOR_HEADER_BG}`,
     `color:${COLOR_ACCENT}`,
-    'padding:3px 8px',
+    `border-left:3px solid ${COLOR_ACCENT}`,
+    'padding:2px 8px',
     'font-variant:small-caps',
     'font-weight:bold',
     'letter-spacing:0.05em',
-    `border-left:3px solid ${COLOR_ACCENT}`,
-    'margin:6px 0 3px 0',
+    'margin:8px 0 3px 0',
   ].join(';');
 
-  const DIVIDER_STYLE = `border:none;border-top:1px solid ${COLOR_BORDER};margin:4px 0`;
+  // Small print under an item or at the foot of a card.
+  const NOTE_STYLE = `color:${COLOR_MUTED};font-size:0.85em;line-height:1.35;margin:2px 0`;
+
+  const DIVIDER_STYLE = `border:none;border-top:1px solid ${COLOR_BORDER};margin:6px 0 4px 0`;
 
   /**
    * Returns the whisper target for a player, falling back to all GMs.
@@ -661,9 +672,12 @@ const BloodandHonorMod = (() => {
    * @returns {string} HTML string.
    */
   function buildCard(title, body) {
+    const icon = HANDOUT_ICON
+      ? `<img src="${HANDOUT_ICON}" alt="" style="${CHAT_ICON_STYLE}">`
+      : '';
     return [
       `<div style="${CHAT_CARD_STYLE}">`,
-      `<div style="${CHAT_HEADER_STYLE}">${escapeHtml(title)}</div>`,
+      `<div style="${CHAT_HEADER_STYLE}">${icon}${escapeHtml(title)}</div>`,
       `<div style="${CHAT_CONTENT_STYLE}">${body}</div>`,
       '</div>',
     ].join('');
@@ -685,11 +699,21 @@ const BloodandHonorMod = (() => {
    *
    * @param {string} label Button label.
    * @param {string} command Chat command the button runs.
-   * @param {string} [prefixHtml=''] Trusted HTML shown before the label, such as a flag.
+   * @param {string} [prefixHtml=''] Trusted HTML shown before the label, such as a swatch.
    * @returns {string} HTML anchor.
    */
   function buildSecondaryButton(label, command, prefixHtml = '') {
     return `<a href="${escapeHtml(command)}" style="${BUTTON_SECONDARY_STYLE}">${prefixHtml}${escapeHtml(label)}</a>`;
+  }
+
+  /**
+   * Builds a line of small print.
+   *
+   * @param {string} text Text (escaped).
+   * @returns {string} HTML string.
+   */
+  function buildNote(text) {
+    return `<div style="${NOTE_STYLE}">${escapeHtml(text)}</div>`;
   }
 
   /**
@@ -747,13 +771,16 @@ const BloodandHonorMod = (() => {
    *
    * @param {string} label Label text (escaped).
    * @param {string} valueHtml Value HTML.
+   * @param {boolean} [keepTogether=false] Keeps the value on one line and lets the label take what is left, for a button whose words should not wrap.
    * @returns {string} HTML string.
    */
-  function buildRow(label, valueHtml) {
+  function buildRow(label, valueHtml, keepTogether = false) {
+    const labelWidth = keepTogether ? '' : 'width:50%;';
+    const valueWidth = keepTogether ? 'white-space:nowrap;' : 'width:50%;';
     return [
-      '<table style="width:100%;border-collapse:collapse;margin:1px 0"><tr>',
-      `<td style="color:${COLOR_MUTED};width:50%;font-size:0.9em">${escapeHtml(label)}</td>`,
-      `<td style="text-align:right;width:50%">${valueHtml}</td>`,
+      '<table style="width:100%;border-collapse:collapse;margin:2px 0"><tr>',
+      `<td style="color:${COLOR_MUTED};${labelWidth}font-size:0.9em;vertical-align:middle">${escapeHtml(label)}</td>`,
+      `<td style="text-align:right;${valueWidth}vertical-align:middle">${valueHtml}</td>`,
       '</tr></table>',
     ].join('');
   }
@@ -14743,18 +14770,11 @@ const BloodandHonorMod = (() => {
    * @returns {string} HTML.
    */
   function onOff(on, lang) {
-    return `<span style="color:${on ? COLOR_ON : COLOR_OFF};font-weight:bold">${escapeHtml(t(on ? 'buttons.on' : 'buttons.off', lang))}</span>`;
+    return `<span style="color:${on ? COLOR_SUCCESS : COLOR_FAILURE};font-weight:bold">${escapeHtml(t(on ? 'buttons.on' : 'buttons.off', lang))}</span>`;
   }
 
-  /**
-   * Builds a small muted note.
-   *
-   * @param {string} text Text (escaped here).
-   * @returns {string} HTML.
-   */
-  function note(text) {
-    return `<div style="color:${COLOR_MUTED};font-size:0.85em;margin:2px 0">${escapeHtml(text)}</div>`;
-  }
+  // Small print under a row or at the foot of a card.
+  const note = buildNote;
 
   /**
    * Describes a colour.
@@ -15326,7 +15346,7 @@ const BloodandHonorMod = (() => {
     link: `color:${COLOR_ACCENT};`,
     footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:16px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
     btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
-    btnDark: `background:${COLOR_BUTTON2_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON2_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
+    btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
     section: `background:${COLOR_HEADER_BG};color:${COLOR_ACCENT};padding:4px 8px;font-variant:small-caps;font-weight:bold;letter-spacing:0.05em;border-left:3px solid ${COLOR_ACCENT};margin:12px 0 4px 0;`,
     desc: `color:${COLOR_MUTED};font-size:0.85em;margin:0 0 4px 8px;`,
   };

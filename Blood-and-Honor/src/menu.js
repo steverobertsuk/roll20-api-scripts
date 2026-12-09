@@ -4,6 +4,7 @@
 import {
   buildButton,
   buildDivider,
+  buildNote,
   buildRow,
   buildSecondaryButton,
   buildSectionLabel,
@@ -15,8 +16,8 @@ import {
   AMOUNT_RANGES,
   BOOLEAN_SETTINGS,
   COLOR_MUTED,
-  COLOR_OFF,
-  COLOR_ON,
+  COLOR_FAILURE,
+  COLOR_SUCCESS,
   COLOUR_NAMES,
   COMMAND,
   IMAGE_SLOTS,
@@ -177,18 +178,11 @@ function pageName(pageId, lang) {
  * @returns {string} HTML.
  */
 function onOff(on, lang) {
-  return `<span style="color:${on ? COLOR_ON : COLOR_OFF};font-weight:bold">${escapeHtml(t(on ? 'buttons.on' : 'buttons.off', lang))}</span>`;
+  return `<span style="color:${on ? COLOR_SUCCESS : COLOR_FAILURE};font-weight:bold">${escapeHtml(t(on ? 'buttons.on' : 'buttons.off', lang))}</span>`;
 }
 
-/**
- * Builds a small muted note.
- *
- * @param {string} text Text (escaped here).
- * @returns {string} HTML.
- */
-function note(text) {
-  return `<div style="color:${COLOR_MUTED};font-size:0.85em;margin:2px 0">${escapeHtml(text)}</div>`;
-}
+// Small print under a row or at the foot of a card.
+const note = buildNote;
 
 /**
  * Describes a colour.
