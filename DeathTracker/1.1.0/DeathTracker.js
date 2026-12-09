@@ -5,7 +5,7 @@
  * Name: DeathTracker
  * Script: DeathTracker.js
  * Version: 1.1.0
- * Built: 2026-12-09T11:50:24.681Z
+ * Built: 2026-12-09T12:01:24.352Z
  */
 const DeathTrackerMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const DeathTrackerMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'DeathTracker';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T11:50:24.681Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T12:01:24.352Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -10323,8 +10323,10 @@ const DeathTrackerMod = (() => {
       if (!(key in options)) {
         continue;
       }
-      // An unticked checkbox arrives as false; a ticked one as its value string.
-      const raw = options[key] === false && BOOLEAN_SETTINGS.includes(key) ? 'off' : options[key];
+      // An unticked checkbox arrives as false or an empty string; a ticked one
+      // as its value string.
+      const unticked = options[key] === false || options[key] === '';
+      const raw = unticked && BOOLEAN_SETTINGS.includes(key) ? 'off' : options[key];
       if (raw === applied[key]) {
         continue;
       }

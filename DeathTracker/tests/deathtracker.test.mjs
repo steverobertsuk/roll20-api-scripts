@@ -558,6 +558,12 @@ test('One-Click options apply once, then chat changes win', () => {
   assert.equal(api.dtState().settings.massiveDamage, true);
 });
 
+test('an unticked One-Click checkbox (empty string) turns the setting off', () => {
+  const api = start({ globalconfig: { deathtracker: { deathSaves: '', resetSheetSaves: false } } });
+  assert.equal(api.dtState().settings.deathSaves, false);
+  assert.equal(api.dtState().settings.resetSheetSaves, false);
+});
+
 test('clear removes markers and tint and forgets the token', () => {
   const api = start();
   const goblin = addNpc(api);
