@@ -4,7 +4,7 @@ This checklist validates `ConditionTracker.js` in a live Roll20 VTT game before 
 
 ## Setup
 
-1. Run `npm run build` from `ConditionTracker`.
+1. Run `npm test`, then `npm run build -- --no-bump` from `ConditionTracker` (plain `npm run build` bumps the patch version first).
 2. Paste `ConditionTracker.js` into Roll20 Mod scripts.
 3. Restart the API sandbox.
 4. Prepare at least two tokens on the active page and add the target token to the Turn Tracker.
@@ -13,9 +13,12 @@ This checklist validates `ConditionTracker.js` in a live Roll20 VTT game before 
 ## Baseline
 
 1. Restart sandbox.
-   - Expected: API console logs readiness and GMs receive a ready whisper.
+   - Expected: API console logs readiness. In a game that never had the Mod, the GM gets one welcome message with Menu, Open Wizard, Help and Settings buttons; after that, restarts are quiet.
+   - Run `!condition-tracker --config showReadyMessage true` and restart: the GM gets a ready message with Menu, Help, Settings and **Hide at Load** buttons. **Hide at Load** turns it off again.
+   - In both Roll20 themes (light and dark), every card is readable.
 2. Run `!condition-tracker --help`.
    - Expected: Help is whispered, no token selection is required, and the available translations table is present without a translation-file column.
+   - In the Help handout, the Available Translations table has Code, Language and Native name columns; clicking a code switches the language and rebuilds the handout.
 3. Confirm all five macros exist: `ConditionTrackerWizard`, `ConditionTrackerMultiTarget`, `ConditionTrackerReportToken`, `ConditionTrackerSaved`, and `ConditionTrackerClassify`.
 4. Run `!condition-tracker --reinstall-macro`.
    - Expected: All five macros are recreated and a confirmation whisper is sent to the GM.
@@ -100,6 +103,12 @@ This checklist validates `ConditionTracker.js` in a live Roll20 VTT game before 
    - Expected: The token moves to the map layer and a confirmation whisper is sent.
 7. Change the HP value while it is already 0 or below.
    - Expected: No repeated cleanup noise.
+8. Run `!condition-tracker --config moveDefeatedNpcsToMap true`, give an NPC in the Turn Tracker a condition, then set its health bar to 0.
+   - Expected: No prompt. The NPC's conditions end, its row leaves the Turn Tracker, it moves to the map layer, and the GM gets a **Defeated** whisper with a **Turn This Off** button.
+9. Set a PC's health bar to 0 with the setting still on.
+   - Expected: The usual PC prompt; the PC is not moved.
+10. Click **Turn This Off**.
+    - Expected: `moveDefeatedNpcsToMap` is `false` and the next NPC at 0 HP gets the prompt again.
 
 ## Multi-Target Wizard
 

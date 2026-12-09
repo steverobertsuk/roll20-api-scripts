@@ -227,7 +227,17 @@ Implements all `!condition-tracker` command handling and menu/wizard rendering.
 - `handleCreateMacroLast()` — creates a GM macro from the last successful apply payload; triggered by the **Create Macro** buttons in the apply confirmation whisper when `enablePostApplyMacroButtons` is enabled
 - `removeExpiredConditions()` — turn-based expiry cleanup
 
-Also contains zero-HP action handlers and reinstall command handlers for macros/handout.
+Also contains zero-HP action handlers and reinstall command handlers for macros/handout. When `moveDefeatedNpcsToMap` is on, `promptZeroHpConditionRemoval()` skips the prompt for an NPC and calls `defeatNpc()`, which ends its conditions, removes its Turn Tracker row and moves the token to the map layer.
+
+Boolean settings are listed once in `BOOLEAN_SETTINGS` (`src/state.js`); `mergeConfig()` and `applyGlobalConfig()` read that list, and `BOOLEAN_CONFIG_OPTIONS` in `commands.js` maps each chat option name to its setting.
+
+### Start-up messages: `src/ready.js`
+
+`sendStartMessage()` whispers the welcome message once (it records `state.ConditionTracker.notices.installed`), then on later starts the ready message only when `showReadyMessage` is on.
+
+### Chat style: `src/chat.js`
+
+The house style shared by MidNiteShadow7's Mods. Every card and line starts with a box that sets its own background and `color:`, so it reads the same in Roll20's light and dark themes; a test checks this for every chat message and the Help handout. Whispers are sent with `noarchive`.
 
 ### Conditions: `src/conditions.js`
 

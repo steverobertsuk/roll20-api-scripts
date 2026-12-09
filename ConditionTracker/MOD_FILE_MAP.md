@@ -52,28 +52,31 @@ Scope notes:
 
 ## Source Modules (`src`)
 
-| File                          | Purpose                                                                                                             |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `src/index.js`                | Runtime entrypoint. Registers Roll20 event handlers and coordinates install, turn updates, and cleanup flows.       |
-| `src/constants.js`            | Central constant definitions (commands, defaults, condition sets, metadata placeholders).                           |
-| `src/state.js`                | Persistent state schema and helpers for config, runtime bookkeeping, and active condition lists.                    |
-| `src/commands.js`             | Command routing and top-level operations: apply/remove, prompt UI, report-token, config, help, and zero-HP actions. |
-| `src/parser.js`               | Tokenizes chat command strings and collects flag arguments.                                                         |
-| `src/validation.js`           | Input validation and normalization for command arguments and config values.                                         |
-| `src/conditions.js`           | Condition normalization and message/display text composition for apply/remove output.                               |
-| `src/durations.js`            | Duration parsing and decrement/expiry logic.                                                                        |
-| `src/presets.js`              | One-click effect presets (for example Help) that pre-fill wizard arguments.                                         |
-| `src/turnOrder.js`            | Turn Tracker row creation, insertion/update/removal, signatures, migration, and lookup helpers.                     |
-| `src/removal.js`              | Unified condition removal pipeline with row removal, marker cleanup, and messaging.                                 |
-| `src/cleanup.js`              | Manual reconciliation for stale/orphaned state and Turn Tracker rows.                                               |
-| `src/markers.js`              | Marker application/removal helpers with safety checks for shared marker usage.                                      |
-| `src/macros.js`               | Macro install/update/reinstall logic for GM convenience macros.                                                     |
-| `src/api.js`                  | The `ConditionTracker` object for other Mods: `apply`, `remove`, `getConditions` (and `addCondition`).              |
-| `src/chat.js`                 | Chat rendering primitives for cards, tables, buttons, warnings/errors, and whispers.                                |
-| `src/i18n.js`                 | Locale normalization, translation lookup, fallback handling, locale direction, and localized language names.        |
-| `src/locales/`                | Locale metadata and one translation module per supported Roll20 account language.                                   |
-| `src/systems/`                | Game-system profiles (condition sets, markers, and labels) and system registry exports.                             |
-| `src/handout.js`              | Generates and installs/updates the localized in-game help handout.                                                  |
-| `src/savedEffects.js`         | Saved-effects state CRUD helpers and combat snooze lifecycle utilities.                                             |
-| `src/savedEffectsCommands.js` | Saved-effects command handlers, menus/wizards, promotion flow, and GM reminder processing.                          |
-| `src/utils.js`                | Shared utility helpers (text conversion, JSON parsing, object lookups, player/GM helpers).                          |
+| File                          | Purpose                                                                                                                                         |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/index.js`                | Runtime entrypoint. Registers Roll20 event handlers and coordinates install, turn updates, and cleanup flows.                                   |
+| `src/constants.js`            | Central constant definitions (commands, defaults, condition sets, metadata placeholders).                                                       |
+| `src/state.js`                | Persistent state schema and helpers for config, runtime bookkeeping, and active condition lists.                                                |
+| `src/commands.js`             | Command routing and top-level operations: apply/remove, prompt UI, report-token, config, help, and zero-HP actions.                             |
+| `src/parser.js`               | Tokenizes chat command strings and collects flag arguments.                                                                                     |
+| `src/validation.js`           | Input validation and normalization for command arguments and config values.                                                                     |
+| `src/conditions.js`           | Condition normalization and message/display text composition for apply/remove output.                                                           |
+| `src/durations.js`            | Duration parsing and decrement/expiry logic.                                                                                                    |
+| `src/presets.js`              | One-click effect presets (for example Help) that pre-fill wizard arguments.                                                                     |
+| `src/turnOrder.js`            | Turn Tracker row creation, insertion/update/removal, signatures, migration, and lookup helpers.                                                 |
+| `src/removal.js`              | Unified condition removal pipeline with row removal, marker cleanup, and messaging.                                                             |
+| `src/cleanup.js`              | Manual reconciliation for stale/orphaned state and Turn Tracker rows.                                                                           |
+| `src/markers.js`              | Marker application/removal helpers with safety checks for shared marker usage.                                                                  |
+| `src/macros.js`               | Macro install/update/reinstall logic for GM convenience macros.                                                                                 |
+| `src/api.js`                  | The `ConditionTracker` object for other Mods: `apply`, `remove`, `getConditions` (and `addCondition`).                                          |
+| `src/chat.js`                 | Chat rendering primitives in the house style: cards, lines, tables, buttons, button grids, notes, warnings/errors, and whispers (not archived). |
+| `src/ready.js`                | The welcome message after installing and the optional ready message at each start (`showReadyMessage`).                                         |
+| `src/i18n.js`                 | Locale normalization, translation lookup, fallback handling, locale direction, and localized language names.                                    |
+| `src/locales/`                | Locale metadata and one translation module per supported Roll20 account language.                                                               |
+| `src/systems/`                | Game-system profiles (condition sets, markers, and labels) and system registry exports.                                                         |
+| `src/handout.js`              | Generates and installs/updates the localized in-game help handout.                                                                              |
+| `src/savedEffects.js`         | Saved-effects state CRUD helpers and combat snooze lifecycle utilities.                                                                         |
+| `src/savedEffectsCommands.js` | Saved-effects command handlers, menus/wizards, promotion flow, and GM reminder processing.                                                      |
+| `src/utils.js`                | Shared utility helpers (text conversion, JSON parsing, object lookups, player/GM helpers).                                                      |
+| `tests/roll20-stub.mjs`       | A stubbed Roll20 sandbox that loads the built `ConditionTracker.js` in a Node `vm` context.                                                     |
+| `tests/*.test.mjs`            | Node tests run with `npm test`.                                                                                                                 |

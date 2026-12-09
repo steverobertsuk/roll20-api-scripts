@@ -8,6 +8,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 Condition Tracker gets the house look shared by MidNiteShadow7's Mods, an optional ready message, language buttons in the Help handout, and can move defeated NPCs to the map layer by itself.
 
+### Added
+
+- **Move defeated NPCs to the map layer by themselves.** With the new `moveDefeatedNpcsToMap` setting on, an NPC that drops to 0 HP has its conditions ended, leaves the Turn Tracker and moves to the map layer without the GM being asked. The GM gets a whisper saying so, with a button to turn the setting off. PCs are never moved. The setting is off by default, so the GM is still asked first.
+- A welcome message once after installing, with Menu, Open Wizard, Help and Settings buttons.
+- A ready message at each start, with Menu, Help and Settings buttons, behind the new `showReadyMessage` setting (off by default).
+- Both new settings are One-Click options too.
+- Each code in the Help handout's Available Translations table is a button that switches the Mod to that language.
+- Node tests against a stubbed Roll20 sandbox (`npm test`).
+
+### Changed
+
+- Chat cards and the Help handout use the house look shared by MidNiteShadow7's Mods. Every card sets its own background and text colour, so it reads the same in Roll20's light and dark themes, and carries the Mod's icon in its header.
+- The Help handout uses the Mod's icon as its journal picture instead of a logo in the page.
+- The Available Translations table now has Code, Language and Native name columns.
+- GM whispers are no longer kept in the chat archive.
+- The sandbox no longer whispers a ready card and the main menu to every GM at each start.
+- `npm run build` bumps the patch version before it builds; `npm run build -- --no-bump` builds the version already set. The old `prebuild` step is gone.
+
 ### Fixed
 
 - Settings and markers changed in chat no longer go back to the Mod's One-Click settings each time the sandbox restarts. A One-Click setting is now used only when it has changed since it was last used. Before, every restart put back every One-Click value, and a game system set there also reset every custom marker.
@@ -15,6 +33,7 @@ Condition Tracker gets the house look shared by MidNiteShadow7's Mods, an option
 - Each row of those tables is now closed properly, so the HTML is valid.
 - The Help handout's tables in the other 23 languages were out of step with English. Settings sat beside the wrong descriptions, some commands were repeated or missing, and some command words were translated into ones the Mod does not accept (for example `--Speisekarte` for `--menu`). Each row now matches its English row.
 - 18 translated strings in Afrikaans, Danish, Finnish, Dutch, Portuguese, Russian and Turkish carried invisible zero-width characters left by the translator. They are removed.
+- The Duration label in the apply summary and the Remove button in the menus were always in English. They are now translated.
 
 ### Removed
 

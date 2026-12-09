@@ -2,6 +2,10 @@
 
 **Condition Tracker** is a Roll20 API Mod for GMs who want to track token-focused conditions and custom effects as separate Turn Tracker rows. It applies configured token markers, announces changes in chat, stores active effects and saved long-term effects in `state.ConditionTracker`, and removes effects manually, through cleanup, on duration expiry, on token deletion, or when a tracked target reaches 0 HP.
 
+## How-To Video
+
+[Watch the Condition Tracker how-to on YouTube](https://youtu.be/qb7XzYJUtNc). It was recorded with version 1.2.0; the commands are the same.
+
 ## Features
 
 - Applies standard D&D-style conditions to target tokens with `!condition-tracker`.
@@ -35,7 +39,9 @@ From the `ConditionTracker` directory:
 
 ```bash
 npm install
-npm run build
+npm run build              # bumps the patch version, then builds
+npm run build -- --no-bump # builds the version already in script.json
+npm test                   # Node tests against a Roll20 stub
 ```
 
 The build writes:
@@ -83,8 +89,10 @@ All commands are GM-only except `--help`.
 - `!condition-tracker --config subjectPromptBypass true|false`
 - `!condition-tracker --config suppressPublicChat true|false`
 - `!condition-tracker --config enablePostApplyMacroButtons true|false`
+- `!condition-tracker --config moveDefeatedNpcsToMap true|false`
 - `!condition-tracker --config healthBar bar1_value|bar2_value|bar3_value`
 - `!condition-tracker --config language <locale>`
+- `!condition-tracker --config showReadyMessage true|false`
 - `!condition-tracker --config reset`
 
 ## Prompt UI
@@ -242,8 +250,10 @@ Use `!condition-tracker --config reset` to restore all configurable settings and
 | `subjectPromptBypass`         | `true` / `false`                           | Skip the optional subject-token step for Spell / Ability / Advantage / Disadvantage / Other effects                                                                                                                                                                                                 |
 | `suppressPublicChat`          | `true` / `false`                           | Suppress all public chat announcements (apply and remove messages). GM whispers are unaffected.                                                                                                                                                                                                     |
 | `enablePostApplyMacroButtons` | `true` / `false`                           | Show **Create Macro** buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: **Create Macro (Target: ...)** replays the exact same target list, and **Create Macro (Selected Target)** applies to the currently selected token. Default: `false`. |
+| `moveDefeatedNpcsToMap`       | `true` / `false`                           | When an NPC drops to 0 HP, end its conditions, take it out of the Turn Tracker and move it to the map layer without asking. The GM gets a whisper with a **Turn This Off** button. PCs are never moved. Default: `false`, so the GM is asked first.                                                 |
 | `healthBar`                   | `bar1_value` / `bar2_value` / `bar3_value` | Token bar to watch; when it reaches 0 the GM is prompted to clean up conditions                                                                                                                                                                                                                     |
 | `language`                    | Any supported locale                       | Output language for chat messages and the help handout                                                                                                                                                                                                                                              |
+| `showReadyMessage`            | `true` / `false`                           | Whisper a ready message with **Menu**, **Help** and **Settings** buttons each time the sandbox starts. Default: `false`. A welcome message shows once after installing either way.                                                                                                                  |
 | `marker`                      | `<Condition>=<marker name>`                | Override the status marker for a specific condition (e.g. `marker Grappled=grab`)                                                                                                                                                                                                                   |
 | `marker-pick`                 | `<Condition>`                              | Open a visual marker picker for the given condition. Displays all campaign token markers as clickable icon buttons — click a button to set that marker for the condition.                                                                                                                           |
 | `marker-clear`                | `<Condition>`                              | Clear the configured status marker for the given condition, restoring the system default or leaving it unset.                                                                                                                                                                                       |
@@ -323,38 +333,38 @@ Use `!condition-tracker --config gameSystem <id>` to switch the active game syst
 | `whaos`         | Warhammer Age of Sigmar: Soulbound |
 | `generic`       | Generic / Other                    |
 
-## Translations
+## Languages
 
-Condition Tracker supports the same language set shown in Roll20 account creation:
+Condition Tracker speaks the same languages as Roll20 accounts. Set one with `!condition-tracker --config language <code>`, or click a code in the Help handout's **Available Translations** table. `en`, `zh` and `pt` are accepted as short codes, and Hebrew is shown right to left.
 
-| Locale  | Language              | Notes                               |
-| ------- | --------------------- | ----------------------------------- |
-| `af`    | Afrikaans             |                                     |
-| `ca`    | Catalan               | Català                              |
-| `zh-TW` | Chinese (Traditional) | `zh` is accepted as an alias        |
-| `cs`    | Czech                 | Čeština                             |
-| `da`    | Danish                | Dansk                               |
-| `nl`    | Dutch                 | Nederlands                          |
-| `en-US` | English               | `en` is accepted as an alias        |
-| `fi`    | Finnish               | Suomeksi                            |
-| `fr`    | French                | Français                            |
-| `de`    | German                | Deutsch                             |
-| `el`    | Greek                 | Ελληνικά                            |
-| `he`    | Hebrew                | עברית; chat/help/handout render RTL |
-| `hu`    | Hungarian             | Magyar                              |
-| `it`    | Italian               | Italiano                            |
-| `ja`    | Japanese              | 日本語                              |
-| `ko`    | Korean                | 한국어                              |
-| `pl`    | Polish                | Polski                              |
-| `pt-PT` | Portuguese (Portugal) | `pt` is accepted as an alias        |
-| `pt-BR` | Portuguese (Brazil)   | Português - Brasil                  |
-| `ru`    | Russian               | Русский                             |
-| `es`    | Spanish               | Español                             |
-| `sv`    | Swedish               | Svenska                             |
-| `tr`    | Turkish               | Türkçe                              |
-| `uk`    | Ukrainian             | український                         |
+| Code    | Language              | Native name         |
+| ------- | --------------------- | ------------------- |
+| `af`    | Afrikaans             | Afrikaans           |
+| `ca`    | Catalan               | Català              |
+| `zh-TW` | Chinese (Traditional) | 繁體中文            |
+| `cs`    | Czech                 | Čeština             |
+| `da`    | Danish                | Dansk               |
+| `nl`    | Dutch                 | Nederlands          |
+| `en-US` | English               | English             |
+| `fi`    | Finnish               | Suomi               |
+| `fr`    | French                | Français            |
+| `de`    | German                | Deutsch             |
+| `el`    | Greek                 | Ελληνικά            |
+| `he`    | Hebrew                | עברית               |
+| `hu`    | Hungarian             | Magyar              |
+| `it`    | Italian               | Italiano            |
+| `ja`    | Japanese              | 日本語              |
+| `ko`    | Korean                | 한국어              |
+| `pl`    | Polish                | Polski              |
+| `pt-PT` | Portuguese (Portugal) | Português           |
+| `pt-BR` | Portuguese (Brazil)   | Português do Brasil |
+| `ru`    | Russian               | Русский             |
+| `es`    | Spanish               | Español             |
+| `sv`    | Swedish               | Svenska             |
+| `tr`    | Turkish               | Türkçe              |
+| `uk`    | Ukrainian             | Українська          |
 
-The in-game help card and generated handout include an available-translations list with accessible flag images and language names shown in the currently configured language where available. Invalid locale warnings use the same two-column locale table.
+The Help handout lists the same table, with a flag beside each code. An unknown code gets a warning with the same table.
 
 ### Translation Workflow
 
