@@ -72,18 +72,14 @@ test('a * in a settings prompt is sent as an entity, so Roll20 does not read ita
   assert.doesNotMatch(api.lastChat(), /\*_name/);
 });
 
-// Every button is drawn by its table cell. Grid buttons: [width, height] of
-// each cell. Row buttons sit in a 62px column, in a table of their own.
-const ROW_BUTTON =
-  /<td style="width:62px;padding:0;vertical-align:middle"><table [^>]*><tr><td style="([^"]*)"><a href=.*?<\/table><\/td>/g;
-const rowButtons = (card) =>
-  [...card.matchAll(ROW_BUTTON)].map((m) => /height:([^;"]+)/.exec(m[1])[1]);
-const gridCells = (card) =>
+// Every button is a one-cell table of a set height inside a cell of a fixed
+// width: [width of the outer cell, height of the button], in order.
+const buttonCells = (card) =>
   [
-    ...card
-      .replaceAll(ROW_BUTTON, '')
-      .matchAll(/<td(?: colspan="(\d+)")? style="([^"]*)"><a href=/g),
-  ].map((m) => /width:([^;"]+)/.exec(m[2])?.[1] ?? `span ${m[1]}`);
+    ...card.matchAll(
+      /<td(?: colspan="(\d+)")? style="padding:0;border:none;vertical-align:middle(?:;width:([^;"]+))?"><table [^>]*><tr><td style="([^"]*)"><a href=/g
+    ),
+  ].map((m) => [m[2] ?? `span ${m[1]}`, /height:([^;"]+)/.exec(m[3])[1]]);
 
 test('buttons share one width and height in each card, and long labels wrap', () => {
   const api = start();
@@ -99,12 +95,20 @@ test('buttons share one width and height in each card, and long labels wrap', ()
     api.command(command);
     const card = api.lastChat();
     assert.doesNotMatch(card, /…|text-overflow|display:flex/, `${command}: nothing is cut short`);
-    const heights = rowButtons(card);
+    const cells = buttonCells(card);
+    const heights = cells.filter(([w]) => w === '66px').map(([, h]) => h);
     assert.ok(heights.length > 0, `${command}: buttons beside a label sit in one width of column`);
     assert.equal(new Set(heights).size, 1, `${command}: and share one height`);
-    for (const w of gridCells(card)) {
-      assert.match(w, /^(\d+\.\d\d%|span \d+)$/, `${command}: no grid button sized by its text`);
+    for (const [w] of cells) {
+      assert.match(w, /^(66px|\d+\.\d\d%|span \d+)$/, `${command}: no button sized by its text`);
     }
+    assert.equal(
+      [...card.matchAll(/<(table|td) style="([^"]*)"/g)].filter(
+        ([, tag, style]) => !/border:/.test(style) && (tag === 'table' || /width:/.test(style))
+      ).length,
+      0,
+      `${command}: button tables and cells set their border, for handouts`
+    );
     for (const [, style] of card.matchAll(/<a href="[^"]*" style="([^"]*)"/g)) {
       assert.match(style, /white-space:normal/, `${command}: a long label wraps`);
     }
@@ -114,10 +118,14 @@ test('buttons share one width and height in each card, and long labels wrap', ()
   api.chat.length = 0;
   api.command('!rowforge rows');
   const rows = api.lastChat();
-  assert.equal(rowButtons(rows).length, 5, 'a made row and a linked row');
+  assert.equal(
+    buttonCells(rows).filter(([w]) => w === '66px').length,
+    5,
+    'a made row and a linked row'
+  );
   assert.match(
     rows,
-    /<td style="width:62px;padding:0;vertical-align:middle"><\/td>/,
+    /<td style="width:66px;padding:0;border:none"><\/td>/,
     'the linked row keeps a free column'
   );
 });
