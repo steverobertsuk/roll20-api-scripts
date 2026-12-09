@@ -42,9 +42,9 @@ Checked on 6 December 2026 unless marked otherwise.
 - [x] Combat Encounter Director 1.0.3: `!ced reset page` offers **Clear blood (n)** and the button clears it; with _Always_, `!ced reset all` clears and reports the count.
 - [x] Combat Encounter Director 1.0.3: loading an encounter clears the page it was saved on.
 - [x] Start-up (1.0.0): the GM is whispered **Blood and Honor is ready** with the version and Menu, Settings and Help handout buttons; the Help button opens the handout. With **Message at start-up** off, nothing is shown.
-- [ ] Start-up (1.1.0): a new game gets the welcome card once (Menu, Status, Help, Settings and the hint); a restart is quiet; with **Show the ready message at load** on, the ready card shows with Menu, Help, Settings and Hide at load, and Hide at load turns it off. An upgraded 1.0.0 game keeps its old Message at start-up choice.
-- [ ] Help handout (1.1.0): the Languages table reads Code | Language | Own name; clicking a code switches the Mod's language, rebuilds both handouts and moves the highlight.
-- [ ] Light and dark (1.1.0): every chat card and both handouts read correctly with Roll20's Light Mode on and off (Settings > Accessibility).
+- [ ] Start-up (1.1.0): a new game gets the welcome card once (Menu, Status, Help, Settings and the hint); a restart is quiet; with **Show the ready message at load** on, the ready card shows with Menu, Help, Settings and Hide at load, and Hide at load turns it off. An upgraded 1.0.0 game keeps its old Message at start-up choice. _9 December 2026: all but the welcome card checked live (the upgraded 1.0.0 game kept "on"; the ready card showed with its icon; Hide at load turned it off and the next restart was quiet). The welcome card needs a new game; it is covered by the unit tests._
+- [x] Help handout (1.1.0): the Languages table reads Code | Language | Own name; clicking a code switches the Mod's language, rebuilds both handouts and moves the highlight. _(9 December 2026: **fr** answered "Blood and Honor - Réglages", the Help handout came back in French with **fr** highlighted, and **en-US** switched it back.)_
+- [x] Light and dark (1.1.0): every chat card and both handouts read correctly with Roll20's Light Mode on and off (Settings > Accessibility). _(9 December 2026: ready card, menu, status, settings, levels, amounts, images and help cards, and both handouts, in each theme.)_
 - [x] `!blood status`: **Blood by page** lists each page's count, with a note below saying what is counted and the most a page keeps.
 
 ### Notes from the live tests
