@@ -596,6 +596,57 @@ export function showEntry(msg, character, entry) {
 }
 
 /**
+ * Builds the button that changes one setting.
+ *
+ * @param {string} key Setting key.
+ * @param {object} settings Current settings.
+ * @param {string} label Setting label.
+ * @param {string} lang Language code.
+ * @returns {string} Button HTML.
+ */
+function settingControl(key, settings, label, lang) {
+  if (key === 'language') {
+    const options = LOCALE_DEFINITIONS.map(
+      (l) => `${(l.nativeName || l.name).replace(/[|,{}]/g, ' ')},${l.code}`
+    ).join('|');
+    const current = LOCALE_DEFINITIONS.find((l) => l.code === settings.language);
+    return buildSecondaryButton(
+      current?.nativeName || current?.name || settings.language,
+      `${COMMAND} set language ?{${label}|${options}}`
+    );
+  }
+  if (key === 'pack') {
+    const packs = allPacks();
+    const options = [
+      `${t('settings.pack.auto', lang)},auto`,
+      ...Object.values(packs).map((p) => `${p.name.replace(/[|,{}]/g, ' ')},${p.id}`),
+    ].join('|');
+    return buildSecondaryButton(
+      packs[settings.pack]?.name || t('settings.pack.auto', lang),
+      `${COMMAND} set pack ?{${label}|${options}}`
+    );
+  }
+  const flag = BOOLEAN_SETTINGS.includes(key);
+  if (SETTING_CHOICES[key] || flag) {
+    const choices = flag ? ['on', 'off'] : SETTING_CHOICES[key];
+    let current = settings[key];
+    if (flag) {
+      current = current ? 'on' : 'off';
+    }
+    const optionText = (c) => t(`settings.${key}.options.${c}`, lang);
+    const options = choices.map((c) => `${optionText(c)},${c}`).join('|');
+    return buildSecondaryButton(
+      optionText(current),
+      `${COMMAND} set ${key} ?{${label}|${options}}`
+    );
+  }
+  return buildSecondaryButton(
+    truncate(settings[key], 24),
+    `${COMMAND} set ${key} ?{${label}|${settings[key]}}`
+  );
+}
+
+/**
  * Shows the settings card (GM).
  *
  * @param {string} playerId Player ID.
@@ -604,50 +655,10 @@ export function showEntry(msg, character, entry) {
 export function showSettings(playerId) {
   const lang = getLang();
   const settings = getSettings();
-  const parts = [];
-  for (const key of Object.keys(DEFAULT_SETTINGS)) {
+  const parts = Object.keys(DEFAULT_SETTINGS).map((key) => {
     const label = t(`settings.${key}.label`, lang);
-    let control;
-    if (key === 'language') {
-      const options = LOCALE_DEFINITIONS.map(
-        (l) => `${(l.nativeName || l.name).replace(/[|,{}]/g, ' ')},${l.code}`
-      ).join('|');
-      const current = LOCALE_DEFINITIONS.find((l) => l.code === settings.language);
-      control = buildSecondaryButton(
-        current?.nativeName || current?.name || settings.language,
-        `${COMMAND} set language ?{${label}|${options}}`
-      );
-    } else if (key === 'pack') {
-      const packs = allPacks();
-      const options = [
-        `${t('settings.pack.auto', lang)},auto`,
-        ...Object.values(packs).map((p) => `${p.name.replace(/[|,{}]/g, ' ')},${p.id}`),
-      ].join('|');
-      control = buildSecondaryButton(
-        packs[settings.pack]?.name || t('settings.pack.auto', lang),
-        `${COMMAND} set pack ?{${label}|${options}}`
-      );
-    } else if (SETTING_CHOICES[key] || BOOLEAN_SETTINGS.includes(key)) {
-      const flag = BOOLEAN_SETTINGS.includes(key);
-      const choices = flag ? ['on', 'off'] : SETTING_CHOICES[key];
-      let current = settings[key];
-      if (flag) {
-        current = settings[key] ? 'on' : 'off';
-      }
-      const optionText = (c) => t(`settings.${key}.options.${c}`, lang);
-      const options = choices.map((c) => `${optionText(c)},${c}`).join('|');
-      control = buildSecondaryButton(
-        optionText(current),
-        `${COMMAND} set ${key} ?{${label}|${options}}`
-      );
-    } else {
-      control = buildSecondaryButton(
-        truncate(settings[key], 24),
-        `${COMMAND} set ${key} ?{${label}|${settings[key]}}`
-      );
-    }
-    parts.push(buildRow(label, control));
-  }
+    return buildRow(label, settingControl(key, settings, label, lang));
+  });
   whisper(playerId, t('titles.settings', lang), parts);
 }
 
