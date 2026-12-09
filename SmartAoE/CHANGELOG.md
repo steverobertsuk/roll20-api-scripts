@@ -10,6 +10,7 @@ Tidying from a SonarQube scan. There is no change in behaviour.
 ### Changed
 
 - Applying damage reads each bar with `forEach` instead of a `map` whose result was thrown away.
+- A line with a fixed length no longer passes an extra, unused argument when placing its end point.
 
 ## [1.0.3] – 2026-11-02
 

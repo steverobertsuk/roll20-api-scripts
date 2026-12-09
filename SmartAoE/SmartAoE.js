@@ -3823,7 +3823,7 @@ const SmartAoE = (() => {
             //if pre-defined radius, recalculate the controlPt (originPt remains the same)
             const direction = getAngle2ControlToken(originPtPx, controlPtPx);
 
-            controlPtPx = getNewControlPt(originPtPx, link.radius, direction, pageGridIncrement);
+            controlPtPx = getNewControlPt(originPtPx, link.radius, direction);
             controlPtU = convertPtPixels2Units(controlPtPx, pageGridIncrement);
           }
           locationsArr = getLineLocations(originPtU.x, originPtU.y, controlPtU.x, controlPtU.y, pageGridIncrement);
