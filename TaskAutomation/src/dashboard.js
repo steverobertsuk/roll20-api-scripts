@@ -3,7 +3,7 @@
 // one scheduler job, skipped when unchanged, and never trusted back.
 
 import { openIncidents } from './audit.js';
-import { buildHandoutIcon, whisper } from './chat.js';
+import { whisper } from './chat.js';
 import {
   ACTIVE_STATUSES,
   COLOR_ACCENT,
@@ -273,7 +273,7 @@ export function renderDashboard(view, page) {
   const body = (sections[view] || renderOverview)(page, lang, at);
   return [
     `<div style="${S.outer}">`,
-    `<div style="${S.header}">${buildHandoutIcon()}<h1 style="${S.h1}">${escapeHtml(SCRIPT_NAME)}</h1>`,
+    `<div style="${S.header}"><h1 style="${S.h1}">${escapeHtml(SCRIPT_NAME)}</h1>`,
     `<p style="${S.sub}">${escapeHtml(t('dashboard.generated', lang, { at: formatUtc(at), version: SCRIPT_VERSION }))}</p></div>`,
     `<p style="${S.muted}">${escapeHtml(t('dashboard.generatedNote', lang))}</p>`,
     `<div style="margin:4px 0">${status} ${controls}</div>`,
@@ -875,7 +875,7 @@ export function renderPlayerView() {
   ]);
   return [
     `<div style="${S.outer}">`,
-    `<div style="${S.header}">${buildHandoutIcon()}<h1 style="${S.h1}">${escapeHtml(t('dashboard.playerTitle', lang))}</h1>`,
+    `<div style="${S.header}"><h1 style="${S.h1}">${escapeHtml(t('dashboard.playerTitle', lang))}</h1>`,
     `<p style="${S.sub}">${escapeHtml(t('dashboard.generated', lang, { at: formatUtc(now()), version: SCRIPT_VERSION }))}</p></div>`,
     rows.length
       ? table([t('dashboard.cols.task', lang), t('dashboard.cols.description', lang), ''], rows)

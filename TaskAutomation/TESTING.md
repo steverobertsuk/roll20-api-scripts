@@ -24,7 +24,7 @@ Each game needs: a GM and a player account (use a second browser), a page with a
 
 ## 1. Host proofs (do these first)
 
-- [ ] Install `TaskAutomation.js` and save. The console shows `-=> TaskAutomation v1.1.0 … <=-`; the GM gets the welcome card (_TaskAutomation 1.1.0 is ready._) with Menu, Templates, Help and Settings buttons, and the menu. Cards and handouts show the TaskAutomation icon.
+- [ ] Install `TaskAutomation.js` and save. The console shows `-=> TaskAutomation v1.1.0 … <=-`; the GM gets the welcome card (_TaskAutomation 1.1.0 is ready._) with Menu, Templates, Help and Settings buttons, and the menu. Chat cards show the TaskAutomation icon in their header; the handouts show it only as their journal avatar.
 - [ ] Restart the sandbox with nothing running: no ready card. Type `!taskautomation config set showReadyMessage on` and restart: the ready card has a **Hide at load** button, which turns it off again. Check the cards and handouts in Roll20's light and dark themes.
 - [ ] The Journal has **TaskAutomation - Dashboard** and **TaskAutomation - Help**; the player cannot see either.
 - [ ] **Handout links**: every button on the dashboard runs its command (Tasks, Runs, pages, Refresh, Stop all…). Note any button that does not, and the exact `href` the handout shows.

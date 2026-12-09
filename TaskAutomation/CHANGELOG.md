@@ -6,17 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [1.1.0] - 2026-12-09
 
-TaskAutomation gets the house look shared by MidNiteShadow7's Mods: an optional ready message and the Mod icon on every card and handout.
+TaskAutomation gets the house look shared by MidNiteShadow7's Mods: an optional ready message and the Mod icon on every chat card.
 
 ### Added
 
 - **Ready message**: a new setting, **Show the ready message at load** (`showReadyMessage`, off by default, also a checkbox on the Mod page), whispers the GM a card with Menu, Help, Settings and Hide at load buttons each time the API sandbox starts. The first-install card now has Menu, Templates, Help and Settings buttons. With the setting off, a restart is quiet unless something was recovered or missed, which is still reported.
-- The TaskAutomation icon on every chat card, the Dashboard, the Player View and the Help handout.
+- The TaskAutomation icon in the header of every chat card. The handouts show it once, as their journal avatar.
 - The how-to video in the README.
 
 ### Changed
 
-- Cards and handouts use the dark slate colours shared by MidNiteShadow7's Mods, keeping TaskAutomation's amber accent.
+- Chat cards and handouts use the dark slate colours shared by MidNiteShadow7's Mods, keeping TaskAutomation's amber accent.
 - The code was tidied after a SonarQube scan: long functions are split into small ones, with no change in behaviour.
 - Repairing the dashboard handout no longer passes an argument that `markDirty` ignored.
 

@@ -54,10 +54,6 @@ const CHAT_CONTENT_STYLE = 'padding:5px 8px;line-height:1.5';
 const CHAT_ICON_STYLE =
   'width:18px;height:18px;vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px';
 
-// The Mod's icon centred above a handout's title (house style).
-const HANDOUT_ICON_STYLE =
-  'width:40px;height:40px;display:block;margin:0 auto 6px auto;border:none;border-radius:6px';
-
 // A one-line message: a small box with its own background and text colour,
 // so it reads the same in Roll20's light and dark themes.
 const LINE_STYLE = [
@@ -200,15 +196,6 @@ export function whisperError(playerId, message, hint) {
  */
 export function buildIcon() {
   return HANDOUT_ICON ? `<img src="${HANDOUT_ICON}" alt="" style="${CHAT_ICON_STYLE}">` : '';
-}
-
-/**
- * Builds the Mod's icon for a handout header (40 px, centred above the title).
- *
- * @returns {string} HTML image, or '' when there is no icon.
- */
-export function buildHandoutIcon() {
-  return HANDOUT_ICON ? `<img src="${HANDOUT_ICON}" alt="" style="${HANDOUT_ICON_STYLE}">` : '';
 }
 
 /**

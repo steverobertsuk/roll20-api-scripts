@@ -1,7 +1,6 @@
 // The GM-only Help handout.
 
 import { STEP_SPECS } from './catalogue.js';
-import { buildHandoutIcon } from './chat.js';
 import {
   AUTHOR_LINKS,
   COLOR_ACCENT,
@@ -109,7 +108,7 @@ export function buildHelpHtml(locale) {
   const maintainer = AUTHOR_LINKS.maintainer;
   return [
     `<div style="${STYLE.outer}${getDirectionStyle(lang)}">`,
-    `<div style="${STYLE.header}">${buildHandoutIcon()}<h1 style="${STYLE.h1}">${escapeHtml(SCRIPT_NAME)}</h1><p style="${STYLE.subtitle}">${h('subtitle', { version: SCRIPT_VERSION })}</p></div>`,
+    `<div style="${STYLE.header}"><h1 style="${STYLE.h1}">${escapeHtml(SCRIPT_NAME)}</h1><p style="${STYLE.subtitle}">${h('subtitle', { version: SCRIPT_VERSION })}</p></div>`,
     `<p style="${STYLE.p}">${h('intro')}</p>`,
     section('quickStart', list(tRaw('handout.quickStart.items', lang), true)),
     section('concepts', list(tRaw('handout.concepts.items', lang))),
