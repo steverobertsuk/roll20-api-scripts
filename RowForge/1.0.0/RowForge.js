@@ -5,7 +5,7 @@
  * Name: RowForge
  * Script: RowForge.js
  * Version: 1.0.0
- * Built: 2026-12-09T13:15:40.175Z
+ * Built: 2026-12-09T13:49:57.596Z
  */
 const RowForgeMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const RowForgeMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'RowForge';
   const SCRIPT_VERSION = '1.0.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T13:15:40.175Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T13:49:57.596Z';
 
   const STATE_KEY = SCRIPT_NAME;
   const SCHEMA_VERSION = 1;
@@ -3087,13 +3087,15 @@ const RowForgeMod = (() => {
   }
 
   /**
-   * Makes text safe inside a roll query that sits in a button link.
+   * Makes text safe inside a roll query that sits in a button link. A * becomes
+   * an entity too: Roll20 reads a pair of them in a chat message as italics, so
+   * "*_name, *_item" arrived as "<em>_name, </em>_item".
    *
    * @param {string} text Text.
    * @returns {string} Safe text.
    */
   function queryText(text) {
-    return String(text).replaceAll(/[{}]/g, (c) => `&#${c.codePointAt(0)};`);
+    return String(text).replaceAll(/[{}*]/g, (c) => `&#${c.codePointAt(0)};`);
   }
 
   /**
