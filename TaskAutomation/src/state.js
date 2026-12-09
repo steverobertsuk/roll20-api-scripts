@@ -350,6 +350,7 @@ const CONFIG_VALIDATORS = {
   playerView: validateBooleanSetting,
   diagnostics: validateBooleanSetting,
   privateChatTriggers: validateBooleanSetting,
+  showReadyMessage: validateBooleanSetting,
   roundAnchor: validateRoundAnchor,
   checkpointMs: validateCheckpoint,
   graceMs: (raw) => validateDurationSetting(raw, 0),

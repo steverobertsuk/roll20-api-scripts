@@ -45,8 +45,10 @@ const TRANSLATION = {
     enable: 'Enable',
     export: 'Export',
     help: 'Help',
+    hideReady: 'Hide at load',
     incidents: 'Missed work',
     inspect: 'Inspect',
+    menu: 'Menu',
     pause: 'Pause',
     publish: 'Publish',
     purge: 'Delete…',
@@ -58,6 +60,7 @@ const TRANSLATION = {
     resumeCatchUp: 'Resume and catch up',
     resumeSkip: 'Resume (skip paused times)',
     runs: 'Runs',
+    settings: 'Settings',
     show: 'Show',
     start: 'Start',
     templates: 'Templates',
@@ -299,6 +302,8 @@ const TRANSLATION = {
   },
   messages: {
     readyHint: 'Type !taskautomation for the menu, or open the TaskAutomation - Dashboard handout.',
+    readyOff:
+      'To see this card each time the API sandbox starts, turn on Show Ready Message on the Mod page or type !taskautomation config set showReadyMessage on.',
     migrated: 'Stored data was upgraded from schema {from}.',
     recoverySummary:
       'After the restart: {runs} runs carried on, {review} need a decision, {missed} scheduled times were missed and {admitted} were run, {gaps} runs were waiting for events. The sandbox was off for about {gap}.',

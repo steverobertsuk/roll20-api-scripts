@@ -42,6 +42,17 @@
       ],
       "default": "off",
       "description": "on writes scheduler and recovery details to the API console."
+    },
+    {
+      "name": "showReadyMessage",
+      "displayname": "Show Ready Message",
+      "type": "select",
+      "options": [
+        "off",
+        "on"
+      ],
+      "default": "off",
+      "description": "on whispers the GM a short card with Menu, Dashboard, Help and Settings buttons each time the API sandbox starts. News about recovered or missed work is always sent."
     }
   ],
   "dependencies": [],

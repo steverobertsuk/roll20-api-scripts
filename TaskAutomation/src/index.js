@@ -20,6 +20,7 @@ import {
   registerReferenceAdapter,
 } from './integrations.js';
 import { installHelpHandout } from './journals.js';
+import { sendStartMessage } from './ready.js';
 import {
   releaseAdmissions,
   recoverState,
@@ -271,31 +272,36 @@ function checkInstall() {
     `-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] (${isJumpgate() ? 'Jumpgate' : 'Legacy'}) <=-`
   );
   const lang = getConfig().language;
-  const lines = [`<div><strong>${escapeHtml(t('titles.ready', lang))}</strong></div>`];
+  const notices = [];
   if (loaded.status === 'migrated') {
-    lines.push(`<div>${escapeHtml(t('messages.migrated', lang, { from: loaded.from }))}</div>`);
+    notices.push(`<div>${escapeHtml(t('messages.migrated', lang, { from: loaded.from }))}</div>`);
   }
   if (summaryWorthTelling(summary)) {
-    lines.push(
-      `<div style="margin-top:3px">${escapeHtml(
-        t('messages.recoverySummary', lang, {
-          runs: summary.runs,
-          review: summary.review,
-          missed: summary.missed,
-          admitted: summary.admitted,
-          gaps: summary.gaps,
-          gap: summary.gapMs ? formatDuration(summary.gapMs) : '—',
-        })
-      )}</div>`
-    );
+    notices.push(`<div style="margin-top:3px">${escapeHtml(recoveryText(summary, lang))}</div>`);
   }
-  lines.push(
-    `<div style="font-size:0.85em;margin-top:3px">${escapeHtml(t('messages.readyHint', lang))}</div>`
-  );
-  whisper(null, `${SCRIPT_NAME} v${SCRIPT_VERSION}`, lines);
-  if (loaded.status === 'fresh') {
+  const fresh = loaded.status === 'fresh';
+  sendStartMessage({ fresh, notices });
+  if (fresh) {
     showMenu(null);
   }
+}
+
+/**
+ * Builds the recovery summary line for the start-up card.
+ *
+ * @param {object} summary Recovery summary.
+ * @param {string} lang Locale.
+ * @returns {string} Plain text.
+ */
+function recoveryText(summary, lang) {
+  return t('messages.recoverySummary', lang, {
+    runs: summary.runs,
+    review: summary.review,
+    missed: summary.missed,
+    admitted: summary.admitted,
+    gaps: summary.gaps,
+    gap: summary.gapMs ? formatDuration(summary.gapMs) : '—',
+  });
 }
 
 /**

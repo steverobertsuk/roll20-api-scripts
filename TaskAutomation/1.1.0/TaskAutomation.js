@@ -5,7 +5,7 @@
  * Name: TaskAutomation
  * Script: TaskAutomation.js
  * Version: 1.1.0
- * Built: 2026-12-09T03:21:05.602Z
+ * Built: 2026-12-09T03:44:42.991Z
  */
 const TaskAutomationMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const TaskAutomationMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TaskAutomation';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T03:21:05.602Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T03:44:42.991Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -188,10 +188,11 @@ const TaskAutomationMod = (() => {
     roundAnchor: 'Round',
     graceMs: TIMING.graceMs,
     lateWindowMs: TIMING.lateWindowMs,
+    showReadyMessage: false,
   };
 
   // Settings the GM can change on the Mod's page in the API Scripts screen.
-  const USEROPTION_KEYS = ['dashboardRows', 'playerView', 'diagnostics'];
+  const USEROPTION_KEYS = ['dashboardRows', 'playerView', 'diagnostics', 'showReadyMessage'];
 
   const DASHBOARD_ROW_OPTIONS = [10, 25, 50];
 
@@ -1793,8 +1794,10 @@ const TaskAutomationMod = (() => {
       enable: 'Enable',
       export: 'Export',
       help: 'Help',
+      hideReady: 'Hide at load',
       incidents: 'Missed work',
       inspect: 'Inspect',
+      menu: 'Menu',
       pause: 'Pause',
       publish: 'Publish',
       purge: 'Delete…',
@@ -1806,6 +1809,7 @@ const TaskAutomationMod = (() => {
       resumeCatchUp: 'Resume and catch up',
       resumeSkip: 'Resume (skip paused times)',
       runs: 'Runs',
+      settings: 'Settings',
       show: 'Show',
       start: 'Start',
       templates: 'Templates',
@@ -2048,6 +2052,8 @@ const TaskAutomationMod = (() => {
     messages: {
       readyHint:
         'Type !taskautomation for the menu, or open the TaskAutomation - Dashboard handout.',
+      readyOff:
+        'To see this card each time the API sandbox starts, turn on Show Ready Message on the Mod page or type !taskautomation config set showReadyMessage on.',
       migrated: 'Stored data was upgraded from schema {from}.',
       recoverySummary:
         'After the restart: {runs} runs carried on, {review} need a decision, {missed} scheduled times were missed and {admitted} were run, {gaps} runs were waiting for events. The sandbox was off for about {gap}.',
@@ -2948,6 +2954,7 @@ const TaskAutomationMod = (() => {
     playerView: validateBooleanSetting,
     diagnostics: validateBooleanSetting,
     privateChatTriggers: validateBooleanSetting,
+    showReadyMessage: validateBooleanSetting,
     roundAnchor: validateRoundAnchor,
     checkpointMs: validateCheckpoint,
     graceMs: (raw) => validateDurationSetting(raw, 0),
@@ -19330,6 +19337,104 @@ const TaskAutomationMod = (() => {
     return handout;
   }
 
+  // The start-up cards: the welcome card (first install) and the ready card
+  // (each sandbox start, when the GM turns on "Show the ready message at
+  // load"). House pattern for every Mod: off by default; Menu, Help, Settings
+  // and Hide-at-load buttons. News the GM must see (a migration, a recovery
+  // summary) is always sent, with the same buttons.
+
+  const HINT_STYLE = 'font-size:0.85em;margin-top:3px';
+
+  /**
+   * Returns a button that opens the Help handout, or runs `help` when the
+   * handout is missing.
+   *
+   * @param {string} lang Locale.
+   * @returns {string} HTML anchor.
+   */
+  function helpButton(lang) {
+    const id = getState().dashboard.helpHandoutId;
+    const target = id ? `http://journal.roll20.net/handout/${id}` : `${COMMAND} help`;
+    return buildSecondaryButton(t('buttons.help', lang), target);
+  }
+
+  /**
+   * Builds the row of start-up buttons.
+   *
+   * @param {string} lang Locale.
+   * @param {boolean} withHide Whether to add the Hide-at-load button.
+   * @returns {string} HTML.
+   */
+  function startButtons(lang, withHide) {
+    const url = dashboardUrl();
+    const buttons = [
+      buildButton(t('buttons.menu', lang), COMMAND),
+      url ? buildButton(t('buttons.dashboard', lang), url) : '',
+      helpButton(lang),
+      buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} config show`),
+    ];
+    if (withHide) {
+      buttons.push(
+        buildSecondaryButton(
+          t('buttons.hideReady', lang),
+          `${COMMAND} config set showReadyMessage off`
+        )
+      );
+    }
+    return `<div style="margin-top:4px">${buttons.join('')}</div>`;
+  }
+
+  /**
+   * Builds the start-up card body.
+   *
+   * @param {'welcome'|'ready'} kind Which card.
+   * @param {string[]} notices Extra lines (trusted HTML) the GM must see.
+   * @param {string} lang Locale.
+   * @returns {string[]} HTML parts.
+   */
+  function buildStartBody(kind, notices, lang) {
+    const showing = getConfig().showReadyMessage === true;
+    const parts = [
+      `<div><strong>${escapeHtml(t('titles.ready', lang))}</strong></div>`,
+      ...notices,
+    ];
+    parts.push(startButtons(lang, kind === 'ready' && showing));
+    const hints = [];
+    if (kind === 'welcome') {
+      hints.push('messages.readyHint');
+    }
+    if (!showing) {
+      hints.push('messages.readyOff');
+    }
+    for (const key of hints) {
+      parts.push(`<div style="${HINT_STYLE}">${escapeHtml(t(key, lang))}</div>`);
+    }
+    return parts;
+  }
+
+  /**
+   * Whispers the GM the welcome card on first install, or the ready card when
+   * the setting is on or there is news to tell. Call once at the end of start-up,
+   * after the handouts are made (so Help and Dashboard can open them).
+   *
+   * @param {{fresh: boolean, notices: string[]}} info Whether this is a first
+   *   install, and lines the GM must see.
+   * @returns {'welcome'|'ready'|''} Which card was sent.
+   */
+  function sendStartMessage({ fresh, notices }) {
+    const lang = getConfig().language;
+    const title = `${SCRIPT_NAME} v${SCRIPT_VERSION}`;
+    if (fresh) {
+      whisper(null, title, buildStartBody('welcome', notices, lang));
+      return 'welcome';
+    }
+    if (getConfig().showReadyMessage === true || notices.length > 0) {
+      whisper(null, title, buildStartBody('ready', notices, lang));
+      return 'ready';
+    }
+    return '';
+  }
+
   // Startup recovery (plan §8): admissions are held while persisted work is
   // reconciled, overdue schedules apply their policies once, observation gaps
   // are recorded, and the GM gets at most one concise summary.
@@ -19733,31 +19838,36 @@ const TaskAutomationMod = (() => {
       `-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] (${isJumpgate() ? 'Jumpgate' : 'Legacy'}) <=-`
     );
     const lang = getConfig().language;
-    const lines = [`<div><strong>${escapeHtml(t('titles.ready', lang))}</strong></div>`];
+    const notices = [];
     if (loaded.status === 'migrated') {
-      lines.push(`<div>${escapeHtml(t('messages.migrated', lang, { from: loaded.from }))}</div>`);
+      notices.push(`<div>${escapeHtml(t('messages.migrated', lang, { from: loaded.from }))}</div>`);
     }
     if (summaryWorthTelling(summary)) {
-      lines.push(
-        `<div style="margin-top:3px">${escapeHtml(
-          t('messages.recoverySummary', lang, {
-            runs: summary.runs,
-            review: summary.review,
-            missed: summary.missed,
-            admitted: summary.admitted,
-            gaps: summary.gaps,
-            gap: summary.gapMs ? formatDuration(summary.gapMs) : '—',
-          })
-        )}</div>`
-      );
+      notices.push(`<div style="margin-top:3px">${escapeHtml(recoveryText(summary, lang))}</div>`);
     }
-    lines.push(
-      `<div style="font-size:0.85em;margin-top:3px">${escapeHtml(t('messages.readyHint', lang))}</div>`
-    );
-    whisper(null, `${SCRIPT_NAME} v${SCRIPT_VERSION}`, lines);
-    if (loaded.status === 'fresh') {
+    const fresh = loaded.status === 'fresh';
+    sendStartMessage({ fresh, notices });
+    if (fresh) {
       showMenu(null);
     }
+  }
+
+  /**
+   * Builds the recovery summary line for the start-up card.
+   *
+   * @param {object} summary Recovery summary.
+   * @param {string} lang Locale.
+   * @returns {string} Plain text.
+   */
+  function recoveryText(summary, lang) {
+    return t('messages.recoverySummary', lang, {
+      runs: summary.runs,
+      review: summary.review,
+      missed: summary.missed,
+      admitted: summary.admitted,
+      gaps: summary.gaps,
+      gap: summary.gapMs ? formatDuration(summary.gapMs) : '—',
+    });
   }
 
   /**

@@ -177,10 +177,11 @@ export const DEFAULT_CONFIG = {
   roundAnchor: 'Round',
   graceMs: TIMING.graceMs,
   lateWindowMs: TIMING.lateWindowMs,
+  showReadyMessage: false,
 };
 
 // Settings the GM can change on the Mod's page in the API Scripts screen.
-export const USEROPTION_KEYS = ['dashboardRows', 'playerView', 'diagnostics'];
+export const USEROPTION_KEYS = ['dashboardRows', 'playerView', 'diagnostics', 'showReadyMessage'];
 
 export const DASHBOARD_ROW_OPTIONS = [10, 25, 50];
 
