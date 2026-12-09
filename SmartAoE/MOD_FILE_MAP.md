@@ -4,13 +4,14 @@ Where each part of the Mod lives in `src/`.
 
 ## Entry Point & Commands
 
-| File          | What it does                                                                                                                |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `index.js`    | The command table, the `chat:message` handler, `on('ready')` and the public API (`globalThis.SmartAoE`)                     |
-| `create.js`   | `!smartaoe`: reads every parameter, spawns the control token and records the AoE                                            |
-| `trigger.js`  | `!smarttrigger`: finds the tokens in an AoE and rolls saves, damage and markers                                             |
-| `commands.js` | The smaller commands: `!smartclearcache`, `!smartremove`, `!smartquery`, `!smartapply`, `!smartping…`, `!smartrotateorigin` |
-| `events.js`   | Token moves (redraws the AoE) and token deletion (cleans up links)                                                          |
+| File          | What it does                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------- |
+| `index.js`    | The command table, the `chat:message` handler, `on('ready')` and the public API (`globalThis.SmartAoE`) |
+| `create.js`   | `!smartaoe`: reads every parameter, spawns the control token and records the AoE                        |
+| `trigger.js`  | `!smarttrigger`: finds the tokens in an AoE and rolls saves, damage and markers                         |
+| `menu.js`     | `!smartaoe menu`, `set`, `spells`, `spell`, `shapes` and `help`, `!smarthelp` and `!smartclearcache`    |
+| `commands.js` | The smaller commands: `!smartremove`, `!smartquery`, `!smartapply`, `!smartping…`, `!smartrotateorigin` |
+| `events.js`   | Token moves (redraws the AoE) and token deletion (cleans up links)                                      |
 
 ## Drawing AoEs
 
@@ -35,10 +36,16 @@ Where each part of the Mod lives in `src/`.
 
 ## Setup, Help and Shared Code
 
-| File           | What it does                                                                    |
-| -------------- | ------------------------------------------------------------------------------- |
-| `install.js`   | `checkInstall`: state, the `AoEControlToken` character and `AoEGenerator` macro |
-| `help.js`      | The Help & Reference handout and `!smarthelp`                                   |
-| `constants.js` | Name, version (filled in by the build), default card style, marker URLs         |
-| `observers.js` | `ObserveTokenChange` hooks for other Mods                                       |
-| `utils.js`     | Small helpers: numbers, jukebox, turn tracker                                   |
+| File           | What it does                                                                       |
+| -------------- | ---------------------------------------------------------------------------------- |
+| `install.js`   | `checkInstall`: state, the `AoEControlToken` character and `AoEGenerator` macro    |
+| `help.js`      | The Help & Reference handout, in the chosen language                               |
+| `spells.js`    | The spell templates: names, books, shapes and sizes, and the parameters each makes |
+| `ready.js`     | The welcome card on first install and the optional ready card                      |
+| `state.js`     | `state.SmartAoE`: settings (with the One-Click page's values) and notices          |
+| `chat.js`      | House chat style: cards, lines, buttons, error boxes                               |
+| `text.js`      | Translated text helpers (`tr`, `rich`) and HTML escaping                           |
+| `i18n.js`      | Locale lookup with English fallback; `src/locales/` holds the 24 languages         |
+| `constants.js` | Name, version (filled in by the build), default card style, marker URLs            |
+| `observers.js` | `ObserveTokenChange` hooks for other Mods                                          |
+| `utils.js`     | Small helpers: numbers, jukebox, turn tracker                                      |

@@ -19,9 +19,25 @@ Before the live checks, build and run the Node tests in the SmartAoE folder: `np
 1. Restart the sandbox.
    - Expected: The console logs `SmartAoE v1.1.0 initialized.` and no errors. On a fresh game an `AoEControlToken` character (with CW, CCW, Trigger-ALL, Trigger-Target token actions) and a GM `AoEGenerator` macro are created.
 2. Open the Journal.
-   - Expected: A **SmartAoE — Help & Reference** handout exists, is not shown to players, shows v1.1.0, and has these sections: Overview, Quick start, Commands, !smartaoe parameters (four groups), Examples, Grid rules by game system, Other scripts, Tips & known limitations.
+   - Expected: A **SmartAoE — Help & Reference** handout exists, is not shown to players, shows v1.1.0, and has the SmartAoE icon and these sections: Overview, Quick start, Spell templates, Commands, !smartaoe parameters, Examples, Grid rules by game system, Other scripts, Tips & known limitations, Settings, Languages, Credits.
 3. Run `!smarthelp`.
    - Expected: A whisper with a link that opens the handout; no second handout is created.
+4. On a fresh game, the first start whispers the GM a welcome card; a second restart says nothing. Run `!smartaoe set showReadyMessage on` and restart: a ready card with Menu, Help, Settings and Hide at load. Check both cards in Roll20's light and dark themes.
+5. Run `!smartaoe set language fr`.
+   - Expected: The handout is rebuilt in French and `fr` is highlighted in its Languages table; clicking `en-US` there switches back. As a player, `!smartaoe set language de` is refused.
+
+## Spell templates
+
+1. Run `!smartaoe spells`.
+   - Expected: A menu of the 2024 spells with Tasha's. `!smartaoe spells 2014` lists Call Lightning and not Word of Radiance.
+2. Select the PC and click Fireball.
+   - Expected: A floating 20-ft circle with Fireball as the card title. Trigger it on the NPC: it is removed after the trigger.
+3. Run `!smartaoe spell spiritGuardians --dc|13 --saveFormula|5eWIS` with the PC selected.
+   - Expected: A 15-ft area round the PC that follows it and stays after a trigger.
+4. Run `!smartaoe spells macro`.
+   - Expected: An AoESpells token action that opens the menu; running it again updates it.
+5. From the menu, click Clear links and answer NO, then again with YES.
+   - Expected: NO leaves the AoEs linked; YES clears them.
 
 ## Creating and triggering AoEs
 
