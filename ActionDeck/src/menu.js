@@ -368,7 +368,7 @@ export function showRows(msg, character, section) {
     ];
   });
   const parts = buildRows(list);
-  const rows = parts.length;
+  const rows = list.length;
   if (rows === 0) {
     parts.push(`<div>${t('wizard.noRows', lang)}</div>`);
   }
@@ -627,7 +627,7 @@ function settingControl(key, settings, label, lang) {
     );
   }
   return buildSecondaryButton(
-    truncate(settings[key], 24),
+    String(settings[key]),
     `${COMMAND} set ${key} ?{${label}|${settings[key]}}`
   );
 }

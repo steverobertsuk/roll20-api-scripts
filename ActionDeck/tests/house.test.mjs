@@ -121,23 +121,30 @@ test('the Languages table starts with the code, which switches the language', ()
 test('buttons are the same size and line up in cards and handouts', () => {
   const api = start();
   createDeck(api);
-  // Settings: one fixed-width column, every button the height of the tallest,
-  // whatever the length of its value.
+  // The table cell draws each button (Blood and Honor's method), so a cell's
+  // style carries the button's background, height and width.
+  const buttonCells = (html) =>
+    [...html.matchAll(/<td(?: colspan="\d+")? style="(background:[^"]*)"><a /g)].map((m) => ({
+      height: /height:([^;"]+)/.exec(m[1])?.[1],
+      width: /width:([^;"]+)/.exec(m[1])?.[1],
+    }));
+  // Settings: one fixed-width column, every button one height worked out
+  // once for the card, and long values wrapped, never cut short.
+  api.command('!actiondeck set deckName The very long deck handout name for {character}');
   api.command('!actiondeck settings');
   const settings = api.lastChat();
-  const cells = [...settings.matchAll(/<td style="width:([^;"]+);[^"]*"><a [^>]*style="([^"]*)"/g)];
+  const cells = buttonCells(settings);
   assert.ok(cells.length >= 15, `${cells.length} buttons`);
-  assert.deepEqual([...new Set(cells.map((m) => m[1]))], ['9.5em']);
-  // Roll20's chat drops display:flex and box-sizing: plain blocks, and equal
-  // heights from padding (a one-line value gets more than a two-line one).
-  assert.ok(cells.every((m) => /display:block/.test(m[2]) && !/flex|box-sizing/.test(m[2])));
-  const padOf = (label) => {
-    const at = settings.indexOf(`>${label}</a>`);
-    const style = settings.slice(settings.lastIndexOf('style="', at), at);
-    return Number(/;padding:([\d.]+)em/.exec(style)[1]);
-  };
-  assert.ok(padOf('English') > padOf('GM and controlling players'));
-  // A deck in chat: each row's buttons in equal columns across the card.
+  assert.deepEqual([...new Set(cells.map((c) => c.width))], ['120px']);
+  assert.equal(new Set(cells.map((c) => c.height)).size, 1);
+  assert.match(settings, />The very long deck handout name for \{character\}<\/a>/);
+  assert.doesNotMatch(settings, /…/);
+  api.command('!actiondeck set deckName ActionDeck - {character}');
+  // Main menu and a deck in chat: equal columns, one height per grid.
+  api.command('!actiondeck');
+  const grid = buttonCells(api.lastChat()).filter((c) => c.width === '50.00%');
+  assert.ok(grid.length >= 4);
+  assert.equal(new Set(grid.map((c) => c.height)).size, 1);
   api.command('!actiondeck show kon');
   assert.match(api.lastChat(), /table-layout:fixed/);
   assert.doesNotMatch(api.lastChat(), /display:inline-block;margin:1px 2px/);
