@@ -78,7 +78,35 @@ export function handoutHeader(title, subtitle) {
 export function buildLocaleButton(locale, current) {
   const style = locale.code === current ? STYLE.btn : STYLE.btnDark;
   const command = `${COMMAND} set language ${locale.code}`;
-  return `<a href="${escapeHtml(command)}" style="${style}white-space:nowrap;">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
+  return `<a href="${escapeHtml(command)}" style="${style}${HANDOUT_GRID_BUTTON}">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
+}
+
+// Makes a handout button fill its cell, so buttons in a grid or a table
+// column are all one width whatever their text.
+const HANDOUT_GRID_BUTTON =
+  'display:block;margin:0;text-align:center;white-space:nowrap;box-sizing:border-box;';
+
+/**
+ * Lays handout buttons out in equal columns, each button filling its cell. A
+ * button left over on the last row takes the whole row.
+ *
+ * @param {string[]} buttons Button HTML using STYLE.btn or STYLE.btnDark.
+ * @param {number} [columns=3] Buttons per row.
+ * @returns {string} HTML table.
+ */
+export function handoutButtonGrid(buttons, columns = 3) {
+  const width = Math.floor(100 / columns);
+  const rows = [];
+  for (let i = 0; i < buttons.length; i += columns) {
+    const row = buttons.slice(i, i + columns);
+    const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
+    const cells = row.map((b) => {
+      const filled = b.replace('display:inline-block;margin:2px 3px;', HANDOUT_GRID_BUTTON);
+      return `<td${span} style="width:${span ? 100 : width}%;padding:2px">${filled}</td>`;
+    });
+    rows.push('<tr>' + cells.join('') + '</tr>');
+  }
+  return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
 }
 
 /**
@@ -201,7 +229,7 @@ export function buildDeckHtml(locale) {
     return `<a href="${href}" style="${dark ? STYLE.btnDark : STYLE.btn}">${label}</a>`;
   };
   const group = (titleKey, descKey, buttons) =>
-    `<div style="${STYLE.section}">${escapeHtml(tr(titleKey))}</div><div style="${STYLE.desc}">${escapeHtml(tr(descKey))}</div><div>${buttons.join('')}</div>`;
+    `<div style="${STYLE.section}">${escapeHtml(tr(titleKey))}</div><div style="${STYLE.desc}">${escapeHtml(tr(descKey))}</div>${handoutButtonGrid(buttons)}`;
 
   return `<div style="${STYLE.outer}${getDirectionStyle(lang)}">
     ${handoutHeader(SCRIPT_NAME, `${DECK_TITLE} • v${SCRIPT_VERSION}`)}

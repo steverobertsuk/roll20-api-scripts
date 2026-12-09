@@ -696,3 +696,20 @@ test('every chat message and handout sets its own background and text colour (li
     }
   }
 });
+
+test('buttons line up: fixed-width setting buttons and equal grids in the Command Deck', () => {
+  const api = start();
+  api.command('!deathtracker settings');
+  const card = api.lastChat();
+  const rowButtons = card.match(/<td style="text-align:right;[^"]*"><a [^>]*>/g) || [];
+  assert.ok(rowButtons.length > 20);
+  for (const b of rowButtons) {
+    assert.match(b, /width:10em/, b);
+  }
+  const deck = api.ofType('handout').find((h) => h.get('name') === 'DeathTracker - Command Deck');
+  const links = deck.get('notes').match(/<a [^>]*>/g);
+  assert.ok(links.length >= 15);
+  for (const a of links) {
+    assert.match(a, /display:block/, a);
+  }
+});

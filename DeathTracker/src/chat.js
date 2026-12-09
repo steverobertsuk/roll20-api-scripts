@@ -267,6 +267,33 @@ export function buildSecondaryButton(label, command, prefixHtml = '') {
   return `<a href="${escapeHtml(command)}" style="${BUTTON_SECONDARY_STYLE}">${prefixHtml}${escapeHtml(label)}</a>`;
 }
 
+// One width for every button in a column of label/button rows (the settings
+// card), so the buttons line up with one right edge whatever their text. A
+// value too long for it ends in an ellipsis, so every button keeps one height.
+const BUTTON_FIXED_LAYOUT = [
+  'display:inline-block',
+  'margin:1px 0',
+  'width:10em',
+  'box-sizing:border-box',
+  'text-align:center',
+  'white-space:nowrap',
+  'overflow:hidden',
+  'text-overflow:ellipsis',
+  'vertical-align:middle',
+].join(';');
+
+/**
+ * Builds a secondary button of fixed width, for a column of label/button rows.
+ *
+ * @param {string} label Button label.
+ * @param {string} command Chat command the button runs.
+ * @returns {string} HTML anchor.
+ */
+export function buildFixedButton(label, command) {
+  const style = BUTTON_SECONDARY_STYLE.replace(BUTTON_INLINE_LAYOUT, BUTTON_FIXED_LAYOUT);
+  return `<a href="${escapeHtml(command)}" style="${style}" title="${escapeHtml(label)}">${escapeHtml(label)}</a>`;
+}
+
 /**
  * Lays buttons out in equal columns, each button filling its cell, so a set
  * of buttons lines up instead of wrapping wherever the labels happen to end.

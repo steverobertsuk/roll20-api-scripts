@@ -5,7 +5,7 @@
  * Name: DeathTracker
  * Script: DeathTracker.js
  * Version: 1.1.0
- * Built: 2026-12-09T13:38:01.236Z
+ * Built: 2026-12-09T14:46:48.223Z
  */
 const DeathTrackerMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const DeathTrackerMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'DeathTracker';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T13:38:01.236Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T14:46:48.223Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -638,6 +638,33 @@ const DeathTrackerMod = (() => {
    */
   function buildSecondaryButton(label, command, prefixHtml = '') {
     return `<a href="${escapeHtml(command)}" style="${BUTTON_SECONDARY_STYLE}">${prefixHtml}${escapeHtml(label)}</a>`;
+  }
+
+  // One width for every button in a column of label/button rows (the settings
+  // card), so the buttons line up with one right edge whatever their text. A
+  // value too long for it ends in an ellipsis, so every button keeps one height.
+  const BUTTON_FIXED_LAYOUT = [
+    'display:inline-block',
+    'margin:1px 0',
+    'width:10em',
+    'box-sizing:border-box',
+    'text-align:center',
+    'white-space:nowrap',
+    'overflow:hidden',
+    'text-overflow:ellipsis',
+    'vertical-align:middle',
+  ].join(';');
+
+  /**
+   * Builds a secondary button of fixed width, for a column of label/button rows.
+   *
+   * @param {string} label Button label.
+   * @param {string} command Chat command the button runs.
+   * @returns {string} HTML anchor.
+   */
+  function buildFixedButton(label, command) {
+    const style = BUTTON_SECONDARY_STYLE.replace(BUTTON_INLINE_LAYOUT, BUTTON_FIXED_LAYOUT);
+    return `<a href="${escapeHtml(command)}" style="${style}" title="${escapeHtml(label)}">${escapeHtml(label)}</a>`;
   }
 
   /**
@@ -11762,7 +11789,7 @@ const DeathTrackerMod = (() => {
         parts.push(
           buildRow(
             t(`settings.${key}`, lang),
-            buildSecondaryButton(truncate(label, 24), settingCommand(key, value, lang)),
+            buildFixedButton(truncate(label, 24), settingCommand(key, value, lang)),
             true
           )
         );
@@ -11871,7 +11898,35 @@ const DeathTrackerMod = (() => {
   function buildLocaleButton(locale, current) {
     const style = locale.code === current ? STYLE.btn : STYLE.btnDark;
     const command = `${COMMAND} set language ${locale.code}`;
-    return `<a href="${escapeHtml(command)}" style="${style}white-space:nowrap;">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
+    return `<a href="${escapeHtml(command)}" style="${style}${HANDOUT_GRID_BUTTON}">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
+  }
+
+  // Makes a handout button fill its cell, so buttons in a grid or a table
+  // column are all one width whatever their text.
+  const HANDOUT_GRID_BUTTON =
+    'display:block;margin:0;text-align:center;white-space:nowrap;box-sizing:border-box;';
+
+  /**
+   * Lays handout buttons out in equal columns, each button filling its cell. A
+   * button left over on the last row takes the whole row.
+   *
+   * @param {string[]} buttons Button HTML using STYLE.btn or STYLE.btnDark.
+   * @param {number} [columns=3] Buttons per row.
+   * @returns {string} HTML table.
+   */
+  function handoutButtonGrid(buttons, columns = 3) {
+    const width = Math.floor(100 / columns);
+    const rows = [];
+    for (let i = 0; i < buttons.length; i += columns) {
+      const row = buttons.slice(i, i + columns);
+      const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
+      const cells = row.map((b) => {
+        const filled = b.replace('display:inline-block;margin:2px 3px;', HANDOUT_GRID_BUTTON);
+        return `<td${span} style="width:${span ? 100 : width}%;padding:2px">${filled}</td>`;
+      });
+      rows.push('<tr>' + cells.join('') + '</tr>');
+    }
+    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
   }
 
   /**
@@ -11993,7 +12048,7 @@ const DeathTrackerMod = (() => {
       return `<a href="${href}" style="${dark ? STYLE.btnDark : STYLE.btn}">${label}</a>`;
     };
     const group = (titleKey, descKey, buttons) =>
-      `<div style="${STYLE.section}">${escapeHtml(tr(titleKey))}</div><div style="${STYLE.desc}">${escapeHtml(tr(descKey))}</div><div>${buttons.join('')}</div>`;
+      `<div style="${STYLE.section}">${escapeHtml(tr(titleKey))}</div><div style="${STYLE.desc}">${escapeHtml(tr(descKey))}</div>${handoutButtonGrid(buttons)}`;
 
     return `<div style="${STYLE.outer}${getDirectionStyle(lang)}">
     ${handoutHeader(SCRIPT_NAME, `${DECK_TITLE} • v${SCRIPT_VERSION}`)}

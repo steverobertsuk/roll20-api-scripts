@@ -7,6 +7,7 @@ import {
   buildDivider,
   buildNote,
   buildRow,
+  buildFixedButton,
   buildSecondaryButton,
   buildSectionLabel,
   whisper,
@@ -346,7 +347,7 @@ export function showSettings(playerId) {
       parts.push(
         buildRow(
           t(`settings.${key}`, lang),
-          buildSecondaryButton(truncate(label, 24), settingCommand(key, value, lang)),
+          buildFixedButton(truncate(label, 24), settingCommand(key, value, lang)),
           true
         )
       );
