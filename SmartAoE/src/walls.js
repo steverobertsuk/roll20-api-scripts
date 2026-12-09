@@ -181,7 +181,7 @@ export const getBarrierSegments = function (pageID) {
       if (portal.get('isOpen') === true) continue;
       let handles = portal.get('path');
       if (typeof handles === 'string') handles = parseWallJson(handles);
-      if (!handles || !handles.handle0 || !handles.handle1) continue;
+      if (!handles?.handle0 || !handles.handle1) continue;
       const x = Number(portal.get('x')) || 0;
       const y = Number(portal.get('y')) || 0;
       const end = (h) => ({ x: x + (Number(h.x) || 0), y: -(y + (Number(h.y) || 0)) });

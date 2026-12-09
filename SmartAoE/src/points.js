@@ -23,7 +23,7 @@ export const getCleanImgsrc = function (imgsrc) {
   if (parts) {
     return parts.base + 'thumb' + parts.rest + (parts.query || `?${Math.round(Math.random() * 9999999)}`);
   }
-  return;
+  return undefined;
 };
 
 const IMAGE_SIZES = ['thumb', 'med', 'original', 'max'];

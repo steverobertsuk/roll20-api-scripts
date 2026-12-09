@@ -255,7 +255,8 @@ export const escapeHandoutHtml = function (text) {
 export const handoutTable = function (headings, rows) {
   const S = HANDOUT_STYLE;
   const head = headings.map((h) => `<th style="${S.th}">${h}</th>`).join('');
-  const body = rows.map((cells) => `<tr>${cells.map((c) => `<td style="${S.td}">${c}</td>`).join('')}</tr>`).join('');
+  const cell = (c) => `<td style="${S.td}">${c}</td>`;
+  const body = rows.map((cells) => `<tr>${cells.map(cell).join('')}</tr>`).join('');
   return `<table style="${S.table}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 };
 
@@ -398,7 +399,7 @@ export const installHandout = function () {
     handout.set('notes', buildHandoutHtml());
     return handout;
   } catch (err) {
-    log(`${scriptName}: could not update the help handout: ${(err && err.message) || err}`);
+    log(`${scriptName}: could not update the help handout: ${err?.message || err}`);
     return undefined;
   }
 };

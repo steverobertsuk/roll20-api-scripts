@@ -379,7 +379,7 @@ export const isPointInPolygon = function (P, polygon) {
       if (A.y < B.y == c > 0) inside = !inside;
     }
   }
-  return inside ? true : false;
+  return inside;
 };
 
 //*******************************************************************************************************************************
@@ -564,14 +564,10 @@ export const isPointInCone = function (
   const err = 1.03;
   //test pAngle and pAngle360 against start/end Angles
   //        (pAngle360*err >= startAngle) && (pAngle360 <= endAngle*err) && (polarRadius <= criticalDist*err) ) {
-  if (
+  return (
     (pAngle >= startAngle && pAngle <= endAngle && polarRadius <= criticalDist * err) ||
     (pAngle360 >= startAngle && pAngle360 <= endAngle && polarRadius <= criticalDist * err)
-  ) {
-    return true;
-  } else {
-    return false;
-  }
+  );
 };
 
 // Returns intersection of two line segments.
@@ -737,7 +733,7 @@ export const pushUniquePtToArray = function (arr, obj) {
  * @returns {number} 1 if added, 0 if it was a duplicate.
  */
 export const pushUniqueElementToArray = function (arr, element) {
-  const index = arr.findIndex((e) => e === element);
+  const index = arr.indexOf(element);
   if (index === -1) {
     arr.push(element);
     return 1;
@@ -772,10 +768,10 @@ export const sortPathsByDistanceToOrigin = function (pathsArr, oPt) {
   });
 
   //sort temp array by dist
-  const pathDistIDSorted = pathDistID.sort((a, b) => a.dist - b.dist);
+  pathDistID.sort((a, b) => a.dist - b.dist);
 
   //copy the sorted xy coords to a return array
-  const retArr = pathDistIDSorted.map((e) => e.id);
+  const retArr = pathDistID.map((e) => e.id);
   return retArr;
 };
 
@@ -802,10 +798,10 @@ export const sortPtsClockwise = function (ptsArr) {
   });
 
   // Sort your points by angle
-  const pointsSorted = angles.sort((a, b) => a.angle - b.angle);
+  angles.sort((a, b) => a.angle - b.angle);
 
   //copy the sorted xy coords to a return array
-  const retArr = pointsSorted.map((pt) => {
+  const retArr = angles.map((pt) => {
     return { x: pt.x, y: pt.y };
   });
   return retArr;
@@ -1024,7 +1020,7 @@ export const getCoveredCells = function (shape, bounds, minGridArea, pageGridInc
 
       if (numAddedPts < 2) {
         //must have two crossing points to calculate an area
-        if (shape.keepUncrossed && shape.keepUncrossed(corners)) {
+        if (shape.keepUncrossed?.(corners)) {
           covered.push(cell);
         }
         continue;

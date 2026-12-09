@@ -7,7 +7,7 @@ import { decodeInlineExpression, getCharacterFromName, parseArgs, readCharacterV
 import { buildSquarePath, createPath, spawnTokenAtXY } from './paths.js';
 import { pt } from './points.js';
 import { saveList } from './rolls.js';
-import { isNumber, modifyTurnTracker, playJukeboxTrack } from './utils.js';
+import { ChatError, isNumber, modifyTurnTracker, playJukeboxTrack } from './utils.js';
 
 /**
  * Converts an `--offset` value from grid squares to pixels. On a token bigger than one square the offset is
@@ -287,7 +287,7 @@ export const handleCreateAoeCommand = async function (msg) {
       case 'ignore':
         const ig = param.split(',').map((e) => e.trim());
         if (ig.length < 2) {
-          throw 'Invalid argument syntax.<br>Structure is --ignore|attrName,value';
+          throw new ChatError('Invalid argument syntax.<br>Structure is --ignore|attrName,value');
         } else {
           ignoreAttr = ig[0];
           ignoreVal = ig[1];

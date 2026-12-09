@@ -165,12 +165,12 @@ export const addStatusMarkers = function (tokID, markerString) {
     return;
   }
   const currentMarkers = splitStatusMarkers(tok.get('statusmarkers'));
-  const currentTags = currentMarkers.map(markerTag);
+  const currentTags = new Set(currentMarkers.map(markerTag));
 
   //we don't want to duplicate statusmarkers, so compare whole marker tags (ignoring any @number badge).
   //Filtering avoids the skipped entries of splicing inside forEach, and substring matches such as "red" in "red@2".
   const newMarkers = splitStatusMarkers(markerString).filter((m, idx, arr) => {
-    return !currentTags.includes(markerTag(m)) && arr.findIndex((x) => markerTag(x) === markerTag(m)) === idx;
+    return !currentTags.has(markerTag(m)) && arr.findIndex((x) => markerTag(x) === markerTag(m)) === idx;
   });
   if (newMarkers.length === 0) {
     return;
@@ -202,8 +202,8 @@ export const removeStatusMarkers = function (tokID, markerString) {
   const allMarkers = splitStatusMarkers(tok.get('statusmarkers'));
 
   //compare whole marker tags so "red@2" is removed by "red", and spaces after commas are ignored
-  const tagsToRemove = splitStatusMarkers(markerString).map(markerTag);
-  const currentMarkers = allMarkers.filter((m) => !tagsToRemove.includes(markerTag(m)));
+  const tagsToRemove = new Set(splitStatusMarkers(markerString).map(markerTag));
+  const currentMarkers = allMarkers.filter((m) => !tagsToRemove.has(markerTag(m)));
   if (currentMarkers.length === allMarkers.length) {
     return;
   }

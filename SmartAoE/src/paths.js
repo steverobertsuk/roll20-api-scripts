@@ -353,7 +353,10 @@ export const buildCirclePath = function (rad, coneWidth, coneDirection) {
       acc[3].push([pt.x, -pt.y]);
       th += stepSize;
     });
-    acc = acc[0].concat(acc[1].reverse().slice(1), acc[2].slice(1), acc[3].reverse().slice(1));
+    const [first, second, third, fourth] = acc;
+    second.reverse();
+    fourth.reverse();
+    acc = first.concat(second.slice(1), third.slice(1), fourth.slice(1));
 
     //Some js wizardry from TheAaron with the array map function. I couldn't make it work without returning the outer (1st & last) square brackets
     //So, we will take this string, strip the last "]", then append the grid points to the path

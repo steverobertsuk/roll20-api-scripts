@@ -29,8 +29,8 @@ export const processFinalMessages = function (messages, damageRolls, tokenRolls,
   let success, publicOutput, gmOutput;
   //roll results arrive as arrays (one entry per inline roll in the line). Turn them into numbers before doing maths:
   //"[5] + 2" used to give "52", and a line with two rolls compared as NaN
-  const lineTotal = (vals) => [].concat(vals).reduce((sum, v) => sum + (Number(v) || 0), 0);
-  const firstRoll = (vals) => Number([].concat(vals)[0]) || 0;
+  const lineTotal = (vals) => [vals].flat().reduce((sum, v) => sum + (Number(v) || 0), 0);
+  const firstRoll = (vals) => Number([vals].flat()[0]) || 0;
   //takes all the rolls that were processed thru the Roll20 die roller for all tokens and formats them.
   //   then, we will format the final chat output
   const publicDamageMessages = [];
@@ -177,9 +177,8 @@ export const processFinalMessages = function (messages, damageRolls, tokenRolls,
     );
   });
 
-  if (aoeLink.casterCondition && !aoeLink.casterConditionOnFail) {
-    addStatusMarkers(aoeLink.originTokID, aoeLink.casterCondition);
-  } else if (aoeLink.casterCondition && aoeLink.casterConditionOnFail && atLeastOneFailedSave) {
+  //the caster's own marker goes on every time, or with "onFail" only when somebody failed their save
+  if (aoeLink.casterCondition && (!aoeLink.casterConditionOnFail || atLeastOneFailedSave)) {
     addStatusMarkers(aoeLink.originTokID, aoeLink.casterCondition);
   }
 
@@ -255,7 +254,8 @@ export const processMessagesMaster = function (messages, damageRolls, tokenRolls
       tokenRolls.map(
         (o) =>
           new Promise((resolve) => {
-            sendChat('', `${o.formula}${o.roll2x ? `<br>${o.formula}` : ''}`, resolve);
+            const rollText = o.roll2x ? `${o.formula}<br>${o.formula}` : o.formula;
+            sendChat('', `${rollText}`, resolve);
           }),
       ),
     )

@@ -5,7 +5,7 @@
  * Name: SmartAoE
  * Script: SmartAoE.js
  * Version: 1.1.0
- * Built: 2026-12-09T04:37:52.262Z
+ * Built: 2026-12-09T04:47:43.167Z
  */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 const SmartAoEMod = (() => {
@@ -300,12 +300,12 @@ const SmartAoEMod = (() => {
       return;
     }
     const currentMarkers = splitStatusMarkers(tok.get('statusmarkers'));
-    const currentTags = currentMarkers.map(markerTag);
+    const currentTags = new Set(currentMarkers.map(markerTag));
 
     //we don't want to duplicate statusmarkers, so compare whole marker tags (ignoring any @number badge).
     //Filtering avoids the skipped entries of splicing inside forEach, and substring matches such as "red" in "red@2".
     const newMarkers = splitStatusMarkers(markerString).filter((m, idx, arr) => {
-      return !currentTags.includes(markerTag(m)) && arr.findIndex((x) => markerTag(x) === markerTag(m)) === idx;
+      return !currentTags.has(markerTag(m)) && arr.findIndex((x) => markerTag(x) === markerTag(m)) === idx;
     });
     if (newMarkers.length === 0) {
       return;
@@ -337,8 +337,8 @@ const SmartAoEMod = (() => {
     const allMarkers = splitStatusMarkers(tok.get('statusmarkers'));
 
     //compare whole marker tags so "red@2" is removed by "red", and spaces after commas are ignored
-    const tagsToRemove = splitStatusMarkers(markerString).map(markerTag);
-    const currentMarkers = allMarkers.filter((m) => !tagsToRemove.includes(markerTag(m)));
+    const tagsToRemove = new Set(splitStatusMarkers(markerString).map(markerTag));
+    const currentMarkers = allMarkers.filter((m) => !tagsToRemove.has(markerTag(m)));
     if (currentMarkers.length === allMarkers.length) {
       return;
     }
@@ -409,7 +409,7 @@ const SmartAoEMod = (() => {
     if (parts) {
       return parts.base + 'thumb' + parts.rest + (parts.query || `?${Math.round(Math.random() * 9999999)}`);
     }
-    return;
+    return undefined;
   };
 
   const IMAGE_SIZES = ['thumb', 'med', 'original', 'max'];
@@ -828,7 +828,7 @@ const SmartAoEMod = (() => {
         if (A.y < B.y == c > 0) inside = !inside;
       }
     }
-    return inside ? true : false;
+    return inside;
   };
 
   //*******************************************************************************************************************************
@@ -1013,14 +1013,10 @@ const SmartAoEMod = (() => {
     const err = 1.03;
     //test pAngle and pAngle360 against start/end Angles
     //        (pAngle360*err >= startAngle) && (pAngle360 <= endAngle*err) && (polarRadius <= criticalDist*err) ) {
-    if (
+    return (
       (pAngle >= startAngle && pAngle <= endAngle && polarRadius <= criticalDist * err) ||
       (pAngle360 >= startAngle && pAngle360 <= endAngle && polarRadius <= criticalDist * err)
-    ) {
-      return true;
-    } else {
-      return false;
-    }
+    );
   };
 
   // Returns intersection of two line segments.
@@ -1186,7 +1182,7 @@ const SmartAoEMod = (() => {
    * @returns {number} 1 if added, 0 if it was a duplicate.
    */
   const pushUniqueElementToArray = function (arr, element) {
-    const index = arr.findIndex((e) => e === element);
+    const index = arr.indexOf(element);
     if (index === -1) {
       arr.push(element);
       return 1;
@@ -1221,10 +1217,10 @@ const SmartAoEMod = (() => {
     });
 
     //sort temp array by dist
-    const pathDistIDSorted = pathDistID.sort((a, b) => a.dist - b.dist);
+    pathDistID.sort((a, b) => a.dist - b.dist);
 
     //copy the sorted xy coords to a return array
-    const retArr = pathDistIDSorted.map((e) => e.id);
+    const retArr = pathDistID.map((e) => e.id);
     return retArr;
   };
 
@@ -1251,10 +1247,10 @@ const SmartAoEMod = (() => {
     });
 
     // Sort your points by angle
-    const pointsSorted = angles.sort((a, b) => a.angle - b.angle);
+    angles.sort((a, b) => a.angle - b.angle);
 
     //copy the sorted xy coords to a return array
-    const retArr = pointsSorted.map((pt) => {
+    const retArr = angles.map((pt) => {
       return { x: pt.x, y: pt.y };
     });
     return retArr;
@@ -1473,7 +1469,7 @@ const SmartAoEMod = (() => {
 
         if (numAddedPts < 2) {
           //must have two crossing points to calculate an area
-          if (shape.keepUncrossed && shape.keepUncrossed(corners)) {
+          if (shape.keepUncrossed?.(corners)) {
             covered.push(cell);
           }
           continue;
@@ -2498,7 +2494,10 @@ const SmartAoEMod = (() => {
         acc[3].push([pt.x, -pt.y]);
         th += stepSize;
       });
-      acc = acc[0].concat(acc[1].reverse().slice(1), acc[2].slice(1), acc[3].reverse().slice(1));
+      const [first, second, third, fourth] = acc;
+      second.reverse();
+      fourth.reverse();
+      acc = first.concat(second.slice(1), third.slice(1), fourth.slice(1));
 
       //Some js wizardry from TheAaron with the array map function. I couldn't make it work without returning the outer (1st & last) square brackets
       //So, we will take this string, strip the last "]", then append the grid points to the path
@@ -2772,7 +2771,7 @@ const SmartAoEMod = (() => {
         if (portal.get('isOpen') === true) continue;
         let handles = portal.get('path');
         if (typeof handles === 'string') handles = parseWallJson(handles);
-        if (!handles || !handles.handle0 || !handles.handle1) continue;
+        if (!handles?.handle0 || !handles.handle1) continue;
         const x = Number(portal.get('x')) || 0;
         const y = Number(portal.get('y')) || 0;
         const end = (h) => ({ x: x + (Number(h.x) || 0), y: -(y + (Number(h.y) || 0)) });
@@ -3379,6 +3378,9 @@ const SmartAoEMod = (() => {
 
   // ————— UTILITIES —————
 
+  /** A problem to tell the person who sent the command, word for word: thrown on purpose, so no stack trace is logged. */
+  class ChatError extends Error {}
+
   /**
    * Checks whether a value is a finite number (excludes NaN, Infinity and numeric strings).
    *
@@ -3901,7 +3903,8 @@ const SmartAoEMod = (() => {
   const handoutTable = function (headings, rows) {
     const S = HANDOUT_STYLE;
     const head = headings.map((h) => `<th style="${S.th}">${h}</th>`).join('');
-    const body = rows.map((cells) => `<tr>${cells.map((c) => `<td style="${S.td}">${c}</td>`).join('')}</tr>`).join('');
+    const cell = (c) => `<td style="${S.td}">${c}</td>`;
+    const body = rows.map((cells) => `<tr>${cells.map(cell).join('')}</tr>`).join('');
     return `<table style="${S.table}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   };
 
@@ -4044,7 +4047,7 @@ const SmartAoEMod = (() => {
       handout.set('notes', buildHandoutHtml());
       return handout;
     } catch (err) {
-      log(`${scriptName}: could not update the help handout: ${(err && err.message) || err}`);
+      log(`${scriptName}: could not update the help handout: ${err?.message || err}`);
       return undefined;
     }
   };
@@ -4093,8 +4096,7 @@ const SmartAoEMod = (() => {
     if (!selected || selected.length === 0) {
       return undefined;
     }
-    for (let i = 0; i < selected.length; i++) {
-      const sel = selected[i];
+    for (const sel of selected) {
       if (sel._type === 'graphic') {
         const g = getObj('graphic', sel._id);
         if (g) {
@@ -4243,8 +4245,8 @@ const SmartAoEMod = (() => {
     const damageArr = args[4].split('/').map((e) => Number.parseInt(e));
     const marker = args[5].replaceAll('%%', '::').replace('n/a', '') || ''; //not all commands will include status marker(s)
     const zeroHPmarker = args[6].replaceAll('%%', '::').replace('n/a', '') || ''; //not all commands will include seroHPmarker(s)
-    const removeAtZero = args[7].includes('true') ? true : false;
-    const gmWhisper = args[8].includes('true') ? true : false;
+    const removeAtZero = args[7].includes('true');
+    const gmWhisper = args[8].includes('true');
     const whisperString = args[9];
 
     const token = getObj('graphic', tokenID);
@@ -4284,7 +4286,7 @@ const SmartAoEMod = (() => {
 
     const args = msg.content.split(/\s+/);
     //the chat card buttons pass the token id; typed by hand, the selected token is pinged
-    const tokenID = args[1] || (msg.selected && msg.selected[0] ? msg.selected[0]._id : undefined);
+    const tokenID = args[1] || msg.selected?.[0]?._id;
     if (tokenID === undefined) {
       sendChat(scriptName, `${whisperString} Select a token, or give its token id, to ping it.`, null, {
         noarchive: true,
@@ -4332,7 +4334,7 @@ const SmartAoEMod = (() => {
       let tok;
       let direction; // either +1 or -1
 
-      tok = msg.selected && msg.selected[0] ? getObj('graphic', msg.selected[0]._id) : undefined;
+      tok = msg.selected?.[0] ? getObj('graphic', msg.selected[0]._id) : undefined;
 
       if (!tok) {
         sendChat(scriptName, `${whisperString} You must select a token to proceed`);
@@ -4526,24 +4528,25 @@ const SmartAoEMod = (() => {
   const rollToText = (roll) => {
     switch (roll.type) {
       case 'R': {
-        const c = (roll.mods && roll.mods.customCrit) || [
+        const c = roll.mods?.customCrit || [
             {
               comp: '==',
               point: roll.sides,
             },
           ],
-          f = (roll.mods && roll.mods.customFumble) || [
+          f = roll.mods?.customFumble || [
             {
               comp: '==',
               point: 1,
             },
           ],
           styledRolls = roll.results.map((r) => {
-            const style = rollIsCrit(r.v, c[0].comp, c[0].point)
-              ? ' critsuccess'
-              : rollIsCrit(r.v, f[0].comp, f[0].point)
-                ? ' critfail'
-                : '';
+            let style = '';
+            if (rollIsCrit(r.v, c[0].comp, c[0].point)) {
+              style = ' critsuccess';
+            } else if (rollIsCrit(r.v, f[0].comp, f[0].point)) {
+              style = ' critfail';
+            }
             return `<span class='basicdiceroll${style}'>${r.v}</span>`;
           });
         return `(${styledRolls.join('+')})`;
@@ -4572,15 +4575,15 @@ const SmartAoEMod = (() => {
   const detectCritical = (roll) => {
     let s = [];
     if (roll.type === 'V') s = (roll.rolls || []).map(detectCritical);
-    if (roll.type === 'G') s = _.flatten(roll.rolls || []).map(detectCritical);
+    if (roll.type === 'G') s = (roll.rolls || []).flat(Infinity).map(detectCritical);
     if (roll.type === 'R') {
-      const crit = (roll.mods && roll.mods.customCrit) || [
+      const crit = roll.mods?.customCrit || [
         {
           comp: '==',
           point: roll.sides || 0,
         },
       ];
-      const fumble = (roll.mods && roll.mods.customFumble) || [
+      const fumble = roll.mods?.customFumble || [
         {
           comp: '==',
           point: 1,
@@ -4592,7 +4595,9 @@ const SmartAoEMod = (() => {
     const c = s.includes('crit'),
       f = s.includes('fumble'),
       m = s.includes('mixed') || (c && f);
-    return m ? 'mixed' : c ? 'crit' : f ? 'fumble' : false;
+    if (m) return 'mixed';
+    if (c) return 'crit';
+    return f ? 'fumble' : false;
   };
   /**
    * Compares one die value against a crit/fumble threshold.
@@ -4679,12 +4684,12 @@ const SmartAoEMod = (() => {
 
     foundInlines.forEach((inline) => {
       index = inline.replace(/\$\[\[/, '').replace(/\]\]/, '');
-      if (!parsedInlines[index] || parsedInlines[index].total === undefined) {
+      if (parsedInlines[index]?.total === undefined) {
         //Square brackets are sent as entities: sendChat would try to roll a literal [[formula]] and crash the sandbox
-        throw (
+        throw new ChatError(
           ` Error: Inline roll ${Number(index) + 1} has no result. Another Mod probably sent this command on without ` +
-          `its rolls, as SelectManager's !forselected does. Write the roll as &lt;&lt;formula&gt;&gt; instead of ` +
-          `&#91;&#91;formula&#93;&#93;, for example --damageFormula1|&lt;&lt;8d6&gt;&gt;, so SmartAoE rolls it itself.`
+            `its rolls, as SelectManager's !forselected does. Write the roll as &lt;&lt;formula&gt;&gt; instead of ` +
+            `&#91;&#91;formula&#93;&#93;, for example --damageFormula1|&lt;&lt;8d6&gt;&gt;, so SmartAoE rolls it itself.`,
         );
       }
       str = str.replace(inline, parsedInlines[index].total);
@@ -4994,7 +4999,8 @@ const SmartAoEMod = (() => {
       return roll.rolls.map(extractDiceRoll).reduce((m, x) => m + x, 0);
     }
     if (roll.type === 'G' && roll.rolls) {
-      return _.flatten(roll.rolls)
+      return roll.rolls
+        .flat(Infinity)
         .map(extractDiceRoll)
         .reduce((m, x) => m + x, 0);
     }
@@ -5318,7 +5324,7 @@ const SmartAoEMod = (() => {
         case 'ignore':
           const ig = param.split(',').map((e) => e.trim());
           if (ig.length < 2) {
-            throw 'Invalid argument syntax.<br>Structure is --ignore|attrName,value';
+            throw new ChatError('Invalid argument syntax.<br>Structure is --ignore|attrName,value');
           } else {
             ignoreAttr = ig[0];
             ignoreVal = ig[1];
@@ -6539,7 +6545,7 @@ const SmartAoEMod = (() => {
 
     if (!_.has(state, scriptName) || state[scriptName].version !== schemaVersion) {
       log('  > Updating Schema to v' + schemaVersion + ' <');
-      switch (state[scriptName] && state[scriptName].version) {
+      switch (state[scriptName]?.version) {
         case 0.1:
         /* falls through */
         case 'UpdateSchemaVersion':
@@ -6765,20 +6771,20 @@ const SmartAoEMod = (() => {
       return '';
     }
     const second = shown[1] || { styled: '', type: '' };
-    return buildDamageRow(shown[0].styled, shown[0].type, second.styled, second.type, aoeLink.cardParameters);
+    return buildDamageRow(aoeLink.cardParameters, shown[0].styled, shown[0].type, second.styled, second.type);
   };
 
   /**
    * Builds a one-row HTML table showing one or two damage rolls with their damage types.
    *
+   * @param {object} cardParameters - Chat card style settings used to fill placeholders.
    * @param {string} damRoll1 - Inline-roll HTML for the first damage roll.
    * @param {string} damType1 - Damage type label for the first roll.
    * @param {string} [damRoll2=''] - Inline-roll HTML for the second damage roll; omitted from the row when empty.
    * @param {string} [damType2=''] - Damage type label for the second roll.
-   * @param {object} cardParameters - Chat card style settings used to fill placeholders.
    * @returns {string} HTML table for the damage row.
    */
-  const buildDamageRow = function (damRoll1, damType1, damRoll2 = '', damType2 = '', cardParameters) {
+  const buildDamageRow = function (cardParameters, damRoll1, damType1, damRoll2 = '', damType2 = '') {
     const damageCell = (roll, type) =>
       `<td style="width:270px;padding:3px;line-height: !{lineheight};width:100%;vertical-align:middle;text-align:center;font-weight:bold; font-size:!{bodyfontsize}; font-family: !{bodyfontface}">` +
       `<span>Dmg:</span>` +
@@ -7037,8 +7043,8 @@ const SmartAoEMod = (() => {
       'leftmargin',
     ];
 
-    for (let i = 0; i < styleList.length; i++) {
-      outputLine = outputLine.replace(new RegExp('!{' + styleList[i] + '}', 'g'), cardParmeters[styleList[i]]);
+    for (const style of styleList) {
+      outputLine = outputLine.replaceAll('!{' + style + '}', cardParmeters[style]);
     }
     return outputLine;
   };
@@ -7060,8 +7066,8 @@ const SmartAoEMod = (() => {
     let success, publicOutput, gmOutput;
     //roll results arrive as arrays (one entry per inline roll in the line). Turn them into numbers before doing maths:
     //"[5] + 2" used to give "52", and a line with two rolls compared as NaN
-    const lineTotal = (vals) => [].concat(vals).reduce((sum, v) => sum + (Number(v) || 0), 0);
-    const firstRoll = (vals) => Number([].concat(vals)[0]) || 0;
+    const lineTotal = (vals) => [vals].flat().reduce((sum, v) => sum + (Number(v) || 0), 0);
+    const firstRoll = (vals) => Number([vals].flat()[0]) || 0;
     //takes all the rolls that were processed thru the Roll20 die roller for all tokens and formats them.
     //   then, we will format the final chat output
     const publicDamageMessages = [];
@@ -7215,9 +7221,8 @@ const SmartAoEMod = (() => {
       );
     });
 
-    if (aoeLink.casterCondition && !aoeLink.casterConditionOnFail) {
-      addStatusMarkers(aoeLink.originTokID, aoeLink.casterCondition);
-    } else if (aoeLink.casterCondition && aoeLink.casterConditionOnFail && atLeastOneFailedSave) {
+    //the caster's own marker goes on every time, or with "onFail" only when somebody failed their save
+    if (aoeLink.casterCondition && (!aoeLink.casterConditionOnFail || atLeastOneFailedSave)) {
       addStatusMarkers(aoeLink.originTokID, aoeLink.casterCondition);
     }
 
@@ -7293,7 +7298,8 @@ const SmartAoEMod = (() => {
         tokenRolls.map(
           (o) =>
             new Promise((resolve) => {
-              sendChat('', `${o.formula}${o.roll2x ? `<br>${o.formula}` : ''}`, resolve);
+              const rollText = o.roll2x ? `${o.formula}<br>${o.formula}` : o.formula;
+              sendChat('', `${rollText}`, resolve);
             }),
         ),
       )
@@ -7617,7 +7623,9 @@ const SmartAoEMod = (() => {
       }
     } catch (err) {
       const { whisperString } = getCaller(msg);
-      if (err.message === undefined) {
+      if (err instanceof ChatError) {
+        sendChat(scriptName, whisperString + err.message); //a message for the caller, thrown on purpose
+      } else if (err.message === undefined) {
         sendChat(scriptName, whisperString + err); //sent err code via throw
       } else {
         sendChat(scriptName, whisperString + 'Error: ' + err.message);

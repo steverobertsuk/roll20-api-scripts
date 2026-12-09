@@ -77,20 +77,20 @@ export const buildDamageRows = function (damageRolls, aoeLink) {
     return '';
   }
   const second = shown[1] || { styled: '', type: '' };
-  return buildDamageRow(shown[0].styled, shown[0].type, second.styled, second.type, aoeLink.cardParameters);
+  return buildDamageRow(aoeLink.cardParameters, shown[0].styled, shown[0].type, second.styled, second.type);
 };
 
 /**
  * Builds a one-row HTML table showing one or two damage rolls with their damage types.
  *
+ * @param {object} cardParameters - Chat card style settings used to fill placeholders.
  * @param {string} damRoll1 - Inline-roll HTML for the first damage roll.
  * @param {string} damType1 - Damage type label for the first roll.
  * @param {string} [damRoll2=''] - Inline-roll HTML for the second damage roll; omitted from the row when empty.
  * @param {string} [damType2=''] - Damage type label for the second roll.
- * @param {object} cardParameters - Chat card style settings used to fill placeholders.
  * @returns {string} HTML table for the damage row.
  */
-export const buildDamageRow = function (damRoll1, damType1, damRoll2 = '', damType2 = '', cardParameters) {
+export const buildDamageRow = function (cardParameters, damRoll1, damType1, damRoll2 = '', damType2 = '') {
   const damageCell = (roll, type) =>
     `<td style="width:270px;padding:3px;line-height: !{lineheight};width:100%;vertical-align:middle;text-align:center;font-weight:bold; font-size:!{bodyfontsize}; font-family: !{bodyfontface}">` +
     `<span>Dmg:</span>` +
@@ -349,8 +349,8 @@ export const replaceStyleInformation = function (outputLine, cardParmeters) {
     'leftmargin',
   ];
 
-  for (let i = 0; i < styleList.length; i++) {
-    outputLine = outputLine.replace(new RegExp('!{' + styleList[i] + '}', 'g'), cardParmeters[styleList[i]]);
+  for (const style of styleList) {
+    outputLine = outputLine.replaceAll('!{' + style + '}', cardParmeters[style]);
   }
   return outputLine;
 };

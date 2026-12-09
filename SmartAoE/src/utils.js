@@ -2,6 +2,9 @@
 
 import { scriptName } from './constants.js';
 
+/** A problem to tell the person who sent the command, word for word: thrown on purpose, so no stack trace is logged. */
+export class ChatError extends Error {}
+
 /**
  * Checks whether a value is a finite number (excludes NaN, Infinity and numeric strings).
  *

@@ -253,7 +253,7 @@ export async function checkInstall() {
 
   if (!_.has(state, scriptName) || state[scriptName].version !== schemaVersion) {
     log('  > Updating Schema to v' + schemaVersion + ' <');
-    switch (state[scriptName] && state[scriptName].version) {
+    switch (state[scriptName]?.version) {
       case 0.1:
       /* falls through */
       case 'UpdateSchemaVersion':

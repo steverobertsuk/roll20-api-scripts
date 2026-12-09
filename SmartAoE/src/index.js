@@ -20,6 +20,7 @@ import { getCaller, handleHelpCommand, installHandout } from './help.js';
 import { checkInstall } from './install.js';
 import { observeTokenChange } from './observers.js';
 import { handleTriggerCommand } from './trigger.js';
+import { ChatError } from './utils.js';
 
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 
@@ -56,7 +57,9 @@ async function smartAoE_handleInput(msg) {
     }
   } catch (err) {
     const { whisperString } = getCaller(msg);
-    if (err.message === undefined) {
+    if (err instanceof ChatError) {
+      sendChat(scriptName, whisperString + err.message); //a message for the caller, thrown on purpose
+    } else if (err.message === undefined) {
       sendChat(scriptName, whisperString + err); //sent err code via throw
     } else {
       sendChat(scriptName, whisperString + 'Error: ' + err.message);

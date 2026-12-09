@@ -142,24 +142,25 @@ export const makeInlineroll = (roll, hideformula) => {
 export const rollToText = (roll) => {
   switch (roll.type) {
     case 'R': {
-      const c = (roll.mods && roll.mods.customCrit) || [
+      const c = roll.mods?.customCrit || [
           {
             comp: '==',
             point: roll.sides,
           },
         ],
-        f = (roll.mods && roll.mods.customFumble) || [
+        f = roll.mods?.customFumble || [
           {
             comp: '==',
             point: 1,
           },
         ],
         styledRolls = roll.results.map((r) => {
-          const style = rollIsCrit(r.v, c[0].comp, c[0].point)
-            ? ' critsuccess'
-            : rollIsCrit(r.v, f[0].comp, f[0].point)
-              ? ' critfail'
-              : '';
+          let style = '';
+          if (rollIsCrit(r.v, c[0].comp, c[0].point)) {
+            style = ' critsuccess';
+          } else if (rollIsCrit(r.v, f[0].comp, f[0].point)) {
+            style = ' critfail';
+          }
           return `<span class='basicdiceroll${style}'>${r.v}</span>`;
         });
       return `(${styledRolls.join('+')})`;
@@ -188,15 +189,15 @@ export const rollToText = (roll) => {
 export const detectCritical = (roll) => {
   let s = [];
   if (roll.type === 'V') s = (roll.rolls || []).map(detectCritical);
-  if (roll.type === 'G') s = _.flatten(roll.rolls || []).map(detectCritical);
+  if (roll.type === 'G') s = (roll.rolls || []).flat(Infinity).map(detectCritical);
   if (roll.type === 'R') {
-    const crit = (roll.mods && roll.mods.customCrit) || [
+    const crit = roll.mods?.customCrit || [
       {
         comp: '==',
         point: roll.sides || 0,
       },
     ];
-    const fumble = (roll.mods && roll.mods.customFumble) || [
+    const fumble = roll.mods?.customFumble || [
       {
         comp: '==',
         point: 1,
@@ -208,7 +209,9 @@ export const detectCritical = (roll) => {
   const c = s.includes('crit'),
     f = s.includes('fumble'),
     m = s.includes('mixed') || (c && f);
-  return m ? 'mixed' : c ? 'crit' : f ? 'fumble' : false;
+  if (m) return 'mixed';
+  if (c) return 'crit';
+  return f ? 'fumble' : false;
 };
 /**
  * Compares one die value against a crit/fumble threshold.

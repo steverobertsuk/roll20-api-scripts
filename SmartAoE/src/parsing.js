@@ -2,7 +2,7 @@
 //returns character object for given name
 
 import { makeInlineroll } from './rolls.js';
-import { splitBeforeFlag, unwrapDoubleBraces } from './utils.js';
+import { ChatError, splitBeforeFlag, unwrapDoubleBraces } from './utils.js';
 
 /**
  * Looks up a character in the journal by name (case-insensitive). Used to find the character whose default
@@ -67,12 +67,12 @@ export const substituteInlineRolls = function (str, parsedInlines) {
 
   foundInlines.forEach((inline) => {
     index = inline.replace(/\$\[\[/, '').replace(/\]\]/, '');
-    if (!parsedInlines[index] || parsedInlines[index].total === undefined) {
+    if (parsedInlines[index]?.total === undefined) {
       //Square brackets are sent as entities: sendChat would try to roll a literal [[formula]] and crash the sandbox
-      throw (
+      throw new ChatError(
         ` Error: Inline roll ${Number(index) + 1} has no result. Another Mod probably sent this command on without ` +
-        `its rolls, as SelectManager's !forselected does. Write the roll as &lt;&lt;formula&gt;&gt; instead of ` +
-        `&#91;&#91;formula&#93;&#93;, for example --damageFormula1|&lt;&lt;8d6&gt;&gt;, so SmartAoE rolls it itself.`
+          `its rolls, as SelectManager's !forselected does. Write the roll as &lt;&lt;formula&gt;&gt; instead of ` +
+          `&#91;&#91;formula&#93;&#93;, for example --damageFormula1|&lt;&lt;8d6&gt;&gt;, so SmartAoE rolls it itself.`,
       );
     }
     str = str.replace(inline, parsedInlines[index].total);
@@ -382,7 +382,8 @@ export const extractDiceRoll = (roll) => {
     return roll.rolls.map(extractDiceRoll).reduce((m, x) => m + x, 0);
   }
   if (roll.type === 'G' && roll.rolls) {
-    return _.flatten(roll.rolls)
+    return roll.rolls
+      .flat(Infinity)
       .map(extractDiceRoll)
       .reduce((m, x) => m + x, 0);
   }

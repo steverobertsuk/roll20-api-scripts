@@ -22,8 +22,7 @@ export const findTriggerToken = function (selected) {
   if (!selected || selected.length === 0) {
     return undefined;
   }
-  for (let i = 0; i < selected.length; i++) {
-    const sel = selected[i];
+  for (const sel of selected) {
     if (sel._type === 'graphic') {
       const g = getObj('graphic', sel._id);
       if (g) {
@@ -172,8 +171,8 @@ export const handleApplyCommand = async function (msg) {
   const damageArr = args[4].split('/').map((e) => Number.parseInt(e));
   const marker = args[5].replaceAll('%%', '::').replace('n/a', '') || ''; //not all commands will include status marker(s)
   const zeroHPmarker = args[6].replaceAll('%%', '::').replace('n/a', '') || ''; //not all commands will include seroHPmarker(s)
-  const removeAtZero = args[7].includes('true') ? true : false;
-  const gmWhisper = args[8].includes('true') ? true : false;
+  const removeAtZero = args[7].includes('true');
+  const gmWhisper = args[8].includes('true');
   const whisperString = args[9];
 
   const token = getObj('graphic', tokenID);
@@ -213,7 +212,7 @@ export const handlePingCommand = async function (msg) {
 
   const args = msg.content.split(/\s+/);
   //the chat card buttons pass the token id; typed by hand, the selected token is pinged
-  const tokenID = args[1] || (msg.selected && msg.selected[0] ? msg.selected[0]._id : undefined);
+  const tokenID = args[1] || msg.selected?.[0]?._id;
   if (tokenID === undefined) {
     sendChat(scriptName, `${whisperString} Select a token, or give its token id, to ping it.`, null, {
       noarchive: true,
@@ -261,7 +260,7 @@ export const handleRotateOriginCommand = async function (msg) {
     let tok;
     let direction; // either +1 or -1
 
-    tok = msg.selected && msg.selected[0] ? getObj('graphic', msg.selected[0]._id) : undefined;
+    tok = msg.selected?.[0] ? getObj('graphic', msg.selected[0]._id) : undefined;
 
     if (!tok) {
       sendChat(scriptName, `${whisperString} You must select a token to proceed`);
