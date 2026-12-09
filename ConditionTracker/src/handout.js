@@ -48,7 +48,8 @@ const STYLE = {
   footer: `margin-top:16px;padding-top:8px;border-top:1px solid ${COLOR_BORDER};text-align:center;color:${COLOR_MUTED};font-size:0.85em;`,
   footerP: 'margin:0;line-height:1.8;',
   code: `font-family:monospace;color:${COLOR_CODE};white-space:nowrap;`,
-  btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
+  // Same border width as btnDark, so the highlighted language button is the same size.
+  btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};border:1px solid ${COLOR_BUTTON_BG};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
   btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
 };
 
