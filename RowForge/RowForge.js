@@ -5,7 +5,7 @@
  * Name: RowForge
  * Script: RowForge.js
  * Version: 1.0.0
- * Built: 2026-12-09T12:55:04.113Z
+ * Built: 2026-12-09T13:15:40.175Z
  */
 const RowForgeMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const RowForgeMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'RowForge';
   const SCRIPT_VERSION = '1.0.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T12:55:04.113Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T13:15:40.175Z';
 
   const STATE_KEY = SCRIPT_NAME;
   const SCHEMA_VERSION = 1;
@@ -198,9 +198,8 @@ const RowForgeMod = (() => {
     const s = String(text ?? '');
     let h = 5381;
     for (let i = 0; i < s.length; i += 1) {
-      // UTF-16 code units, as TEMPLATE_FORMAT.md section 8 fixes it: codePointAt
-      // would hash text with emoji differently from the other Mods that use the format.
-      h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+      // codePointAt at each UTF-16 index, as TEMPLATE_FORMAT.md section 8 and ActionDeck do.
+      h = ((h << 5) + h + s.codePointAt(i)) >>> 0;
     }
     return `q${h.toString(36)}`;
   }
