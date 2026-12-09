@@ -1,6 +1,5 @@
 const TRANSLATION = {
   titles: {
-    ready: 'TaskAutomation is ready.',
     help: 'TaskAutomation Commands',
     definitions: 'Task Definitions',
     validation: 'Validation',
@@ -19,6 +18,10 @@ const TRANSLATION = {
     recovery: 'Recovery',
     config: 'Settings',
     adapters: 'Adapters',
+  },
+  ready: {
+    body: '{name} {version} is ready.',
+    hint: 'To see a ready card like this each time the API sandbox starts, tick Show the ready message at load on the Mod page, or type !taskautomation config set showReadyMessage on.',
   },
   menu: {
     status: 'Status',
@@ -302,8 +305,6 @@ const TRANSLATION = {
   },
   messages: {
     readyHint: 'Type !taskautomation for the menu, or open the TaskAutomation - Dashboard handout.',
-    readyOff:
-      'To see this card each time the API sandbox starts, turn on Show Ready Message on the Mod page or type !taskautomation config set showReadyMessage on.',
     migrated: 'Stored data was upgraded from schema {from}.',
     recoverySummary:
       'After the restart: {runs} runs carried on, {review} need a decision, {missed} scheduled times were missed and {admitted} were run, {gaps} runs were waiting for events. The sandbox was off for about {gap}.',
@@ -693,7 +694,7 @@ const TRANSLATION = {
         'Click Templates and add one of the worked examples.',
         'Select any tokens it needs and click Start.',
         'Watch it on the dashboard; pause, resume or cancel it there.',
-        'For a ready card with Menu, Help and Settings buttons each time the API sandbox starts, type !taskautomation config set showReadyMessage on (or turn on Show Ready Message on the Mod page).',
+        'For a ready card with Menu, Help and Settings buttons each time the API sandbox starts, type !taskautomation config set showReadyMessage on (or tick Show the ready message at load on the Mod page).',
       ],
     },
     concepts: {

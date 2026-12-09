@@ -5,7 +5,7 @@
  * Name: TaskAutomation
  * Script: TaskAutomation.js
  * Version: 1.1.0
- * Built: 2026-12-09T04:04:17.905Z
+ * Built: 2026-12-09T04:12:00.039Z
  */
 const TaskAutomationMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const TaskAutomationMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TaskAutomation';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T04:04:17.905Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T04:12:00.039Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -1749,7 +1749,6 @@ const TaskAutomationMod = (() => {
 
   const TRANSLATION = {
     titles: {
-      ready: 'TaskAutomation is ready.',
       help: 'TaskAutomation Commands',
       definitions: 'Task Definitions',
       validation: 'Validation',
@@ -1768,6 +1767,10 @@ const TaskAutomationMod = (() => {
       recovery: 'Recovery',
       config: 'Settings',
       adapters: 'Adapters',
+    },
+    ready: {
+      body: '{name} {version} is ready.',
+      hint: 'To see a ready card like this each time the API sandbox starts, tick Show the ready message at load on the Mod page, or type !taskautomation config set showReadyMessage on.',
     },
     menu: {
       status: 'Status',
@@ -2052,8 +2055,6 @@ const TaskAutomationMod = (() => {
     messages: {
       readyHint:
         'Type !taskautomation for the menu, or open the TaskAutomation - Dashboard handout.',
-      readyOff:
-        'To see this card each time the API sandbox starts, turn on Show Ready Message on the Mod page or type !taskautomation config set showReadyMessage on.',
       migrated: 'Stored data was upgraded from schema {from}.',
       recoverySummary:
         'After the restart: {runs} runs carried on, {review} need a decision, {missed} scheduled times were missed and {admitted} were run, {gaps} runs were waiting for events. The sandbox was off for about {gap}.',
@@ -2446,7 +2447,7 @@ const TaskAutomationMod = (() => {
           'Click Templates and add one of the worked examples.',
           'Select any tokens it needs and click Start.',
           'Watch it on the dashboard; pause, resume or cancel it there.',
-          'For a ready card with Menu, Help and Settings buttons each time the API sandbox starts, type !taskautomation config set showReadyMessage on (or turn on Show Ready Message on the Mod page).',
+          'For a ready card with Menu, Help and Settings buttons each time the API sandbox starts, type !taskautomation config set showReadyMessage on (or tick Show the ready message at load on the Mod page).',
         ],
       },
       concepts: {
@@ -2995,6 +2996,18 @@ const TaskAutomationMod = (() => {
   }
 
   /**
+   * Returns a One-Click value as the setting expects it. Roll20 sends an
+   * unticked checkbox as an empty string, which means off.
+   *
+   * @param {string} key Config key.
+   * @param {*} raw Raw value.
+   * @returns {*} Value to set.
+   */
+  function useroptionValue(key, raw) {
+    return CONFIG_VALIDATORS[key] === validateBooleanSetting && toText(raw) === '' ? false : raw;
+  }
+
+  /**
    * Imports One-Click useroptions. Options are only re-applied when the GM
    * changes them on the Mod page, so chat changes survive restarts.
    *
@@ -3009,7 +3022,7 @@ const TaskAutomationMod = (() => {
     const applied = isRecord(s.notices.useroptions) ? s.notices.useroptions : {};
     for (const key of USEROPTION_KEYS) {
       if (key in options && options[key] !== applied[key]) {
-        setConfigValue(key, options[key]);
+        setConfigValue(key, useroptionValue(key, options[key]));
         applied[key] = options[key];
       }
     }
@@ -3436,6 +3449,9 @@ const TaskAutomationMod = (() => {
 
   // How a button sits in a line of text, and how it fills a cell of a button grid.
   const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
+  const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
+
+  const NOTE_STYLE = `color:${COLOR_MUTED};font-size:0.85em;line-height:1.35;margin:2px 0`;
 
   const BUTTON_STYLE = [
     `background:${COLOR_BUTTON_BG}`,
@@ -3556,6 +3572,43 @@ const TaskAutomationMod = (() => {
       `<div style="${CHAT_CONTENT_STYLE}">${body}</div>`,
       '</div>',
     ].join('');
+  }
+
+  /**
+   * Lays buttons out in a grid of equal cells.
+   *
+   * @param {string[]} buttons Button HTML (empty entries are skipped).
+   * @param {number} [columns=2] Buttons per row.
+   * @returns {string} HTML table, or '' when there are no buttons.
+   */
+  function buildButtonGrid(buttons, columns = 2) {
+    const list = buttons.filter(Boolean);
+    if (list.length === 0) {
+      return '';
+    }
+    const width = Math.floor(100 / columns);
+    const rows = [];
+    for (let i = 0; i < list.length; i += columns) {
+      const row = list.slice(i, i + columns);
+      const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
+      const cellWidth = span ? 100 : width;
+      const cells = row.map(
+        (button) =>
+          `<td${span} style="width:${cellWidth}%;padding:2px">${button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT)}</td>`
+      );
+      rows.push(`<tr>${cells.join('')}</tr>`);
+    }
+    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+  }
+
+  /**
+   * Builds a small muted note.
+   *
+   * @param {string} text Note text (escaped).
+   * @returns {string} HTML string.
+   */
+  function buildNote(text) {
+    return `<div style="${NOTE_STYLE}">${escapeHtml(text)}</div>`;
   }
 
   /**
@@ -19367,9 +19420,7 @@ const TaskAutomationMod = (() => {
   // (each sandbox start, when the GM turns on "Show the ready message at
   // load"). House pattern for every Mod: off by default; Menu, Help, Settings
   // and Hide-at-load buttons. News the GM must see (a migration, a recovery
-  // summary) is always sent, with the same buttons.
-
-  const HINT_STYLE = 'font-size:0.85em;margin-top:3px';
+  // summary) is always sent, on the ready card.
 
   /**
    * Returns a button that opens the Help handout, or runs `help` when the
@@ -19385,21 +19436,33 @@ const TaskAutomationMod = (() => {
   }
 
   /**
-   * Builds the row of start-up buttons.
+   * Builds the bold "is ready" line.
    *
    * @param {string} lang Locale.
-   * @param {boolean} withHide Whether to add the Hide-at-load button.
    * @returns {string} HTML.
    */
-  function startButtons(lang, withHide) {
-    const url = dashboardUrl();
+  function readyLine(lang) {
+    const text = t('ready.body', lang, { name: SCRIPT_NAME, version: SCRIPT_VERSION });
+    return `<div><strong>${escapeHtml(text)}</strong></div>`;
+  }
+
+  /**
+   * Builds the ready card's body: the ready line, any news, and Menu, Help,
+   * Settings and Hide at load buttons. When the card is only sent for news
+   * (the setting is off), Hide at load becomes a note on turning it on.
+   *
+   * @param {string[]} notices Extra lines (trusted HTML) the GM must see.
+   * @param {string} lang Locale.
+   * @returns {string[]} HTML parts.
+   */
+  function buildReadyBody(notices, lang) {
+    const showing = getConfig().showReadyMessage === true;
     const buttons = [
       buildButton(t('buttons.menu', lang), COMMAND),
-      url ? buildButton(t('buttons.dashboard', lang), url) : '',
       helpButton(lang),
       buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} config show`),
     ];
-    if (withHide) {
+    if (showing) {
       buttons.push(
         buildSecondaryButton(
           t('buttons.hideReady', lang),
@@ -19407,41 +19470,44 @@ const TaskAutomationMod = (() => {
         )
       );
     }
-    return `<div style="margin-top:4px">${buttons.join('')}</div>`;
-  }
-
-  /**
-   * Builds the start-up card body.
-   *
-   * @param {'welcome'|'ready'} kind Which card.
-   * @param {string[]} notices Extra lines (trusted HTML) the GM must see.
-   * @param {string} lang Locale.
-   * @returns {string[]} HTML parts.
-   */
-  function buildStartBody(kind, notices, lang) {
-    const showing = getConfig().showReadyMessage === true;
-    const parts = [
-      `<div><strong>${escapeHtml(t('titles.ready', lang))}</strong></div>`,
-      ...notices,
-    ];
-    parts.push(startButtons(lang, kind === 'ready' && showing));
-    const hints = [];
-    if (kind === 'welcome') {
-      hints.push('messages.readyHint');
-    }
+    const parts = [readyLine(lang), ...notices, buildButtonGrid(buttons, 2)];
     if (!showing) {
-      hints.push('messages.readyOff');
-    }
-    for (const key of hints) {
-      parts.push(`<div style="${HINT_STYLE}">${escapeHtml(t(key, lang))}</div>`);
+      parts.push(buildNote(t('ready.hint', lang)));
     }
     return parts;
   }
 
   /**
+   * Builds the welcome card's body (first install only): the ready line, the
+   * getting-started hint, Menu, Templates, Help and Settings, and a note on
+   * turning the ready card on.
+   *
+   * @param {string[]} notices Extra lines (trusted HTML) the GM must see.
+   * @param {string} lang Locale.
+   * @returns {string[]} HTML parts.
+   */
+  function buildWelcomeBody(notices, lang) {
+    return [
+      readyLine(lang),
+      ...notices,
+      `<div>${escapeHtml(t('messages.readyHint', lang))}</div>`,
+      buildButtonGrid(
+        [
+          buildButton(t('buttons.menu', lang), COMMAND),
+          buildButton(t('buttons.templates', lang), `${COMMAND} template list`),
+          helpButton(lang),
+          buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} config show`),
+        ],
+        2
+      ),
+      buildNote(t('ready.hint', lang)),
+    ];
+  }
+
+  /**
    * Whispers the GM the welcome card on first install, or the ready card when
-   * the setting is on or there is news to tell. Call once at the end of start-up,
-   * after the handouts are made (so Help and Dashboard can open them).
+   * the setting is on or there is news to tell. Call once at the end of
+   * start-up, after the handouts are made (so Help can open its handout).
    *
    * @param {{fresh: boolean, notices: string[]}} info Whether this is a first
    *   install, and lines the GM must see.
@@ -19451,11 +19517,11 @@ const TaskAutomationMod = (() => {
     const lang = getConfig().language;
     const title = `${SCRIPT_NAME} v${SCRIPT_VERSION}`;
     if (fresh) {
-      whisper(null, title, buildStartBody('welcome', notices, lang));
+      whisper(null, title, buildWelcomeBody(notices, lang));
       return 'welcome';
     }
     if (getConfig().showReadyMessage === true || notices.length > 0) {
-      whisper(null, title, buildStartBody('ready', notices, lang));
+      whisper(null, title, buildReadyBody(notices, lang));
       return 'ready';
     }
     return '';

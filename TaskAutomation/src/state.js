@@ -20,6 +20,7 @@ import {
   parseBoolean,
   parseDuration,
   parseStrictInt,
+  toText,
 } from './utils.js';
 
 const BACKUP_KEY = `${STATE_KEY}Backup`;
@@ -390,6 +391,18 @@ export function setConfigValue(key, raw) {
 }
 
 /**
+ * Returns a One-Click value as the setting expects it. Roll20 sends an
+ * unticked checkbox as an empty string, which means off.
+ *
+ * @param {string} key Config key.
+ * @param {*} raw Raw value.
+ * @returns {*} Value to set.
+ */
+function useroptionValue(key, raw) {
+  return CONFIG_VALIDATORS[key] === validateBooleanSetting && toText(raw) === '' ? false : raw;
+}
+
+/**
  * Imports One-Click useroptions. Options are only re-applied when the GM
  * changes them on the Mod page, so chat changes survive restarts.
  *
@@ -404,7 +417,7 @@ export function applyGlobalConfig() {
   const applied = isRecord(s.notices.useroptions) ? s.notices.useroptions : {};
   for (const key of USEROPTION_KEYS) {
     if (key in options && options[key] !== applied[key]) {
-      setConfigValue(key, options[key]);
+      setConfigValue(key, useroptionValue(key, options[key]));
       applied[key] = options[key];
     }
   }

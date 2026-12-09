@@ -158,17 +158,17 @@ Tasks are GM-only. A GM can share a task with listed players (`"access": {"mode"
 
 ## Settings
 
-| Setting               | Values                | Default | Meaning                                                                                                                     |
-| --------------------- | --------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `dashboardRows`       | 10, 25, 50            | 25      | Rows per dashboard page.                                                                                                    |
-| `playerView`          | on, off               | off     | Create the TaskAutomation - Player View handout.                                                                            |
-| `diagnostics`         | on, off               | off     | Scheduler and recovery details in the API console.                                                                          |
-| `graceMs`             | duration              | 250ms   | Lateness that counts as on time.                                                                                            |
-| `lateWindowMs`        | duration              | 5m      | Beyond this, the overdue policy decides.                                                                                    |
-| `checkpointMs`        | duration ≥ 1m, or off | off     | Note "still running" regularly, to estimate outages more closely.                                                           |
-| `privateChatTriggers` | on, off               | off     | Let chat triggers marked `private` see whispers.                                                                            |
-| `roundAnchor`         | text                  | Round   | A custom turn order entry starting with this text marks a new round.                                                        |
-| `showReadyMessage`    | on, off               | off     | Whisper the GM a ready card with Menu, Dashboard, Help, Settings and Hide at load buttons each time the API sandbox starts. |
+| Setting               | Values                | Default | Meaning                                                                                                                                                               |
+| --------------------- | --------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dashboardRows`       | 10, 25, 50            | 25      | Rows per dashboard page.                                                                                                                                              |
+| `playerView`          | on, off               | off     | Create the TaskAutomation - Player View handout.                                                                                                                      |
+| `diagnostics`         | on, off               | off     | Scheduler and recovery details in the API console.                                                                                                                    |
+| `graceMs`             | duration              | 250ms   | Lateness that counts as on time.                                                                                                                                      |
+| `lateWindowMs`        | duration              | 5m      | Beyond this, the overdue policy decides.                                                                                                                              |
+| `checkpointMs`        | duration ≥ 1m, or off | off     | Note "still running" regularly, to estimate outages more closely.                                                                                                     |
+| `privateChatTriggers` | on, off               | off     | Let chat triggers marked `private` see whispers.                                                                                                                      |
+| `roundAnchor`         | text                  | Round   | A custom turn order entry starting with this text marks a new round.                                                                                                  |
+| `showReadyMessage`    | on, off               | off     | Whisper the GM a ready card with Menu, Help, Settings and Hide at load buttons each time the API sandbox starts. On the Mod page: **Show the ready message at load**. |
 
 ## Limitations
 
