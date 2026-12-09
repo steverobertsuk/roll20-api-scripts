@@ -11,10 +11,12 @@
     "test": "node --test \"tests/*.test.mjs\" \"tests/*.test.cjs\"",
     "format": "prettier --write \"rollup.config.js\" \"src/**/*.js\" \"tests/**/*.{mjs,cjs}\" \"*.md\" \"scripts/**/*.mjs\"",
     "sync-locales": "node scripts/sync-locales.mjs",
-    "regenerate-locales": "node scripts/sync-locales.mjs --regenerate"
+    "regenerate-locales": "node scripts/sync-locales.mjs --regenerate",
+    "record-golden": "node tests/record-golden.mjs"
   },
   "devDependencies": {
     "prettier": "^3.5.3",
-    "rollup": "^4.34.8"
+    "rollup": "^4.34.8",
+    "underscore": "1.13"
   }
 }
