@@ -61,7 +61,7 @@ Checked with Playwright in game 22201231 (Jumpgate, sandbox v1.5), spec `playwri
 | Deck handout, Help handout                        | Deck buttons one size; language codes one size, the current one highlighted; both readable in the light and dark themes |
 | Help handout's **fr** code                        | Settings card and Help handout in French; `set language en-US` switches back                                            |
 
-Roll20's chat drops `display:flex`, `box-sizing` and `align-items` from inline styles, so the buttons get their size from `width`, `display:block` and padding only.
+Roll20's chat drops `display:flex`, `box-sizing` and `align-items` from inline styles, so each chat button is a one-cell table of a set height inside a fixed-width cell (Blood and Honor's method), sized from the longest label once per card. Roll20's handout styles draw a white frame round every table and cell, so every button table and cell sets `border:none`. A deck handout row of five buttons fits inside the card at 4.4em a button (checked in light and dark).
 
 ## Known limits
 
