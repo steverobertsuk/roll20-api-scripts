@@ -23,7 +23,7 @@ First release of A.D.A.M. (Animated Direction And Movement): directional movemen
 - GM-only **ADAM - Help** handout with every command, the settings and a Languages table whose codes switch the language; the A.D.A.M. icon is its journal avatar.
 - Welcome card on first install (Menu, Install macro, Help, Settings) and an optional ready card at each sandbox start (Menu, Help, Settings, Hide at load), set with "Show the ready message at load" (off by default).
 - Chat cards, one-line messages and errors in the house style of MidNiteShadow7's Mods, with the A.D.A.M. icon, readable in Roll20's light and dark themes; whispers are not archived.
-- Buttons the same size and lined up: menu, compass and ready-card buttons fill equal grid columns with one height per row, settings switches share one fixed width down the right of the card, and the Help handout's language buttons share one width.
+- Buttons the same size and lined up: every button is drawn by its table cell, so the buttons of a grid (menu, compass, ready and help cards) share one width and one height set from the longest label; the settings values and switches form one fixed-width column at the right; long labels wrap and are never cut short; the Help handout's language buttons share one width.
 - Chat messages and the Help handout in 24 languages.
 - Easter eggs: movement pattern detection, state spam responses, escalating no-token messages.
 - SIMON easter egg alias (`!simon says <command>`) with "...and don't call me Simon!" response after a command that worked.

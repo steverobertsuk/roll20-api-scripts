@@ -445,44 +445,56 @@ test('the chat help gives the GM a button to the Help handout', () => {
 });
 
 /**
- * Lists the style of every button (link) in some HTML.
+ * Lists every table in some HTML with the style of each button cell in it
+ * (a cell that draws a button: it holds the link).
  *
  * @param {string} html Chat or handout HTML.
- * @returns {string[]} Style attributes.
+ * @returns {string[][]} For each table, the button cells' styles.
  */
-function buttonStyles(html) {
-  return [...html.matchAll(/<a href="[^"]*" style="([^"]*)"/g)].map((m) => m[1]);
+function buttonTables(html) {
+  return html
+    .split('<table')
+    .slice(1)
+    .map((part) =>
+      [...part.matchAll(/<td(?: colspan="\d+")? style="([^"]*)"><a /g)].map((m) => m[1])
+    );
 }
 
-test('buttons are the same size and line up in every card and the Help handout', () => {
+test('buttons are the same size and line up in every card (cell-drawn, never cut short)', () => {
   const api = game();
   const tok = api.token('Hero');
-
-  // Settings rows: one fixed width for every switch button.
-  let n = api.chat.length;
-  api.command('!adam --config');
-  const rowStyles = buttonStyles(api.chatSince(n)).filter((s) => !s.includes('height:100%'));
-  assert.ok(rowStyles.length >= 3);
-  assert.ok(rowStyles.every((s) => s.includes('width:8em') && s.includes('white-space:normal')));
-
-  // Grids (menu, compass, ready card): each button fills its cell, so a row
-  // shares one height and the columns are equal.
-  for (const cmd of ['!adam --menu', '!adam --help']) {
-    n = api.chat.length;
-    api.command(cmd, [tok]);
+  for (const [cmd, who] of [
+    ['!adam --config', 'gm1'],
+    ['!adam --menu', 'gm1'],
+    ['!adam --help', 'gm1'],
+  ]) {
+    const n = api.chat.length;
+    api.command(cmd, [tok], who);
     const html = api.chatSince(n);
-    const styles = buttonStyles(html);
-    assert.ok(styles.length > 0, cmd);
-    assert.ok(
-      styles.every((s) => s.includes('display:block') && s.includes('height:100%')),
-      cmd
-    );
-    assert.doesNotMatch(html, /<td(?![^>]*height:1px)[^>]*><a /, cmd);
+    assert.doesNotMatch(html, /…|text-overflow/, cmd);
+    // Every link in the card is drawn by its table cell.
+    assert.equal((html.match(/<a /g) || []).length, buttonTables(html).flat().length, cmd);
+    for (const cells of buttonTables(html).filter((c) => c.length > 0)) {
+      const heights = new Set(cells.map((c) => /height:([\d.]+em)/.exec(c)?.[1]));
+      assert.equal(heights.size, 1, `${cmd}: one height per table`);
+      assert.ok(!heights.has(undefined), cmd);
+      const widths = new Set(cells.map((c) => /width:([^;]+)/.exec(c)?.[1]).filter(Boolean));
+      assert.ok(widths.size <= 1, `${cmd}: one width per table`);
+    }
   }
+
+  // Settings: every switch sits in the one fixed-width column at the right.
+  const n = api.chat.length;
+  api.command('!adam --config');
+  const settings = buttonTables(api.chatSince(n))[0];
+  assert.equal(settings.length, 3);
+  assert.ok(settings.every((c) => c.includes('width:120px')));
 
   // Help handout: every language button has the same fixed width and border.
   const notes = api.handout('ADAM - Help').get('notes');
-  const localeStyles = buttonStyles(notes).filter((s) => s.includes('width:6.5em'));
+  const localeStyles = [...notes.matchAll(/<a href="[^"]*" style="([^"]*)"/g)]
+    .map((m) => m[1])
+    .filter((s) => s.includes('width:6em'));
   assert.equal(localeStyles.length, 24);
   assert.ok(localeStyles.every((s) => /border:1px solid/.test(s)));
 });

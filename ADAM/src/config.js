@@ -5,12 +5,10 @@ import {
   whisperSender,
   whisperSenderError,
   whisperSenderSuccess,
-  buildButton,
+  button,
   buildButtonGrid,
+  buildButtonRows,
   buildNote,
-  buildRow,
-  buildSecondaryButton,
-  toRowButton,
 } from './messages.js';
 import { updateHelpHandout } from './handouts.js';
 import { helpHandoutUrl } from './help.js';
@@ -191,25 +189,27 @@ export function isConfigChange(content) {
 }
 
 /**
- * Builds the value of an on/off setting: plain text, or for a GM a button that
- * switches it.
+ * Builds the row of an on/off setting: the value as text, or for a GM a
+ * button that switches it.
  *
+ * @param {string} label Setting name.
  * @param {string} option `--config` option name.
  * @param {boolean} value Current value.
  * @param {string} lang Locale code.
  * @param {boolean} isGM Whether the reader is a GM.
- * @returns {string} HTML.
+ * @returns {{label: string, value?: string, buttons?: object[]}} Row for buildButtonRows.
  */
-function onOffValue(option, value, lang, isGM) {
-  const label = t(value ? 'settings.on' : 'settings.off', lang);
-  if (!isGM) return `<strong>${escapeHtml(label)}</strong>`;
-  const make = value ? buildButton : buildSecondaryButton;
-  return toRowButton(make(label, `${COMMAND} --config ${option} ${value ? 'off' : 'on'}`));
+function onOffRow(label, option, value, lang, isGM) {
+  const text = t(value ? 'settings.on' : 'settings.off', lang);
+  if (!isGM) return { label, value: `<strong>${escapeHtml(text)}</strong>` };
+  const command = `${COMMAND} --config ${option} ${value ? 'off' : 'on'}`;
+  return { label, buttons: [button(text, command, { primary: value })] };
 }
 
 /**
  * Whispers a summary of the current settings to the sender. A GM gets
- * buttons that switch the on/off settings.
+ * buttons that switch the on/off settings; every value and button sits in one
+ * fixed-width column at the right-hand edge.
  *
  * @param {object} msg Roll20 chat message object.
  * @param {boolean} [isGM=false] Whether the sender is a GM.
@@ -218,36 +218,36 @@ function onOffValue(option, value, lang, isGM) {
 export function showSettingsCard(msg, isGM = false) {
   const s = getSettings();
   const lang = s.language;
-  const text = (value) => `<strong>${escapeHtml(value)}</strong>`;
+  const textRow = (label, value) => ({ label, value: `<strong>${escapeHtml(value)}</strong>` });
 
   const rows = [
-    buildRow(
-      t('settings.gridSize', lang),
-      text(t('settings.gridSizeDesc', lang, { size: s.gridSize }))
-    ),
-    buildRow(
-      t('settings.moveDistance', lang),
-      text(
+    buildButtonRows([
+      textRow(t('settings.gridSize', lang), t('settings.gridSizeDesc', lang, { size: s.gridSize })),
+      textRow(
+        t('settings.moveDistance', lang),
         t('settings.moveDistanceDesc', lang, {
           squares: s.moveDistance,
           pixels: s.gridSize * s.moveDistance,
         })
-      )
-    ),
-    buildRow(t('settings.autoFace', lang), onOffValue('auto-face', s.autoFace, lang, isGM)),
-    buildRow(t('settings.humour', lang), onOffValue('humour', s.humour, lang, isGM)),
-    buildRow(t('settings.language', lang), text(s.language)),
-    buildRow(t('settings.profileCreationMode', lang), text(s.profileCreationMode)),
-    buildRow(
-      t('settings.showReadyMessage.label', lang),
-      onOffValue('show-ready-message', s.showReadyMessage, lang, isGM)
-    ),
+      ),
+      onOffRow(t('settings.autoFace', lang), 'auto-face', s.autoFace, lang, isGM),
+      onOffRow(t('settings.humour', lang), 'humour', s.humour, lang, isGM),
+      textRow(t('settings.language', lang), s.language),
+      textRow(t('settings.profileCreationMode', lang), s.profileCreationMode),
+      onOffRow(
+        t('settings.showReadyMessage.label', lang),
+        'show-ready-message',
+        s.showReadyMessage,
+        lang,
+        isGM
+      ),
+    ]),
   ];
   const helpUrl = helpHandoutUrl();
   if (isGM && helpUrl) {
     rows.push(
       buildNote(t('settings.moreInHelp', lang)),
-      buildButtonGrid([buildSecondaryButton(t('buttons.help', lang), helpUrl)], 1)
+      buildButtonGrid([button(t('buttons.help', lang), helpUrl)], 1)
     );
   }
 

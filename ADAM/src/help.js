@@ -12,7 +12,7 @@ import {
   buildButtonGrid,
   buildCommandHelp,
   buildNote,
-  buildSecondaryButton,
+  button,
   buildSectionLabel,
 } from './messages.js';
 import { t } from './i18n.js';
@@ -152,7 +152,7 @@ export function showHelp(msg, isGM = false) {
   }
   const url = isGM ? helpHandoutUrl() : '';
   if (url) {
-    parts.push(buildButtonGrid([buildSecondaryButton(t('buttons.helpHandout', language), url)], 1));
+    parts.push(buildButtonGrid([button(t('buttons.helpHandout', language), url)], 1));
   }
   whisperSender(msg, parts.join(''), t('titles.adamsHelp', language));
 }

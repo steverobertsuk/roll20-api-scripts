@@ -48,7 +48,9 @@ export const STYLE = {
   // language buttons add one fixed width (localeBtn) so the column lines up.
   btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};border:1px solid ${COLOR_BUTTON_BG};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
   btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
-  localeBtn: 'width:6.5em;box-sizing:border-box;text-align:center;white-space:nowrap;',
+  // As Blood and Honor: one block width for every code.
+  localeBtn:
+    'display:block;width:6em;box-sizing:border-box;text-align:center;margin:0;white-space:nowrap;',
 };
 
 /**

@@ -5,14 +5,14 @@
  * Name: ADAM
  * Script: ADAM.js
  * Version: 1.0.0
- * Built: 2026-12-09T15:15:37.365Z
+ * Built: 2026-12-09T16:23:23.083Z
  */
 const ADAMMod = (() => {
   'use strict';
 
   const SCRIPT_NAME = 'ADAM';
   const ADAM_VERSION = '1.0.0';
-  const ADAM_LAST_UPDATED = '2026-12-09T15:15:37.365Z';
+  const ADAM_LAST_UPDATED = '2026-12-09T16:23:23.083Z';
 
   // House colours shared by MidNiteShadow7's Mods: the dark-slate layout from
   // GMEyesOnly, with ADAM's own teal as the accent and button colour.
@@ -796,42 +796,6 @@ const ADAMMod = (() => {
     'font-size:0.95em',
   ].join(';');
 
-  // How a button sits in a line of text, how it fills a cell of a button grid
-  // (the whole cell, so every button in a row has the tallest one's height), and
-  // how it sits at the right of a label/value row (one fixed width, so the
-  // buttons of a card form one straight column; long text wraps inside).
-  const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
-  const BUTTON_GRID_LAYOUT =
-    'display:block;margin:0;text-align:center;box-sizing:border-box;height:100%;white-space:normal';
-  const BUTTON_ROW_LAYOUT =
-    'display:inline-block;margin:0;text-align:center;box-sizing:border-box;width:8em;white-space:normal;vertical-align:middle';
-  // A table cell holding a grid button: the 1px height lets the button's 100%
-  // height stretch to the row's tallest cell.
-  const GRID_CELL_STYLE = 'padding:2px;height:1px';
-  const GRID_TABLE_STYLE = 'width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0';
-
-  const BUTTON_STYLE = [
-    `background:${COLOR_BUTTON_BG}`,
-    `color:${COLOR_BUTTON_TEXT}`,
-    `border:1px solid ${COLOR_BUTTON_BG}`,
-    'padding:2px 7px',
-    'border-radius:3px',
-    'text-decoration:none',
-    'font-size:0.9em',
-    BUTTON_INLINE_LAYOUT,
-  ].join(';');
-
-  const BUTTON_SECONDARY_STYLE = [
-    `background:${COLOR_BUTTON_ALT_BG}`,
-    `color:${COLOR_TEXT}`,
-    `border:1px solid ${COLOR_BUTTON_ALT_BORDER}`,
-    'padding:2px 7px',
-    'border-radius:3px',
-    'text-decoration:none',
-    'font-size:0.9em',
-    BUTTON_INLINE_LAYOUT,
-  ].join(';');
-
   const SECTION_LABEL_STYLE = [
     `background:${COLOR_HEADER_BG}`,
     `color:${COLOR_ACCENT}`,
@@ -933,84 +897,163 @@ const ADAMMod = (() => {
     return `<div style="${ERROR_STYLE}">${heading}${styleCode(html, true)}</div>`;
   }
 
+  // Aligned buttons (house rule, 2026-12-09; Blood and Honor's method): every
+  // button in a grid or a column of rows has the same width and height and lines
+  // up with its neighbours. The button is drawn by its table cell, so all cells
+  // of a row share one height; widths are fixed, so labels wrap instead of
+  // widening a button; and the height is set from the longest label, so a
+  // wrapped label does not leave the other buttons shorter.
+
+  // Usable width of a chat card's body, and a character's width at the
+  // buttons' font size, used to guess how many lines a label needs.
+  const CHAT_BODY_PX = 250;
+  const CHAR_PX = 6.5;
+  const BUTTON_LINE_EM = 1.35;
+  const BUTTON_CELL_PAD_EM = 0.45;
+
+  // The width of the button column in rows of a label and a button.
+  const VALUE_BUTTON_PX = 120;
+
+  // Rows and grids use the same spacing, so their buttons share a right-hand edge.
+  const BUTTON_TABLE_STYLE =
+    'width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0';
+
   /**
-   * Builds a primary action button.
+   * Describes a button for buildButtonGrid and buildButtonRows.
    *
-   * @param {string} label Button label (escaped here).
-   * @param {string} command Chat command the button runs.
-   * @returns {string} HTML anchor.
+   * @param {string} label Button label (escaped when drawn).
+   * @param {string} command Chat command or link the button runs.
+   * @param {{primary?: boolean}} [options] Main colour (the accent) or the secondary one.
+   * @returns {{label: string, command: string, primary: boolean}} Button.
    */
-  function buildButton(label, command) {
-    return `<a href="${escapeHtml(command)}" style="${BUTTON_STYLE}">${escapeHtml(label)}</a>`;
+  function button(label, command, options = {}) {
+    return { label: String(label), command, primary: Boolean(options.primary) };
   }
 
   /**
-   * Builds a secondary action button.
+   * Guesses how many lines the longest label needs in a button of a given width.
    *
-   * @param {string} label Button label (escaped here).
-   * @param {string} command Chat command the button runs.
-   * @returns {string} HTML anchor.
+   * @param {Array<object|null|undefined>} buttons Buttons from button(); empty items are skipped.
+   * @param {number} widthPx Button width in pixels.
+   * @returns {number} Lines, at least 1.
    */
-  function buildSecondaryButton(label, command) {
-    return `<a href="${escapeHtml(command)}" style="${BUTTON_SECONDARY_STYLE}">${escapeHtml(label)}</a>`;
+  function buttonLines(buttons, widthPx) {
+    const perLine = Math.max(3, Math.floor((widthPx - 10) / CHAR_PX));
+    const lengths = buttons.filter(Boolean).map((b) => b.label.length);
+    return Math.max(1, ...lengths.map((n) => Math.ceil(n / perLine)));
   }
 
   /**
-   * Turns a button into a grid button that fills its cell, width and height.
+   * Draws one button as a table cell.
    *
-   * @param {string} button Button HTML from buildButton or buildSecondaryButton.
-   * @returns {string} Button HTML.
-   */
-  function toGridButton(button) {
-    return button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT);
-  }
-
-  /**
-   * Builds a table cell for a grid, holding a button made by toGridButton.
-   *
-   * @param {string} html Cell content.
-   * @param {string} [attrs=''] More attributes, such as a colspan.
-   * @param {number} [width=0] Cell width in per cent; 0 leaves it to the table.
+   * @param {object} b Button from button().
+   * @param {{lines: number, width?: string, colspan?: number}} layout Height in lines, width and span.
    * @returns {string} HTML table cell.
    */
-  function buildGridCell(html, attrs = '', width = 0) {
-    const size = width ? `width:${Number(width.toFixed(2))}%;` : '';
-    return `<td${attrs} style="${size}${GRID_CELL_STYLE}">${html}</td>`;
+  function buttonCell(b, { lines, width = '', colspan = 1 }) {
+    const height = (lines * BUTTON_LINE_EM * 0.9 + BUTTON_CELL_PAD_EM).toFixed(2);
+    const cell = [
+      `background:${b.primary ? COLOR_BUTTON_BG : COLOR_BUTTON_ALT_BG}`,
+      `border:1px solid ${b.primary ? COLOR_BUTTON_BG : COLOR_BUTTON_ALT_BORDER}`,
+      'border-radius:3px',
+      'padding:0',
+      'text-align:center',
+      'vertical-align:middle',
+      `height:${height}em`,
+      width ? `width:${width}` : '',
+    ]
+      .filter(Boolean)
+      .join(';');
+    const anchor = [
+      `color:${b.primary ? COLOR_BUTTON_TEXT : COLOR_TEXT}`,
+      'background:transparent',
+      'border:none',
+      'display:block',
+      'padding:1px 4px',
+      'text-decoration:none',
+      'font-size:0.9em',
+      `line-height:${BUTTON_LINE_EM}`,
+      'white-space:normal',
+      'overflow-wrap:anywhere',
+    ].join(';');
+    const span = colspan > 1 ? ` colspan="${colspan}"` : '';
+    return `<td${span} style="${cell}"><a href="${escapeHtml(b.command)}" style="${anchor}">${escapeHtml(b.label)}</a></td>`;
   }
 
   /**
-   * Turns a button into a row button: one fixed width, so every button down the
-   * right of a card lines up; long text wraps inside it.
+   * Lays buttons out in equal columns, every button the same size. A single
+   * button left over on the last row takes the whole row; other short rows
+   * keep the column widths.
    *
-   * @param {string} button Button HTML from buildButton or buildSecondaryButton.
-   * @returns {string} Button HTML.
-   */
-  function toRowButton(button) {
-    return button.replace(BUTTON_INLINE_LAYOUT, BUTTON_ROW_LAYOUT);
-  }
-
-  /**
-   * Lays buttons out in equal columns, each button filling its cell.
-   * A button left over on the last row takes the whole row.
-   *
-   * @param {string[]} buttons Button HTML; empty items are skipped.
+   * @param {Array<object|null|undefined>} buttons Buttons from button(); empty items are skipped.
    * @param {number} [columns=2] Buttons per row.
+   * @param {number} [widthPx=CHAT_BODY_PX] Width the grid has, to work out the height.
    * @returns {string} HTML table, or an empty string when there are no buttons.
    */
-  function buildButtonGrid(buttons, columns = 2) {
+  function buildButtonGrid(buttons, columns = 2, widthPx = CHAT_BODY_PX) {
     const list = buttons.filter(Boolean);
     if (list.length === 0) {
       return '';
     }
+    const lines = buttonLines(list, widthPx / columns);
+    const width = `${(100 / columns).toFixed(2)}%`;
     const rows = [];
     for (let i = 0; i < list.length; i += columns) {
       const row = list.slice(i, i + columns);
-      const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
-      const width = span ? 100 : 100 / columns;
-      const cells = row.map((button) => buildGridCell(toGridButton(button), span, width)).join('');
-      rows.push(`<tr>${cells}</tr>`);
+      if (row.length === 1 && columns > 1) {
+        rows.push(`<tr>${buttonCell(row[0], { lines, colspan: columns })}</tr>`);
+        continue;
+      }
+      const cells = row.map((b) => buttonCell(b, { lines, width }));
+      while (cells.length < columns) {
+        cells.push(`<td style="width:${width}"></td>`);
+      }
+      rows.push(`<tr>${cells.join('')}</tr>`);
     }
-    return `<table style="${GRID_TABLE_STYLE}">${rows.join('')}</table>`;
+    return `<table style="${BUTTON_TABLE_STYLE}">${rows.join('')}</table>`;
+  }
+
+  /**
+   * Builds rows of a label (and an optional value) with buttons in fixed-width
+   * columns at the right-hand edge, so the buttons of every row form straight
+   * columns of one width and height. A row may leave a column empty.
+   *
+   * @param {Array<{label: string, value?: string, buttons?: Array<object|null|undefined>}>} rows
+   *   Rows: label text (escaped), trusted value HTML and buttons from button().
+   * @param {{widths?: number[], lines?: number}} [layout] Button column widths in pixels,
+   *   and a height in lines (worked out from the labels when left out).
+   * @returns {string} HTML table.
+   */
+  function buildButtonRows(rows, layout = {}) {
+    const widths = layout.widths || [VALUE_BUTTON_PX];
+    const lines =
+      layout.lines ||
+      Math.max(
+        1,
+        ...widths.map((w, i) =>
+          buttonLines(
+            rows.map((r) => (r.buttons || [])[i]),
+            w
+          )
+        )
+      );
+    const body = rows.map((row) => {
+      const cells = [
+        `<td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;padding-right:4px">${escapeHtml(row.label)}</td>`,
+      ];
+      widths.forEach((w, i) => {
+        const b = (row.buttons || [])[i];
+        if (b) {
+          cells.push(buttonCell(b, { lines, width: `${w}px` }));
+        } else {
+          cells.push(
+            `<td style="width:${w}px;padding:0;text-align:right;vertical-align:middle">${row.value || ''}</td>`
+          );
+        }
+      });
+      return `<tr>${cells.join('')}</tr>`;
+    });
+    return `<table style="${BUTTON_TABLE_STYLE}">${body.join('')}</table>`;
   }
 
   /**
@@ -7763,9 +7806,7 @@ const ADAMMod = (() => {
     }
     const url = isGM ? helpHandoutUrl() : '';
     if (url) {
-      parts.push(
-        buildButtonGrid([buildSecondaryButton(t('buttons.helpHandout', language), url)], 1)
-      );
+      parts.push(buildButtonGrid([button(t('buttons.helpHandout', language), url)], 1));
     }
     whisperSender(msg, parts.join(''), t('titles.adamsHelp', language));
   }
@@ -7814,6 +7855,9 @@ const ADAMMod = (() => {
     ['sw', 's', 'se'],
   ];
 
+  // The compass is three equal columns; its labels (N, NE ...) fit on one line.
+  const COMPASS_CELL_WIDTH = '33.33%';
+
   /**
    * Builds a 3 x 3 compass of direction buttons.
    *
@@ -7825,15 +7869,16 @@ const ADAMMod = (() => {
     const rows = COMPASS_ROWS.map((row) => {
       const cells = row.map((d) => {
         if (!d) {
-          return `<td style="width:33.33%;padding:2px;text-align:center;color:${COLOR_MUTED}">&#9679;</td>`;
+          return `<td style="width:${COMPASS_CELL_WIDTH};padding:0;text-align:center;vertical-align:middle;color:${COLOR_MUTED}">&#9679;</td>`;
         }
-        const make = d === current ? buildButton : buildSecondaryButton;
-        const button = toGridButton(make(DIRECTION_LABELS[d], `${COMMAND} --${flag} ${d}`));
-        return buildGridCell(button, '', 100 / 3);
+        const b = button(DIRECTION_LABELS[d], `${COMMAND} --${flag} ${d}`, {
+          primary: d === current,
+        });
+        return buttonCell(b, { lines: 1, width: COMPASS_CELL_WIDTH });
       });
       return `<tr>${cells.join('')}</tr>`;
     });
-    return `<table style="${GRID_TABLE_STYLE}">${rows.join('')}</table>`;
+    return `<table style="${BUTTON_TABLE_STYLE}">${rows.join('')}</table>`;
   }
 
   /**
@@ -7853,8 +7898,9 @@ const ADAMMod = (() => {
     const facing = tokenState.currentDirection || 's';
 
     const stateButtons = ALLOWED_STATES.map((s) => {
-      const make = tokenState.currentState === s ? buildButton : buildSecondaryButton;
-      return make(t(`menu.states.${s}`, language), `${COMMAND} --state ${s}`);
+      return button(t('menu.states.' + s, language), `${COMMAND} --state ${s}`, {
+        primary: tokenState.currentState === s,
+      });
     });
 
     const profileValue = profileId
@@ -7877,8 +7923,8 @@ const ADAMMod = (() => {
       buildButtonGrid(stateButtons, 4),
       buildButtonGrid(
         [
-          buildSecondaryButton(t('menu.help', language), `${COMMAND} --help`),
-          buildSecondaryButton(t('menu.config', language), `${COMMAND} --config`),
+          button(t('menu.help', language), `${COMMAND} --help`),
+          button(t('menu.config', language), `${COMMAND} --config`),
         ],
         2
       ),
@@ -8145,7 +8191,9 @@ const ADAMMod = (() => {
     // language buttons add one fixed width (localeBtn) so the column lines up.
     btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};border:1px solid ${COLOR_BUTTON_BG};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
     btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
-    localeBtn: 'width:6.5em;box-sizing:border-box;text-align:center;white-space:nowrap;',
+    // As Blood and Honor: one block width for every code.
+    localeBtn:
+      'display:block;width:6em;box-sizing:border-box;text-align:center;margin:0;white-space:nowrap;',
   };
 
   /**
@@ -8512,25 +8560,27 @@ const ADAMMod = (() => {
   }
 
   /**
-   * Builds the value of an on/off setting: plain text, or for a GM a button that
-   * switches it.
+   * Builds the row of an on/off setting: the value as text, or for a GM a
+   * button that switches it.
    *
+   * @param {string} label Setting name.
    * @param {string} option `--config` option name.
    * @param {boolean} value Current value.
    * @param {string} lang Locale code.
    * @param {boolean} isGM Whether the reader is a GM.
-   * @returns {string} HTML.
+   * @returns {{label: string, value?: string, buttons?: object[]}} Row for buildButtonRows.
    */
-  function onOffValue(option, value, lang, isGM) {
-    const label = t(value ? 'settings.on' : 'settings.off', lang);
-    if (!isGM) return `<strong>${escapeHtml(label)}</strong>`;
-    const make = value ? buildButton : buildSecondaryButton;
-    return toRowButton(make(label, `${COMMAND} --config ${option} ${value ? 'off' : 'on'}`));
+  function onOffRow(label, option, value, lang, isGM) {
+    const text = t(value ? 'settings.on' : 'settings.off', lang);
+    if (!isGM) return { label, value: `<strong>${escapeHtml(text)}</strong>` };
+    const command = `${COMMAND} --config ${option} ${value ? 'off' : 'on'}`;
+    return { label, buttons: [button(text, command, { primary: value })] };
   }
 
   /**
    * Whispers a summary of the current settings to the sender. A GM gets
-   * buttons that switch the on/off settings.
+   * buttons that switch the on/off settings; every value and button sits in one
+   * fixed-width column at the right-hand edge.
    *
    * @param {object} msg Roll20 chat message object.
    * @param {boolean} [isGM=false] Whether the sender is a GM.
@@ -8539,36 +8589,39 @@ const ADAMMod = (() => {
   function showSettingsCard(msg, isGM = false) {
     const s = getSettings();
     const lang = s.language;
-    const text = (value) => `<strong>${escapeHtml(value)}</strong>`;
+    const textRow = (label, value) => ({ label, value: `<strong>${escapeHtml(value)}</strong>` });
 
     const rows = [
-      buildRow(
-        t('settings.gridSize', lang),
-        text(t('settings.gridSizeDesc', lang, { size: s.gridSize }))
-      ),
-      buildRow(
-        t('settings.moveDistance', lang),
-        text(
+      buildButtonRows([
+        textRow(
+          t('settings.gridSize', lang),
+          t('settings.gridSizeDesc', lang, { size: s.gridSize })
+        ),
+        textRow(
+          t('settings.moveDistance', lang),
           t('settings.moveDistanceDesc', lang, {
             squares: s.moveDistance,
             pixels: s.gridSize * s.moveDistance,
           })
-        )
-      ),
-      buildRow(t('settings.autoFace', lang), onOffValue('auto-face', s.autoFace, lang, isGM)),
-      buildRow(t('settings.humour', lang), onOffValue('humour', s.humour, lang, isGM)),
-      buildRow(t('settings.language', lang), text(s.language)),
-      buildRow(t('settings.profileCreationMode', lang), text(s.profileCreationMode)),
-      buildRow(
-        t('settings.showReadyMessage.label', lang),
-        onOffValue('show-ready-message', s.showReadyMessage, lang, isGM)
-      ),
+        ),
+        onOffRow(t('settings.autoFace', lang), 'auto-face', s.autoFace, lang, isGM),
+        onOffRow(t('settings.humour', lang), 'humour', s.humour, lang, isGM),
+        textRow(t('settings.language', lang), s.language),
+        textRow(t('settings.profileCreationMode', lang), s.profileCreationMode),
+        onOffRow(
+          t('settings.showReadyMessage.label', lang),
+          'show-ready-message',
+          s.showReadyMessage,
+          lang,
+          isGM
+        ),
+      ]),
     ];
     const helpUrl = helpHandoutUrl();
     if (isGM && helpUrl) {
       rows.push(
         buildNote(t('settings.moreInHelp', lang)),
-        buildButtonGrid([buildSecondaryButton(t('buttons.help', lang), helpUrl)], 1)
+        buildButtonGrid([button(t('buttons.help', lang), helpUrl)], 1)
       );
     }
 
@@ -9669,10 +9722,10 @@ const ADAMMod = (() => {
    * handout is missing.
    *
    * @param {string} lang Locale code.
-   * @returns {string} HTML anchor.
+   * @returns {object} Button for buildButtonGrid.
    */
   function helpButton(lang) {
-    return buildSecondaryButton(t('buttons.help', lang), helpHandoutUrl() || `${COMMAND} --help`);
+    return button(t('buttons.help', lang), helpHandoutUrl() || `${COMMAND} --help`);
   }
 
   /**
@@ -9686,13 +9739,10 @@ const ADAMMod = (() => {
       `<div>${t('ready.body', lang, { version: ADAM_VERSION })}</div>`,
       buildButtonGrid(
         [
-          buildButton(t('buttons.menu', lang), `${COMMAND} --menu`),
+          button(t('buttons.menu', lang), `${COMMAND} --menu`, { primary: true }),
           helpButton(lang),
-          buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} --config`),
-          buildSecondaryButton(
-            t('buttons.hideReady', lang),
-            `${COMMAND} --config show-ready-message off`
-          ),
+          button(t('buttons.settings', lang), `${COMMAND} --config`),
+          button(t('buttons.hideReady', lang), `${COMMAND} --config show-ready-message off`),
         ],
         2
       ),
@@ -9710,10 +9760,10 @@ const ADAMMod = (() => {
       `<div>${t('welcome.body', lang, { version: ADAM_VERSION })}</div>`,
       buildButtonGrid(
         [
-          buildButton(t('buttons.menu', lang), `${COMMAND} --menu`),
-          buildButton(t('buttons.installMacro', lang), `${COMMAND} --install-macro`),
+          button(t('buttons.menu', lang), `${COMMAND} --menu`, { primary: true }),
+          button(t('buttons.installMacro', lang), `${COMMAND} --install-macro`, { primary: true }),
           helpButton(lang),
-          buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} --config`),
+          button(t('buttons.settings', lang), `${COMMAND} --config`),
         ],
         2
       ),

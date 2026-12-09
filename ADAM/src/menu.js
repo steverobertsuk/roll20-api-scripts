@@ -4,14 +4,12 @@ import {
   escapeHtml,
   getSafeTokenName,
   whisperSender,
-  buildButton,
+  button,
+  buttonCell,
   buildButtonGrid,
-  buildSecondaryButton,
   buildSectionLabel,
   buildRow,
-  buildGridCell,
-  toGridButton,
-  GRID_TABLE_STYLE,
+  BUTTON_TABLE_STYLE,
 } from './messages.js';
 import { t } from './i18n.js';
 
@@ -33,6 +31,9 @@ const COMPASS_ROWS = [
   ['sw', 's', 'se'],
 ];
 
+// The compass is three equal columns; its labels (N, NE ...) fit on one line.
+const COMPASS_CELL_WIDTH = '33.33%';
+
 /**
  * Builds a 3 x 3 compass of direction buttons.
  *
@@ -44,15 +45,16 @@ function buildCompass(flag, current) {
   const rows = COMPASS_ROWS.map((row) => {
     const cells = row.map((d) => {
       if (!d) {
-        return `<td style="width:33.33%;padding:2px;text-align:center;color:${COLOR_MUTED}">&#9679;</td>`;
+        return `<td style="width:${COMPASS_CELL_WIDTH};padding:0;text-align:center;vertical-align:middle;color:${COLOR_MUTED}">&#9679;</td>`;
       }
-      const make = d === current ? buildButton : buildSecondaryButton;
-      const button = toGridButton(make(DIRECTION_LABELS[d], `${COMMAND} --${flag} ${d}`));
-      return buildGridCell(button, '', 100 / 3);
+      const b = button(DIRECTION_LABELS[d], `${COMMAND} --${flag} ${d}`, {
+        primary: d === current,
+      });
+      return buttonCell(b, { lines: 1, width: COMPASS_CELL_WIDTH });
     });
     return `<tr>${cells.join('')}</tr>`;
   });
-  return `<table style="${GRID_TABLE_STYLE}">${rows.join('')}</table>`;
+  return `<table style="${BUTTON_TABLE_STYLE}">${rows.join('')}</table>`;
 }
 
 /**
@@ -72,8 +74,9 @@ export function showTokenMenu(msg, token) {
   const facing = tokenState.currentDirection || 's';
 
   const stateButtons = ALLOWED_STATES.map((s) => {
-    const make = tokenState.currentState === s ? buildButton : buildSecondaryButton;
-    return make(t(`menu.states.${s}`, language), `${COMMAND} --state ${s}`);
+    return button(t('menu.states.' + s, language), `${COMMAND} --state ${s}`, {
+      primary: tokenState.currentState === s,
+    });
   });
 
   const profileValue = profileId
@@ -96,8 +99,8 @@ export function showTokenMenu(msg, token) {
     buildButtonGrid(stateButtons, 4),
     buildButtonGrid(
       [
-        buildSecondaryButton(t('menu.help', language), `${COMMAND} --help`),
-        buildSecondaryButton(t('menu.config', language), `${COMMAND} --config`),
+        button(t('menu.help', language), `${COMMAND} --help`),
+        button(t('menu.config', language), `${COMMAND} --config`),
       ],
       2
     ),

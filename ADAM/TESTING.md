@@ -7,7 +7,7 @@
 - [ ] The GM-only **ADAM - Help** handout exists with the A.D.A.M. icon as its avatar; clicking a code in its Languages table switches the language and the handout is rebuilt in it.
 - [ ] One-Click options (grid size, move distance, auto-face, humour, language, show ready message) are applied after a restart; an unticked checkbox counts as off.
 - [ ] Every card and the handout read well in Roll20 Settings > Accessibility light and dark modes.
-- [ ] In every card and the Help handout the buttons are the same size and line up: grid rows share one height, the settings switches form one straight column, and the language buttons are one width.
+- [ ] In every card and the Help handout the buttons are the same size and line up: every button in a grid has the same height and width, long labels wrap rather than being cut short, the settings switches form one straight column, and the language buttons are one width.
 - [ ] `!adam --help` whispers help to sender.
 - [ ] `!adam --version` whispers version info.
 - [ ] `!adam --credits` whispers credits.

@@ -3,13 +3,7 @@
 // every Mod: off by default; Menu, Help, Settings and Hide-at-load buttons.
 
 import { ADAM_VERSION, COMMAND } from './constants.js';
-import {
-  buildButton,
-  buildButtonGrid,
-  buildNote,
-  buildSecondaryButton,
-  whisperGMCard,
-} from './messages.js';
+import { buildButtonGrid, buildNote, button, whisperGMCard } from './messages.js';
 import { helpHandoutUrl } from './help.js';
 import { getSettings } from './state.js';
 import { t } from './i18n.js';
@@ -19,10 +13,10 @@ import { t } from './i18n.js';
  * handout is missing.
  *
  * @param {string} lang Locale code.
- * @returns {string} HTML anchor.
+ * @returns {object} Button for buildButtonGrid.
  */
 function helpButton(lang) {
-  return buildSecondaryButton(t('buttons.help', lang), helpHandoutUrl() || `${COMMAND} --help`);
+  return button(t('buttons.help', lang), helpHandoutUrl() || `${COMMAND} --help`);
 }
 
 /**
@@ -36,13 +30,10 @@ export function buildReadyBody() {
     `<div>${t('ready.body', lang, { version: ADAM_VERSION })}</div>`,
     buildButtonGrid(
       [
-        buildButton(t('buttons.menu', lang), `${COMMAND} --menu`),
+        button(t('buttons.menu', lang), `${COMMAND} --menu`, { primary: true }),
         helpButton(lang),
-        buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} --config`),
-        buildSecondaryButton(
-          t('buttons.hideReady', lang),
-          `${COMMAND} --config show-ready-message off`
-        ),
+        button(t('buttons.settings', lang), `${COMMAND} --config`),
+        button(t('buttons.hideReady', lang), `${COMMAND} --config show-ready-message off`),
       ],
       2
     ),
@@ -60,10 +51,10 @@ export function buildWelcomeBody() {
     `<div>${t('welcome.body', lang, { version: ADAM_VERSION })}</div>`,
     buildButtonGrid(
       [
-        buildButton(t('buttons.menu', lang), `${COMMAND} --menu`),
-        buildButton(t('buttons.installMacro', lang), `${COMMAND} --install-macro`),
+        button(t('buttons.menu', lang), `${COMMAND} --menu`, { primary: true }),
+        button(t('buttons.installMacro', lang), `${COMMAND} --install-macro`, { primary: true }),
         helpButton(lang),
-        buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} --config`),
+        button(t('buttons.settings', lang), `${COMMAND} --config`),
       ],
       2
     ),
