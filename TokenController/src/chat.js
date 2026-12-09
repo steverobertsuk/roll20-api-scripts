@@ -258,7 +258,7 @@ export function primaryButton(label, command) {
  * @returns {number} Width in pixels.
  */
 function charWidth(c) {
-  if (/[⺀-鿿가-힯豈-﫿＀-￯]/.test(c)) {
+  if (/[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/.test(c)) {
     return 12.5;
   }
   if (/[ijlI.,:;'!|]/.test(c)) {
@@ -267,7 +267,7 @@ function charWidth(c) {
   if (/[\sftr()[\]\-1]/.test(c)) {
     return 4.2;
   }
-  if (/[mwMWOQ%≤✕@⋯]/.test(c)) {
+  if (/[mwMWOQ%\u2264\u2715@\u22EF]/.test(c)) {
     return 10.5;
   }
   if (/[A-Z]/.test(c)) {

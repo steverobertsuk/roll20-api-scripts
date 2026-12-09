@@ -5,7 +5,7 @@
  * Name: TokenController
  * Script: TokenController.js
  * Version: 5.1.0
- * Built: 2026-12-09T17:46:00.437Z
+ * Built: 2026-12-09T20:22:46.344Z
  */
 const TokenControllerMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const TokenControllerMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TokenController';
   const SCRIPT_VERSION = '5.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T17:46:00.437Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T20:22:46.344Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -721,7 +721,7 @@ const TokenControllerMod = (() => {
    * @returns {number} Width in pixels.
    */
   function charWidth(c) {
-    if (/[⺀-鿿가-힯豈-﫿＀-￯]/.test(c)) {
+    if (/[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/.test(c)) {
       return 12.5;
     }
     if (/[ijlI.,:;'!|]/.test(c)) {
@@ -730,7 +730,7 @@ const TokenControllerMod = (() => {
     if (/[\sftr()[\]\-1]/.test(c)) {
       return 4.2;
     }
-    if (/[mwMWOQ%≤✕@⋯]/.test(c)) {
+    if (/[mwMWOQ%\u2264\u2715@\u22EF]/.test(c)) {
       return 10.5;
     }
     if (/[A-Z]/.test(c)) {
