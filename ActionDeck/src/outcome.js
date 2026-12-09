@@ -81,7 +81,7 @@ export function degree(rule, total, natural, defence) {
  */
 export function watchForOutcome(msg) {
   const content = String(msg.content || '');
-  const tag = new RegExp(`\\{\\{${TAG_KEY}=(\\w+)\\}\\}`).exec(content)?.[1];
+  const tag = new RegExp(String.raw`\{\{${TAG_KEY}=(\w+)\}\}`).exec(content)?.[1];
   const item = tag && pending.get(tag);
   if (!item) {
     return false;
@@ -89,9 +89,9 @@ export function watchForOutcome(msg) {
   pending.delete(tag);
   const rule = packFor(item.charId).outcome;
   const token = getObj('graphic', item.tokenId);
-  const index = new RegExp(`\\{\\{${rule.roll}=\\$\\[\\[(\\d+)\\]\\]`).exec(content)?.[1];
+  const index = new RegExp(String.raw`\{\{${rule.roll}=\$\[\[(\d+)\]\]`).exec(content)?.[1];
   const roll = index === undefined ? null : msg.inlinerolls?.[Number(index)];
-  const targetChar = token && token.get('represents');
+  const targetChar = token?.get('represents');
   const defence = targetChar ? toNumber(getAttr(targetChar, rule.defence)) : null;
   if (!roll || defence === null) {
     return false;

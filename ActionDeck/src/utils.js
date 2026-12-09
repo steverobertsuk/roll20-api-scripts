@@ -73,7 +73,7 @@ export function escapeForChat(text) {
  * @returns {string} Safe label.
  */
 export function escapeQueryLabel(text) {
-  return String(text).replaceAll(/[|,{}&()]/g, (c) => `&#${c.charCodeAt(0)};`);
+  return String(text).replaceAll(/[|,{}&()]/g, (c) => `&#${c.codePointAt(0)};`);
 }
 
 /**
@@ -87,7 +87,7 @@ export function toNumber(raw) {
     return Number.isFinite(raw) ? raw : null;
   }
   const text = toText(raw);
-  if (text === '' || !/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(text)) {
+  if (text === '' || !/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/i.test(text)) {
     return null;
   }
   return Number(text);
@@ -143,7 +143,7 @@ export function shortId() {
 export function hashKey(text) {
   let h = 5381;
   for (let i = 0; i < text.length; i += 1) {
-    h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
+    h = ((h << 5) + h + text.codePointAt(i)) >>> 0;
   }
   return `q${h.toString(36)}`;
 }
@@ -172,7 +172,7 @@ export function globMatcher(patterns) {
       new RegExp(
         `^${pattern
           .split('*')
-          .map((part) => part.replaceAll(/[.+?^${}()|[\]\\]/g, '\\$&'))
+          .map((part) => part.replaceAll(/[.+?^${}()|[\]\\]/g, String.raw`\$&`))
           .join('.*')}$`,
         'i'
       )
@@ -190,7 +190,8 @@ export function parseRecord(text) {
   try {
     const value = JSON.parse(String(text ?? ''));
     return isRecord(value) ? value : null;
-  } catch (e) {
+  } catch {
+    // Text that is not JSON is simply not a record.
     return null;
   }
 }

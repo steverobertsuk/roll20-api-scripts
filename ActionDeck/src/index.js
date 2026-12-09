@@ -59,7 +59,7 @@ function affectsDeck(charId, name) {
     if (entry.kind !== ENTRY_KIND.ROW) {
       return false;
     }
-    if (entry.ammoAttr && entry.ammoAttr.toLowerCase() === lower) {
+    if (entry.ammoAttr?.toLowerCase() === lower) {
       return true;
     }
     // The row's name, or a field that decides which of its buttons are shown.
@@ -111,7 +111,7 @@ function handleNewAttribute(attr) {
   const known = deck.entries.some(
     (e) => e.kind === ENTRY_KIND.ROW && e.rowId.toLowerCase() === row.rowId.toLowerCase()
   );
-  if (!section || row.field !== section.nameField || !drawsFrom || known) {
+  if (row.field !== section?.nameField || !drawsFrom || known) {
     return;
   }
   const lang = getLang();

@@ -19,7 +19,8 @@ export function macroName(text) {
     String(text)
       .replace(/[^\p{L}\p{N}#+-]+/gu, '-')
       .replace(/-{2,}/g, '-')
-      .replace(/^-+|-+$/g, '')
+      .replace(/^-/, '')
+      .replace(/-$/, '')
       .slice(0, 60) || 'ActionDeck'
   );
 }

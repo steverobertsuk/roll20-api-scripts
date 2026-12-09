@@ -38,8 +38,8 @@ export function packFor(charId) {
   if (chosen !== 'auto' && packs[chosen]) {
     return packs[chosen];
   }
-  const found = Object.values(packs).find(
-    (pack) => pack.detect.length > 0 && pack.detect.some((name) => hasAttr(charId, name))
+  const found = Object.values(packs).find((pack) =>
+    pack.detect.some((name) => hasAttr(charId, name))
   );
   return found || packs.generic;
 }
@@ -101,14 +101,14 @@ export function checkPack(raw) {
  */
 export function notesToText(html) {
   return String(html ?? '')
-    .replace(/<br\s*\/?>|<\/p>|<\/div>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;/g, "'")
-    .replace(/&amp;/g, '&');
+    .replaceAll(/<br ?\/?>|<\/p>|<\/div>/gi, '\n')
+    .replaceAll(/<[^>]*>/g, '')
+    .replaceAll('&nbsp;', ' ')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll(/&#0?39;/g, "'")
+    .replaceAll('&amp;', '&');
 }
 
 /**

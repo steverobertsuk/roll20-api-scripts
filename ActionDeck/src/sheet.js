@@ -203,7 +203,7 @@ export function rowIds(charId, section) {
   const seen = new Map();
   for (const attr of attrIndex(charId).list) {
     const m = ROW_ATTR.exec(String(attr.get('name') || ''));
-    if (m && m[1].toLowerCase() === wanted && !seen.has(m[2].toLowerCase())) {
+    if (m?.[1].toLowerCase() === wanted && !seen.has(m[2].toLowerCase())) {
       seen.set(m[2].toLowerCase(), m[2]);
     }
   }

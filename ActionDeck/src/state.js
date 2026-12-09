@@ -154,7 +154,7 @@ export function migrateState(raw) {
           ? { charId: toText(r.charId), index: Number(r.index) || 0, entry: cleanEntry(r.entry) }
           : null
       )
-      .filter((r) => r && r.charId && r.entry);
+      .filter((r) => r?.charId && r.entry);
   }
   if (isRecord(raw.packs)) {
     clean.packs = raw.packs;

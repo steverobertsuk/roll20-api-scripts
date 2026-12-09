@@ -101,7 +101,8 @@ export function evaluate(text) {
       result = sum();
     }
     return pos === src.length && Number.isFinite(result) ? result : null;
-  } catch (e) {
+  } catch {
+    // A parse error means the text is not plain arithmetic: leave it to Roll20.
     return null;
   }
 }

@@ -293,7 +293,7 @@ export function listMasters() {
   for (const section of sections) {
     for (const row of listRows(character.id, section)) {
       const name = templateRowName(character.id, row);
-      if (name && name.toLowerCase().startsWith(prefix)) {
+      if (name?.toLowerCase().startsWith(prefix)) {
         masters.push(toMaster(character, row));
       }
     }

@@ -63,7 +63,7 @@ function refOf(character, row) {
  * @returns {string} Safe text.
  */
 function queryText(text) {
-  return String(text).replaceAll(/[{}:]/g, (c) => `&#${c.charCodeAt(0)};`);
+  return String(text).replaceAll(/[{}:]/g, (c) => `&#${c.codePointAt(0)};`);
 }
 
 /**
