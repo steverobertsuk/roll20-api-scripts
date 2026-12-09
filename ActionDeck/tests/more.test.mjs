@@ -169,3 +169,17 @@ test('a character can be named with spaces in a command', () => {
   api.command('!actiondeck delete Thorn River Bandit yes');
   assert.equal(api.deckState().decks.bandit, undefined);
 });
+
+test('a setting or pack named like a built-in object property is refused', () => {
+  const api = start();
+  api.command('!actiondeck set constructor x');
+  const first = api.lastChat();
+  api.command('!actiondeck set pack constructor');
+  const second = api.lastChat();
+  for (const text of [first, second]) {
+    assert.match(text, /not a valid setting/);
+    assert.doesNotMatch(text, /TypeError/);
+  }
+  assert.equal(api.deckState().settings.pack, 'auto');
+  assert.equal(Object.hasOwn(api.deckState().settings, 'constructor'), false);
+});
