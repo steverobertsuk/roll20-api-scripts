@@ -219,6 +219,102 @@ function cleanImages(raw) {
 }
 
 /**
+ * Returns a stored value when it is a plain object, else an empty one.
+ *
+ * @param {*} value Stored value.
+ * @returns {object} The object.
+ */
+function recordOf(value) {
+  return isRecord(value) ? value : {};
+}
+
+/**
+ * Cleans stored amounts: each valid one is kept, the rest are defaults.
+ *
+ * @param {*} raw Stored amounts.
+ * @returns {Record<string, Amount>} Amounts.
+ */
+function cleanAmounts(raw) {
+  const amounts = defaultAmounts();
+  for (const name of AMOUNT_NAMES) {
+    const amount = checkAmount(recordOf(raw)[name] ?? null);
+    if (amount) {
+      amounts[name] = amount;
+    }
+  }
+  return amounts;
+}
+
+/**
+ * Cleans the stored rules for characters and tokens.
+ *
+ * @param {*} raw Stored rules.
+ * @returns {object} Rules that still say something.
+ */
+function cleanRules(raw) {
+  const rules = {};
+  for (const [id, rule] of Object.entries(recordOf(raw))) {
+    const kept = cleanRule(rule);
+    if (kept) {
+      rules[id] = kept;
+    }
+  }
+  return rules;
+}
+
+/**
+ * Cleans the stored list of pages switched off.
+ *
+ * @param {*} raw Stored pages.
+ * @returns {object} Pages switched off.
+ */
+function cleanPages(raw) {
+  const pages = {};
+  for (const [id, page] of Object.entries(recordOf(raw))) {
+    if (isRecord(page) && page.off === true) {
+      pages[id] = { off: true };
+    }
+  }
+  return pages;
+}
+
+/**
+ * Cleans the stored record of blood graphics.
+ *
+ * @param {*} raw Stored decals by page.
+ * @returns {Record<string, Decal[]>} Decals by page.
+ */
+function cleanDecals(raw) {
+  const decals = {};
+  for (const [pageId, list] of Object.entries(recordOf(raw))) {
+    const kept = (Array.isArray(list) ? list : [])
+      .filter((d) => isRecord(d) && typeof d.id === 'string' && KINDS.includes(d.kind))
+      .map((d) => ({ id: d.id, kind: d.kind, at: toNumber(d.at) ?? 0, g: toNumber(d.g) ?? 0 }));
+    if (kept.length) {
+      decals[pageId] = kept;
+    }
+  }
+  return decals;
+}
+
+/**
+ * Cleans stored settings: anything a hand edit broke goes back to its
+ * default, and unknown settings are dropped.
+ *
+ * @param {*} raw Stored settings.
+ * @returns {object} Settings.
+ */
+function cleanSettings(raw) {
+  const stored = recordOf(raw);
+  const settings = {};
+  for (const key of Object.keys(DEFAULT_SETTINGS)) {
+    const checked = checkSetting(key, key in stored ? stored[key] : DEFAULT_SETTINGS[key]);
+    settings[key] = checked.ok ? checked.value : DEFAULT_SETTINGS[key];
+  }
+  return settings;
+}
+
+/**
  * Cleans a stored state, filling in anything missing.
  *
  * @param {*} raw Stored state.
@@ -232,49 +328,17 @@ export function migrateState(raw) {
   const clean = {
     ...base,
     schemaVersion: SCHEMA_VERSION,
-    settings: { ...base.settings, ...(isRecord(raw.settings) ? raw.settings : {}) },
+    settings: cleanSettings(raw.settings),
     images: cleanImages(raw.images),
     levels: cleanLevels(raw.levels),
-    amounts: defaultAmounts(),
-    notices: { ...base.notices, ...(isRecord(raw.notices) ? raw.notices : {}) },
+    amounts: cleanAmounts(raw.amounts),
+    rules: cleanRules(raw.rules),
+    pages: cleanPages(raw.pages),
+    decals: cleanDecals(raw.decals),
+    notices: { ...base.notices, ...recordOf(raw.notices) },
     nextGroup: Number.isInteger(raw.nextGroup) && raw.nextGroup > 0 ? raw.nextGroup : 1,
     last: isRecord(raw.last) && typeof raw.last.pageId === 'string' ? raw.last : null,
   };
-  for (const name of AMOUNT_NAMES) {
-    const amount = checkAmount(isRecord(raw.amounts) ? raw.amounts[name] : null);
-    if (amount) {
-      clean.amounts[name] = amount;
-    }
-  }
-  for (const [id, rule] of Object.entries(isRecord(raw.rules) ? raw.rules : {})) {
-    const kept = cleanRule(rule);
-    if (kept) {
-      clean.rules[id] = kept;
-    }
-  }
-  for (const [id, page] of Object.entries(isRecord(raw.pages) ? raw.pages : {})) {
-    if (isRecord(page) && page.off === true) {
-      clean.pages[id] = { off: true };
-    }
-  }
-  for (const [pageId, list] of Object.entries(isRecord(raw.decals) ? raw.decals : {})) {
-    const kept = (Array.isArray(list) ? list : [])
-      .filter((d) => isRecord(d) && typeof d.id === 'string' && KINDS.includes(d.kind))
-      .map((d) => ({ id: d.id, kind: d.kind, at: toNumber(d.at) ?? 0, g: toNumber(d.g) ?? 0 }));
-    if (kept.length) {
-      clean.decals[pageId] = kept;
-    }
-  }
-  // Anything a hand edit broke goes back to its default.
-  for (const key of Object.keys(DEFAULT_SETTINGS)) {
-    const checked = checkSetting(key, clean.settings[key]);
-    clean.settings[key] = checked.ok ? checked.value : DEFAULT_SETTINGS[key];
-  }
-  for (const key of Object.keys(clean.settings)) {
-    if (!(key in DEFAULT_SETTINGS)) {
-      delete clean.settings[key];
-    }
-  }
   return { state: clean, fresh: false };
 }
 
@@ -352,38 +416,87 @@ export function checkSetting(key, value) {
   if (!(key in DEFAULT_SETTINGS)) {
     return { ok: false };
   }
+  return accepted(settingChecker(key)(key, value));
+}
+
+/**
+ * Wraps a checked value: null means rejected.
+ *
+ * @param {*} value Clean value, or null.
+ * @returns {{ok: boolean, value?: *}} Result.
+ */
+function accepted(value) {
+  return value === null || value === undefined ? { ok: false } : { ok: true, value };
+}
+
+/**
+ * Checks the hit point bar setting: auto, or a bar number ("bar 2" allowed).
+ *
+ * @param {string} key Setting name.
+ * @param {*} value Proposed value.
+ * @returns {string|number|null} Clean value, or null.
+ */
+function checkHpBar(key, value) {
+  const v = toText(value)
+    .toLowerCase()
+    .replace(/^bar\s*/, '');
+  if (!SETTING_CHOICES.hpBar.includes(v)) {
+    return null;
+  }
+  return v === 'auto' ? 'auto' : Number(v);
+}
+
+/**
+ * Checks a setting with a list of choices.
+ *
+ * @param {string} key Setting name.
+ * @param {*} value Proposed value.
+ * @returns {string|null} Clean value, or null.
+ */
+function checkChoice(key, value) {
+  const v = toText(value).toLowerCase();
+  return SETTING_CHOICES[key].includes(v) ? v : null;
+}
+
+/**
+ * Checks a whole-number setting. "off" is how a lifetime of 0 is written.
+ *
+ * @param {string} key Setting name.
+ * @param {*} value Proposed value.
+ * @returns {number|null} Clean value, or null.
+ */
+function checkNumber(key, value) {
+  const [min, max] = NUMBER_SETTINGS[key];
+  const text = toText(value).toLowerCase();
+  return key === 'lifetime' && text === 'off' ? 0 : toWholeInRange(text, min, max);
+}
+
+/**
+ * Picks the checker for a setting.
+ *
+ * @param {string} key Setting name.
+ * @returns {(key: string, value: *) => *} Checker giving the clean value or null.
+ */
+function settingChecker(key) {
   if (key === 'language') {
-    return { ok: true, value: getLocale(value) };
+    return (_, value) => getLocale(value);
   }
   if (BOOLEAN_SETTINGS.includes(key)) {
-    const b = parseBoolean(value);
-    return b === null ? { ok: false } : { ok: true, value: b };
+    return (_, value) => parseBoolean(value);
   }
   if (key === 'hpBar') {
-    const v = toText(value)
-      .toLowerCase()
-      .replace(/^bar\s*/, '');
-    if (!SETTING_CHOICES.hpBar.includes(v)) {
-      return { ok: false };
-    }
-    return { ok: true, value: v === 'auto' ? 'auto' : Number(v) };
+    return checkHpBar;
   }
   if (key in SETTING_CHOICES) {
-    const v = toText(value).toLowerCase();
-    return SETTING_CHOICES[key].includes(v) ? { ok: true, value: v } : { ok: false };
+    return checkChoice;
   }
   if (key in NUMBER_SETTINGS) {
-    const [min, max] = NUMBER_SETTINGS[key];
-    const text = toText(value).toLowerCase();
-    // "off" is how a lifetime of 0 is written.
-    const n = key === 'lifetime' && text === 'off' ? 0 : toWholeInRange(text, min, max);
-    return n === null ? { ok: false } : { ok: true, value: n };
+    return checkNumber;
   }
   if (key === 'colour') {
-    const colour = parseColour(value);
-    return colour ? { ok: true, value: colour } : { ok: false };
+    return (_, value) => parseColour(value);
   }
-  return { ok: false };
+  return () => null;
 }
 
 /**
@@ -473,28 +586,37 @@ export function applyGlobalConfig() {
     return [];
   }
   const s = getState();
-  const applied = isRecord(s.notices.useroptions) ? s.notices.useroptions : {};
+  const applied = recordOf(s.notices.useroptions);
+  const keys = [...Object.keys(DEFAULT_SETTINGS), ...Object.keys(SPECIAL_OPTIONS)].filter(
+    (key) => key in options
+  );
   const changed = [];
-  for (const key of [...Object.keys(DEFAULT_SETTINGS), ...Object.keys(SPECIAL_OPTIONS)]) {
-    if (!(key in options)) {
-      continue;
-    }
+  for (const key of keys) {
     const raw = oneClickValue(key, options[key]);
-    if (raw === applied[key]) {
-      continue;
-    }
-    applied[key] = raw;
-    // A blank image or text option means "leave as it is".
-    if (key in SPECIAL_OPTIONS) {
-      if (toText(raw) !== '' && SPECIAL_OPTIONS[key](raw)) {
+    if (raw !== applied[key]) {
+      applied[key] = raw;
+      if (applyOption(key, raw)) {
         changed.push(key);
       }
-    } else if (setSetting(key, raw)) {
-      changed.push(key);
     }
   }
   s.notices.useroptions = applied;
   return changed;
+}
+
+/**
+ * Applies one One-Click option. A blank image or text option means "leave
+ * as it is".
+ *
+ * @param {string} key Option name.
+ * @param {*} raw Value.
+ * @returns {boolean} True when it changed something.
+ */
+function applyOption(key, raw) {
+  if (key in SPECIAL_OPTIONS) {
+    return toText(raw) !== '' && SPECIAL_OPTIONS[key](raw);
+  }
+  return setSetting(key, raw);
 }
 
 /**
