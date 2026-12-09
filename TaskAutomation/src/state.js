@@ -275,6 +275,88 @@ export function nextTokenCounter() {
 }
 
 /**
+ * Validates the `language` setting.
+ *
+ * @param {*} raw Raw value.
+ * @returns {{valid: boolean, value?: *}} Result.
+ */
+function validateLanguage(raw) {
+  const value = normalizeLocale(String(raw ?? ''));
+  return value ? { valid: true, value } : { valid: false };
+}
+
+/**
+ * Validates the `dashboardRows` setting.
+ *
+ * @param {*} raw Raw value.
+ * @returns {{valid: boolean, value?: *}} Result.
+ */
+function validateDashboardRows(raw) {
+  const value = parseStrictInt(raw);
+  return DASHBOARD_ROW_OPTIONS.includes(value) ? { valid: true, value } : { valid: false };
+}
+
+/**
+ * Validates an on/off setting.
+ *
+ * @param {*} raw Raw value.
+ * @returns {{valid: boolean, value?: *}} Result.
+ */
+function validateBooleanSetting(raw) {
+  const value = parseBoolean(raw);
+  return value === null ? { valid: false } : { valid: true, value };
+}
+
+/**
+ * Validates the `roundAnchor` setting.
+ *
+ * @param {*} raw Raw value.
+ * @returns {{valid: boolean, value?: *}} Result.
+ */
+function validateRoundAnchor(raw) {
+  const value = String(raw ?? '').trim();
+  return value && value.length <= 40 ? { valid: true, value } : { valid: false };
+}
+
+/**
+ * Validates the `checkpointMs` setting. `0` or `off` turns checkpoints off.
+ *
+ * @param {*} raw Raw value.
+ * @returns {{valid: boolean, value?: *}} Result.
+ */
+function validateCheckpoint(raw) {
+  if (String(raw) === '0' || String(raw).toLowerCase() === 'off') {
+    return { valid: true, value: 0 };
+  }
+  return validateDurationSetting(raw, 60000);
+}
+
+/**
+ * Validates a duration setting against a minimum.
+ *
+ * @param {*} raw Raw value.
+ * @param {number} min Shortest duration allowed, in milliseconds.
+ * @returns {{valid: boolean, value?: *}} Result.
+ */
+function validateDurationSetting(raw, min) {
+  const value = typeof raw === 'number' ? raw : parseDuration(raw);
+  return value !== null && value >= min ? { valid: true, value } : { valid: false };
+}
+
+/** Validators per configuration key. */
+const CONFIG_VALIDATORS = {
+  language: validateLanguage,
+  dashboardRows: validateDashboardRows,
+  playerView: validateBooleanSetting,
+  diagnostics: validateBooleanSetting,
+  privateChatTriggers: validateBooleanSetting,
+  roundAnchor: validateRoundAnchor,
+  checkpointMs: validateCheckpoint,
+  graceMs: (raw) => validateDurationSetting(raw, 0),
+  lateWindowMs: (raw) => validateDurationSetting(raw, 1000),
+};
+
+/**
  * Validates a configuration value.
  *
  * @param {string} key Config key.
@@ -282,41 +364,10 @@ export function nextTokenCounter() {
  * @returns {{valid: boolean, value?: *}} Result.
  */
 export function validateConfigValue(key, raw) {
-  switch (key) {
-    case 'language': {
-      const value = normalizeLocale(String(raw ?? ''));
-      return value ? { valid: true, value } : { valid: false };
-    }
-    case 'dashboardRows': {
-      const value = parseStrictInt(raw);
-      return DASHBOARD_ROW_OPTIONS.includes(value) ? { valid: true, value } : { valid: false };
-    }
-    case 'playerView':
-    case 'diagnostics':
-    case 'privateChatTriggers': {
-      const value = parseBoolean(raw);
-      return value === null ? { valid: false } : { valid: true, value };
-    }
-    case 'roundAnchor': {
-      const value = String(raw ?? '').trim();
-      return value && value.length <= 40 ? { valid: true, value } : { valid: false };
-    }
-    case 'checkpointMs': {
-      if (String(raw) === '0' || String(raw).toLowerCase() === 'off') {
-        return { valid: true, value: 0 };
-      }
-      const value = typeof raw === 'number' ? raw : parseDuration(raw);
-      return value !== null && value >= 60000 ? { valid: true, value } : { valid: false };
-    }
-    case 'graceMs':
-    case 'lateWindowMs': {
-      const value = typeof raw === 'number' ? raw : parseDuration(raw);
-      const min = key === 'graceMs' ? 0 : 1000;
-      return value !== null && value >= min ? { valid: true, value } : { valid: false };
-    }
-    default:
-      return { valid: false };
+  if (!Object.hasOwn(CONFIG_VALIDATORS, key)) {
+    return { valid: false };
   }
+  return CONFIG_VALIDATORS[key](raw);
 }
 
 /**

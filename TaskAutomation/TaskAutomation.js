@@ -5,7 +5,7 @@
  * Name: TaskAutomation
  * Script: TaskAutomation.js
  * Version: 1.1.0
- * Built: 2026-12-09T03:05:49.640Z
+ * Built: 2026-12-09T03:07:06.169Z
  */
 const TaskAutomationMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const TaskAutomationMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TaskAutomation';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T03:05:49.640Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T03:07:06.169Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -605,43 +605,83 @@ const TaskAutomationMod = (() => {
         i += 1;
         continue;
       }
-      if (source.startsWith('--json', i) && (i + 6 === source.length || /\s/.test(source[i + 6]))) {
+      if (isJsonFlagAt(source, i)) {
         json = source.slice(i + 6).trim();
         break;
       }
       if (source[i] === '"') {
-        let value = '';
-        let j = i + 1;
-        let closed = false;
-        while (j < source.length) {
-          if (source[j] === '\\' && (source[j + 1] === '"' || source[j + 1] === '\\')) {
-            value += source[j + 1];
-            j += 2;
-            continue;
-          }
-          if (source[j] === '"') {
-            closed = true;
-            break;
-          }
-          value += source[j];
-          j += 1;
-        }
-        if (!closed) {
+        const quoted = readQuoted(source, i);
+        if (!quoted) {
           return { words, json, error: 'unterminatedQuote' };
         }
-        words.push({ text: value, quoted: true });
-        i = j + 1;
+        words.push({ text: quoted.value, quoted: true });
+        i = quoted.end + 1;
         continue;
       }
-      let j = i;
-      while (j < source.length && !/\s/.test(source[j])) {
-        j += 1;
-      }
-      words.push({ text: source.slice(i, j), quoted: false });
-      i = j;
+      const end = wordEnd(source, i);
+      words.push({ text: source.slice(i, end), quoted: false });
+      i = end;
     }
     return { words, json, error: null };
   }
+
+  /**
+   * Returns true when a stand-alone `--json` flag starts at an index.
+   *
+   * @param {string} source Command text.
+   * @param {number} i Index.
+   * @returns {boolean} True at a `--json` flag.
+   */
+  function isJsonFlagAt(source, i) {
+    return source.startsWith('--json', i) && (i + 6 === source.length || /\s/.test(source[i + 6]));
+  }
+
+  /**
+   * Reads a double-quoted phrase. `\"` and `\\` inside it are literal.
+   *
+   * @param {string} source Command text.
+   * @param {number} start Index of the opening quote.
+   * @returns {{value: string, end: number}|null} Phrase and index of the closing
+   *          quote, or null when the quote is never closed.
+   */
+  function readQuoted(source, start) {
+    let value = '';
+    let j = start + 1;
+    while (j < source.length) {
+      if (source[j] === '\\' && (source[j + 1] === '"' || source[j + 1] === '\\')) {
+        value += source[j + 1];
+        j += 2;
+        continue;
+      }
+      if (source[j] === '"') {
+        return { value, end: j };
+      }
+      value += source[j];
+      j += 1;
+    }
+    return null;
+  }
+
+  /**
+   * Returns the index just past an unquoted word.
+   *
+   * @param {string} source Command text.
+   * @param {number} start Index of the word's first character.
+   * @returns {number} End index.
+   */
+  function wordEnd(source, start) {
+    let j = start;
+    while (j < source.length && !/\s/.test(source[j])) {
+      j += 1;
+    }
+    return j;
+  }
+
+  /** A backslash escaped for the tokenizer. */
+  const ESCAPED_BACKSLASH = String.raw`\\`;
+
+  /** A double quote escaped for the tokenizer. */
+  const ESCAPED_QUOTE = String.raw`\"`;
 
   /**
    * Quotes a value for a command link so it survives the tokenizer.
@@ -654,7 +694,8 @@ const TaskAutomationMod = (() => {
     if (/^[A-Za-z0-9_.:@+-]+$/.test(text)) {
       return text;
     }
-    return `"${text.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
+    const escaped = text.replaceAll('\\', ESCAPED_BACKSLASH).replaceAll('"', ESCAPED_QUOTE);
+    return `"${escaped}"`;
   }
 
   /**
@@ -677,57 +718,106 @@ const TaskAutomationMod = (() => {
    * @returns {{ok: boolean, error?: string, path?: string}} Result.
    */
   function checkPlainData(value, { maxDepth = 32, maxNodes = 20000, maxString = 20000 } = {}) {
-    const seen = new Set();
-    let nodes = 0;
-    const visit = (node, depth, path) => {
-      nodes += 1;
-      if (nodes > maxNodes) {
-        return { ok: false, error: 'tooLarge', path };
-      }
-      if (depth > maxDepth) {
-        return { ok: false, error: 'tooDeep', path };
-      }
-      if (node === null || typeof node === 'boolean') {
-        return { ok: true };
-      }
-      if (typeof node === 'number') {
-        return Number.isFinite(node) ? { ok: true } : { ok: false, error: 'notFinite', path };
-      }
-      if (typeof node === 'string') {
-        return node.length <= maxString
-          ? { ok: true }
-          : { ok: false, error: 'stringTooLong', path };
-      }
-      if (typeof node !== 'object') {
-        return { ok: false, error: 'notPlain', path };
-      }
-      if (seen.has(node)) {
-        return { ok: false, error: 'cycle', path };
-      }
-      // Plain objects only (any realm): no class instances, dates or maps.
-      const proto = Object.getPrototypeOf(node);
-      const plain =
-        proto === null ||
-        (Object.getPrototypeOf(proto) === null &&
-          Object.prototype.toString.call(node) === '[object Object]');
-      if (!Array.isArray(node) && !plain) {
-        return { ok: false, error: 'notPlain', path };
-      }
-      seen.add(node);
-      const entries = Array.isArray(node) ? node.map((v, k) => [k, v]) : Object.entries(node);
-      for (const [key, child] of entries) {
-        if (!Array.isArray(node) && !isSafeKey(key)) {
-          return { ok: false, error: 'unsafeKey', path: `${path}.${key}` };
-        }
-        const result = visit(child, depth + 1, `${path}.${key}`);
-        if (!result.ok) {
-          return result;
-        }
-      }
-      seen.delete(node);
+    const st = { seen: new Set(), nodes: 0, maxDepth, maxNodes, maxString };
+    return checkPlainNode(st, value, 0, '$');
+  }
+
+  /**
+   * Checks one value for checkPlainData, recursing into arrays and objects.
+   *
+   * @param {object} st Shared state (seen set, node count, limits).
+   * @param {*} node Value.
+   * @param {number} depth Nesting depth.
+   * @param {string} path Location for errors.
+   * @returns {{ok: boolean, error?: string, path?: string}} Result.
+   */
+  function checkPlainNode(st, node, depth, path) {
+    st.nodes += 1;
+    if (st.nodes > st.maxNodes) {
+      return { ok: false, error: 'tooLarge', path };
+    }
+    if (depth > st.maxDepth) {
+      return { ok: false, error: 'tooDeep', path };
+    }
+    const scalar = checkPlainScalar(node, path, st.maxString);
+    if (scalar) {
+      return scalar;
+    }
+    if (st.seen.has(node)) {
+      return { ok: false, error: 'cycle', path };
+    }
+    const plain = isPlainObject(node);
+    if (!Array.isArray(node) && !plain) {
+      return { ok: false, error: 'notPlain', path };
+    }
+    return checkPlainChildren(st, node, depth, path);
+  }
+
+  /**
+   * Checks a value that is not an object.
+   *
+   * @param {*} node Value.
+   * @param {string} path Location for errors.
+   * @param {number} maxString Longest string allowed.
+   * @returns {{ok: boolean, error?: string, path?: string}|null} Result, or null
+   *          when the value is an object and needs further checks.
+   */
+  function checkPlainScalar(node, path, maxString) {
+    if (node === null || typeof node === 'boolean') {
       return { ok: true };
-    };
-    return visit(value, 0, '$');
+    }
+    if (typeof node === 'number') {
+      return Number.isFinite(node) ? { ok: true } : { ok: false, error: 'notFinite', path };
+    }
+    if (typeof node === 'string') {
+      return node.length <= maxString ? { ok: true } : { ok: false, error: 'stringTooLong', path };
+    }
+    if (typeof node !== 'object') {
+      return { ok: false, error: 'notPlain', path };
+    }
+    return null;
+  }
+
+  /**
+   * Returns true for plain objects from any realm: no class instances, dates or
+   * maps.
+   *
+   * @param {object} node Object.
+   * @returns {boolean} True when plain.
+   */
+  function isPlainObject(node) {
+    const proto = Object.getPrototypeOf(node);
+    return (
+      proto === null ||
+      (Object.getPrototypeOf(proto) === null &&
+        Object.prototype.toString.call(node) === '[object Object]')
+    );
+  }
+
+  /**
+   * Checks the keys and children of an array or plain object.
+   *
+   * @param {object} st Shared state.
+   * @param {object|Array} node Array or plain object.
+   * @param {number} depth Nesting depth.
+   * @param {string} path Location for errors.
+   * @returns {{ok: boolean, error?: string, path?: string}} Result.
+   */
+  function checkPlainChildren(st, node, depth, path) {
+    const isArray = Array.isArray(node);
+    st.seen.add(node);
+    const entries = isArray ? node.map((v, k) => [k, v]) : Object.entries(node);
+    for (const [key, child] of entries) {
+      if (!isArray && !isSafeKey(key)) {
+        return { ok: false, error: 'unsafeKey', path: `${path}.${key}` };
+      }
+      const result = checkPlainNode(st, child, depth + 1, `${path}.${key}`);
+      if (!result.ok) {
+        return result;
+      }
+    }
+    st.seen.delete(node);
+    return { ok: true };
   }
 
   /**
@@ -776,10 +866,28 @@ const TaskAutomationMod = (() => {
   function byteLength(text) {
     let bytes = 0;
     for (const char of String(text)) {
-      const code = char.codePointAt(0);
-      bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+      bytes += utf8Width(char.codePointAt(0));
     }
     return bytes;
+  }
+
+  /**
+   * Returns how many UTF-8 bytes a code point takes.
+   *
+   * @param {number} code Code point.
+   * @returns {number} Bytes (1 to 4).
+   */
+  function utf8Width(code) {
+    if (code < 0x80) {
+      return 1;
+    }
+    if (code < 0x800) {
+      return 2;
+    }
+    if (code < 0x10000) {
+      return 3;
+    }
+    return 4;
   }
 
   /**
@@ -806,10 +914,24 @@ const TaskAutomationMod = (() => {
     let hash = 0x811c9dc5;
     const source = String(text);
     for (let i = 0; i < source.length; i += 1) {
-      hash ^= source.charCodeAt(i);
+      hash ^= codeUnitAt(source, i);
       hash = Math.imul(hash, 0x01000193) >>> 0;
     }
     return hash.toString(16).padStart(8, '0');
+  }
+
+  /**
+   * Returns the UTF-16 code unit at an index. For the first half of a surrogate
+   * pair this is the high surrogate, not the whole code point, so hashes match
+   * a code-unit walk exactly.
+   *
+   * @param {string} source Text.
+   * @param {number} i Index.
+   * @returns {number} Code unit (0 to 0xffff).
+   */
+  function codeUnitAt(source, i) {
+    const code = source.codePointAt(i);
+    return code > 0xffff ? 0xd800 + ((code - 0x10000) >> 10) : code;
   }
 
   /**
@@ -831,11 +953,29 @@ const TaskAutomationMod = (() => {
    * @returns {string} Slug, possibly empty.
    */
   function slugify(name) {
-    return toText(name)
+    const dashed = toText(name)
       .toLowerCase()
-      .replaceAll(/[^a-z0-9]+/g, '-')
-      .replaceAll(/^-+|-+$/g, '')
-      .slice(0, 48);
+      .replaceAll(/[^a-z0-9]+/g, '-');
+    return trimDashes(dashed).slice(0, 48);
+  }
+
+  /**
+   * Removes leading and trailing dashes. A simple index walk, so it runs in
+   * linear time.
+   *
+   * @param {string} text Text.
+   * @returns {string} Text without outer dashes.
+   */
+  function trimDashes(text) {
+    let start = 0;
+    let end = text.length;
+    while (start < end && text[start] === '-') {
+      start += 1;
+    }
+    while (end > start && text[end - 1] === '-') {
+      end -= 1;
+    }
+    return text.slice(start, end);
   }
 
   /**
@@ -892,7 +1032,7 @@ const TaskAutomationMod = (() => {
       if (!isSafeKey(part) || current === null || typeof current !== 'object') {
         return { found: false };
       }
-      if (!Object.prototype.hasOwnProperty.call(current, part)) {
+      if (!Object.hasOwn(current, part)) {
         return { found: false };
       }
       current = current[part];
@@ -2733,6 +2873,88 @@ const TaskAutomationMod = (() => {
   }
 
   /**
+   * Validates the `language` setting.
+   *
+   * @param {*} raw Raw value.
+   * @returns {{valid: boolean, value?: *}} Result.
+   */
+  function validateLanguage(raw) {
+    const value = normalizeLocale(String(raw ?? ''));
+    return value ? { valid: true, value } : { valid: false };
+  }
+
+  /**
+   * Validates the `dashboardRows` setting.
+   *
+   * @param {*} raw Raw value.
+   * @returns {{valid: boolean, value?: *}} Result.
+   */
+  function validateDashboardRows(raw) {
+    const value = parseStrictInt(raw);
+    return DASHBOARD_ROW_OPTIONS.includes(value) ? { valid: true, value } : { valid: false };
+  }
+
+  /**
+   * Validates an on/off setting.
+   *
+   * @param {*} raw Raw value.
+   * @returns {{valid: boolean, value?: *}} Result.
+   */
+  function validateBooleanSetting(raw) {
+    const value = parseBoolean(raw);
+    return value === null ? { valid: false } : { valid: true, value };
+  }
+
+  /**
+   * Validates the `roundAnchor` setting.
+   *
+   * @param {*} raw Raw value.
+   * @returns {{valid: boolean, value?: *}} Result.
+   */
+  function validateRoundAnchor(raw) {
+    const value = String(raw ?? '').trim();
+    return value && value.length <= 40 ? { valid: true, value } : { valid: false };
+  }
+
+  /**
+   * Validates the `checkpointMs` setting. `0` or `off` turns checkpoints off.
+   *
+   * @param {*} raw Raw value.
+   * @returns {{valid: boolean, value?: *}} Result.
+   */
+  function validateCheckpoint(raw) {
+    if (String(raw) === '0' || String(raw).toLowerCase() === 'off') {
+      return { valid: true, value: 0 };
+    }
+    return validateDurationSetting(raw, 60000);
+  }
+
+  /**
+   * Validates a duration setting against a minimum.
+   *
+   * @param {*} raw Raw value.
+   * @param {number} min Shortest duration allowed, in milliseconds.
+   * @returns {{valid: boolean, value?: *}} Result.
+   */
+  function validateDurationSetting(raw, min) {
+    const value = typeof raw === 'number' ? raw : parseDuration(raw);
+    return value !== null && value >= min ? { valid: true, value } : { valid: false };
+  }
+
+  /** Validators per configuration key. */
+  const CONFIG_VALIDATORS = {
+    language: validateLanguage,
+    dashboardRows: validateDashboardRows,
+    playerView: validateBooleanSetting,
+    diagnostics: validateBooleanSetting,
+    privateChatTriggers: validateBooleanSetting,
+    roundAnchor: validateRoundAnchor,
+    checkpointMs: validateCheckpoint,
+    graceMs: (raw) => validateDurationSetting(raw, 0),
+    lateWindowMs: (raw) => validateDurationSetting(raw, 1000),
+  };
+
+  /**
    * Validates a configuration value.
    *
    * @param {string} key Config key.
@@ -2740,41 +2962,10 @@ const TaskAutomationMod = (() => {
    * @returns {{valid: boolean, value?: *}} Result.
    */
   function validateConfigValue(key, raw) {
-    switch (key) {
-      case 'language': {
-        const value = normalizeLocale(String(raw ?? ''));
-        return value ? { valid: true, value } : { valid: false };
-      }
-      case 'dashboardRows': {
-        const value = parseStrictInt(raw);
-        return DASHBOARD_ROW_OPTIONS.includes(value) ? { valid: true, value } : { valid: false };
-      }
-      case 'playerView':
-      case 'diagnostics':
-      case 'privateChatTriggers': {
-        const value = parseBoolean(raw);
-        return value === null ? { valid: false } : { valid: true, value };
-      }
-      case 'roundAnchor': {
-        const value = String(raw ?? '').trim();
-        return value && value.length <= 40 ? { valid: true, value } : { valid: false };
-      }
-      case 'checkpointMs': {
-        if (String(raw) === '0' || String(raw).toLowerCase() === 'off') {
-          return { valid: true, value: 0 };
-        }
-        const value = typeof raw === 'number' ? raw : parseDuration(raw);
-        return value !== null && value >= 60000 ? { valid: true, value } : { valid: false };
-      }
-      case 'graceMs':
-      case 'lateWindowMs': {
-        const value = typeof raw === 'number' ? raw : parseDuration(raw);
-        const min = key === 'graceMs' ? 0 : 1000;
-        return value !== null && value >= min ? { valid: true, value } : { valid: false };
-      }
-      default:
-        return { valid: false };
+    if (!Object.hasOwn(CONFIG_VALIDATORS, key)) {
+      return { valid: false };
     }
+    return CONFIG_VALIDATORS[key](raw);
   }
 
   /**
@@ -3762,7 +3953,7 @@ const TaskAutomationMod = (() => {
 
   const OPERATORS = Object.freeze([...BINARY, ...UNARY, ...NARY, 'if']);
 
-  const REF_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)*$/;
+  const REF_PATTERN = /^[A-Za-z_]\w*(\.\w+)*$/;
 
   /**
    * Returns whether an evaluated value counts as true. Missing is false.
@@ -3788,126 +3979,203 @@ const TaskAutomationMod = (() => {
    * @returns {{path: string, code: string, vars?: object}[]} Errors (empty when valid).
    */
   function validateExpression(node, { roots, path = '$', limits = DEFAULT_LIMITS }) {
-    const errors = [];
-    let count = 0;
-    const visit = (n, depth, at) => {
-      count += 1;
-      if (count > limits.expressionNodes) {
-        errors.push({ path: at, code: 'exprTooLarge', vars: { max: limits.expressionNodes } });
-        return;
+    const st = { errors: [], count: 0, roots, limits };
+    validateNode(st, node, 0, path);
+    return st.errors;
+  }
+
+  /**
+   * Validates one expression node, recursing into its operands.
+   *
+   * @param {object} st Shared validation state (errors, count, roots, limits).
+   * @param {*} n Node.
+   * @param {number} depth Nesting depth.
+   * @param {string} at Location for error messages.
+   * @returns {void}
+   */
+  function validateNode(st, n, depth, at) {
+    const { errors, limits } = st;
+    st.count += 1;
+    if (st.count > limits.expressionNodes) {
+      errors.push({ path: at, code: 'exprTooLarge', vars: { max: limits.expressionNodes } });
+      return;
+    }
+    if (depth > limits.expressionDepth) {
+      errors.push({ path: at, code: 'exprTooDeep', vars: { max: limits.expressionDepth } });
+      return;
+    }
+    if (validateScalar(st, n, at)) {
+      return;
+    }
+    if (!isRecord(n)) {
+      errors.push({ path: at, code: 'exprShape' });
+      return;
+    }
+    if ('value' in n) {
+      if (Object.keys(n).length !== 1) {
+        errors.push({ path: at, code: 'unknownField', vars: { field: Object.keys(n).join(', ') } });
       }
-      if (depth > limits.expressionDepth) {
-        errors.push({ path: at, code: 'exprTooDeep', vars: { max: limits.expressionDepth } });
-        return;
+      return;
+    }
+    if ('ref' in n) {
+      validateRefNode(st, n, at);
+      return;
+    }
+    validateOpNode(st, n, depth, at);
+  }
+
+  /**
+   * Validates a scalar node (null, boolean, number or string).
+   *
+   * @param {object} st Shared validation state.
+   * @param {*} n Node.
+   * @param {string} at Location for error messages.
+   * @returns {boolean} True when the node was a scalar and has been checked.
+   */
+  function validateScalar(st, n, at) {
+    if (n === null || typeof n === 'boolean') {
+      return true;
+    }
+    if (typeof n === 'number') {
+      if (!Number.isFinite(n)) {
+        st.errors.push({ path: at, code: 'notFinite' });
       }
-      if (n === null || typeof n === 'boolean') {
-        return;
+      return true;
+    }
+    if (typeof n === 'string') {
+      if (n.length > st.limits.stringLength) {
+        st.errors.push({ path: at, code: 'stringTooLong', vars: { max: st.limits.stringLength } });
       }
-      if (typeof n === 'number') {
-        if (!Number.isFinite(n)) {
-          errors.push({ path: at, code: 'notFinite' });
-        }
-        return;
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Validates a `{ref, as?, default?}` node.
+   *
+   * @param {object} st Shared validation state.
+   * @param {object} n Reference node.
+   * @param {string} at Location for error messages.
+   * @returns {void}
+   */
+  function validateRefNode(st, n, at) {
+    const { errors, roots } = st;
+    for (const key of Object.keys(n)) {
+      if (!['ref', 'as', 'default'].includes(key)) {
+        errors.push({ path: `${at}.${key}`, code: 'unknownField', vars: { field: key } });
       }
-      if (typeof n === 'string') {
-        if (n.length > limits.stringLength) {
-          errors.push({ path: at, code: 'stringTooLong', vars: { max: limits.stringLength } });
-        }
-        return;
+    }
+    if (typeof n.ref !== 'string' || !REF_PATTERN.test(n.ref)) {
+      errors.push({ path: `${at}.ref`, code: 'badRef', vars: { ref: String(n.ref) } });
+      return;
+    }
+    const root = n.ref.split('.')[0];
+    if (!roots.has(root)) {
+      errors.push({
+        path: `${at}.ref`,
+        code: 'refRoot',
+        vars: { root, allowed: [...roots].join(', ') },
+      });
+    }
+    if (n.as !== undefined && !['number', 'string', 'boolean'].includes(n.as)) {
+      errors.push({ path: `${at}.as`, code: 'badConversion', vars: { as: String(n.as) } });
+    }
+    if (n.default !== undefined && n.default !== null && typeof n.default === 'object') {
+      errors.push({ path: `${at}.default`, code: 'defaultScalar' });
+    }
+  }
+
+  /**
+   * Returns the named operand fields of an operator, or null when it takes an
+   * `args` list.
+   *
+   * @param {string} op Operator.
+   * @returns {string[]|null} Operand fields.
+   */
+  function operandFields(op) {
+    if (BINARY.has(op)) {
+      return ['left', 'right'];
+    }
+    if (UNARY.has(op)) {
+      return ['arg'];
+    }
+    if (op === 'if') {
+      return ['cond', 'then', 'else'];
+    }
+    return null;
+  }
+
+  /**
+   * Validates an `{op, ...}` node.
+   *
+   * @param {object} st Shared validation state.
+   * @param {object} n Operator node.
+   * @param {number} depth Nesting depth.
+   * @param {string} at Location for error messages.
+   * @returns {void}
+   */
+  function validateOpNode(st, n, depth, at) {
+    if (typeof n.op !== 'string' || !OPERATORS.includes(n.op)) {
+      st.errors.push({ path: `${at}.op`, code: 'badOperator', vars: { op: String(n.op) } });
+      return;
+    }
+    const fields = operandFields(n.op);
+    if (fields) {
+      validateOperandFields(st, n, fields, depth, at);
+    } else {
+      validateArgs(st, n, depth, at);
+    }
+    const allowed = ['op', ...(fields ?? ['args'])];
+    for (const key of Object.keys(n)) {
+      if (!allowed.includes(key)) {
+        st.errors.push({ path: `${at}.${key}`, code: 'unknownField', vars: { field: key } });
       }
-      if (!isRecord(n)) {
-        errors.push({ path: at, code: 'exprShape' });
-        return;
-      }
-      if ('value' in n) {
-        if (Object.keys(n).length !== 1) {
-          errors.push({
-            path: at,
-            code: 'unknownField',
-            vars: { field: Object.keys(n).join(', ') },
-          });
-        }
-        return;
-      }
-      if ('ref' in n) {
-        for (const key of Object.keys(n)) {
-          if (!['ref', 'as', 'default'].includes(key)) {
-            errors.push({ path: `${at}.${key}`, code: 'unknownField', vars: { field: key } });
-          }
-        }
-        if (typeof n.ref !== 'string' || !REF_PATTERN.test(n.ref)) {
-          errors.push({ path: `${at}.ref`, code: 'badRef', vars: { ref: String(n.ref) } });
-          return;
-        }
-        const root = n.ref.split('.')[0];
-        if (!roots.has(root)) {
-          errors.push({
-            path: `${at}.ref`,
-            code: 'refRoot',
-            vars: { root, allowed: [...roots].join(', ') },
-          });
-        }
-        if (n.as !== undefined && !['number', 'string', 'boolean'].includes(n.as)) {
-          errors.push({ path: `${at}.as`, code: 'badConversion', vars: { as: String(n.as) } });
-        }
-        if (n.default !== undefined && n.default !== null && typeof n.default === 'object') {
-          errors.push({ path: `${at}.default`, code: 'defaultScalar' });
-        }
-        return;
-      }
-      if (typeof n.op !== 'string' || !OPERATORS.includes(n.op)) {
-        errors.push({ path: `${at}.op`, code: 'badOperator', vars: { op: String(n.op) } });
-        return;
-      }
-      const allowed = ['op'];
-      if (BINARY.has(n.op)) {
-        allowed.push('left', 'right');
-        for (const side of ['left', 'right']) {
-          if (!(side in n)) {
-            errors.push({ path: at, code: 'missingOperand', vars: { field: side, op: n.op } });
-          } else {
-            visit(n[side], depth + 1, `${at}.${side}`);
-          }
-        }
-      } else if (UNARY.has(n.op)) {
-        allowed.push('arg');
-        if (!('arg' in n)) {
-          errors.push({ path: at, code: 'missingOperand', vars: { field: 'arg', op: n.op } });
-        } else {
-          visit(n.arg, depth + 1, `${at}.arg`);
-        }
-      } else if (n.op === 'if') {
-        allowed.push('cond', 'then', 'else');
-        for (const field of ['cond', 'then', 'else']) {
-          if (!(field in n)) {
-            errors.push({ path: at, code: 'missingOperand', vars: { field, op: n.op } });
-          } else {
-            visit(n[field], depth + 1, `${at}.${field}`);
-          }
-        }
+    }
+  }
+
+  /**
+   * Validates the named operands of an operator node.
+   *
+   * @param {object} st Shared validation state.
+   * @param {object} n Operator node.
+   * @param {string[]} fields Operand fields.
+   * @param {number} depth Nesting depth.
+   * @param {string} at Location for error messages.
+   * @returns {void}
+   */
+  function validateOperandFields(st, n, fields, depth, at) {
+    for (const field of fields) {
+      if (field in n) {
+        validateNode(st, n[field], depth + 1, `${at}.${field}`);
       } else {
-        allowed.push('args');
-        if (!Array.isArray(n.args) || n.args.length === 0) {
-          errors.push({ path: at, code: 'missingOperand', vars: { field: 'args', op: n.op } });
-        } else {
-          if (ARITY[n.op] && n.args.length !== ARITY[n.op]) {
-            errors.push({
-              path: `${at}.args`,
-              code: 'arity',
-              vars: { op: n.op, count: ARITY[n.op] },
-            });
-          }
-          n.args.forEach((arg, i) => visit(arg, depth + 1, `${at}.args.${i}`));
-        }
+        st.errors.push({ path: at, code: 'missingOperand', vars: { field, op: n.op } });
       }
-      for (const key of Object.keys(n)) {
-        if (!allowed.includes(key)) {
-          errors.push({ path: `${at}.${key}`, code: 'unknownField', vars: { field: key } });
-        }
-      }
-    };
-    visit(node, 0, path);
-    return errors;
+    }
+  }
+
+  /**
+   * Validates the `args` list of an n-ary operator node.
+   *
+   * @param {object} st Shared validation state.
+   * @param {object} n Operator node.
+   * @param {number} depth Nesting depth.
+   * @param {string} at Location for error messages.
+   * @returns {void}
+   */
+  function validateArgs(st, n, depth, at) {
+    if (!Array.isArray(n.args) || n.args.length === 0) {
+      st.errors.push({ path: at, code: 'missingOperand', vars: { field: 'args', op: n.op } });
+      return;
+    }
+    if (ARITY[n.op] && n.args.length !== ARITY[n.op]) {
+      st.errors.push({
+        path: `${at}.args`,
+        code: 'arity',
+        vars: { op: n.op, count: ARITY[n.op] },
+      });
+    }
+    n.args.forEach((arg, i) => validateNode(st, arg, depth + 1, `${at}.args.${i}`));
   }
 
   /**
@@ -3926,13 +4194,29 @@ const TaskAutomationMod = (() => {
       return n === null ? MISSING : n;
     }
     if (as === 'string') {
-      return value === null ? '' : typeof value === 'object' ? MISSING : String(value);
+      return convertToString(value);
     }
     if (as === 'boolean') {
       const b = parseBoolean(value);
       return b === null ? MISSING : b;
     }
     return value;
+  }
+
+  /**
+   * Converts a value to a string. Null becomes empty; objects are missing.
+   *
+   * @param {*} value Value.
+   * @returns {string|object} String or MISSING.
+   */
+  function convertToString(value) {
+    if (value === null) {
+      return '';
+    }
+    if (typeof value === 'object') {
+      return MISSING;
+    }
+    return String(value);
   }
 
   /**
@@ -3994,8 +4278,6 @@ const TaskAutomationMod = (() => {
    * @returns {*} Value or MISSING.
    */
   function evaluate(node, ctx) {
-    const maxString = ctx.maxString ?? DEFAULT_LIMITS.stringLength;
-    const ev = (n) => evaluate(n, ctx);
     if (isLiteral(node)) {
       return node;
     }
@@ -4006,158 +4288,338 @@ const TaskAutomationMod = (() => {
       return node.value;
     }
     if ('ref' in node) {
-      const found = ctx.resolve(node.ref);
-      let value = found.found ? found.value : MISSING;
-      if (value !== MISSING && node.as) {
-        value = convert(value, node.as);
-      }
-      if (value === MISSING && node.default !== undefined) {
-        return node.default;
-      }
-      return value;
+      return evalRef(node, ctx);
     }
     const op = node.op;
-    switch (op) {
-      case 'eq':
-      case 'ne':
-      case 'lt':
-      case 'lte':
-      case 'gt':
-      case 'gte':
-        return compare(op, ev(node.left), ev(node.right));
-      case 'add':
-      case 'sub':
-      case 'mul':
-      case 'div':
-      case 'mod': {
-        const a = finite(ev(node.left));
-        const b = finite(ev(node.right));
-        if (a === MISSING || b === MISSING) {
-          return MISSING;
-        }
-        const result = { add: a + b, sub: a - b, mul: a * b, div: a / b, mod: a % b }[op];
-        return finite(result);
-      }
-      case 'neg':
-      case 'abs':
-      case 'round':
-      case 'floor':
-      case 'ceil': {
-        const a = finite(ev(node.arg));
-        if (a === MISSING) {
-          return MISSING;
-        }
-        return {
-          neg: -a,
-          abs: Math.abs(a),
-          round: Math.round(a),
-          floor: Math.floor(a),
-          ceil: Math.ceil(a),
-        }[op];
-      }
-      case 'min':
-      case 'max': {
-        const values = node.args.map((arg) => finite(ev(arg)));
-        if (values.includes(MISSING)) {
-          return MISSING;
-        }
-        return op === 'min' ? Math.min(...values) : Math.max(...values);
-      }
-      case 'all':
-        return node.args.every((arg) => truthy(ev(arg)));
-      case 'any':
-        return node.args.some((arg) => truthy(ev(arg)));
-      case 'not': {
-        const a = ev(node.arg);
-        return a === MISSING ? MISSING : !truthy(a);
-      }
-      case 'exists':
-        return ev(node.arg) !== MISSING;
-      case 'number':
-      case 'string':
-      case 'boolean':
-        return convert(ev(node.arg), op);
-      case 'lower':
-      case 'upper':
-      case 'trim': {
-        const a = ev(node.arg);
-        if (typeof a !== 'string') {
-          return MISSING;
-        }
-        return op === 'lower' ? a.toLowerCase() : op === 'upper' ? a.toUpperCase() : a.trim();
-      }
-      case 'length': {
-        const a = ev(node.arg);
-        return typeof a === 'string' || Array.isArray(a) ? a.length : MISSING;
-      }
-      case 'concat': {
-        const parts = node.args.map(ev);
-        if (parts.includes(MISSING)) {
-          return MISSING;
-        }
-        const text = parts.map((p) => (p === null ? '' : String(p))).join('');
-        return text.length > maxString ? MISSING : text;
-      }
-      case 'contains':
-      case 'startsWith':
-      case 'endsWith': {
-        const a = ev(node.left);
-        const b = ev(node.right);
-        if (typeof a !== 'string' || typeof b !== 'string') {
-          return Array.isArray(a) && op === 'contains' && b !== MISSING ? a.includes(b) : false;
-        }
-        return op === 'contains'
-          ? a.includes(b)
-          : op === 'startsWith'
-            ? a.startsWith(b)
-            : a.endsWith(b);
-      }
-      case 'in': {
-        const a = ev(node.left);
-        const list = ev(node.right);
-        return a !== MISSING && Array.isArray(list) && list.includes(a);
-      }
-      case 'hasMarker': {
-        const markers = ev(node.left);
-        const tag = ev(node.right);
-        if (typeof markers !== 'string' || typeof tag !== 'string') {
-          return false;
-        }
-        return parseMarkers(markers).some((m) => m.tag === tag);
-      }
-      case 'coalesce': {
-        for (const arg of node.args) {
-          const v = ev(arg);
-          if (v !== MISSING && v !== null) {
-            return v;
-          }
-        }
-        return MISSING;
-      }
-      case 'crossBelow':
-      case 'crossAbove': {
-        const [oldV, newV, threshold] = node.args.map((arg) => finite(convert(ev(arg), 'number')));
-        if ([oldV, newV, threshold].includes(MISSING)) {
-          return false;
-        }
-        return op === 'crossBelow'
-          ? oldV > threshold && newV <= threshold
-          : oldV < threshold && newV >= threshold;
-      }
-      case 'randomInt': {
-        const [lo, hi] = node.args.map((arg) => finite(ev(arg)));
-        if (lo === MISSING || hi === MISSING || hi < lo) {
-          return MISSING;
-        }
-        const rand = ctx.random ? ctx.random() : Math.random();
-        return Math.floor(lo + rand * (Math.floor(hi) - Math.ceil(lo) + 1));
-      }
-      case 'if':
-        return truthy(ev(node.cond)) ? ev(node.then) : ev(node.else);
-      default:
-        return MISSING;
+    if (!Object.hasOwn(EVALUATORS, op)) {
+      return MISSING;
     }
+    return EVALUATORS[op](node, ctx, op);
   }
+
+  /**
+   * Evaluates a `{ref, as?, default?}` node.
+   *
+   * @param {object} node Reference node.
+   * @param {object} ctx Evaluation context.
+   * @returns {*} Value or MISSING.
+   */
+  function evalRef(node, ctx) {
+    const found = ctx.resolve(node.ref);
+    let value = found.found ? found.value : MISSING;
+    if (value !== MISSING && node.as) {
+      value = convert(value, node.as);
+    }
+    if (value === MISSING && node.default !== undefined) {
+      return node.default;
+    }
+    return value;
+  }
+
+  /**
+   * Evaluates a comparison operator.
+   *
+   * @param {object} node Operator node.
+   * @param {object} ctx Evaluation context.
+   * @param {string} op Operator.
+   * @returns {boolean} Result.
+   */
+  function evalCompare(node, ctx, op) {
+    return compare(op, evaluate(node.left, ctx), evaluate(node.right, ctx));
+  }
+
+  /**
+   * Evaluates a binary arithmetic operator.
+   *
+   * @param {object} node Operator node.
+   * @param {object} ctx Evaluation context.
+   * @param {string} op Operator.
+   * @returns {number|object} Finite number or MISSING.
+   */
+  function evalArithmetic(node, ctx, op) {
+    const a = finite(evaluate(node.left, ctx));
+    const b = finite(evaluate(node.right, ctx));
+    if (typeof a !== 'number' || typeof b !== 'number') {
+      return MISSING;
+    }
+    const result = { add: a + b, sub: a - b, mul: a * b, div: a / b, mod: a % b }[op];
+    return finite(result);
+  }
+
+  /**
+   * Evaluates a unary numeric operator.
+   *
+   * @param {object} node Operator node.
+   * @param {object} ctx Evaluation context.
+   * @param {string} op Operator.
+   * @returns {number|object} Number or MISSING.
+   */
+  function evalUnaryMath(node, ctx, op) {
+    const a = finite(evaluate(node.arg, ctx));
+    if (typeof a !== 'number') {
+      return MISSING;
+    }
+    return {
+      neg: -a,
+      abs: Math.abs(a),
+      round: Math.round(a),
+      floor: Math.floor(a),
+      ceil: Math.ceil(a),
+    }[op];
+  }
+
+  /**
+   * Evaluates `min` or `max`.
+   *
+   * @param {object} node Operator node.
+   * @param {object} ctx Evaluation context.
+   * @param {string} op Operator.
+   * @returns {number|object} Number or MISSING.
+   */
+  function evalMinMax(node, ctx, op) {
+    const values = node.args.map((arg) => finite(evaluate(arg, ctx)));
+    if (values.includes(MISSING)) {
+      return MISSING;
+    }
+    return op === 'min' ? Math.min(...values) : Math.max(...values);
+  }
+
+  /**
+   * Evaluates `not`.
+   *
+   * @param {object} node Operator node.
+   * @param {object} ctx Evaluation context.
+   * @returns {boolean|object} Negation or MISSING.
+   */
+  function evalNot(node, ctx) {
+    const a = evaluate(node.arg, ctx);
+    return a === MISSING ? MISSING : !truthy(a);
+  }
+
+  /** String case and trim operations, by operator. */
+  const STRING_OPS = {
+    lower: (s) => s.toLowerCase(),
+    upper: (s) => s.toUpperCase(),
+    trim: (s) => s.trim(),
+  };
+
+  /**
+   * Evaluates `lower`, `upper` or `trim`.
+   *
+   * @param {object} node Operator node.
+   * @param {object} ctx Evaluation context.
+   * @param {string} op Operator.
+   * @returns {string|object} String or MISSING.
+   */
+  function evalStringOp(node, ctx, op) {
+    const a = evaluate(node.arg, ctx);
+    if (typeof a !== 'string') {
+      return MISSING;
+    }
+    return STRING_OPS[op](a);
+  }
+
+  /**
+   * Evaluates `length`.
+   *
+   * @param {object} node Operator node.
+   * @param {object} ctx Evaluation context.
+   * @returns {number|object} Length or MISSING.
+   */
+  function evalLength(node, ctx) {
+    const a = evaluate(node.arg, ctx);
+    return typeof a === 'string' || Array.isArray(a) ? a.length : MISSING;
+  }
+
+  /**
+   * Evaluates `concat`.
+   *
+   * @param {object} node Operator node.
+   * @param {object} ctx Evaluation context.
+   * @returns {string|object} Joined text or MISSING.
+   */
+  function evalConcat(node, ctx) {
+    const maxString = ctx.maxString ?? DEFAULT_LIMITS.stringLength;
+    const parts = node.args.map((arg) => evaluate(arg, ctx));
+    if (parts.includes(MISSING)) {
+      return MISSING;
+    }
+    const text = parts.map((p) => (p === null ? '' : String(p))).join('');
+    return text.length > maxString ? MISSING : text;
+  }
+
+  /** Substring tests, by operator. */
+  const SUBSTRING_OPS = {
+    contains: (a, b) => a.includes(b),
+    startsWith: (a, b) => a.startsWith(b),
+    endsWith: (a, b) => a.endsWith(b),
+  };
+
+  /**
+   * Evaluates `contains`, `startsWith` or `endsWith`.
+   *
+   * @param {object} node Operator node.
+   * @param {object} ctx Evaluation context.
+   * @param {string} op Operator.
+   * @returns {boolean} Result.
+   */
+  function evalSubstring(node, ctx, op) {
+    const a = evaluate(node.left, ctx);
+    const b = evaluate(node.right, ctx);
+    if (typeof a !== 'string' || typeof b !== 'string') {
+      return Array.isArray(a) && op === 'contains' && b !== MISSING ? a.includes(b) : false;
+    }
+    return SUBSTRING_OPS[op](a, b);
+  }
+
+  /**
+   * Evaluates `in`.
+   *
+   * @param {object} node Operator node.
+   * @param {object} ctx Evaluation context.
+   * @returns {boolean} Result.
+   */
+  function evalIn(node, ctx) {
+    const a = evaluate(node.left, ctx);
+    const list = evaluate(node.right, ctx);
+    return a !== MISSING && Array.isArray(list) && list.includes(a);
+  }
+
+  /**
+   * Evaluates `hasMarker`.
+   *
+   * @param {object} node Operator node.
+   * @param {object} ctx Evaluation context.
+   * @returns {boolean} Result.
+   */
+  function evalHasMarker(node, ctx) {
+    const markers = evaluate(node.left, ctx);
+    const tag = evaluate(node.right, ctx);
+    if (typeof markers !== 'string' || typeof tag !== 'string') {
+      return false;
+    }
+    return parseMarkers(markers).some((m) => m.tag === tag);
+  }
+
+  /**
+   * Evaluates `coalesce`.
+   *
+   * @param {object} node Operator node.
+   * @param {object} ctx Evaluation context.
+   * @returns {*} First present value or MISSING.
+   */
+  function evalCoalesce(node, ctx) {
+    for (const arg of node.args) {
+      const v = evaluate(arg, ctx);
+      if (v !== MISSING && v !== null) {
+        return v;
+      }
+    }
+    return MISSING;
+  }
+
+  /**
+   * Evaluates `crossBelow` or `crossAbove`.
+   *
+   * @param {object} node Operator node.
+   * @param {object} ctx Evaluation context.
+   * @param {string} op Operator.
+   * @returns {boolean} Result.
+   */
+  function evalCross(node, ctx, op) {
+    const [oldV, newV, threshold] = node.args.map((arg) =>
+      finite(convert(evaluate(arg, ctx), 'number'))
+    );
+    if ([oldV, newV, threshold].includes(MISSING)) {
+      return false;
+    }
+    return op === 'crossBelow'
+      ? oldV > threshold && newV <= threshold
+      : oldV < threshold && newV >= threshold;
+  }
+
+  /**
+   * Evaluates `randomInt`.
+   *
+   * @param {object} node Operator node.
+   * @param {object} ctx Evaluation context.
+   * @returns {number|object} Integer or MISSING.
+   */
+  function evalRandomInt(node, ctx) {
+    const [lo, hi] = node.args.map((arg) => finite(evaluate(arg, ctx)));
+    if (lo === MISSING || hi === MISSING || hi < lo) {
+      return MISSING;
+    }
+    const rand = ctx.random ? ctx.random() : Math.random();
+    return Math.floor(lo + rand * (Math.floor(hi) - Math.ceil(lo) + 1));
+  }
+
+  /**
+   * Evaluates `if`.
+   *
+   * @param {object} node Operator node.
+   * @param {object} ctx Evaluation context.
+   * @returns {*} Value of the chosen branch.
+   */
+  function evalIf(node, ctx) {
+    return truthy(evaluate(node.cond, ctx)) ? evaluate(node.then, ctx) : evaluate(node.else, ctx);
+  }
+
+  /**
+   * Evaluates a type conversion operator (`number`, `string` or `boolean`).
+   *
+   * @param {object} node Operator node.
+   * @param {object} ctx Evaluation context.
+   * @param {string} op Operator.
+   * @returns {*} Converted value or MISSING.
+   */
+  function evalConversion(node, ctx, op) {
+    return convert(evaluate(node.arg, ctx), op);
+  }
+
+  /** Operator evaluators, called as `(node, ctx, op)`. */
+  const EVALUATORS = {
+    eq: evalCompare,
+    ne: evalCompare,
+    lt: evalCompare,
+    lte: evalCompare,
+    gt: evalCompare,
+    gte: evalCompare,
+    add: evalArithmetic,
+    sub: evalArithmetic,
+    mul: evalArithmetic,
+    div: evalArithmetic,
+    mod: evalArithmetic,
+    neg: evalUnaryMath,
+    abs: evalUnaryMath,
+    round: evalUnaryMath,
+    floor: evalUnaryMath,
+    ceil: evalUnaryMath,
+    min: evalMinMax,
+    max: evalMinMax,
+    all: (node, ctx) => node.args.every((arg) => truthy(evaluate(arg, ctx))),
+    any: (node, ctx) => node.args.some((arg) => truthy(evaluate(arg, ctx))),
+    not: evalNot,
+    exists: (node, ctx) => evaluate(node.arg, ctx) !== MISSING,
+    number: evalConversion,
+    string: evalConversion,
+    boolean: evalConversion,
+    lower: evalStringOp,
+    upper: evalStringOp,
+    trim: evalStringOp,
+    length: evalLength,
+    concat: evalConcat,
+    contains: evalSubstring,
+    startsWith: evalSubstring,
+    endsWith: evalSubstring,
+    in: evalIn,
+    hasMarker: evalHasMarker,
+    coalesce: evalCoalesce,
+    crossBelow: evalCross,
+    crossAbove: evalCross,
+    randomInt: evalRandomInt,
+    if: evalIf,
+  };
 
   /**
    * Returns true for JSON scalars, which evaluate to themselves.
@@ -4448,16 +4910,8 @@ const TaskAutomationMod = (() => {
    * @returns {{ok: boolean, spec?: object, error?: string}} Result.
    */
   function normaliseSpec(raw, { minIntervalMs }) {
-    const base = {};
-    for (const key of ['startAt', 'endAt']) {
-      if (raw[key] !== undefined && raw[key] !== null) {
-        if (!Number.isFinite(raw[key])) {
-          return { ok: false, error: 'badWindow' };
-        }
-        base[key] = raw[key];
-      }
-    }
-    if (base.startAt !== undefined && base.endAt !== undefined && base.endAt < base.startAt) {
+    const base = normaliseWindow(raw);
+    if (!base) {
       return { ok: false, error: 'badWindow' };
     }
     if (raw.maxCount !== undefined && raw.maxCount !== null) {
@@ -4468,48 +4922,102 @@ const TaskAutomationMod = (() => {
     }
     switch (raw.kind) {
       case 'once':
-        if (!Number.isFinite(raw.at)) {
-          return { ok: false, error: 'badTime' };
-        }
-        return { ok: true, spec: { kind: 'once', at: raw.at, ...base } };
-      case 'interval': {
-        if (!Number.isFinite(raw.everyMs) || raw.everyMs < minIntervalMs) {
-          return { ok: false, error: 'intervalTooShort' };
-        }
-        if (!Number.isFinite(raw.anchor)) {
-          return { ok: false, error: 'badTime' };
-        }
-        const mode = raw.mode || 'fixedRate';
-        if (!['fixedRate', 'fixedDelay'].includes(mode)) {
-          return { ok: false, error: 'badMode' };
-        }
-        return {
-          ok: true,
-          spec: { kind: 'interval', everyMs: raw.everyMs, anchor: raw.anchor, mode, ...base },
-        };
-      }
+        return normaliseOnce(raw, base);
+      case 'interval':
+        return normaliseInterval(raw, base, minIntervalMs);
       case 'daily':
-      case 'weekly': {
-        const timeMs = typeof raw.timeMs === 'number' ? raw.timeMs : parseClockTime(raw.time);
-        if (timeMs === null || timeMs < 0 || timeMs >= DAY_MS) {
-          return { ok: false, error: 'badTime' };
-        }
-        if (!Number.isInteger(raw.offsetMinutes) || Math.abs(raw.offsetMinutes) > 14 * 60) {
-          return { ok: false, error: 'badOffset' };
-        }
-        const spec = { kind: raw.kind, timeMs, offsetMinutes: raw.offsetMinutes, ...base };
-        if (raw.kind === 'weekly') {
-          const days = parseWeekdays(raw.days);
-          if (!days) {
-            return { ok: false, error: 'badDays' };
-          }
-          spec.days = days;
-        }
-        return { ok: true, spec };
-      }
+      case 'weekly':
+        return normaliseClock(raw, base);
       default:
         return { ok: false, error: 'badKind' };
     }
+  }
+
+  /**
+   * Validates the optional `startAt`/`endAt` window of a raw spec.
+   *
+   * @param {object} raw Raw spec.
+   * @returns {object|null} Base spec holding the window, or null when invalid.
+   */
+  function normaliseWindow(raw) {
+    const base = {};
+    for (const key of ['startAt', 'endAt']) {
+      if (raw[key] !== undefined && raw[key] !== null) {
+        if (!Number.isFinite(raw[key])) {
+          return null;
+        }
+        base[key] = raw[key];
+      }
+    }
+    if (base.startAt !== undefined && base.endAt !== undefined && base.endAt < base.startAt) {
+      return null;
+    }
+    return base;
+  }
+
+  /**
+   * Normalises a `once` spec.
+   *
+   * @param {object} raw Raw spec.
+   * @param {object} base Window and count fields.
+   * @returns {{ok: boolean, spec?: object, error?: string}} Result.
+   */
+  function normaliseOnce(raw, base) {
+    if (!Number.isFinite(raw.at)) {
+      return { ok: false, error: 'badTime' };
+    }
+    return { ok: true, spec: { kind: 'once', at: raw.at, ...base } };
+  }
+
+  /**
+   * Normalises an `interval` spec.
+   *
+   * @param {object} raw Raw spec.
+   * @param {object} base Window and count fields.
+   * @param {number} minIntervalMs Shortest interval allowed.
+   * @returns {{ok: boolean, spec?: object, error?: string}} Result.
+   */
+  function normaliseInterval(raw, base, minIntervalMs) {
+    if (!Number.isFinite(raw.everyMs) || raw.everyMs < minIntervalMs) {
+      return { ok: false, error: 'intervalTooShort' };
+    }
+    if (!Number.isFinite(raw.anchor)) {
+      return { ok: false, error: 'badTime' };
+    }
+    const mode = raw.mode || 'fixedRate';
+    if (!['fixedRate', 'fixedDelay'].includes(mode)) {
+      return { ok: false, error: 'badMode' };
+    }
+    return {
+      ok: true,
+      spec: { kind: 'interval', everyMs: raw.everyMs, anchor: raw.anchor, mode, ...base },
+    };
+  }
+
+  /**
+   * Normalises a `daily` or `weekly` spec.
+   *
+   * @param {object} raw Raw spec.
+   * @param {object} base Window and count fields.
+   * @returns {{ok: boolean, spec?: object, error?: string}} Result.
+   */
+  function normaliseClock(raw, base) {
+    const timeMs = typeof raw.timeMs === 'number' ? raw.timeMs : parseClockTime(raw.time);
+    if (timeMs === null || timeMs < 0 || timeMs >= DAY_MS) {
+      return { ok: false, error: 'badTime' };
+    }
+    if (!Number.isInteger(raw.offsetMinutes) || Math.abs(raw.offsetMinutes) > 14 * 60) {
+      return { ok: false, error: 'badOffset' };
+    }
+    const spec = { kind: raw.kind, timeMs, offsetMinutes: raw.offsetMinutes, ...base };
+    if (raw.kind === 'weekly') {
+      const days = parseWeekdays(raw.days);
+      if (!days) {
+        return { ok: false, error: 'badDays' };
+      }
+      spec.days = days;
+    }
+    return { ok: true, spec };
   }
 
   // Runtime validator and compiler for task definitions (plan §12.1). It
@@ -7267,15 +7775,37 @@ const TaskAutomationMod = (() => {
     const out = {};
     const get = typeof obj?.get === 'function' ? (k) => obj.get(k) : (k) => obj?.[k];
     for (const prop of READABLE[type] || []) {
-      let value = get(PROPERTY_ALIASES[prop] || prop);
-      if (value === undefined && PROPERTY_ALIASES[prop]) {
-        value = get(prop);
-      }
+      const value = readAliased(get, prop);
       if (value !== undefined && value !== null && typeof value !== 'object') {
-        out[prop] = typeof value === 'string' && value.length > 500 ? value.slice(0, 500) : value;
+        out[prop] = clipSnapshotValue(value);
       }
     }
     return out;
+  }
+
+  /**
+   * Reads a property under its Roll20 alias, falling back to the plain name.
+   *
+   * @param {(key: string) => *} get Property reader.
+   * @param {string} prop Property name.
+   * @returns {*} Value.
+   */
+  function readAliased(get, prop) {
+    const value = get(PROPERTY_ALIASES[prop] || prop);
+    if (value === undefined && PROPERTY_ALIASES[prop]) {
+      return get(prop);
+    }
+    return value;
+  }
+
+  /**
+   * Shortens long strings for a snapshot.
+   *
+   * @param {*} value Scalar value.
+   * @returns {*} Value, with strings cut to 500 characters.
+   */
+  function clipSnapshotValue(value) {
+    return typeof value === 'string' && value.length > 500 ? value.slice(0, 500) : value;
   }
 
   /**
@@ -7403,75 +7933,135 @@ const TaskAutomationMod = (() => {
     const bindings = {};
     const errors = [];
     for (const [name, spec] of Object.entries(def.bindings || {})) {
-      let from = spec.from;
-      let ids = [];
-      const explicit = sources.explicit?.[name];
-      if (explicit !== undefined && explicit !== 'selected') {
-        ids = explicit;
-        from = 'explicit';
-      } else if (from === 'selected' && (sources.unattended || !sources.selected)) {
-        if (!spec.alternate) {
-          errors.push({ binding: name, code: 'selectionUnavailable' });
-          continue;
-        }
-        from = spec.alternate.from;
-        if (from === 'ids') {
-          ids = spec.alternate.ids || [];
-        }
+      const source = pickBindingSource(name, spec, sources);
+      if (!source) {
+        errors.push({ binding: name, code: 'selectionUnavailable' });
+        continue;
       }
-      switch (from) {
-        case 'selected':
-          ids = sources.selected || [];
-          break;
-        case 'ids':
-          ids = ids.length ? ids : spec.ids || [];
-          break;
-        case 'event':
-          ids = sources.eventObjectId ? [sources.eventObjectId] : [];
-          break;
-        case 'param': {
-          const value = sources.params?.[spec.param];
-          ids = typeof value === 'string' && value ? [value] : [];
-          break;
-        }
-        case 'query':
-          // Snapshot at start unless the definition asks for per-step evaluation.
-          ids = spec.query.evaluate === 'step' ? [] : runQuery(spec.query, spec.objectType);
-          break;
-      }
-      const unique = [...new Set(ids.filter((id) => typeof id === 'string' && id))];
-      const valid = [];
-      for (const id of unique) {
-        const obj = getTarget(spec.objectType, id);
-        if (!obj && spec.objectType === 'character' && getTarget('graphic', id)) {
-          // A selected token stands for the character it represents.
-          const character = characterOf(getTarget('graphic', id), 'graphic');
-          if (character) {
-            valid.push(character.id);
-            continue;
-          }
-        }
-        if (!obj) {
-          errors.push({ binding: name, code: 'targetMissing', id });
-          continue;
-        }
-        valid.push(id);
-      }
+      const ids = bindingIds(source.from, source.ids, spec, sources);
+      const valid = validTargets(name, spec, ids, errors);
       const max = spec.max ?? 20;
       if (valid.length > max) {
         errors.push({ binding: name, code: 'tooManyTargets', max });
         continue;
       }
-      const min =
-        spec.min ??
-        (from === 'none' || spec.from === 'none' || spec.query?.evaluate === 'step' ? 0 : 1);
-      if (valid.length < min) {
+      if (valid.length < minTargets(spec, source.from)) {
         errors.push({ binding: name, code: 'noTargets' });
         continue;
       }
       bindings[name] = [...new Set(valid)];
     }
     return errors.length ? { ok: false, errors } : { ok: true, bindings };
+  }
+
+  /**
+   * Chooses where a binding's targets come from: explicit IDs, the declared
+   * source, or the alternate when a selection is not available.
+   *
+   * @param {string} name Binding name.
+   * @param {object} spec Binding spec.
+   * @param {object} sources Where values come from.
+   * @returns {{from: string, ids: *}|null} Source and any IDs it already fixes,
+   *   or null when a selection is needed but unavailable.
+   */
+  function pickBindingSource(name, spec, sources) {
+    const explicit = sources.explicit?.[name];
+    if (explicit !== undefined && explicit !== 'selected') {
+      return { from: 'explicit', ids: explicit };
+    }
+    if (spec.from === 'selected' && (sources.unattended || !sources.selected)) {
+      if (!spec.alternate) {
+        return null;
+      }
+      const from = spec.alternate.from;
+      return { from, ids: from === 'ids' ? spec.alternate.ids || [] : [] };
+    }
+    return { from: spec.from, ids: [] };
+  }
+
+  /**
+   * Returns the candidate IDs for a binding source.
+   *
+   * @param {string} from Source.
+   * @param {*} ids IDs already fixed by the source.
+   * @param {object} spec Binding spec.
+   * @param {object} sources Where values come from.
+   * @returns {*} Candidate IDs.
+   */
+  function bindingIds(from, ids, spec, sources) {
+    switch (from) {
+      case 'selected':
+        return sources.selected || [];
+      case 'ids':
+        return ids.length ? ids : spec.ids || [];
+      case 'event':
+        return sources.eventObjectId ? [sources.eventObjectId] : [];
+      case 'param': {
+        const value = sources.params?.[spec.param];
+        return typeof value === 'string' && value ? [value] : [];
+      }
+      case 'query':
+        // Snapshot at start unless the definition asks for per-step evaluation.
+        return spec.query.evaluate === 'step' ? [] : runQuery(spec.query, spec.objectType);
+      default:
+        return ids;
+    }
+  }
+
+  /**
+   * Checks candidate IDs against the game, recording missing targets.
+   *
+   * @param {string} name Binding name.
+   * @param {object} spec Binding spec.
+   * @param {*[]} ids Candidate IDs.
+   * @param {object[]} errors Error list to add to.
+   * @returns {string[]} Valid IDs.
+   */
+  function validTargets(name, spec, ids, errors) {
+    const unique = [...new Set(ids.filter((id) => typeof id === 'string' && id))];
+    const valid = [];
+    for (const id of unique) {
+      const resolved = resolveTargetId(spec.objectType, id);
+      if (resolved === null) {
+        errors.push({ binding: name, code: 'targetMissing', id });
+      } else {
+        valid.push(resolved);
+      }
+    }
+    return valid;
+  }
+
+  /**
+   * Resolves one candidate ID. A selected token stands for the character it
+   * represents when the binding wants characters.
+   *
+   * @param {string} objectType Object type.
+   * @param {string} id Candidate ID.
+   * @returns {string|null} Target ID, or null when missing.
+   */
+  function resolveTargetId(objectType, id) {
+    const obj = getTarget(objectType, id);
+    if (!obj && objectType === 'character' && getTarget('graphic', id)) {
+      const character = characterOf(getTarget('graphic', id), 'graphic');
+      if (character) {
+        return character.id;
+      }
+    }
+    return obj ? id : null;
+  }
+
+  /**
+   * Returns the fewest targets a binding needs.
+   *
+   * @param {object} spec Binding spec.
+   * @param {string} from Source actually used.
+   * @returns {number} Minimum.
+   */
+  function minTargets(spec, from) {
+    if (spec.min !== undefined && spec.min !== null) {
+      return spec.min;
+    }
+    return from === 'none' || spec.from === 'none' || spec.query?.evaluate === 'step' ? 0 : 1;
   }
 
   /**
@@ -7514,9 +8104,11 @@ const TaskAutomationMod = (() => {
       if (!alt) {
         return null;
       }
-      return `${alt[1]}thumb${alt[2]}${alt[3] || `?${Date.now()}`}`;
+      const altQuery = alt[3] || `?${Date.now()}`;
+      return `${alt[1]}thumb${alt[2]}${altQuery}`;
     }
-    return `${match[1]}thumb${match[2]}${match[3] || `?${Date.now()}`}`;
+    const query = match[3] || `?${Date.now()}`;
+    return `${match[1]}thumb${match[2]}${query}`;
   }
 
   /**
@@ -7541,12 +8133,24 @@ const TaskAutomationMod = (() => {
     if (!found) {
       return id;
     }
-    const name = toText(
-      found.obj.get(
-        found.type === 'player' ? 'displayname' : found.type === 'jukeboxtrack' ? 'title' : 'name'
-      )
-    );
+    const name = toText(found.obj.get(labelProperty(found.type)));
     return name || id;
+  }
+
+  /**
+   * Returns the property that holds an object's display label.
+   *
+   * @param {string} type Object type.
+   * @returns {string} Property name.
+   */
+  function labelProperty(type) {
+    if (type === 'player') {
+      return 'displayname';
+    }
+    if (type === 'jukeboxtrack') {
+      return 'title';
+    }
+    return 'name';
   }
 
   /**
