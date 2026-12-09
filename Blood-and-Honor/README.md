@@ -4,6 +4,12 @@ A Roll20 Mod that leaves blood on the map as the fight goes on: a **spatter** wh
 
 **Version 1.0.0 is a full rewrite of John C.'s Blood and Honor 0.8** (2015, patched by The Aaron) for Jumpgate. Blood images are now included, the hit point bar is a setting, and `!blood clear` really removes the blood.
 
+## How-To Video
+
+[![Blood and Honor how-to video](https://img.youtube.com/vi/2HiDnADUBUU/hqdefault.jpg)](https://youtu.be/2HiDnADUBUU)
+
+[Watch the Blood and Honor how-to video on YouTube](https://youtu.be/2HiDnADUBUU) (6:17).
+
 ## Installation
 
 1. Install **Blood and Honor** from the Roll20 One-Click library, or upload `BloodAndHonor.js` to the game's Mod Scripts.
@@ -169,9 +175,36 @@ Levels, amounts and images have their own cards and commands (`!blood level`, `!
 - **Damage from another Mod leaves no blood:** make sure **Watch other Mods' hit point changes** is on, and that the token is on a page that you or the players are on.
 - **Your own image is refused:** it must be uploaded to your Roll20 library. Marketplace art cannot be used by Mods.
 
-## Translations
+## Languages
 
-Menus, messages and handouts are available in 24 languages. Choose one in Settings or with `!blood config language <code>` (for example `fr`, `de`, `es`, `ja`).
+Menus, messages and handouts come in 24 languages. Choose one with **Language** in Settings, `!blood config language <code>`, or by clicking its code in the Languages table of the **Blood and Honor - Help** handout.
+
+| Code       | Language              | Native name          |
+| ---------- | --------------------- | -------------------- |
+| 🇿🇦 `af`    | Afrikaans             | Afrikaans            |
+| 🇪🇸 `ca`    | Catalan               | Català               |
+| 🇹🇼 `zh-TW` | Chinese (Traditional) | 正體中文             |
+| 🇨🇿 `cs`    | Czech                 | Čeština              |
+| 🇩🇰 `da`    | Danish                | Dansk                |
+| 🇳🇱 `nl`    | Dutch                 | Nederlands           |
+| 🇺🇸 `en-US` | English               | English              |
+| 🇫🇮 `fi`    | Finnish               | Suomeksi             |
+| 🇫🇷 `fr`    | French                | Français             |
+| 🇩🇪 `de`    | German                | Deutsch              |
+| 🇬🇷 `el`    | Greek                 | Ελληνικά             |
+| 🇮🇱 `he`    | Hebrew                | עברית                |
+| 🇭🇺 `hu`    | Hungarian             | Magyar               |
+| 🇮🇹 `it`    | Italian               | Italiano             |
+| 🇯🇵 `ja`    | Japanese              | 日本語               |
+| 🇰🇷 `ko`    | Korean                | 한국어               |
+| 🇵🇱 `pl`    | Polish                | Polski               |
+| 🇵🇹 `pt-PT` | Portuguese (Portugal) | Português - Portugal |
+| 🇧🇷 `pt-BR` | Portuguese (Brazil)   | Português - Brasil   |
+| 🇷🇺 `ru`    | Russian               | Русский              |
+| 🇪🇸 `es`    | Spanish               | Español              |
+| 🇸🇪 `sv`    | Swedish               | Svenska              |
+| 🇹🇷 `tr`    | Turkish               | Türkçe               |
+| 🇺🇦 `uk`    | Ukrainian             | Українська           |
 
 ## Credits
 
