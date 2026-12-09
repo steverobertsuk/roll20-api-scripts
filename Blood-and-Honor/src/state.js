@@ -546,7 +546,7 @@ export function getRule(id) {
  */
 export function setRule(id, changes) {
   const rules = getState().rules;
-  const rule = { ...(rules[id] || {}) };
+  const rule = { ...rules[id] };
   for (const [key, value] of Object.entries(changes)) {
     if (value === null || value === undefined) {
       delete rule[key];
@@ -572,16 +572,21 @@ export function isPageOff(pageId) {
 }
 
 /**
- * Switches blood on or off for a page.
+ * Switches blood off for a page.
  *
  * @param {string} pageId Page ID.
- * @param {boolean} off True to switch the page off.
  * @returns {void}
  */
-export function setPageOff(pageId, off) {
-  if (off) {
-    getState().pages[pageId] = { off: true };
-  } else {
-    delete getState().pages[pageId];
-  }
+export function setPageOff(pageId) {
+  getState().pages[pageId] = { off: true };
+}
+
+/**
+ * Switches blood back on for a page.
+ *
+ * @param {string} pageId Page ID.
+ * @returns {void}
+ */
+export function setPageOn(pageId) {
+  delete getState().pages[pageId];
 }

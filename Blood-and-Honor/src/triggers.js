@@ -433,8 +433,7 @@ export function judgeMove(token, prev) {
 export function onDeathTrackerStatus(change) {
   const settings = getSettings();
   if (
-    !change ||
-    change.status !== 'dead' ||
+    change?.status !== 'dead' ||
     change.previous === 'dead' ||
     !settings.pool ||
     settings.poolOn !== 'dead' ||

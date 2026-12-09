@@ -634,6 +634,15 @@ test("0.8's GM-notes words still work, with the true colours", () => {
   const never = addToken(api, { bar1_value: 2, gmnotes: '%3Cp%3Enoblood%3C/p%3E' });
   api.setHp(never, 0);
   assert.equal(api.blood().length, 0);
+  // Old-style escapes (%E9 alone is not valid for decodeURIComponent) and a
+  // stray "<" with no ">" still give the words.
+  const legacy = addToken(api, {
+    bar1_value: 2,
+    left: 1000,
+    gmnotes: 'caf%E9 %u00E9 1 %3C 2 %3Cb%3Enoblood%3C/b%3E',
+  });
+  api.setHp(legacy, 0);
+  assert.equal(api.blood().length, 0);
   const purple = addToken(api, { bar1_value: 10, left: 700, gmnotes: 'bloodcolor_purple' });
   api.setHp(purple, 9);
   assert.equal(api.blood()[0].get('tint_color'), '#9d21eb');

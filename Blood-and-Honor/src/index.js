@@ -264,7 +264,6 @@ function start() {
   started = true;
   const { fresh } = initialiseState();
   applyGlobalConfig();
-  const lang = getLang();
   on('chat:message', guarded('chat:message', handleChat));
   on('chat:message', guarded('watch', handleApiCommand));
   on('change:graphic', guarded('change:graphic', handleTokenChange));

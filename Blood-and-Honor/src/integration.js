@@ -37,7 +37,7 @@ function modObject(name) {
         obj = typeof AlterBars !== 'undefined' ? AlterBars : null;
         break;
       default:
-        obj = null;
+        break;
     }
   } catch {
     obj = null;

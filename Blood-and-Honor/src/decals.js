@@ -363,7 +363,12 @@ export function clearBlood({ pageId, all = false, tokenId, sweep = false } = {})
     return n;
   }
 
-  const pageIds = all ? Object.keys(decals) : pageId ? [pageId] : [];
+  let pageIds = [];
+  if (all) {
+    pageIds = Object.keys(decals);
+  } else if (pageId) {
+    pageIds = [pageId];
+  }
   let n = 0;
   const taken = new Set();
   for (const id of pageIds) {
@@ -488,7 +493,7 @@ export function resurface(pageId, force = false) {
     if (!ours.has(id)) {
       // IDs of removed graphics can linger in the order; they find nothing.
       const g = getObj('graphic', id);
-      if (g && g.get('layer') === 'map') {
+      if (g?.get('layer') === 'map') {
         lastForeign = i;
       }
     }

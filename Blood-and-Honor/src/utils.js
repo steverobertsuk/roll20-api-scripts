@@ -79,7 +79,7 @@ export function toNumber(raw) {
     return Number.isFinite(raw) ? raw : null;
   }
   const text = toText(raw);
-  if (text === '' || !/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(text)) {
+  if (text === '' || !/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/i.test(text)) {
     return null;
   }
   return Number(text);
@@ -180,7 +180,7 @@ export function colourHex(colour) {
  */
 export function greyTint(hex) {
   const channel = (i) => {
-    const wanted = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+    const wanted = Number.parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
     return clamp(2 * wanted - GREY_MID, 0, 255)
       .toString(16)
       .padStart(2, '0');
@@ -197,20 +197,47 @@ export function greyTint(hex) {
  */
 export function readNotes(graphic) {
   const raw = toText(graphic.get('gmnotes'));
-  let text = raw;
+  let text;
   try {
     text = decodeURIComponent(raw);
   } catch {
-    try {
-      text = unescape(raw);
-    } catch {
-      text = raw;
-    }
+    text = unescapeLegacy(raw);
   }
-  return text
-    .replaceAll(/<[^>]*>/g, ' ')
-    .replaceAll('&nbsp;', ' ')
-    .trim();
+  return stripTags(text).replaceAll('&nbsp;', ' ').trim();
+}
+
+/**
+ * Decodes the old %XX and %uXXXX escapes that decodeURIComponent refuses,
+ * leaving anything else as it is.
+ *
+ * @param {string} raw Escaped text.
+ * @returns {string} Decoded text.
+ */
+export function unescapeLegacy(raw) {
+  return raw.replaceAll(/%u([0-9a-f]{4})|%([0-9a-f]{2})/gi, (_, wide, narrow) =>
+    String.fromCodePoint(Number.parseInt(wide || narrow, 16))
+  );
+}
+
+/**
+ * Replaces each HTML tag with a space. A "<" with no ">" after it is kept as
+ * text.
+ *
+ * @param {string} text HTML.
+ * @returns {string} Text.
+ */
+export function stripTags(text) {
+  let out = '';
+  let from = 0;
+  let open = text.indexOf('<');
+  let close = open === -1 ? -1 : text.indexOf('>', open);
+  while (close !== -1) {
+    out += `${text.slice(from, open)} `;
+    from = close + 1;
+    open = text.indexOf('<', from);
+    close = open === -1 ? -1 : text.indexOf('>', open);
+  }
+  return out + text.slice(from);
 }
 
 /**

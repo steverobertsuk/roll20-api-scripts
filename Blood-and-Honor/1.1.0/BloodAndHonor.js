@@ -5,7 +5,7 @@
  * Name: Blood and Honor
  * Script: BloodAndHonor.js
  * Version: 1.1.0
- * Built: 2026-12-09T05:16:30.031Z
+ * Built: 2026-12-09T05:35:19.872Z
  */
 const BloodandHonorMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const BloodandHonorMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'Blood and Honor';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T05:16:30.031Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T05:35:19.872Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -315,7 +315,7 @@ const BloodandHonorMod = (() => {
       return Number.isFinite(raw) ? raw : null;
     }
     const text = toText(raw);
-    if (text === '' || !/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(text)) {
+    if (text === '' || !/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/i.test(text)) {
       return null;
     }
     return Number(text);
@@ -416,7 +416,7 @@ const BloodandHonorMod = (() => {
    */
   function greyTint(hex) {
     const channel = (i) => {
-      const wanted = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+      const wanted = Number.parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
       return clamp(2 * wanted - GREY_MID, 0, 255)
         .toString(16)
         .padStart(2, '0');
@@ -433,20 +433,47 @@ const BloodandHonorMod = (() => {
    */
   function readNotes(graphic) {
     const raw = toText(graphic.get('gmnotes'));
-    let text = raw;
+    let text;
     try {
       text = decodeURIComponent(raw);
     } catch {
-      try {
-        text = unescape(raw);
-      } catch {
-        text = raw;
-      }
+      text = unescapeLegacy(raw);
     }
-    return text
-      .replaceAll(/<[^>]*>/g, ' ')
-      .replaceAll('&nbsp;', ' ')
-      .trim();
+    return stripTags(text).replaceAll('&nbsp;', ' ').trim();
+  }
+
+  /**
+   * Decodes the old %XX and %uXXXX escapes that decodeURIComponent refuses,
+   * leaving anything else as it is.
+   *
+   * @param {string} raw Escaped text.
+   * @returns {string} Decoded text.
+   */
+  function unescapeLegacy(raw) {
+    return raw.replaceAll(/%u([0-9a-f]{4})|%([0-9a-f]{2})/gi, (_, wide, narrow) =>
+      String.fromCodePoint(Number.parseInt(wide || narrow, 16))
+    );
+  }
+
+  /**
+   * Replaces each HTML tag with a space. A "<" with no ">" after it is kept as
+   * text.
+   *
+   * @param {string} text HTML.
+   * @returns {string} Text.
+   */
+  function stripTags(text) {
+    let out = '';
+    let from = 0;
+    let open = text.indexOf('<');
+    let close = open === -1 ? -1 : text.indexOf('>', open);
+    while (close !== -1) {
+      out += `${text.slice(from, open)} `;
+      from = close + 1;
+      open = text.indexOf('<', from);
+      close = open === -1 ? -1 : text.indexOf('>', open);
+    }
+    return out + text.slice(from);
   }
 
   /**
@@ -13003,7 +13030,7 @@ const BloodandHonorMod = (() => {
    */
   function setRule(id, changes) {
     const rules = getState().rules;
-    const rule = { ...(rules[id] || {}) };
+    const rule = { ...rules[id] };
     for (const [key, value] of Object.entries(changes)) {
       if (value === null || value === undefined) {
         delete rule[key];
@@ -13029,18 +13056,23 @@ const BloodandHonorMod = (() => {
   }
 
   /**
-   * Switches blood on or off for a page.
+   * Switches blood off for a page.
    *
    * @param {string} pageId Page ID.
-   * @param {boolean} off True to switch the page off.
    * @returns {void}
    */
-  function setPageOff(pageId, off) {
-    if (off) {
-      getState().pages[pageId] = { off: true };
-    } else {
-      delete getState().pages[pageId];
-    }
+  function setPageOff(pageId) {
+    getState().pages[pageId] = { off: true };
+  }
+
+  /**
+   * Switches blood back on for a page.
+   *
+   * @param {string} pageId Page ID.
+   * @returns {void}
+   */
+  function setPageOn(pageId) {
+    delete getState().pages[pageId];
   }
 
   // Blood images: the nine default slots (a red set and a dark-grey set to
@@ -13509,7 +13541,12 @@ const BloodandHonorMod = (() => {
       return n;
     }
 
-    const pageIds = all ? Object.keys(decals) : pageId ? [pageId] : [];
+    let pageIds = [];
+    if (all) {
+      pageIds = Object.keys(decals);
+    } else if (pageId) {
+      pageIds = [pageId];
+    }
     let n = 0;
     const taken = new Set();
     for (const id of pageIds) {
@@ -13634,7 +13671,7 @@ const BloodandHonorMod = (() => {
       if (!ours.has(id)) {
         // IDs of removed graphics can linger in the order; they find nothing.
         const g = getObj('graphic', id);
-        if (g && g.get('layer') === 'map') {
+        if (g?.get('layer') === 'map') {
           lastForeign = i;
         }
       }
@@ -13715,7 +13752,7 @@ const BloodandHonorMod = (() => {
           obj = typeof AlterBars !== 'undefined' ? AlterBars : null;
           break;
         default:
-          obj = null;
+          break;
       }
     } catch {
       obj = null;
@@ -14428,8 +14465,7 @@ const BloodandHonorMod = (() => {
   function onDeathTrackerStatus(change) {
     const settings = getSettings();
     if (
-      !change ||
-      change.status !== 'dead' ||
+      change?.status !== 'dead' ||
       change.previous === 'dead' ||
       !settings.pool ||
       settings.poolOn !== 'dead' ||
@@ -14902,7 +14938,12 @@ const BloodandHonorMod = (() => {
     const parts = [note(t('notes.images', lang))];
     for (const slot of IMAGE_SLOTS) {
       const value = images[slot];
-      const stateKey = value === 'off' ? 'off' : value ? 'replaced' : 'default';
+      let stateKey = 'default';
+      if (value === 'off') {
+        stateKey = 'off';
+      } else if (value) {
+        stateKey = 'replaced';
+      }
       const picture = value === 'off' ? '' : thumb(value || defaultAddress(slot));
       const cmd = `${COMMAND} image set ${slot}`;
       parts.push(
@@ -14984,12 +15025,8 @@ const BloodandHonorMod = (() => {
     const lang = getLang();
     const s = getSettings();
     const source = hpBarSource();
-    const from =
-      source.from === 'setting'
-        ? t('status.fromSetting', lang)
-        : source.from === 'default'
-          ? t('status.fromDefault', lang)
-          : source.from;
+    const FROM_KEYS = { setting: 'status.fromSetting', default: 'status.fromDefault' };
+    const from = FROM_KEYS[source.from] ? t(FROM_KEYS[source.from], lang) : source.from;
     const counts = countAll();
     const mods = modsFound();
     const parts = [
@@ -15522,12 +15559,10 @@ const BloodandHonorMod = (() => {
       const results = addresses.map((a) => addExtraImage(kind, a));
       const added = results.filter((r) => r === 'added').length;
       if (!added) {
-        const why = results.includes('bad')
-          ? 'errors.badAddress'
-          : results.includes('full')
-            ? 'errors.imagesFull'
-            : 'errors.imageDuplicate';
-        return fail(why);
+        if (results.includes('bad')) {
+          return fail('errors.badAddress');
+        }
+        return fail(results.includes('full') ? 'errors.imagesFull' : 'errors.imageDuplicate');
       }
       notices.noImages = false;
       return { ok: true, text: t('messages.imagesAdded', lang, { count: added }) };
@@ -15659,7 +15694,11 @@ const BloodandHonorMod = (() => {
           fail(t('errors.onOrOff', lang));
           return;
         }
-        setPageOff(pageId, !on);
+        if (on) {
+          setPageOn(pageId);
+        } else {
+          setPageOff(pageId);
+        }
         if (!fromMod) {
           showMenu(playerId);
         }
@@ -16192,7 +16231,6 @@ const BloodandHonorMod = (() => {
     started = true;
     const { fresh } = initialiseState();
     applyGlobalConfig();
-    getLang();
     on('chat:message', guarded('chat:message', handleChat));
     on('chat:message', guarded('watch', handleApiCommand));
     on('change:graphic', guarded('change:graphic', handleTokenChange));

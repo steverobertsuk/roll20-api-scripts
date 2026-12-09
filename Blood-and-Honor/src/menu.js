@@ -489,7 +489,12 @@ export function showImages(playerId) {
   const parts = [note(t('notes.images', lang))];
   for (const slot of IMAGE_SLOTS) {
     const value = images[slot];
-    const stateKey = value === 'off' ? 'off' : value ? 'replaced' : 'default';
+    let stateKey = 'default';
+    if (value === 'off') {
+      stateKey = 'off';
+    } else if (value) {
+      stateKey = 'replaced';
+    }
     const picture = value === 'off' ? '' : thumb(value || defaultAddress(slot));
     const cmd = `${COMMAND} image set ${slot}`;
     parts.push(
@@ -569,12 +574,8 @@ export function showStatus(playerId) {
   const lang = getLang();
   const s = getSettings();
   const source = hpBarSource();
-  const from =
-    source.from === 'setting'
-      ? t('status.fromSetting', lang)
-      : source.from === 'default'
-        ? t('status.fromDefault', lang)
-        : source.from;
+  const FROM_KEYS = { setting: 'status.fromSetting', default: 'status.fromDefault' };
+  const from = FROM_KEYS[source.from] ? t(FROM_KEYS[source.from], lang) : source.from;
   const counts = countAll();
   const mods = modsFound();
   const parts = [

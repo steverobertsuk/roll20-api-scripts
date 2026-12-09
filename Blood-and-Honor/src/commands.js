@@ -40,6 +40,7 @@ import {
   getState,
   setImage,
   setPageOff,
+  setPageOn,
   setRule,
   setSetting,
 } from './state.js';
@@ -269,12 +270,10 @@ function changeImages(words, selected, lang) {
     const results = addresses.map((a) => addExtraImage(kind, a));
     const added = results.filter((r) => r === 'added').length;
     if (!added) {
-      const why = results.includes('bad')
-        ? 'errors.badAddress'
-        : results.includes('full')
-          ? 'errors.imagesFull'
-          : 'errors.imageDuplicate';
-      return fail(why);
+      if (results.includes('bad')) {
+        return fail('errors.badAddress');
+      }
+      return fail(results.includes('full') ? 'errors.imagesFull' : 'errors.imageDuplicate');
     }
     notices.noImages = false;
     return { ok: true, text: t('messages.imagesAdded', lang, { count: added }) };
@@ -406,7 +405,11 @@ export function handleChat(msg) {
         fail(t('errors.onOrOff', lang));
         return;
       }
-      setPageOff(pageId, !on);
+      if (on) {
+        setPageOn(pageId);
+      } else {
+        setPageOff(pageId);
+      }
       if (!fromMod) {
         showMenu(playerId);
       }
