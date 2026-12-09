@@ -5,7 +5,7 @@
  * Name: DeathTracker
  * Script: DeathTracker.js
  * Version: 1.1.0
- * Built: 2026-12-09T14:46:48.223Z
+ * Built: 2026-12-09T16:13:28.667Z
  */
 const DeathTrackerMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const DeathTrackerMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'DeathTracker';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T14:46:48.223Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T16:13:28.667Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -468,33 +468,6 @@ const DeathTrackerMod = (() => {
   const CHAT_ICON_STYLE =
     'width:18px;height:18px;vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px';
 
-  // How a button sits in a line of text, and how it fills a cell of a button grid.
-  const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
-  const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
-
-  const BUTTON_STYLE = [
-    `background:${COLOR_BUTTON_BG}`,
-    `color:${COLOR_BUTTON_TEXT}`,
-    // Same width of border as the secondary button, so both are the same height.
-    `border:1px solid ${COLOR_BUTTON_BG}`,
-    'padding:2px 7px',
-    'border-radius:3px',
-    'text-decoration:none',
-    'font-size:0.9em',
-    BUTTON_INLINE_LAYOUT,
-  ].join(';');
-
-  const BUTTON_SECONDARY_STYLE = [
-    `background:${COLOR_BUTTON_ALT_BG}`,
-    `color:${COLOR_TEXT}`,
-    `border:1px solid ${COLOR_BUTTON_ALT_BORDER}`,
-    'padding:2px 7px',
-    'border-radius:3px',
-    'text-decoration:none',
-    'font-size:0.9em',
-    BUTTON_INLINE_LAYOUT,
-  ].join(';');
-
   // Matches the section headings of the Help and Command Deck handouts.
   const SECTION_LABEL_STYLE = [
     `background:${COLOR_HEADER_BG}`,
@@ -617,85 +590,172 @@ const DeathTrackerMod = (() => {
     ].join('');
   }
 
+  // Aligned buttons (house rule, 2026-12-09): every button in a grid or a
+  // column of rows has the same width and height and lines up with its
+  // neighbours. The button is drawn by its table cell, so all cells of a row
+  // share one height; widths are fixed, so labels wrap instead of widening a
+  // button; and the height is set from the longest label, so a wrapped label
+  // does not leave the other buttons shorter.
+
+  // Usable width of a chat card's body, and a character's width at the
+  // buttons' font size, used to guess how many lines a label needs.
+  const CHAT_BODY_PX = 250;
+  const CHAR_PX = 6.5;
+  const BUTTON_LINE_EM = 1.35;
+  const BUTTON_CELL_PAD_EM = 0.45;
+
+  // The width of the button column in rows of a label and a button.
+  const VALUE_BUTTON_PX = 120;
+
+  // Rows and grids use the same spacing, so their buttons share a right-hand edge.
+  const BUTTON_TABLE_STYLE =
+    'width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0';
+  const GRID_TABLE_STYLE = BUTTON_TABLE_STYLE;
+
   /**
-   * Builds a primary action button.
+   * Describes a button for buildButtonGrid and buildButtonRows.
    *
-   * @param {string} label Button label.
-   * @param {string} command Chat command the button runs.
-   * @returns {string} HTML anchor.
+   * @param {string} label Button label (escaped when drawn).
+   * @param {string} command Chat command or link the button runs.
+   * @param {{primary?: boolean, prefixHtml?: string}} [options] Main colour, and trusted HTML before the label (a swatch).
+   * @returns {{label: string, command: string, primary: boolean, prefixHtml: string}} Button.
    */
-  function buildButton(label, command) {
-    return `<a href="${escapeHtml(command)}" style="${BUTTON_STYLE}">${escapeHtml(label)}</a>`;
+  function button(label, command, options = {}) {
+    return {
+      label: String(label),
+      command,
+      primary: Boolean(options.primary),
+      prefixHtml: options.prefixHtml || '',
+    };
   }
 
   /**
-   * Builds a secondary action button.
+   * Guesses how many lines the longest label needs in a button of a given width.
    *
-   * @param {string} label Button label.
-   * @param {string} command Chat command the button runs.
-   * @param {string} [prefixHtml=''] Trusted HTML shown before the label, such as a swatch.
-   * @returns {string} HTML anchor.
+   * @param {Array<object|null|undefined>} buttons Buttons from button(); empty items are skipped.
+   * @param {number} widthPx Button width in pixels.
+   * @returns {number} Lines, at least 1.
    */
-  function buildSecondaryButton(label, command, prefixHtml = '') {
-    return `<a href="${escapeHtml(command)}" style="${BUTTON_SECONDARY_STYLE}">${prefixHtml}${escapeHtml(label)}</a>`;
-  }
-
-  // One width for every button in a column of label/button rows (the settings
-  // card), so the buttons line up with one right edge whatever their text. A
-  // value too long for it ends in an ellipsis, so every button keeps one height.
-  const BUTTON_FIXED_LAYOUT = [
-    'display:inline-block',
-    'margin:1px 0',
-    'width:10em',
-    'box-sizing:border-box',
-    'text-align:center',
-    'white-space:nowrap',
-    'overflow:hidden',
-    'text-overflow:ellipsis',
-    'vertical-align:middle',
-  ].join(';');
-
-  /**
-   * Builds a secondary button of fixed width, for a column of label/button rows.
-   *
-   * @param {string} label Button label.
-   * @param {string} command Chat command the button runs.
-   * @returns {string} HTML anchor.
-   */
-  function buildFixedButton(label, command) {
-    const style = BUTTON_SECONDARY_STYLE.replace(BUTTON_INLINE_LAYOUT, BUTTON_FIXED_LAYOUT);
-    return `<a href="${escapeHtml(command)}" style="${style}" title="${escapeHtml(label)}">${escapeHtml(label)}</a>`;
+  function buttonLines(buttons, widthPx) {
+    const perLine = Math.max(3, Math.floor((widthPx - 10) / CHAR_PX));
+    const lengths = buttons.filter(Boolean).map((b) => b.label.length + (b.prefixHtml ? 2 : 0));
+    return Math.max(1, ...lengths.map((n) => Math.ceil(n / perLine)));
   }
 
   /**
-   * Lays buttons out in equal columns, each button filling its cell, so a set
-   * of buttons lines up instead of wrapping wherever the labels happen to end.
-   * A button left over on the last row takes the whole row.
+   * Draws one button as a table cell.
    *
-   * @param {string[]} buttons Button HTML from buildButton or buildSecondaryButton; empty items are skipped.
+   * @param {object} b Button from button().
+   * @param {{lines: number, width?: string, colspan?: number}} layout Height in lines, width and span.
+   * @returns {string} HTML table cell.
+   */
+  function buttonCell(b, { lines, width = '', colspan = 1 }) {
+    const height = (lines * BUTTON_LINE_EM * 0.9 + BUTTON_CELL_PAD_EM).toFixed(2);
+    const cell = [
+      `background:${b.primary ? COLOR_BUTTON_BG : COLOR_BUTTON_ALT_BG}`,
+      `border:1px solid ${b.primary ? COLOR_BUTTON_BG : COLOR_BUTTON_ALT_BORDER}`,
+      'border-radius:3px',
+      'padding:0',
+      'text-align:center',
+      'vertical-align:middle',
+      `height:${height}em`,
+      width ? `width:${width}` : '',
+    ]
+      .filter(Boolean)
+      .join(';');
+    const anchor = [
+      `color:${b.primary ? COLOR_BUTTON_TEXT : COLOR_TEXT}`,
+      'background:transparent',
+      'border:none',
+      'display:block',
+      'padding:1px 4px',
+      'text-decoration:none',
+      'font-size:0.9em',
+      `line-height:${BUTTON_LINE_EM}`,
+      'white-space:normal',
+      'overflow-wrap:anywhere',
+    ].join(';');
+    const span = colspan > 1 ? ` colspan="${colspan}"` : '';
+    return `<td${span} style="${cell}"><a href="${escapeHtml(b.command)}" style="${anchor}">${b.prefixHtml}${escapeHtml(b.label)}</a></td>`;
+  }
+
+  /**
+   * Lays buttons out in equal columns, every button the same size. A single
+   * button left over on the last row takes the whole row; other short rows
+   * keep the column widths.
+   *
+   * @param {Array<object|null|undefined>} buttons Buttons from button(); empty items are skipped.
    * @param {number} [columns=2] Buttons per row.
+   * @param {number} [widthPx=CHAT_BODY_PX] Width the grid has, to work out the height.
    * @returns {string} HTML table, or an empty string when there are no buttons.
    */
-  function buildButtonGrid(buttons, columns = 2) {
+  function buildButtonGrid(buttons, columns = 2, widthPx = CHAT_BODY_PX) {
     const list = buttons.filter(Boolean);
     if (list.length === 0) {
       return '';
     }
-    const width = Math.floor(100 / columns);
+    const lines = buttonLines(list, widthPx / columns);
+    const width = `${(100 / columns).toFixed(2)}%`;
     const rows = [];
     for (let i = 0; i < list.length; i += columns) {
       const row = list.slice(i, i + columns);
-      const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
-      rows.push(
-        `<tr>${row
-          .map(
-            (button) =>
-              `<td${span} style="width:${span ? 100 : width}%;padding:2px">${button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT)}</td>`
-          )
-          .join('')}</tr>`
-      );
+      if (row.length === 1 && columns > 1) {
+        rows.push(`<tr>${buttonCell(row[0], { lines, colspan: columns })}</tr>`);
+        continue;
+      }
+      const cells = row.map((b) => buttonCell(b, { lines, width }));
+      while (cells.length < columns) {
+        cells.push(`<td style="width:${width}"></td>`);
+      }
+      rows.push(`<tr>${cells.join('')}</tr>`);
     }
-    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+    return `<table style="${GRID_TABLE_STYLE}">${rows.join('')}</table>`;
+  }
+
+  /**
+   * Builds rows of a label (and an optional value) with buttons in fixed-width
+   * columns at the right-hand edge, so the buttons of every row form straight
+   * columns of one width and height. A row may leave a column empty.
+   *
+   * @param {Array<{label: string, labelHtml?: string, value?: string, buttons?: Array<object|null|undefined>}>} rows
+   *   Rows: label text (escaped), or trusted labelHtml; trusted value HTML; buttons from button().
+   * @param {{widths?: number[], valuePx?: number, lines?: number}} [layout] Button column widths in pixels,
+   *   the value column's width (0 for none) and a height in lines (worked out from the labels when left out).
+   * @returns {string} HTML table.
+   */
+  function buildButtonRows(rows, layout = {}) {
+    const widths = layout.widths || [VALUE_BUTTON_PX];
+    const valuePx = layout.valuePx || 0;
+    const lines =
+      layout.lines ||
+      Math.max(
+        1,
+        ...widths.map((w, i) =>
+          buttonLines(
+            rows.map((r) => (r.buttons || [])[i]),
+            w
+          )
+        )
+      );
+    const body = rows.map((row) => {
+      const label = row.labelHtml ?? escapeHtml(row.label);
+      const cells = [
+        `<td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;padding-right:4px">${label}</td>`,
+      ];
+      if (valuePx) {
+        cells.push(
+          `<td style="width:${valuePx}px;text-align:right;white-space:nowrap;vertical-align:middle;padding-right:6px">${row.value || ''}</td>`
+        );
+      }
+      widths.forEach((w, i) => {
+        const b = (row.buttons || [])[i];
+        cells.push(
+          b ? buttonCell(b, { lines, width: `${w}px` }) : `<td style="width:${w}px;padding:0"></td>`
+        );
+      });
+      return `<tr>${cells.join('')}</tr>`;
+    });
+    return `<table style="${BUTTON_TABLE_STYLE}">${body.join('')}</table>`;
   }
 
   /**
@@ -771,25 +831,6 @@ const DeathTrackerMod = (() => {
    */
   function buildDivider() {
     return `<hr style="${DIVIDER_STYLE}">`;
-  }
-
-  /**
-   * Builds a label/value row. The value may be trusted HTML (e.g. a button).
-   *
-   * @param {string} label Label text (escaped).
-   * @param {string} valueHtml Value HTML.
-   * @param {boolean} [keepTogether=false] Keeps the value on one line and lets the label take what is left, for a button whose words should not wrap.
-   * @returns {string} HTML string.
-   */
-  function buildRow(label, valueHtml, keepTogether = false) {
-    const labelWidth = keepTogether ? '' : 'width:50%;';
-    const valueWidth = keepTogether ? 'white-space:nowrap;' : 'width:50%;';
-    return [
-      '<table style="width:100%;border-collapse:collapse;margin:2px 0"><tr>',
-      `<td style="color:${COLOR_MUTED};${labelWidth}font-size:0.9em;vertical-align:middle">${escapeHtml(label)}</td>`,
-      `<td style="text-align:right;${valueWidth}vertical-align:middle">${valueHtml}</td>`,
-      '</tr></table>',
-    ].join('');
   }
 
   // What happens to a token when it dies (each optional), and putting it back.
@@ -11611,22 +11652,22 @@ const DeathTrackerMod = (() => {
         : `<div>${escapeHtml(t('menu.noneDown', lang))}</div>`,
       buildDivider(),
       buildButtonGrid([
-        buildButton(t('buttons.checkPage', lang), `${COMMAND} check all`),
-        buildButton(t('buttons.status', lang), `${COMMAND} status`),
-        buildSecondaryButton(t('buttons.check', lang), `${COMMAND} check`),
-        buildSecondaryButton(t('buttons.stable', lang), `${COMMAND} stable`),
-        buildSecondaryButton(t('buttons.restore', lang), `${COMMAND} restore`),
-        buildSecondaryButton(t('buttons.clear', lang), `${COMMAND} clear`),
+        button(t('buttons.checkPage', lang), `${COMMAND} check all`, { primary: true }),
+        button(t('buttons.status', lang), `${COMMAND} status`, { primary: true }),
+        button(t('buttons.check', lang), `${COMMAND} check`),
+        button(t('buttons.stable', lang), `${COMMAND} stable`),
+        button(t('buttons.restore', lang), `${COMMAND} restore`),
+        button(t('buttons.clear', lang), `${COMMAND} clear`),
       ]),
       buildSectionLabel(t('menu.tools', lang)),
       buildButtonGrid(
         [
-          buildSecondaryButton(t('buttons.pc', lang), `${COMMAND} pc`),
-          buildSecondaryButton(t('buttons.npc', lang), `${COMMAND} npc`),
-          buildSecondaryButton(t('buttons.auto', lang), `${COMMAND} auto`),
-          buildSecondaryButton(t('buttons.markers', lang), `${COMMAND} markers`),
-          buildButton(t('buttons.settings', lang), `${COMMAND} settings`),
-          buildSecondaryButton(t('buttons.help', lang), `${COMMAND} help`),
+          button(t('buttons.pc', lang), `${COMMAND} pc`),
+          button(t('buttons.npc', lang), `${COMMAND} npc`),
+          button(t('buttons.auto', lang), `${COMMAND} auto`),
+          button(t('buttons.markers', lang), `${COMMAND} markers`),
+          button(t('buttons.settings', lang), `${COMMAND} settings`, { primary: true }),
+          button(t('buttons.help', lang), `${COMMAND} help`),
         ],
         3
       ),
@@ -11648,7 +11689,7 @@ const DeathTrackerMod = (() => {
     whisper(playerId, t('titles.status', lang), [
       lines.length ? lines.join('') : `<div>${escapeHtml(t('status.noneHere', lang))}</div>`,
       buildDivider(),
-      buildButtonGrid([buildSecondaryButton(t('buttons.menu', lang), COMMAND)]),
+      buildButtonGrid([button(t('buttons.menu', lang), COMMAND)]),
     ]);
   }
 
@@ -11780,28 +11821,35 @@ const DeathTrackerMod = (() => {
   function showSettings(playerId) {
     const lang = getLang();
     const s = getSettings();
-    const parts = [];
-    for (const [section, keys] of SETTING_SECTIONS) {
-      parts.push(buildSectionLabel(t(`sections.${section}`, lang)));
-      for (const key of keys) {
+    const sections = SETTING_SECTIONS.map(([section, keys]) => ({
+      section,
+      rows: keys.map((key) => {
         const value = key in OWNER_SETTINGS ? getOwner(OWNER_SETTINGS[key]) : s[key];
-        const label = describeValue(key, value, lang);
-        parts.push(
-          buildRow(
-            t(`settings.${key}`, lang),
-            buildFixedButton(truncate(label, 24), settingCommand(key, value, lang)),
-            true
-          )
-        );
-      }
+        return {
+          label: t(`settings.${key}`, lang),
+          buttons: [button(describeValue(key, value, lang), settingCommand(key, value, lang))],
+        };
+      }),
+    }));
+    // One button height across every section, so the whole column lines up.
+    const lines = buttonLines(
+      sections.flatMap((sec) => sec.rows.map((r) => r.buttons[0])),
+      VALUE_BUTTON_PX
+    );
+    const parts = [];
+    for (const { section, rows } of sections) {
+      parts.push(
+        buildSectionLabel(t(`sections.${section}`, lang)),
+        buildButtonRows(rows, { lines })
+      );
     }
     parts.push(
       buildDivider(),
       buildButtonGrid([
-        buildSecondaryButton(t('buttons.macro', lang), `${COMMAND} macro`),
-        buildSecondaryButton(t('buttons.rebuild', lang), `${COMMAND} journal rebuild`),
-        buildSecondaryButton(t('buttons.reset', lang), `${COMMAND} reset`),
-        buildButton(t('buttons.back', lang), COMMAND),
+        button(t('buttons.macro', lang), `${COMMAND} macro`),
+        button(t('buttons.rebuild', lang), `${COMMAND} journal rebuild`),
+        button(t('buttons.reset', lang), `${COMMAND} reset`),
+        button(t('buttons.back', lang), COMMAND, { primary: true }),
       ])
     );
     whisper(playerId, t('titles.settings', lang), parts);
@@ -11825,7 +11873,9 @@ const DeathTrackerMod = (() => {
     whisper(playerId, t('titles.markers', lang), [
       ...rows,
       buildDivider(),
-      buildButtonGrid([buildButton(t('buttons.settings', lang), `${COMMAND} settings`)]),
+      buildButtonGrid([
+        button(t('buttons.settings', lang), `${COMMAND} settings`, { primary: true }),
+      ]),
     ]);
   }
 
@@ -11844,7 +11894,7 @@ const DeathTrackerMod = (() => {
       ...rows,
       buildDivider(),
       buildNote(t('help.ids', lang)),
-      buildButtonGrid([buildButton(t('buttons.menu', lang), COMMAND)]),
+      buildButtonGrid([button(t('buttons.menu', lang), COMMAND, { primary: true })]),
     ]);
   }
 
@@ -11898,36 +11948,16 @@ const DeathTrackerMod = (() => {
   function buildLocaleButton(locale, current) {
     const style = locale.code === current ? STYLE.btn : STYLE.btnDark;
     const command = `${COMMAND} set language ${locale.code}`;
-    return `<a href="${escapeHtml(command)}" style="${style}${HANDOUT_GRID_BUTTON}">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
+    return `<a href="${escapeHtml(command)}" style="${style}${LOCALE_BUTTON_LAYOUT}">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
   }
 
-  // Makes a handout button fill its cell, so buttons in a grid or a table
-  // column are all one width whatever their text.
-  const HANDOUT_GRID_BUTTON =
-    'display:block;margin:0;text-align:center;white-space:nowrap;box-sizing:border-box;';
-
-  /**
-   * Lays handout buttons out in equal columns, each button filling its cell. A
-   * button left over on the last row takes the whole row.
-   *
-   * @param {string[]} buttons Button HTML using STYLE.btn or STYLE.btnDark.
-   * @param {number} [columns=3] Buttons per row.
-   * @returns {string} HTML table.
-   */
-  function handoutButtonGrid(buttons, columns = 3) {
-    const width = Math.floor(100 / columns);
-    const rows = [];
-    for (let i = 0; i < buttons.length; i += columns) {
-      const row = buttons.slice(i, i + columns);
-      const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
-      const cells = row.map((b) => {
-        const filled = b.replace('display:inline-block;margin:2px 3px;', HANDOUT_GRID_BUTTON);
-        return `<td${span} style="width:${span ? 100 : width}%;padding:2px">${filled}</td>`;
-      });
-      rows.push('<tr>' + cells.join('') + '</tr>');
-    }
-    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
-  }
+  // Aligned buttons: the Command Deck's groups are grids of four equal columns
+  // (the handout body is about 460 px wide), and every language button in the
+  // Help handout has one width.
+  const DECK_COLUMNS = 4;
+  const HANDOUT_BODY_PX = 460;
+  const LOCALE_BUTTON_LAYOUT =
+    'display:block;width:6em;box-sizing:border-box;text-align:center;margin:0;white-space:nowrap;';
 
   /**
    * Builds a table.
@@ -12042,13 +12072,10 @@ const DeathTrackerMod = (() => {
   function buildDeckHtml(locale) {
     const lang = getLocale(locale);
     const tr = (key, vars) => t(key, lang, vars);
-    const btn = (key, cmd, dark = false) => {
-      const href = escapeHtml((COMMAND + ' ' + cmd).trim());
-      const label = escapeHtml(tr('buttons.' + key));
-      return `<a href="${href}" style="${dark ? STYLE.btnDark : STYLE.btn}">${label}</a>`;
-    };
+    const btn = (key, cmd, dark = false) =>
+      button(tr('buttons.' + key), (COMMAND + ' ' + cmd).trim(), { primary: !dark });
     const group = (titleKey, descKey, buttons) =>
-      `<div style="${STYLE.section}">${escapeHtml(tr(titleKey))}</div><div style="${STYLE.desc}">${escapeHtml(tr(descKey))}</div>${handoutButtonGrid(buttons)}`;
+      `<div style="${STYLE.section}">${escapeHtml(tr(titleKey))}</div><div style="${STYLE.desc}">${escapeHtml(tr(descKey))}</div>${buildButtonGrid(buttons, DECK_COLUMNS, HANDOUT_BODY_PX)}`;
 
     return `<div style="${STYLE.outer}${getDirectionStyle(lang)}">
     ${handoutHeader(SCRIPT_NAME, `${DECK_TITLE} • v${SCRIPT_VERSION}`)}
@@ -12612,7 +12639,7 @@ const DeathTrackerMod = (() => {
   function helpButton(lang) {
     const handout = findObjs({ _type: 'handout', name: HANDOUT_HELP_NAME })[0];
     const target = handout ? `http://journal.roll20.net/handout/${handout.id}` : `${COMMAND} help`;
-    return buildSecondaryButton(t('buttons.help', lang), target);
+    return button(t('buttons.help', lang), target);
   }
 
   /**
@@ -12625,10 +12652,10 @@ const DeathTrackerMod = (() => {
     return [
       `<div>${rich('ready.body', lang, { version: SCRIPT_VERSION })}</div>`,
       buildButtonGrid([
-        buildButton(t('buttons.menu', lang), COMMAND),
+        button(t('buttons.menu', lang), COMMAND, { primary: true }),
         helpButton(lang),
-        buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} settings`),
-        buildSecondaryButton(t('buttons.hideReady', lang), `${COMMAND} set showReadyMessage off`),
+        button(t('buttons.settings', lang), `${COMMAND} settings`),
+        button(t('buttons.hideReady', lang), `${COMMAND} set showReadyMessage off`),
       ]),
     ];
   }
@@ -12653,10 +12680,10 @@ const DeathTrackerMod = (() => {
     return [
       ...lines.map((line) => `<div style="margin:2px 0">${line}</div>`),
       buildButtonGrid([
-        buildButton(t('buttons.menu', lang), COMMAND),
-        buildButton(t('buttons.checkPage', lang), `${COMMAND} check all`),
+        button(t('buttons.menu', lang), COMMAND, { primary: true }),
+        button(t('buttons.checkPage', lang), `${COMMAND} check all`, { primary: true }),
         helpButton(lang),
-        buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} settings`),
+        button(t('buttons.settings', lang), `${COMMAND} settings`),
       ]),
       buildNote(t('ready.hint', lang, { setting: t('settings.showReadyMessage', lang) })),
     ];

@@ -2,7 +2,7 @@
 // when the GM turns on "Show the ready message at load"). House pattern for
 // every Mod: off by default; Menu, Help, Settings and Hide-at-load buttons.
 
-import { buildButton, buildButtonGrid, buildNote, buildSecondaryButton, whisper } from './chat.js';
+import { button, buildButtonGrid, buildNote, whisper } from './chat.js';
 import { COMMAND, HANDOUT_HELP_NAME, SCRIPT_VERSION } from './constants.js';
 import { t } from './i18n.js';
 import { healthColorsShares } from './owners.js';
@@ -31,7 +31,7 @@ function rich(key, lang, vars) {
 function helpButton(lang) {
   const handout = findObjs({ _type: 'handout', name: HANDOUT_HELP_NAME })[0];
   const target = handout ? `http://journal.roll20.net/handout/${handout.id}` : `${COMMAND} help`;
-  return buildSecondaryButton(t('buttons.help', lang), target);
+  return button(t('buttons.help', lang), target);
 }
 
 /**
@@ -44,10 +44,10 @@ export function buildReadyBody(lang) {
   return [
     `<div>${rich('ready.body', lang, { version: SCRIPT_VERSION })}</div>`,
     buildButtonGrid([
-      buildButton(t('buttons.menu', lang), COMMAND),
+      button(t('buttons.menu', lang), COMMAND, { primary: true }),
       helpButton(lang),
-      buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} settings`),
-      buildSecondaryButton(t('buttons.hideReady', lang), `${COMMAND} set showReadyMessage off`),
+      button(t('buttons.settings', lang), `${COMMAND} settings`),
+      button(t('buttons.hideReady', lang), `${COMMAND} set showReadyMessage off`),
     ]),
   ];
 }
@@ -72,10 +72,10 @@ export function buildWelcomeBody(lang, migrated) {
   return [
     ...lines.map((line) => `<div style="margin:2px 0">${line}</div>`),
     buildButtonGrid([
-      buildButton(t('buttons.menu', lang), COMMAND),
-      buildButton(t('buttons.checkPage', lang), `${COMMAND} check all`),
+      button(t('buttons.menu', lang), COMMAND, { primary: true }),
+      button(t('buttons.checkPage', lang), `${COMMAND} check all`, { primary: true }),
       helpButton(lang),
-      buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} settings`),
+      button(t('buttons.settings', lang), `${COMMAND} settings`),
     ]),
     buildNote(t('ready.hint', lang, { setting: t('settings.showReadyMessage', lang) })),
   ];

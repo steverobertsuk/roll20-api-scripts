@@ -1,15 +1,15 @@
 // Chat cards: the main menu, status, settings, markers and help.
 
 import {
-  buildButton,
+  button,
   buildButtonGrid,
+  buildButtonRows,
   buildCommandHelp,
   buildDivider,
   buildNote,
-  buildRow,
-  buildFixedButton,
-  buildSecondaryButton,
   buildSectionLabel,
+  buttonLines,
+  VALUE_BUTTON_PX,
   whisper,
 } from './chat.js';
 import {
@@ -169,22 +169,22 @@ export function showMenu(playerId) {
       : `<div>${escapeHtml(t('menu.noneDown', lang))}</div>`,
     buildDivider(),
     buildButtonGrid([
-      buildButton(t('buttons.checkPage', lang), `${COMMAND} check all`),
-      buildButton(t('buttons.status', lang), `${COMMAND} status`),
-      buildSecondaryButton(t('buttons.check', lang), `${COMMAND} check`),
-      buildSecondaryButton(t('buttons.stable', lang), `${COMMAND} stable`),
-      buildSecondaryButton(t('buttons.restore', lang), `${COMMAND} restore`),
-      buildSecondaryButton(t('buttons.clear', lang), `${COMMAND} clear`),
+      button(t('buttons.checkPage', lang), `${COMMAND} check all`, { primary: true }),
+      button(t('buttons.status', lang), `${COMMAND} status`, { primary: true }),
+      button(t('buttons.check', lang), `${COMMAND} check`),
+      button(t('buttons.stable', lang), `${COMMAND} stable`),
+      button(t('buttons.restore', lang), `${COMMAND} restore`),
+      button(t('buttons.clear', lang), `${COMMAND} clear`),
     ]),
     buildSectionLabel(t('menu.tools', lang)),
     buildButtonGrid(
       [
-        buildSecondaryButton(t('buttons.pc', lang), `${COMMAND} pc`),
-        buildSecondaryButton(t('buttons.npc', lang), `${COMMAND} npc`),
-        buildSecondaryButton(t('buttons.auto', lang), `${COMMAND} auto`),
-        buildSecondaryButton(t('buttons.markers', lang), `${COMMAND} markers`),
-        buildButton(t('buttons.settings', lang), `${COMMAND} settings`),
-        buildSecondaryButton(t('buttons.help', lang), `${COMMAND} help`),
+        button(t('buttons.pc', lang), `${COMMAND} pc`),
+        button(t('buttons.npc', lang), `${COMMAND} npc`),
+        button(t('buttons.auto', lang), `${COMMAND} auto`),
+        button(t('buttons.markers', lang), `${COMMAND} markers`),
+        button(t('buttons.settings', lang), `${COMMAND} settings`, { primary: true }),
+        button(t('buttons.help', lang), `${COMMAND} help`),
       ],
       3
     ),
@@ -206,7 +206,7 @@ export function showStatus(playerId, tokens) {
   whisper(playerId, t('titles.status', lang), [
     lines.length ? lines.join('') : `<div>${escapeHtml(t('status.noneHere', lang))}</div>`,
     buildDivider(),
-    buildButtonGrid([buildSecondaryButton(t('buttons.menu', lang), COMMAND)]),
+    buildButtonGrid([button(t('buttons.menu', lang), COMMAND)]),
   ]);
 }
 
@@ -338,28 +338,32 @@ const SETTING_SECTIONS = [
 export function showSettings(playerId) {
   const lang = getLang();
   const s = getSettings();
-  const parts = [];
-  for (const [section, keys] of SETTING_SECTIONS) {
-    parts.push(buildSectionLabel(t(`sections.${section}`, lang)));
-    for (const key of keys) {
+  const sections = SETTING_SECTIONS.map(([section, keys]) => ({
+    section,
+    rows: keys.map((key) => {
       const value = key in OWNER_SETTINGS ? getOwner(OWNER_SETTINGS[key]) : s[key];
-      const label = describeValue(key, value, lang);
-      parts.push(
-        buildRow(
-          t(`settings.${key}`, lang),
-          buildFixedButton(truncate(label, 24), settingCommand(key, value, lang)),
-          true
-        )
-      );
-    }
+      return {
+        label: t(`settings.${key}`, lang),
+        buttons: [button(describeValue(key, value, lang), settingCommand(key, value, lang))],
+      };
+    }),
+  }));
+  // One button height across every section, so the whole column lines up.
+  const lines = buttonLines(
+    sections.flatMap((sec) => sec.rows.map((r) => r.buttons[0])),
+    VALUE_BUTTON_PX
+  );
+  const parts = [];
+  for (const { section, rows } of sections) {
+    parts.push(buildSectionLabel(t(`sections.${section}`, lang)), buildButtonRows(rows, { lines }));
   }
   parts.push(
     buildDivider(),
     buildButtonGrid([
-      buildSecondaryButton(t('buttons.macro', lang), `${COMMAND} macro`),
-      buildSecondaryButton(t('buttons.rebuild', lang), `${COMMAND} journal rebuild`),
-      buildSecondaryButton(t('buttons.reset', lang), `${COMMAND} reset`),
-      buildButton(t('buttons.back', lang), COMMAND),
+      button(t('buttons.macro', lang), `${COMMAND} macro`),
+      button(t('buttons.rebuild', lang), `${COMMAND} journal rebuild`),
+      button(t('buttons.reset', lang), `${COMMAND} reset`),
+      button(t('buttons.back', lang), COMMAND, { primary: true }),
     ])
   );
   whisper(playerId, t('titles.settings', lang), parts);
@@ -383,7 +387,9 @@ export function showMarkers(playerId) {
   whisper(playerId, t('titles.markers', lang), [
     ...rows,
     buildDivider(),
-    buildButtonGrid([buildButton(t('buttons.settings', lang), `${COMMAND} settings`)]),
+    buildButtonGrid([
+      button(t('buttons.settings', lang), `${COMMAND} settings`, { primary: true }),
+    ]),
   ]);
 }
 
@@ -402,6 +408,6 @@ export function showHelp(playerId) {
     ...rows,
     buildDivider(),
     buildNote(t('help.ids', lang)),
-    buildButtonGrid([buildButton(t('buttons.menu', lang), COMMAND)]),
+    buildButtonGrid([button(t('buttons.menu', lang), COMMAND, { primary: true })]),
   ]);
 }
