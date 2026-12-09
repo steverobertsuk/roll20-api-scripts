@@ -249,7 +249,7 @@ export const handleCreateAoeCommand = async function (msg) {
         break;
       case 'aoeoutlinecolor':
         //user passed an html color
-        if (param.match(/#/)) {
+        if (param.includes('#')) {
           const f = param.split('#');
           aoeOutlineColor = toFullColor(f[1]);
         } else if (param.includes('player') && 'API' !== msg.playerid) {
@@ -269,7 +269,7 @@ export const handleCreateAoeCommand = async function (msg) {
         }
         break;
       case 'gridcolor':
-        if (param.match(/#/)) {
+        if (param.includes('#')) {
           const f = param.split('#');
           gridColor = toFullColor(f[1]);
         }
@@ -310,9 +310,9 @@ export const handleCreateAoeCommand = async function (msg) {
         } else {
           //custom formula, user-defined
           saveFormula = param
-            .replaceAll(/<</g, '[[')
-            .replaceAll(/>>/g, ']]')
-            .replaceAll(/a{/g, '@{')
+            .replaceAll('<<', '[[')
+            .replaceAll('>>', ']]')
+            .replaceAll('a{', '@{')
             .replaceAll(/\s+/g, '');
           //example: "<<1d20 +a{dodge}[DODGE]>>"" becomes "[[1d20 +@{dodge}[DODGE]]]"
         }
@@ -330,9 +330,9 @@ export const handleCreateAoeCommand = async function (msg) {
         if (d1.search('<<') !== -1) {
           //custom formula, user-defined
           damageFormula1 = param
-            .replaceAll(/<</g, '[[')
-            .replaceAll(/>>/g, ']]')
-            .replaceAll(/a{/g, '@{')
+            .replaceAll('<<', '[[')
+            .replaceAll('>>', ']]')
+            .replaceAll('a{', '@{')
             .replaceAll(/\s+/g, '');
           rollDamage1 = true;
           //example: "<<(8+?{Cast at what level?|3,0|4,1|5,2|6,3|7,4|8,5|9,6})d6>>"" becomes something like "[[(8+1)d6]]"
@@ -350,9 +350,9 @@ export const handleCreateAoeCommand = async function (msg) {
         if (d2.search('<<') !== -1) {
           //custom formula, user-defined
           damageFormula2 = param
-            .replaceAll(/<</g, '[[')
-            .replaceAll(/>>/g, ']]')
-            .replaceAll(/a{/g, '@{')
+            .replaceAll('<<', '[[')
+            .replaceAll('>>', ']]')
+            .replaceAll('a{', '@{')
             .replaceAll(/\s+/g, '');
           rollDamage2 = true;
           //example: "<<(8+?{Cast at what level?|3,0|4,1|5,2|6,3|7,4|8,5|9,6})d6>>"" becomes something like "[[(8+1)d6]]"

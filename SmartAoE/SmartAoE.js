@@ -5,7 +5,7 @@
  * Name: SmartAoE
  * Script: SmartAoE.js
  * Version: 1.1.0
- * Built: 2026-12-09T04:29:18.466Z
+ * Built: 2026-12-09T04:36:45.141Z
  */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 const SmartAoEMod = (() => {
@@ -185,7 +185,7 @@ const SmartAoEMod = (() => {
       maxHP.push(0);
     }
 
-    const damage = damageArr.map((e) => Number.parseInt(e)).reduce((a, b) => a + b);
+    const damage = damageArr.map((e) => Number.parseInt(e)).reduce((a, b) => a + b, 0);
 
     if (damage >= 0) {
       //damage can't reduce below 0
@@ -2211,7 +2211,7 @@ const SmartAoEMod = (() => {
       if (baseObj.imgsrc === undefined) {
         sendChat(
           scriptName,
-          `${whisperString} Unable to find imgsrc for default token of \(${baseObj.name}\)<br> You must use an image file that has been uploaded to your Roll20 Library.`,
+          `${whisperString} Unable to find imgsrc for default token of (${baseObj.name})<br> You must use an image file that has been uploaded to your Roll20 Library.`,
         );
         return;
       }
@@ -2385,16 +2385,16 @@ const SmartAoEMod = (() => {
     const ptsArr = [pt1, pt2, pt3, pt4];
     const pMinX = ptsArr.reduce(function (prev, curr) {
       return prev.x < curr.x ? prev : curr;
-    });
+    }, pt1);
     const pMaxX = ptsArr.reduce(function (prev, curr) {
       return prev.x > curr.x ? prev : curr;
-    });
+    }, pt1);
     const pMinY = ptsArr.reduce(function (prev, curr) {
       return prev.y < curr.y ? prev : curr;
-    });
+    }, pt1);
     const pMaxY = ptsArr.reduce(function (prev, curr) {
       return prev.y > curr.y ? prev : curr;
-    });
+    }, pt1);
 
     //here we are going to create a new polygon that is s (10px) wider on each side.
     //      This is to help overcome the floating point error issues with the isPointInPolygon function
@@ -4241,8 +4241,8 @@ const SmartAoEMod = (() => {
     const name = args[2];
     const bar = args[3].split(',').map((b) => b.trim());
     const damageArr = args[4].split('/').map((e) => Number.parseInt(e));
-    const marker = args[5].replaceAll(/%%/g, '::').replace('n/a', '') || ''; //not all commands will include status marker(s)
-    const zeroHPmarker = args[6].replaceAll(/%%/g, '::').replace('n/a', '') || ''; //not all commands will include seroHPmarker(s)
+    const marker = args[5].replaceAll('%%', '::').replace('n/a', '') || ''; //not all commands will include status marker(s)
+    const zeroHPmarker = args[6].replaceAll('%%', '::').replace('n/a', '') || ''; //not all commands will include seroHPmarker(s)
     const removeAtZero = args[7].includes('true') ? true : false;
     const gmWhisper = args[8].includes('true') ? true : false;
     const whisperString = args[9];
@@ -4649,11 +4649,11 @@ const SmartAoEMod = (() => {
     return String(expr || '')
       .replaceAll(/&#x([0-9a-f]+);/gi, (whole, hex) => codePointText(whole, Number.parseInt(hex, 16)))
       .replaceAll(/&#(\d+);/g, (whole, dec) => codePointText(whole, Number.parseInt(dec, 10)))
-      .replaceAll(/&lt;/g, '<')
-      .replaceAll(/&gt;/g, '>')
-      .replaceAll(/&quot;/g, '"')
-      .replaceAll(/&amp;/g, '&')
-      .replaceAll(/\uFF1C/g, '<');
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&amp;', '&')
+      .replaceAll('＜', '<'); //fullwidth <
   };
 
   /**
@@ -5280,7 +5280,7 @@ const SmartAoEMod = (() => {
           break;
         case 'aoeoutlinecolor':
           //user passed an html color
-          if (param.match(/#/)) {
+          if (param.includes('#')) {
             const f = param.split('#');
             aoeOutlineColor = toFullColor(f[1]);
           } else if (param.includes('player') && 'API' !== msg.playerid) {
@@ -5300,7 +5300,7 @@ const SmartAoEMod = (() => {
           }
           break;
         case 'gridcolor':
-          if (param.match(/#/)) {
+          if (param.includes('#')) {
             const f = param.split('#');
             gridColor = toFullColor(f[1]);
           }
@@ -5341,9 +5341,9 @@ const SmartAoEMod = (() => {
           } else {
             //custom formula, user-defined
             saveFormula = param
-              .replaceAll(/<</g, '[[')
-              .replaceAll(/>>/g, ']]')
-              .replaceAll(/a{/g, '@{')
+              .replaceAll('<<', '[[')
+              .replaceAll('>>', ']]')
+              .replaceAll('a{', '@{')
               .replaceAll(/\s+/g, '');
             //example: "<<1d20 +a{dodge}[DODGE]>>"" becomes "[[1d20 +@{dodge}[DODGE]]]"
           }
@@ -5361,9 +5361,9 @@ const SmartAoEMod = (() => {
           if (d1.search('<<') !== -1) {
             //custom formula, user-defined
             damageFormula1 = param
-              .replaceAll(/<</g, '[[')
-              .replaceAll(/>>/g, ']]')
-              .replaceAll(/a{/g, '@{')
+              .replaceAll('<<', '[[')
+              .replaceAll('>>', ']]')
+              .replaceAll('a{', '@{')
               .replaceAll(/\s+/g, '');
             rollDamage1 = true;
             //example: "<<(8+?{Cast at what level?|3,0|4,1|5,2|6,3|7,4|8,5|9,6})d6>>"" becomes something like "[[(8+1)d6]]"
@@ -5381,9 +5381,9 @@ const SmartAoEMod = (() => {
           if (d2.search('<<') !== -1) {
             //custom formula, user-defined
             damageFormula2 = param
-              .replaceAll(/<</g, '[[')
-              .replaceAll(/>>/g, ']]')
-              .replaceAll(/a{/g, '@{')
+              .replaceAll('<<', '[[')
+              .replaceAll('>>', ']]')
+              .replaceAll('a{', '@{')
               .replaceAll(/\s+/g, '');
             rollDamage2 = true;
             //example: "<<(8+?{Cast at what level?|3,0|4,1|5,2|6,3|7,4|8,5|9,6})d6>>"" becomes something like "[[(8+1)d6]]"
@@ -6928,8 +6928,8 @@ const SmartAoEMod = (() => {
     whisperResults,
   ) {
     let damString = dam.join('/');
-    markerString = markerString.replaceAll(/::/g, '%%');
-    zeroHPmarker = zeroHPmarker.replaceAll(/::/g, '%%');
+    markerString = markerString.replaceAll('::', '%%');
+    zeroHPmarker = zeroHPmarker.replaceAll('::', '%%');
     if (markerString === '') {
       markerString = 'n/a';
     }
@@ -6942,12 +6942,12 @@ const SmartAoEMod = (() => {
     const barString = bar.join(',');
 
     //replace some problem characters before creating the !smartapply button action text. These will get un-replaced when triggered
-    const tempName = name.replaceAll(/'/g, '%apostrophe%').replaceAll(/`/g, '%backtick%');
+    const tempName = name.replaceAll("'", '%apostrophe%').replaceAll('`', '%backtick%');
 
     const applyDamLink = autoApply
       ? ''
       : ` href='!smartapply --args|${id}|"${tempName}"|${barString}|${damString}|${markerString}|${zeroHPmarker}|${removeAtZeroMsg}|${gmWhisperDamageMsg}|${whisperString}'`;
-    damString = damString.replaceAll(/\//g, ' / ');
+    damString = damString.replaceAll('/', ' / ');
 
     let RVI_output = '';
     if (RVI.length > 0) {

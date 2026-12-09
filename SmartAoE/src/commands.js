@@ -170,8 +170,8 @@ export const handleApplyCommand = async function (msg) {
   const name = args[2];
   const bar = args[3].split(',').map((b) => b.trim());
   const damageArr = args[4].split('/').map((e) => Number.parseInt(e));
-  const marker = args[5].replaceAll(/%%/g, '::').replace('n/a', '') || ''; //not all commands will include status marker(s)
-  const zeroHPmarker = args[6].replaceAll(/%%/g, '::').replace('n/a', '') || ''; //not all commands will include seroHPmarker(s)
+  const marker = args[5].replaceAll('%%', '::').replace('n/a', '') || ''; //not all commands will include status marker(s)
+  const zeroHPmarker = args[6].replaceAll('%%', '::').replace('n/a', '') || ''; //not all commands will include seroHPmarker(s)
   const removeAtZero = args[7].includes('true') ? true : false;
   const gmWhisper = args[8].includes('true') ? true : false;
   const whisperString = args[9];

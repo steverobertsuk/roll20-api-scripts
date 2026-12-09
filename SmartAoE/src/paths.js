@@ -66,7 +66,7 @@ export const spawnTokenAtXY = async function (
     if (baseObj.imgsrc === undefined) {
       sendChat(
         scriptName,
-        `${whisperString} Unable to find imgsrc for default token of \(${baseObj.name}\)<br> You must use an image file that has been uploaded to your Roll20 Library.`,
+        `${whisperString} Unable to find imgsrc for default token of (${baseObj.name})<br> You must use an image file that has been uploaded to your Roll20 Library.`,
       );
       return;
     }
@@ -240,16 +240,16 @@ export const getWallParams = function (originPtPx, controlPtPx, radius, wallWidt
   const ptsArr = [pt1, pt2, pt3, pt4];
   const pMinX = ptsArr.reduce(function (prev, curr) {
     return prev.x < curr.x ? prev : curr;
-  });
+  }, pt1);
   const pMaxX = ptsArr.reduce(function (prev, curr) {
     return prev.x > curr.x ? prev : curr;
-  });
+  }, pt1);
   const pMinY = ptsArr.reduce(function (prev, curr) {
     return prev.y < curr.y ? prev : curr;
-  });
+  }, pt1);
   const pMaxY = ptsArr.reduce(function (prev, curr) {
     return prev.y > curr.y ? prev : curr;
-  });
+  }, pt1);
 
   //here we are going to create a new polygon that is s (10px) wider on each side.
   //      This is to help overcome the floating point error issues with the isPointInPolygon function

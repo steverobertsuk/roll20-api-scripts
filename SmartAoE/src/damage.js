@@ -50,7 +50,7 @@ export const applyDamage = function (tokID, name, bar, damageArr, zeroHPmarker, 
     maxHP.push(0);
   }
 
-  const damage = damageArr.map((e) => Number.parseInt(e)).reduce((a, b) => a + b);
+  const damage = damageArr.map((e) => Number.parseInt(e)).reduce((a, b) => a + b, 0);
 
   if (damage >= 0) {
     //damage can't reduce below 0
