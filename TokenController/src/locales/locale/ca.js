@@ -191,7 +191,7 @@ const TRANSLATION = {
       freeze: 'Mantenir quiet només',
     },
     followMode: {
-      trail: 'Fitxa única',
+      trail: 'Fila índia',
       formation: 'Formació',
     },
     manualMove: {
@@ -334,7 +334,7 @@ const TRANSLATION = {
     },
     followMode: {
       label: 'Mode de seguiment',
-      desc: 'sender: els seguidors caminen en fila individual seguint els passos del líder. formació: els seguidors mantenen el seu lloc al voltant del líder (arrossegar un seguidor per canviar-ne de lloc).',
+      desc: 'sender: els seguidors caminen en fila índia seguint els passos del líder. formació: els seguidors mantenen el seu lloc al voltant del líder (arrossegar un seguidor per canviar-ne de lloc).',
     },
     manualMove: {
       label: 'Arrossegant una patrulla',

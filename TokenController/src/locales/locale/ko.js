@@ -188,7 +188,7 @@ const TRANSLATION = {
       freeze: '가만히만 있어라',
     },
     followMode: {
-      trail: '단일 파일',
+      trail: '일렬 종대',
       formation: '형성',
     },
     manualMove: {

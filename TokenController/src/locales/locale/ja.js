@@ -191,7 +191,7 @@ const TRANSLATION = {
       freeze: 'じっとしてるだけ',
     },
     followMode: {
-      trail: '単一ファイル',
+      trail: '一列縦隊',
       formation: '形成',
     },
     manualMove: {

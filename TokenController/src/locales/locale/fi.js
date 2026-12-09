@@ -188,7 +188,7 @@ const TRANSLATION = {
       freeze: 'Pysy vain paikallaan',
     },
     followMode: {
-      trail: 'Yksittäinen tiedosto',
+      trail: 'Jono',
       formation: 'Muodostumista',
     },
     manualMove: {

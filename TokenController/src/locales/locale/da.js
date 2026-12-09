@@ -187,7 +187,7 @@ const TRANSLATION = {
       freeze: 'Hold kun stille',
     },
     followMode: {
-      trail: 'Enkelt fil',
+      trail: 'Gåsegang',
       formation: 'Dannelse',
     },
     manualMove: {
@@ -329,7 +329,7 @@ const TRANSLATION = {
     },
     followMode: {
       label: 'Følg tilstand',
-      desc: 'spor: følgere går enkelt fil i lederens fodspor. formation: følgere beholder deres plads omkring lederen (træk en følger for at ændre dens plads).',
+      desc: 'spor: følgere går i gåsegang i lederens fodspor. formation: følgere beholder deres plads omkring lederen (træk en følger for at ændre dens plads).',
     },
     manualMove: {
       label: 'Trækker en patrulje',

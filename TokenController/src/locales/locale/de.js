@@ -206,7 +206,7 @@ const TRANSLATION = {
       freeze: 'Nur stillhalten',
     },
     followMode: {
-      trail: 'Einzelne Datei',
+      trail: 'Gänsemarsch',
       formation: 'Bildung',
     },
     manualMove: {

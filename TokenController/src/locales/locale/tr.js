@@ -190,7 +190,7 @@ const TRANSLATION = {
       freeze: 'Yalnızca hareketsiz dur',
     },
     followMode: {
-      trail: 'Tek dosya',
+      trail: 'Tek sıra',
       formation: 'Formasyon',
     },
     manualMove: {

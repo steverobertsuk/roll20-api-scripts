@@ -194,7 +194,7 @@ const TRANSLATION = {
       freeze: 'Stai fermo solo',
     },
     followMode: {
-      trail: 'Fascicolo unico',
+      trail: 'Fila indiana',
       formation: 'Formazione',
     },
     manualMove: {

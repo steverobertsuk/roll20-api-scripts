@@ -190,7 +190,7 @@ const TRANSLATION = {
       freeze: 'Håll bara still',
     },
     followMode: {
-      trail: 'Enstaka fil',
+      trail: 'Gåsmarsch',
       formation: 'Bildning',
     },
     manualMove: {
@@ -332,7 +332,7 @@ const TRANSLATION = {
     },
     followMode: {
       label: 'Följ läge',
-      desc: 'spår: anhängare går singelfil i ledarens fotspår. formation: följare behåller sin plats runt ledaren (dra en följare för att byta plats).',
+      desc: 'spår: anhängare går i gåsmarsch i ledarens fotspår. formation: följare behåller sin plats runt ledaren (dra en följare för att byta plats).',
     },
     manualMove: {
       label: 'Dra en patrull',

@@ -145,7 +145,7 @@ const TRANSLATION = {
     gridless: '沒有折斷',
     grid: {
       square: '方塊',
-      hex: '十六進位',
+      hex: '六角形',
       iso: '等軸測/二軸測',
     },
     mode: {
@@ -180,7 +180,7 @@ const TRANSLATION = {
       freeze: '僅保持不動',
     },
     followMode: {
-      trail: '單一檔案',
+      trail: '排成一列',
       formation: '編隊',
     },
     manualMove: {
@@ -244,7 +244,7 @@ const TRANSLATION = {
     combatOff: '戰鬥關閉',
     stopAll: '全部停止',
     settings: '設定',
-    status: '地位',
+    status: '狀態',
     help: '幫助',
     open: '打開',
     clearStart: '清除',
@@ -252,7 +252,7 @@ const TRANSLATION = {
     edit: '編輯程式碼',
     rename: '重新命名',
     copy: '複製',
-    export: '出口',
+    export: '匯出',
     remove: '消除',
     menu: '選單',
     wait: '等待',

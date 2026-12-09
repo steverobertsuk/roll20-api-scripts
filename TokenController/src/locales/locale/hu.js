@@ -199,7 +199,7 @@ const TRANSLATION = {
       freeze: 'Csak maradjon nyugton',
     },
     followMode: {
-      trail: 'Egyetlen fájl',
+      trail: 'Libasor',
       formation: 'Képződés',
     },
     manualMove: {
@@ -342,7 +342,7 @@ const TRANSLATION = {
     },
     followMode: {
       label: 'Kövesse a módot',
-      desc: 'nyomvonal: a követők egyetlen fájlban haladnak a vezető nyomában. formáció: a követők megtartják a helyüket a vezető körül (egy követő húzásával megváltoztathatja a helyét).',
+      desc: 'nyomvonal: a követők libasorban haladnak a vezető nyomában. formáció: a követők megtartják a helyüket a vezető körül (egy követő húzásával megváltoztathatja a helyét).',
     },
     manualMove: {
       label: 'Járőr húzása',

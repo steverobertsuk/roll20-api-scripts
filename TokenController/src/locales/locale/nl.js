@@ -193,7 +193,7 @@ const TRANSLATION = {
       freeze: 'Houd alleen stil',
     },
     followMode: {
-      trail: 'Enkel bestand',
+      trail: 'Ganzenpas',
       formation: 'Vorming',
     },
     manualMove: {

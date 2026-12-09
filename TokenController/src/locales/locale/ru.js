@@ -193,7 +193,7 @@ const TRANSLATION = {
       freeze: 'Только держись спокойно',
     },
     followMode: {
-      trail: 'Один файл',
+      trail: 'Колонна по одному',
       formation: 'Формирование',
     },
     manualMove: {

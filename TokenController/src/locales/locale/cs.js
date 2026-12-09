@@ -189,7 +189,7 @@ const TRANSLATION = {
       freeze: 'Jen se držte',
     },
     followMode: {
-      trail: 'Jediný soubor',
+      trail: 'Husí pochod',
       formation: 'Formace',
     },
     manualMove: {
@@ -332,7 +332,7 @@ const TRANSLATION = {
     },
     followMode: {
       label: 'Režim sledování',
-      desc: 'stezka: následovníci jdou po jediném souboru ve stopách vůdce. formace: následovníci si udržují své místo kolem vůdce (přetažením následovníka změníte jeho místo).',
+      desc: 'stezka: následovníci jdou husím pochodem ve stopách vůdce. formace: následovníci si udržují své místo kolem vůdce (přetažením následovníka změníte jeho místo).',
     },
     manualMove: {
       label: 'Tažení hlídky',

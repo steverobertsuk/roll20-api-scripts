@@ -191,7 +191,7 @@ const TRANSLATION = {
       freeze: 'Тільки тримайся нерухомо',
     },
     followMode: {
-      trail: 'Один файл',
+      trail: 'Колона по одному',
       formation: 'формування',
     },
     manualMove: {

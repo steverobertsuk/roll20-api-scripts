@@ -5,6 +5,7 @@
 ### Fixed
 
 - Single file left followers bigger than a square overlapping the token in front: each follower stood one step behind, whatever its size, so a column of 2 × 1 wagons or cars drove into each other. Each follower now stays far enough back along the leader's path to clear the token in front, by half the longer side of each, so a wagon two squares long stays two squares behind another. One-square tokens still follow one step behind, as before.
+- The Single file follow mode was translated as a computer file (for example "Fichier unique" or "Einzelne Datei") in most languages. It now uses each language's word for walking in a line, such as "File indienne" and "Gänsemarsch". Traditional Chinese also had Hex as "hexadecimal", and its Status and Export buttons as "social standing" and "exit".
 
 ## 5.0.1 (2026-11-01)
 

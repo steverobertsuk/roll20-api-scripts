@@ -193,7 +193,7 @@ const TRANSLATION = {
       freeze: 'Tylko trzymaj się nieruchomo',
     },
     followMode: {
-      trail: 'Pojedynczy plik',
+      trail: 'Gęsiego',
       formation: 'Tworzenie',
     },
     manualMove: {

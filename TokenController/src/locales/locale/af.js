@@ -191,7 +191,7 @@ const TRANSLATION = {
       freeze: 'Hou net stil',
     },
     followMode: {
-      trail: 'Enkele lêer',
+      trail: 'Enkele ry',
       formation: 'Vorming',
     },
     manualMove: {
@@ -334,7 +334,7 @@ const TRANSLATION = {
     },
     followMode: {
       label: 'Volgmodus',
-      desc: "roete: volgelinge loop enkele lêer in die leier se voetspore. vorming: volgelinge hou hul plek rondom die leier (sleep 'n volger om sy plek te verander).",
+      desc: "roete: volgelinge loop in 'n enkele ry in die leier se voetspore. vorming: volgelinge hou hul plek rondom die leier (sleep 'n volger om sy plek te verander).",
     },
     manualMove: {
       label: "Sleep 'n patrollie",

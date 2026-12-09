@@ -187,7 +187,7 @@ const TRANSLATION = {
       freeze: 'Fique parado apenas',
     },
     followMode: {
-      trail: 'Arquivo único',
+      trail: 'Fila indiana',
       formation: 'Formação',
     },
     manualMove: {

@@ -5,7 +5,7 @@
  * Name: TokenController
  * Script: TokenController.js
  * Version: 5.1.0
- * Built: 2026-12-09T05:12:23.509Z
+ * Built: 2026-12-09T05:21:46.813Z
  */
 const TokenControllerMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const TokenControllerMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TokenController';
   const SCRIPT_VERSION = '5.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T05:12:23.509Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T05:21:46.813Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -1365,7 +1365,7 @@ const TokenControllerMod = (() => {
         freeze: 'Hou net stil',
       },
       followMode: {
-        trail: 'Enkele lêer',
+        trail: 'Enkele ry',
         formation: 'Vorming',
       },
       manualMove: {
@@ -1508,7 +1508,7 @@ const TokenControllerMod = (() => {
       },
       followMode: {
         label: 'Volgmodus',
-        desc: "roete: volgelinge loop enkele lêer in die leier se voetspore. vorming: volgelinge hou hul plek rondom die leier (sleep 'n volger om sy plek te verander).",
+        desc: "roete: volgelinge loop in 'n enkele ry in die leier se voetspore. vorming: volgelinge hou hul plek rondom die leier (sleep 'n volger om sy plek te verander).",
       },
       manualMove: {
         label: "Sleep 'n patrollie",
@@ -1936,7 +1936,7 @@ const TokenControllerMod = (() => {
         freeze: 'Mantenir quiet només',
       },
       followMode: {
-        trail: 'Fitxa única',
+        trail: 'Fila índia',
         formation: 'Formació',
       },
       manualMove: {
@@ -2079,7 +2079,7 @@ const TokenControllerMod = (() => {
       },
       followMode: {
         label: 'Mode de seguiment',
-        desc: 'sender: els seguidors caminen en fila individual seguint els passos del líder. formació: els seguidors mantenen el seu lloc al voltant del líder (arrossegar un seguidor per canviar-ne de lloc).',
+        desc: 'sender: els seguidors caminen en fila índia seguint els passos del líder. formació: els seguidors mantenen el seu lloc al voltant del líder (arrossegar un seguidor per canviar-ne de lloc).',
       },
       manualMove: {
         label: 'Arrossegant una patrulla',
@@ -2461,7 +2461,7 @@ const TokenControllerMod = (() => {
       gridless: '沒有折斷',
       grid: {
         square: '方塊',
-        hex: '十六進位',
+        hex: '六角形',
         iso: '等軸測/二軸測',
       },
       mode: {
@@ -2496,7 +2496,7 @@ const TokenControllerMod = (() => {
         freeze: '僅保持不動',
       },
       followMode: {
-        trail: '單一檔案',
+        trail: '排成一列',
         formation: '編隊',
       },
       manualMove: {
@@ -2560,7 +2560,7 @@ const TokenControllerMod = (() => {
       combatOff: '戰鬥關閉',
       stopAll: '全部停止',
       settings: '設定',
-      status: '地位',
+      status: '狀態',
       help: '幫助',
       open: '打開',
       clearStart: '清除',
@@ -2568,7 +2568,7 @@ const TokenControllerMod = (() => {
       edit: '編輯程式碼',
       rename: '重新命名',
       copy: '複製',
-      export: '出口',
+      export: '匯出',
       remove: '消除',
       menu: '選單',
       wait: '等待',
@@ -3057,7 +3057,7 @@ const TokenControllerMod = (() => {
         freeze: 'Jen se držte',
       },
       followMode: {
-        trail: 'Jediný soubor',
+        trail: 'Husí pochod',
         formation: 'Formace',
       },
       manualMove: {
@@ -3200,7 +3200,7 @@ const TokenControllerMod = (() => {
       },
       followMode: {
         label: 'Režim sledování',
-        desc: 'stezka: následovníci jdou po jediném souboru ve stopách vůdce. formace: následovníci si udržují své místo kolem vůdce (přetažením následovníka změníte jeho místo).',
+        desc: 'stezka: následovníci jdou husím pochodem ve stopách vůdce. formace: následovníci si udržují své místo kolem vůdce (přetažením následovníka změníte jeho místo).',
       },
       manualMove: {
         label: 'Tažení hlídky',
@@ -3622,7 +3622,7 @@ const TokenControllerMod = (() => {
         freeze: 'Hold kun stille',
       },
       followMode: {
-        trail: 'Enkelt fil',
+        trail: 'Gåsegang',
         formation: 'Dannelse',
       },
       manualMove: {
@@ -3764,7 +3764,7 @@ const TokenControllerMod = (() => {
       },
       followMode: {
         label: 'Følg tilstand',
-        desc: 'spor: følgere går enkelt fil i lederens fodspor. formation: følgere beholder deres plads omkring lederen (træk en følger for at ændre dens plads).',
+        desc: 'spor: følgere går i gåsegang i lederens fodspor. formation: følgere beholder deres plads omkring lederen (træk en følger for at ændre dens plads).',
       },
       manualMove: {
         label: 'Trækker en patrulje',
@@ -4192,7 +4192,7 @@ const TokenControllerMod = (() => {
         freeze: 'Houd alleen stil',
       },
       followMode: {
-        trail: 'Enkel bestand',
+        trail: 'Ganzenpas',
         formation: 'Vorming',
       },
       manualMove: {
@@ -5325,7 +5325,7 @@ const TokenControllerMod = (() => {
         freeze: 'Pysy vain paikallaan',
       },
       followMode: {
-        trail: 'Yksittäinen tiedosto',
+        trail: 'Jono',
         formation: 'Muodostumista',
       },
       manualMove: {
@@ -5901,7 +5901,7 @@ const TokenControllerMod = (() => {
         freeze: 'Reste immobile seulement',
       },
       followMode: {
-        trail: 'Fichier unique',
+        trail: 'File indienne',
         formation: 'Formation',
       },
       manualMove: {
@@ -6491,7 +6491,7 @@ const TokenControllerMod = (() => {
         freeze: 'Nur stillhalten',
       },
       followMode: {
-        trail: 'Einzelne Datei',
+        trail: 'Gänsemarsch',
         formation: 'Bildung',
       },
       manualMove: {
@@ -7216,7 +7216,7 @@ const TokenControllerMod = (() => {
       },
       followMode: {
         label: 'Ακολουθήστε τη λειτουργία',
-        desc: 'μονοπάτι: οι οπαδοί περπατούν με ένα μόνο αρχείο στα βήματα του ηγέτη. σχηματισμός: οι ακόλουθοι διατηρούν τη θέση τους γύρω από τον ηγέτη (σύρετε έναν ακόλουθο για να αλλάξετε τη θέση του).',
+        desc: 'μονοπάτι: οι οπαδοί περπατούν σε μονή σειρά στα βήματα του ηγέτη. σχηματισμός: οι ακόλουθοι διατηρούν τη θέση τους γύρω από τον ηγέτη (σύρετε έναν ακόλουθο για να αλλάξετε τη θέση του).',
       },
       manualMove: {
         label: 'Σέρνοντας περιπολικό',
@@ -7638,7 +7638,7 @@ const TokenControllerMod = (() => {
         freeze: 'החזיקו בשקט בלבד',
       },
       followMode: {
-        trail: 'קובץ בודד',
+        trail: 'טור עורפי',
         formation: 'מַעֲרָך',
       },
       manualMove: {
@@ -7780,7 +7780,7 @@ const TokenControllerMod = (() => {
       },
       followMode: {
         label: 'מצב מעקב',
-        desc: 'שביל: עוקבים צועדים קובץ בודד בעקבות המנהיג. היווצרות: עוקבים שומרים על מקומם סביב המנהיג (גררו עוקב כדי לשנות את מקומו).',
+        desc: 'שביל: עוקבים צועדים בטור עורפי בעקבות המנהיג. היווצרות: עוקבים שומרים על מקומם סביב המנהיג (גררו עוקב כדי לשנות את מקומו).',
       },
       manualMove: {
         label: 'גרירת סיירת',
@@ -8213,7 +8213,7 @@ const TokenControllerMod = (() => {
         freeze: 'Csak maradjon nyugton',
       },
       followMode: {
-        trail: 'Egyetlen fájl',
+        trail: 'Libasor',
         formation: 'Képződés',
       },
       manualMove: {
@@ -8356,7 +8356,7 @@ const TokenControllerMod = (() => {
       },
       followMode: {
         label: 'Kövesse a módot',
-        desc: 'nyomvonal: a követők egyetlen fájlban haladnak a vezető nyomában. formáció: a követők megtartják a helyüket a vezető körül (egy követő húzásával megváltoztathatja a helyét).',
+        desc: 'nyomvonal: a követők libasorban haladnak a vezető nyomában. formáció: a követők megtartják a helyüket a vezető körül (egy követő húzásával megváltoztathatja a helyét).',
       },
       manualMove: {
         label: 'Járőr húzása',
@@ -8790,7 +8790,7 @@ const TokenControllerMod = (() => {
         freeze: 'Stai fermo solo',
       },
       followMode: {
-        trail: 'Fascicolo unico',
+        trail: 'Fila indiana',
         formation: 'Formazione',
       },
       manualMove: {
@@ -9363,7 +9363,7 @@ const TokenControllerMod = (() => {
         freeze: 'じっとしてるだけ',
       },
       followMode: {
-        trail: '単一ファイル',
+        trail: '一列縦隊',
         formation: '形成',
       },
       manualMove: {
@@ -9930,7 +9930,7 @@ const TokenControllerMod = (() => {
         freeze: '가만히만 있어라',
       },
       followMode: {
-        trail: '단일 파일',
+        trail: '일렬 종대',
         formation: '형성',
       },
       manualMove: {
@@ -10501,7 +10501,7 @@ const TokenControllerMod = (() => {
         freeze: 'Tylko trzymaj się nieruchomo',
       },
       followMode: {
-        trail: 'Pojedynczy plik',
+        trail: 'Gęsiego',
         formation: 'Tworzenie',
       },
       manualMove: {
@@ -11069,7 +11069,7 @@ const TokenControllerMod = (() => {
         freeze: 'Fique parado apenas',
       },
       followMode: {
-        trail: 'Arquivo único',
+        trail: 'Fila indiana',
         formation: 'Formação',
       },
       manualMove: {
@@ -11636,7 +11636,7 @@ const TokenControllerMod = (() => {
         freeze: 'Fique parado apenas',
       },
       followMode: {
-        trail: 'Arquivo único',
+        trail: 'Fila indiana',
         formation: 'Formação',
       },
       manualMove: {
@@ -12208,7 +12208,7 @@ const TokenControllerMod = (() => {
         freeze: 'Только держись спокойно',
       },
       followMode: {
-        trail: 'Один файл',
+        trail: 'Колонна по одному',
         formation: 'Формирование',
       },
       manualMove: {
@@ -13351,7 +13351,7 @@ const TokenControllerMod = (() => {
         freeze: 'Håll bara still',
       },
       followMode: {
-        trail: 'Enstaka fil',
+        trail: 'Gåsmarsch',
         formation: 'Bildning',
       },
       manualMove: {
@@ -13493,7 +13493,7 @@ const TokenControllerMod = (() => {
       },
       followMode: {
         label: 'Följ läge',
-        desc: 'spår: anhängare går singelfil i ledarens fotspår. formation: följare behåller sin plats runt ledaren (dra en följare för att byta plats).',
+        desc: 'spår: anhängare går i gåsmarsch i ledarens fotspår. formation: följare behåller sin plats runt ledaren (dra en följare för att byta plats).',
       },
       manualMove: {
         label: 'Dra en patrull',
@@ -13920,7 +13920,7 @@ const TokenControllerMod = (() => {
         freeze: 'Yalnızca hareketsiz dur',
       },
       followMode: {
-        trail: 'Tek dosya',
+        trail: 'Tek sıra',
         formation: 'Formasyon',
       },
       manualMove: {
@@ -14495,7 +14495,7 @@ const TokenControllerMod = (() => {
         freeze: 'Тільки тримайся нерухомо',
       },
       followMode: {
-        trail: 'Один файл',
+        trail: 'Колона по одному',
         formation: 'формування',
       },
       manualMove: {

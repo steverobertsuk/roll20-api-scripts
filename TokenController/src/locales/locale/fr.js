@@ -195,7 +195,7 @@ const TRANSLATION = {
       freeze: 'Reste immobile seulement',
     },
     followMode: {
-      trail: 'Fichier unique',
+      trail: 'File indienne',
       formation: 'Formation',
     },
     manualMove: {
