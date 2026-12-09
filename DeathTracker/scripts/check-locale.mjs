@@ -16,7 +16,9 @@ const dir = path.join(
 const load = async (code) =>
   (await import(pathToFileURL(path.join(dir, `${code}.js`)).href)).default;
 const tokens = (s) =>
-  [...String(s).matchAll(/\{\w+\}|--[a-z-]+|!deathtracker|!dead|!dt\b|!aura/g)].map((m) => m[0]).sort();
+  [...String(s).matchAll(/\{\w+\}|--[a-z-]+|!deathtracker|!dead|!dt\b|!aura/g)]
+    .map((m) => m[0])
+    .sort();
 
 const en = await load('en-US');
 const codes = process.argv.slice(2).length
@@ -37,35 +39,45 @@ for (const code of codes) {
   }
   const walk = (a, b, where) => {
     if (Array.isArray(a)) {
-      if (!Array.isArray(b) || b.length !== a.length) {
-        problems.push(`${where}: needs an array of ${a.length}`);
-        return;
-      }
-      a.forEach((v, i) => walk(v, b[i], `${where}[${i}]`));
+      walkArray(a, b, where);
     } else if (a && typeof a === 'object') {
-      if (!b || typeof b !== 'object') {
-        problems.push(`${where}: missing`);
-        return;
-      }
-      for (const k of Object.keys(a)) {
-        walk(a[k], b[k], where ? `${where}.${k}` : k);
-      }
-      for (const k of Object.keys(b)) {
-        if (!(k in a)) {
-          problems.push(`${where ? `${where}.` : ''}${k}: not in en-US`);
-        }
-      }
-    } else if (typeof b !== 'string' || b.trim() === '') {
-      problems.push(`${where}: missing`);
+      walkObject(a, b, where);
     } else {
-      if (tokens(a).join(' ') !== tokens(b).join(' ')) {
-        problems.push(
-          `${where}: placeholders ${tokens(a).join(' ')} became ${tokens(b).join(' ')}`
-        );
+      checkText(a, b, where);
+    }
+  };
+  const walkArray = (a, b, where) => {
+    if (!Array.isArray(b) || b.length !== a.length) {
+      problems.push(`${where}: needs an array of ${a.length}`);
+      return;
+    }
+    a.forEach((v, i) => walk(v, b[i], `${where}[${i}]`));
+  };
+  const walkObject = (a, b, where) => {
+    if (!b || typeof b !== 'object') {
+      problems.push(`${where}: missing`);
+      return;
+    }
+    const prefix = where ? where + '.' : '';
+    for (const k of Object.keys(a)) {
+      walk(a[k], b[k], prefix + k);
+    }
+    for (const k of Object.keys(b)) {
+      if (!(k in a)) {
+        problems.push(`${prefix}${k}: not in en-US`);
       }
-      if (where.startsWith('prompts.') && /[|,{}]/.test(b)) {
-        problems.push(`${where}: has | , { or } which break Roll20 queries`);
-      }
+    }
+  };
+  const checkText = (a, b, where) => {
+    if (typeof b !== 'string' || b.trim() === '') {
+      problems.push(`${where}: missing`);
+      return;
+    }
+    if (tokens(a).join(' ') !== tokens(b).join(' ')) {
+      problems.push(`${where}: placeholders ${tokens(a).join(' ')} became ${tokens(b).join(' ')}`);
+    }
+    if (where.startsWith('prompts.') && /[|,{}]/.test(b)) {
+      problems.push(`${where}: has | , { or } which break Roll20 queries`);
     }
   };
   if (loc) {
