@@ -1035,7 +1035,7 @@ test('every button fills a table cell, so buttons line up and share a size', () 
   api.command('!tokencontroller set');
   const settings = api.chat.at(-1).text;
   const widths = new Set(
-    [...settings.matchAll(/<td style="[^"]*width:(\d+px)"><a /g)].map((m) => m[1])
+    [...settings.matchAll(/<td style="[^"]*width:(\d+px)"><table/g)].map((m) => m[1])
   );
   assert.deepEqual([...widths], ['120px']);
   const heights = new Set(
@@ -1043,6 +1043,18 @@ test('every button fills a table cell, so buttons line up and share a size', () 
   );
   assert.equal(heights.size, 1, `one height: ${[...heights]}`);
   assert.doesNotMatch(settings, /…|text-overflow|white-space:nowrap/);
+  // Each button is a one-cell table of its own, so a tall row cannot stretch it;
+  // every button table and cell sets border:none (Roll20 frames handout tables)
+  assert.match(
+    settings,
+    /<table style="[^"]*border-spacing:0[^"]*border:none"><tr><td style="[^"]*height:/
+  );
+  const deck = api.sandbox
+    .findObjs({ _type: 'handout', name: 'TokenController - Command Deck' })[0]
+    .get('notes');
+  for (const tag of deck.matchAll(/<(table|td)\b[^>]*style="([^"]*)"/g)) {
+    assert.match(tag[2], /border:(none|1px solid)/, `${tag[1]} without a border rule`);
+  }
   // The main menu: one height for every button
   api.command('!tokencontroller');
   const menuHeights = new Set(
