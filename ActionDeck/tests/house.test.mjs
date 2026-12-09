@@ -128,9 +128,15 @@ test('buttons are the same size and line up in cards and handouts', () => {
   const cells = [...settings.matchAll(/<td style="width:([^;"]+);[^"]*"><a [^>]*style="([^"]*)"/g)];
   assert.ok(cells.length >= 15, `${cells.length} buttons`);
   assert.deepEqual([...new Set(cells.map((m) => m[1]))], ['9.5em']);
-  const heights = new Set(cells.map((m) => /min-height:([^;"]+)/.exec(m[2])?.[1]));
-  assert.equal(heights.size, 1, [...heights].join(', '));
-  assert.ok(cells.every((m) => /display:flex/.test(m[2]) && /width:100%/.test(m[2])));
+  // Roll20's chat drops display:flex and box-sizing: plain blocks, and equal
+  // heights from padding (a one-line value gets more than a two-line one).
+  assert.ok(cells.every((m) => /display:block/.test(m[2]) && !/flex|box-sizing/.test(m[2])));
+  const padOf = (label) => {
+    const at = settings.indexOf(`>${label}</a>`);
+    const style = settings.slice(settings.lastIndexOf('style="', at), at);
+    return Number(/;padding:([\d.]+)em/.exec(style)[1]);
+  };
+  assert.ok(padOf('English') > padOf('GM and controlling players'));
   // A deck in chat: each row's buttons in equal columns across the card.
   api.command('!actiondeck show kon');
   assert.match(api.lastChat(), /table-layout:fixed/);

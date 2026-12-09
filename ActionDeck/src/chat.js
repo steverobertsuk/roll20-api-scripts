@@ -70,31 +70,33 @@ const LINE_STYLE = [
 const NOTE_STYLE = `color:${COLOR_MUTED};font-size:0.85em;line-height:1.35;margin:2px 0`;
 
 // How a button sits in a line of text, and how it fills a table cell (a cell
-// of a button grid or the button column of a row): the whole cell, text
-// centred, long text wrapping inside, so every button in a grid or column is
-// the same size and lines up with its neighbours.
+// of a button grid or the button column of a row): a block as wide as the
+// cell, text centred, long text wrapping inside, so every button in a grid or
+// column is the same width and lines up with its neighbours. Roll20's chat
+// drops display:flex, box-sizing and align-items, so equal heights come from
+// padding: a button with fewer lines than the tallest gets more above and
+// below its text (see inCell).
 const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
 const BUTTON_CELL_LAYOUT = [
-  'display:flex',
-  'align-items:center',
-  'justify-content:center',
-  'box-sizing:border-box',
-  'width:100%',
-  'height:100%',
+  'display:block',
   'margin:0',
   'text-align:center',
   'white-space:normal',
   'line-height:1.3',
 ].join(';');
-// A table cell that a button fills. The 1px height lets the button's 100%
-// height stretch to the tallest cell in the row.
-const BUTTON_CELL_STYLE = 'padding:2px;height:1px;vertical-align:middle;text-align:center';
+const BUTTON_CELL_STYLE = 'padding:2px;vertical-align:middle;text-align:center';
+// Line height of a button's text and its padding, in em of the button's font.
+const BUTTON_LINE_EM = 1.3;
+const BUTTON_PAD_EM = 0.18;
+const BUTTON_SIDE_PAD_EM = 0.4;
 
 // The button column of a label row: one fixed width, so every button in a card
 // has the same right edge and size, and about how many characters fit on one
 // line of it (for giving every button in a list the height of the tallest).
 const ROW_BUTTON_WIDTH = '9.5em';
-const ROW_BUTTON_CHARS = 16;
+const ROW_BUTTON_CHARS = 19;
+// About how many characters fit across a whole card, for the cells of a grid.
+const CARD_CHARS = 34;
 const MAX_BUTTON_LINES = 3;
 // A value this short (such as ✓) stands in a row's button column.
 const SHORT_MARK = 2;
@@ -304,11 +306,13 @@ export function buildButtonGrid(buttons, columns = 2) {
   for (let i = 0; i < list.length; i += columns) {
     const row = list.slice(i, i + columns);
     const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
+    const chars = span ? CARD_CHARS : Math.max(4, Math.floor(CARD_CHARS / columns));
+    const lines = Math.max(...row.map((button) => buttonLines(button, chars)));
     rows.push(
       `<tr>${row
         .map(
           (button) =>
-            `<td${span} style="width:${span ? 100 : width}%;${BUTTON_CELL_STYLE}">${inCell(button)}</td>`
+            `<td${span} style="width:${span ? 100 : width}%;${BUTTON_CELL_STYLE}">${inCell(button, lines, chars)}</td>`
         )
         .join('')}</tr>`
     );
@@ -381,15 +385,18 @@ function isButton(html) {
  * Turns a button into one that fills its table cell; other HTML is kept.
  *
  * @param {string} html Button or other HTML.
- * @param {number} [lines=1] Lines of text every button in the column has room for.
+ * @param {number} [lines=1] Lines of text every button in the column or grid row has room for.
+ * @param {number} [chars] Characters that fit on one line of the cell.
  * @returns {string} HTML string.
  */
-function inCell(html, lines = 1) {
+function inCell(html, lines = 1, chars = ROW_BUTTON_CHARS) {
   if (!isButton(html)) {
     return html;
   }
-  const height = lines > 1 ? `;min-height:${(lines * 1.3 + 0.4).toFixed(1)}em` : '';
-  return html.replace(BUTTON_INLINE_LAYOUT, `${BUTTON_CELL_LAYOUT}${height}`);
+  const extra =
+    ((Math.max(lines, buttonLines(html, chars)) - buttonLines(html, chars)) * BUTTON_LINE_EM) / 2;
+  const pad = `padding:${(BUTTON_PAD_EM + extra).toFixed(2)}em ${BUTTON_SIDE_PAD_EM}em`;
+  return html.replace(BUTTON_INLINE_LAYOUT, `${BUTTON_CELL_LAYOUT};${pad}`);
 }
 
 /**
@@ -420,19 +427,17 @@ function visibleLength(html) {
 }
 
 /**
- * The lines of text a button in the row column needs.
+ * The lines of text a button needs in a cell.
  *
  * @param {string|string[]} value Value HTML.
+ * @param {number} [chars] Characters that fit on one line of the cell.
  * @returns {number} Lines, 1 to 3.
  */
-function buttonLines(value) {
+function buttonLines(value, chars = ROW_BUTTON_CHARS) {
   if (!isButton(value)) {
     return 1;
   }
-  return Math.min(
-    MAX_BUTTON_LINES,
-    Math.max(1, Math.ceil(visibleLength(value) / ROW_BUTTON_CHARS))
-  );
+  return Math.min(MAX_BUTTON_LINES, Math.max(1, Math.ceil(visibleLength(value) / chars)));
 }
 
 /**
