@@ -32,7 +32,7 @@ import { ensureIcon, escapeHtml, escapeQueryLabel, toText } from './utils.js';
 const DECK_BUTTON = [
   'display:inline-block',
   'box-sizing:border-box',
-  'width:4.8em',
+  'width:4.4em',
   'min-height:1.9em',
   'padding:3px 4px',
   'margin:1px 2px',
@@ -61,7 +61,7 @@ const STYLE = {
   buttons: `padding:4px 6px;border:none;border-bottom:1px solid ${COLOR_BORDER};text-align:right;white-space:nowrap;`,
   // The count between a counter's buttons takes the width of a button, so the
   // buttons around it stay in their columns.
-  value: `display:inline-block;width:4.3em;text-align:center;vertical-align:middle;color:${COLOR_HEADER_TEXT};font-weight:bold;font-size:1.1em;margin:0 2px;`,
+  value: `display:inline-block;width:3.9em;text-align:center;vertical-align:middle;color:${COLOR_HEADER_TEXT};font-weight:bold;font-size:1.1em;margin:0 2px;`,
   btn: `${DECK_BUTTON};background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};border:1px solid ${COLOR_BUTTON_BG};font-weight:bold;`,
   btnDark: `${DECK_BUTTON};background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};`,
   // The Create macro button at the foot: one wide button.

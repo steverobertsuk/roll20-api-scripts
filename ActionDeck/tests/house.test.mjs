@@ -158,7 +158,7 @@ test('buttons are the same size and line up in cards and handouts', () => {
     (m) => m[1]
   );
   assert.ok(deckWidths.length > 2);
-  assert.deepEqual([...new Set(deckWidths.slice(0, -1))], ['4.8em']);
+  assert.deepEqual([...new Set(deckWidths.slice(0, -1))], ['4.4em']);
   const codes = [
     ...helpNotes(api).matchAll(/href="!actiondeck set language [^"]+" style="[^"]*width:([^;"]+)/g),
   ];
