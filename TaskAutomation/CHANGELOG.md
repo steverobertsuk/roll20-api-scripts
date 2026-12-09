@@ -1,14 +1,27 @@
 # Changelog
 
-## 1.1.0
+All notable changes to TaskAutomation are documented in this file.
 
-Tidying from a SonarQube scan. There is no change in behaviour.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.1.0] - Unreleased
+
+### Added
+
+- **Ready message**: a new setting, **Show Ready Message** (`showReadyMessage`, off by default, also on the Mod page), whispers the GM a card with Menu, Dashboard, Help, Settings and Hide at load buttons each time the API sandbox starts. The first-install card has the same buttons. With the setting off, a restart is quiet unless something was recovered or missed, which is still reported.
+- The TaskAutomation icon at the start of every chat card, the Dashboard, the Player View and the Help handout.
+- The how-to video in the README.
 
 ### Changed
 
+- The code was tidied after a SonarQube scan: long functions are split into small ones, with no change in behaviour.
 - Repairing the dashboard handout no longer passes an argument that `markDirty` ignored.
 
-## 1.0.0
+### Fixed
+
+- The **Open Dashboard** links in the menu and `dashboard open` are now buttons, so they read well in Roll20's light and dark themes.
+
+## [1.0.0] - 2026-11-02
 
 First release, by MidNiteShadow7.
 
