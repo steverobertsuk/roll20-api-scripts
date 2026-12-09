@@ -9,6 +9,9 @@ import {
   buildSecondaryButton,
   buildSectionLabel,
   buildRow,
+  buildGridCell,
+  toGridButton,
+  GRID_TABLE_STYLE,
 } from './messages.js';
 import { t } from './i18n.js';
 
@@ -41,18 +44,15 @@ function buildCompass(flag, current) {
   const rows = COMPASS_ROWS.map((row) => {
     const cells = row.map((d) => {
       if (!d) {
-        return `<td style="width:33%;padding:2px;text-align:center;color:${COLOR_MUTED}">&#9679;</td>`;
+        return `<td style="width:33.33%;padding:2px;text-align:center;color:${COLOR_MUTED}">&#9679;</td>`;
       }
       const make = d === current ? buildButton : buildSecondaryButton;
-      const button = make(DIRECTION_LABELS[d], `${COMMAND} --${flag} ${d}`).replace(
-        'display:inline-block;margin:1px 2px',
-        'display:block;margin:0;text-align:center'
-      );
-      return `<td style="width:33%;padding:2px">${button}</td>`;
+      const button = toGridButton(make(DIRECTION_LABELS[d], `${COMMAND} --${flag} ${d}`));
+      return buildGridCell(button, '', 100 / 3);
     });
     return `<tr>${cells.join('')}</tr>`;
   });
-  return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+  return `<table style="${GRID_TABLE_STYLE}">${rows.join('')}</table>`;
 }
 
 /**

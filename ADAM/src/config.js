@@ -10,6 +10,7 @@ import {
   buildNote,
   buildRow,
   buildSecondaryButton,
+  toRowButton,
 } from './messages.js';
 import { updateHelpHandout } from './handouts.js';
 import { helpHandoutUrl } from './help.js';
@@ -203,7 +204,7 @@ function onOffValue(option, value, lang, isGM) {
   const label = t(value ? 'settings.on' : 'settings.off', lang);
   if (!isGM) return `<strong>${escapeHtml(label)}</strong>`;
   const make = value ? buildButton : buildSecondaryButton;
-  return make(label, `${COMMAND} --config ${option} ${value ? 'off' : 'on'}`);
+  return toRowButton(make(label, `${COMMAND} --config ${option} ${value ? 'off' : 'on'}`));
 }
 
 /**

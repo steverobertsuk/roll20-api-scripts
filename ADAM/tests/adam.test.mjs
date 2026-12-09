@@ -443,3 +443,46 @@ test('the chat help gives the GM a button to the Help handout', () => {
   api.command('!adam --help', [], 'p1');
   assert.doesNotMatch(api.chatSince(n), /Open the Help handout/);
 });
+
+/**
+ * Lists the style of every button (link) in some HTML.
+ *
+ * @param {string} html Chat or handout HTML.
+ * @returns {string[]} Style attributes.
+ */
+function buttonStyles(html) {
+  return [...html.matchAll(/<a href="[^"]*" style="([^"]*)"/g)].map((m) => m[1]);
+}
+
+test('buttons are the same size and line up in every card and the Help handout', () => {
+  const api = game();
+  const tok = api.token('Hero');
+
+  // Settings rows: one fixed width for every switch button.
+  let n = api.chat.length;
+  api.command('!adam --config');
+  const rowStyles = buttonStyles(api.chatSince(n)).filter((s) => !s.includes('height:100%'));
+  assert.ok(rowStyles.length >= 3);
+  assert.ok(rowStyles.every((s) => s.includes('width:8em') && s.includes('white-space:normal')));
+
+  // Grids (menu, compass, ready card): each button fills its cell, so a row
+  // shares one height and the columns are equal.
+  for (const cmd of ['!adam --menu', '!adam --help']) {
+    n = api.chat.length;
+    api.command(cmd, [tok]);
+    const html = api.chatSince(n);
+    const styles = buttonStyles(html);
+    assert.ok(styles.length > 0, cmd);
+    assert.ok(
+      styles.every((s) => s.includes('display:block') && s.includes('height:100%')),
+      cmd
+    );
+    assert.doesNotMatch(html, /<td(?![^>]*height:1px)[^>]*><a /, cmd);
+  }
+
+  // Help handout: every language button has the same fixed width and border.
+  const notes = api.handout('ADAM - Help').get('notes');
+  const localeStyles = buttonStyles(notes).filter((s) => s.includes('width:6.5em'));
+  assert.equal(localeStyles.length, 24);
+  assert.ok(localeStyles.every((s) => /border:1px solid/.test(s)));
+});

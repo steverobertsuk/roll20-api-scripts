@@ -79,9 +79,20 @@ const ERROR_STYLE = [
   'font-size:0.95em',
 ].join(';');
 
-// How a button sits in a line of text, and how it fills a cell of a button grid.
+// How a button sits in a line of text, how it fills a cell of a button grid
+// (the whole cell, so every button in a row has the tallest one's height), and
+// how it sits at the right of a label/value row (one fixed width, so the
+// buttons of a card form one straight column; long text wraps inside).
 const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
-const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
+const BUTTON_GRID_LAYOUT =
+  'display:block;margin:0;text-align:center;box-sizing:border-box;height:100%;white-space:normal';
+const BUTTON_ROW_LAYOUT =
+  'display:inline-block;margin:0;text-align:center;box-sizing:border-box;width:8em;white-space:normal;vertical-align:middle';
+// A table cell holding a grid button: the 1px height lets the button's 100%
+// height stretch to the row's tallest cell.
+const GRID_CELL_STYLE = 'padding:2px;height:1px';
+export const GRID_TABLE_STYLE =
+  'width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0';
 
 const BUTTON_STYLE = [
   `background:${COLOR_BUTTON_BG}`,
@@ -227,6 +238,40 @@ export function buildSecondaryButton(label, command) {
 }
 
 /**
+ * Turns a button into a grid button that fills its cell, width and height.
+ *
+ * @param {string} button Button HTML from buildButton or buildSecondaryButton.
+ * @returns {string} Button HTML.
+ */
+export function toGridButton(button) {
+  return button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT);
+}
+
+/**
+ * Builds a table cell for a grid, holding a button made by toGridButton.
+ *
+ * @param {string} html Cell content.
+ * @param {string} [attrs=''] More attributes, such as a colspan.
+ * @param {number} [width=0] Cell width in per cent; 0 leaves it to the table.
+ * @returns {string} HTML table cell.
+ */
+export function buildGridCell(html, attrs = '', width = 0) {
+  const size = width ? `width:${Number(width.toFixed(2))}%;` : '';
+  return `<td${attrs} style="${size}${GRID_CELL_STYLE}">${html}</td>`;
+}
+
+/**
+ * Turns a button into a row button: one fixed width, so every button down the
+ * right of a card lines up; long text wraps inside it.
+ *
+ * @param {string} button Button HTML from buildButton or buildSecondaryButton.
+ * @returns {string} Button HTML.
+ */
+export function toRowButton(button) {
+  return button.replace(BUTTON_INLINE_LAYOUT, BUTTON_ROW_LAYOUT);
+}
+
+/**
  * Lays buttons out in equal columns, each button filling its cell.
  * A button left over on the last row takes the whole row.
  *
@@ -239,20 +284,15 @@ export function buildButtonGrid(buttons, columns = 2) {
   if (list.length === 0) {
     return '';
   }
-  const width = Math.floor(100 / columns);
   const rows = [];
   for (let i = 0; i < list.length; i += columns) {
     const row = list.slice(i, i + columns);
     const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
-    const cells = row
-      .map(
-        (button) =>
-          `<td${span} style="width:${span ? 100 : width}%;padding:2px">${button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT)}</td>`
-      )
-      .join('');
+    const width = span ? 100 : 100 / columns;
+    const cells = row.map((button) => buildGridCell(toGridButton(button), span, width)).join('');
     rows.push(`<tr>${cells}</tr>`);
   }
-  return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+  return `<table style="${GRID_TABLE_STYLE}">${rows.join('')}</table>`;
 }
 
 /**
@@ -301,7 +341,7 @@ export function buildRow(label, valueHtml) {
   return [
     '<table style="width:100%;border-collapse:collapse;margin:2px 0"><tr>',
     `<td style="color:${COLOR_MUTED};width:50%;font-size:0.9em;vertical-align:middle">${escapeHtml(label)}</td>`,
-    `<td style="text-align:right;width:50%;vertical-align:middle">${valueHtml}</td>`,
+    `<td style="text-align:right;width:50%;vertical-align:middle;padding:0">${valueHtml}</td>`,
     '</tr></table>',
   ].join('');
 }

@@ -5,14 +5,14 @@
  * Name: ADAM
  * Script: ADAM.js
  * Version: 1.0.0
- * Built: 2026-12-09T14:32:35.961Z
+ * Built: 2026-12-09T15:15:37.365Z
  */
 const ADAMMod = (() => {
   'use strict';
 
   const SCRIPT_NAME = 'ADAM';
   const ADAM_VERSION = '1.0.0';
-  const ADAM_LAST_UPDATED = '2026-12-09T14:32:35.961Z';
+  const ADAM_LAST_UPDATED = '2026-12-09T15:15:37.365Z';
 
   // House colours shared by MidNiteShadow7's Mods: the dark-slate layout from
   // GMEyesOnly, with ADAM's own teal as the accent and button colour.
@@ -796,9 +796,19 @@ const ADAMMod = (() => {
     'font-size:0.95em',
   ].join(';');
 
-  // How a button sits in a line of text, and how it fills a cell of a button grid.
+  // How a button sits in a line of text, how it fills a cell of a button grid
+  // (the whole cell, so every button in a row has the tallest one's height), and
+  // how it sits at the right of a label/value row (one fixed width, so the
+  // buttons of a card form one straight column; long text wraps inside).
   const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
-  const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
+  const BUTTON_GRID_LAYOUT =
+    'display:block;margin:0;text-align:center;box-sizing:border-box;height:100%;white-space:normal';
+  const BUTTON_ROW_LAYOUT =
+    'display:inline-block;margin:0;text-align:center;box-sizing:border-box;width:8em;white-space:normal;vertical-align:middle';
+  // A table cell holding a grid button: the 1px height lets the button's 100%
+  // height stretch to the row's tallest cell.
+  const GRID_CELL_STYLE = 'padding:2px;height:1px';
+  const GRID_TABLE_STYLE = 'width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0';
 
   const BUTTON_STYLE = [
     `background:${COLOR_BUTTON_BG}`,
@@ -946,6 +956,40 @@ const ADAMMod = (() => {
   }
 
   /**
+   * Turns a button into a grid button that fills its cell, width and height.
+   *
+   * @param {string} button Button HTML from buildButton or buildSecondaryButton.
+   * @returns {string} Button HTML.
+   */
+  function toGridButton(button) {
+    return button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT);
+  }
+
+  /**
+   * Builds a table cell for a grid, holding a button made by toGridButton.
+   *
+   * @param {string} html Cell content.
+   * @param {string} [attrs=''] More attributes, such as a colspan.
+   * @param {number} [width=0] Cell width in per cent; 0 leaves it to the table.
+   * @returns {string} HTML table cell.
+   */
+  function buildGridCell(html, attrs = '', width = 0) {
+    const size = width ? `width:${Number(width.toFixed(2))}%;` : '';
+    return `<td${attrs} style="${size}${GRID_CELL_STYLE}">${html}</td>`;
+  }
+
+  /**
+   * Turns a button into a row button: one fixed width, so every button down the
+   * right of a card lines up; long text wraps inside it.
+   *
+   * @param {string} button Button HTML from buildButton or buildSecondaryButton.
+   * @returns {string} Button HTML.
+   */
+  function toRowButton(button) {
+    return button.replace(BUTTON_INLINE_LAYOUT, BUTTON_ROW_LAYOUT);
+  }
+
+  /**
    * Lays buttons out in equal columns, each button filling its cell.
    * A button left over on the last row takes the whole row.
    *
@@ -958,20 +1002,15 @@ const ADAMMod = (() => {
     if (list.length === 0) {
       return '';
     }
-    const width = Math.floor(100 / columns);
     const rows = [];
     for (let i = 0; i < list.length; i += columns) {
       const row = list.slice(i, i + columns);
       const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
-      const cells = row
-        .map(
-          (button) =>
-            `<td${span} style="width:${span ? 100 : width}%;padding:2px">${button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT)}</td>`
-        )
-        .join('');
+      const width = span ? 100 : 100 / columns;
+      const cells = row.map((button) => buildGridCell(toGridButton(button), span, width)).join('');
       rows.push(`<tr>${cells}</tr>`);
     }
-    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+    return `<table style="${GRID_TABLE_STYLE}">${rows.join('')}</table>`;
   }
 
   /**
@@ -1020,7 +1059,7 @@ const ADAMMod = (() => {
     return [
       '<table style="width:100%;border-collapse:collapse;margin:2px 0"><tr>',
       `<td style="color:${COLOR_MUTED};width:50%;font-size:0.9em;vertical-align:middle">${escapeHtml(label)}</td>`,
-      `<td style="text-align:right;width:50%;vertical-align:middle">${valueHtml}</td>`,
+      `<td style="text-align:right;width:50%;vertical-align:middle;padding:0">${valueHtml}</td>`,
       '</tr></table>',
     ].join('');
   }
@@ -7786,18 +7825,15 @@ const ADAMMod = (() => {
     const rows = COMPASS_ROWS.map((row) => {
       const cells = row.map((d) => {
         if (!d) {
-          return `<td style="width:33%;padding:2px;text-align:center;color:${COLOR_MUTED}">&#9679;</td>`;
+          return `<td style="width:33.33%;padding:2px;text-align:center;color:${COLOR_MUTED}">&#9679;</td>`;
         }
         const make = d === current ? buildButton : buildSecondaryButton;
-        const button = make(DIRECTION_LABELS[d], `${COMMAND} --${flag} ${d}`).replace(
-          'display:inline-block;margin:1px 2px',
-          'display:block;margin:0;text-align:center'
-        );
-        return `<td style="width:33%;padding:2px">${button}</td>`;
+        const button = toGridButton(make(DIRECTION_LABELS[d], `${COMMAND} --${flag} ${d}`));
+        return buildGridCell(button, '', 100 / 3);
       });
       return `<tr>${cells.join('')}</tr>`;
     });
-    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+    return `<table style="${GRID_TABLE_STYLE}">${rows.join('')}</table>`;
   }
 
   /**
@@ -8105,8 +8141,11 @@ const ADAMMod = (() => {
     code: `font-family:monospace;color:${COLOR_CODE};`,
     link: `color:${COLOR_ACCENT};`,
     footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:16px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
-    btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
+    // Both buttons share one border width, so they are the same size; the
+    // language buttons add one fixed width (localeBtn) so the column lines up.
+    btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};border:1px solid ${COLOR_BUTTON_BG};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
     btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
+    localeBtn: 'width:6.5em;box-sizing:border-box;text-align:center;white-space:nowrap;',
   };
 
   /**
@@ -8174,7 +8213,7 @@ const ADAMMod = (() => {
   function buildLocaleButton(locale, current) {
     const style = locale.code === current ? STYLE.btn : STYLE.btnDark;
     const command = `${COMMAND} --config language ${locale.code}`;
-    return `<a href="${escapeHtml(command)}" style="${style}white-space:nowrap;">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
+    return `<a href="${escapeHtml(command)}" style="${style}${STYLE.localeBtn}">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
   }
 
   /**
@@ -8486,7 +8525,7 @@ const ADAMMod = (() => {
     const label = t(value ? 'settings.on' : 'settings.off', lang);
     if (!isGM) return `<strong>${escapeHtml(label)}</strong>`;
     const make = value ? buildButton : buildSecondaryButton;
-    return make(label, `${COMMAND} --config ${option} ${value ? 'off' : 'on'}`);
+    return toRowButton(make(label, `${COMMAND} --config ${option} ${value ? 'off' : 'on'}`));
   }
 
   /**
