@@ -343,6 +343,9 @@ const TRANSLATION = {
       macroButtonsEnable: 'Aktiver makroknapper',
       macroButtonsDisable: 'Deaktiver makroknapper',
       markUsed: 'Marker som brugt',
+      hideReady: 'Skjul ved start',
+      stopMovingDefeated: 'Slå dette fra',
+      removeCondition: 'Fjern: {name}',
     },
     title: {
       menu: 'Menu',
@@ -377,6 +380,7 @@ const TRANSLATION = {
       hiddenEffects: 'Skjulte effekter — {name}',
       macroCreated: 'Makro oprettet',
       macroCreateFailed: 'Makrooprettelse mislykkedes',
+      npcDefeated: '{name} besejret',
     },
     heading: {
       quickActions: 'Hurtighandlinger',
@@ -510,6 +514,8 @@ const TRANSLATION = {
       onceInvalid: '--once forventer sand eller falsk, når en værdi er angivet.',
       effectUsed: 'den blev brugt',
       unknownPreset: 'Ukendt forudindstilling. Tilgængelige forudindstillinger: {presets}.',
+      npcDefeatedAuto:
+        '{name} faldt til 0 HP, så den blev taget ud af turrækkefølgen og flyttet til kortlaget. Afsluttede tilstande: {count}.',
     },
     removal: {
       conditionField: 'Tilstand',
@@ -577,6 +583,11 @@ const TRANSLATION = {
       turnAppended: 'Mål var ikke i turrækkefølgen; tilstandsrække tilføjet til sidst.',
       turnInserted: 'Tilstandsrække indsat under måltoken.',
       usesField: 'Bruger',
+    },
+    ready: {
+      welcome:
+        'Tak fordi du installerede {name} {version}. Åbn menuen, eller guiden for at tilføje din første tilstand. Hjælpe-uddelingsarket forklarer alt.',
+      hint: 'Klar-beskeden ved hver start er slået fra. Slå den til med !condition-tracker --config showReadyMessage true.',
     },
   },
   handout: {
@@ -952,6 +963,11 @@ const TRANSLATION = {
           'Vis knapper til oprettelse af makro i bekræftelseshviskningen efter anvendelse. Når det er aktiveret, vises to knapper efter hver vellykket anvendelse: én der opretter en makro, som gentager de samme mål, og én der anvender på det aktuelt valgte token.',
         ],
         [
+          'moveDefeatedNpcsToMap',
+          'true / false',
+          'Når en NPC falder til 0 HP, afsluttes tilstandene på den, den tages ud af turrækkefølgen og flyttes til kortlaget uden at spørge. Slået fra som standard, så GM bliver spurgt først.',
+        ],
+        [
           'healthBar',
           'bar1_value / bar2_value / bar3_value',
           'Tokenbjælke der overvåges; når den når 0, bliver GM bedt om at rydde op i tilstande',
@@ -960,6 +976,11 @@ const TRANSLATION = {
           'language',
           'en-US / fr / de / es / pt-BR / ko',
           'Outputsprog for chatbeskeder og hjælpe-handouttet',
+        ],
+        [
+          'showReadyMessage',
+          'true / false',
+          'Vis en klar-besked med knapperne Menu, Hjælp og Indstillinger hver gang sandkassen starter. Slået fra som standard; velkomstbeskeden vises stadig én gang efter installation.',
         ],
         [
           'marker',
@@ -1016,6 +1037,9 @@ const TRANSLATION = {
       colLocale: 'Lokalitet',
       colLanguage: 'Sprog',
       colFile: 'Oversættelsesfil',
+      colCode: 'Kode',
+      colNative: 'Eget navn',
+      switch: 'Klik på en kode for at skifte til det sprog.',
     },
   },
 };

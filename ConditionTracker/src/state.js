@@ -20,11 +20,24 @@ export function createDefaultConfig(gameSystem = DEFAULT_GAME_SYSTEM) {
     subjectPromptBypass: false,
     suppressPublicChat: false,
     enablePostApplyMacroButtons: false,
+    moveDefeatedNpcsToMap: false,
     healthBar: VALID_HEALTH_BARS[0],
     language: DEFAULT_LOCALE,
+    showReadyMessage: false,
     markers: { ...profile.DEFAULT_MARKERS },
   };
 }
+
+// Settings that are true or false, in the order the settings card lists them.
+export const BOOLEAN_SETTINGS = [
+  'useMarkers',
+  'useIcons',
+  'subjectPromptBypass',
+  'suppressPublicChat',
+  'enablePostApplyMacroButtons',
+  'moveDefeatedNpcsToMap',
+  'showReadyMessage',
+];
 
 /**
  * Creates a new runtime bookkeeping object.
@@ -114,23 +127,16 @@ export function mergeConfig(config) {
   const defaults = createDefaultConfig(systemId);
   const markers = isRecord(nextConfig.markers) ? nextConfig.markers : {};
 
+  const booleans = Object.fromEntries(
+    BOOLEAN_SETTINGS.map((key) => [
+      key,
+      typeof nextConfig[key] === 'boolean' ? nextConfig[key] : defaults[key],
+    ])
+  );
+
   return {
     gameSystem: systemId,
-    useMarkers:
-      typeof nextConfig.useMarkers === 'boolean' ? nextConfig.useMarkers : defaults.useMarkers,
-    useIcons: typeof nextConfig.useIcons === 'boolean' ? nextConfig.useIcons : defaults.useIcons,
-    subjectPromptBypass:
-      typeof nextConfig.subjectPromptBypass === 'boolean'
-        ? nextConfig.subjectPromptBypass
-        : defaults.subjectPromptBypass,
-    suppressPublicChat:
-      typeof nextConfig.suppressPublicChat === 'boolean'
-        ? nextConfig.suppressPublicChat
-        : defaults.suppressPublicChat,
-    enablePostApplyMacroButtons:
-      typeof nextConfig.enablePostApplyMacroButtons === 'boolean'
-        ? nextConfig.enablePostApplyMacroButtons
-        : defaults.enablePostApplyMacroButtons,
+    ...booleans,
     healthBar: VALID_HEALTH_BARS.includes(nextConfig.healthBar)
       ? nextConfig.healthBar
       : defaults.healthBar,
@@ -159,15 +165,6 @@ export function setConfig(config) {
   trackerState.config = mergeConfig(config);
   return trackerState.config;
 }
-
-// One-Click options that map straight onto a boolean setting.
-const BOOLEAN_USEROPTIONS = [
-  'useMarkers',
-  'useIcons',
-  'subjectPromptBypass',
-  'suppressPublicChat',
-  'enablePostApplyMacroButtons',
-];
 
 /**
  * Imports Roll20 One-Click useroptions into persisted config when available.
@@ -199,7 +196,7 @@ export function applyGlobalConfig() {
     nextConfig.markers = { ...getSystemProfile(options.gameSystem).DEFAULT_MARKERS };
   }
 
-  for (const key of BOOLEAN_USEROPTIONS) {
+  for (const key of BOOLEAN_SETTINGS) {
     if (changed(key)) {
       nextConfig[key] = parseBooleanOption(options[key], config[key]);
     }

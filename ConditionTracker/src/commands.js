@@ -13,6 +13,7 @@ import {
   announceHtml,
   buildButton,
   buildRemoveButton,
+  heading,
   htmlTable,
   rawHtml,
   whisper,
@@ -31,11 +32,8 @@ import {
 } from './conditions.js';
 import {
   ATTACKER_ANY,
-  COLOR_ACCENT_DARK,
-  COLOR_ACCENT_LIGHT,
-  COLOR_BG_SOFT_BLACK,
-  COLOR_HEADER_DARK,
-  COLOR_HEADER_LIGHT,
+  COLOR_ACCENT,
+  COLOR_BUTTON_BG,
   COMMAND,
   COMMAND_CLASSIFY,
   COMMAND_REPORT_TOKEN,
@@ -76,7 +74,7 @@ import {
 
 import { runCleanup } from './cleanup.js';
 import { installHandout } from './handout.js';
-import { LOCALE_DEFINITIONS, getLocale, getLocalizedLanguageName, t, tRaw } from './i18n.js';
+import { LOCALE_DEFINITIONS, getLocale, t, tRaw } from './i18n.js';
 import { getGmVisibleTo, installMacro } from './macros.js';
 import { getSavedEffectsForToken } from './savedEffects.js';
 import { handleSaved } from './savedEffectsCommands.js';
@@ -110,30 +108,6 @@ import {
 } from './validation.js';
 
 const SUBJECT_NONE = '__none__';
-
-const SECTION_HEADING_STYLE = [
-  `background:${COLOR_HEADER_LIGHT}`,
-  `color:${COLOR_HEADER_DARK}`,
-  `border-left:4px solid ${COLOR_BG_SOFT_BLACK}`,
-  `border-bottom:1px solid ${COLOR_BG_SOFT_BLACK}`,
-  `box-shadow:inset 0 -1px 0 ${COLOR_BG_SOFT_BLACK}`,
-  `text-transform:uppercase`,
-  `letter-spacing:0.06em`,
-  `font-size:11px`,
-  `font-weight:bold`,
-  `padding:3px 6px`,
-  `margin:2px 0`,
-].join(';');
-
-/**
- * Builds an in-card section heading distinct from the message header.
- *
- * @param {string} text Heading text.
- * @returns {object} Trusted HTML line.
- */
-export function heading(text) {
-  return rawHtml(`<div style="${SECTION_HEADING_STYLE}">${escapeHtml(text)}</div>`);
-}
 
 /**
  * Wraps a value in chat-safe code tags.
@@ -186,17 +160,6 @@ function localeFlag(locale) {
 }
 
 /**
- * Builds the readable language label for a locale in the active configured language.
- *
- * @param {object} locale Locale metadata.
- * @returns {string} Trusted HTML locale label.
- */
-function localeLabel(locale) {
-  const displayLocale = getConfig().language;
-  return `${localeFlag(locale)} ${escapeHtml(getLocalizedLanguageName(locale.code, displayLocale))}`;
-}
-
-/**
  * Builds a readable locale name for confirmation messages without flag imagery.
  *
  * @param {string} localeCode Locale code.
@@ -232,7 +195,25 @@ function invalidLocaleIntro(locale) {
  * @returns {string[][]} Trusted HTML table rows.
  */
 function localeTableRows() {
-  return LOCALE_DEFINITIONS.map((locale) => [code(locale.code), localeLabel(locale)]);
+  return LOCALE_DEFINITIONS.map((locale) => [
+    `${localeFlag(locale)} ${code(locale.code)}`,
+    escapeHtml(locale.name),
+    escapeHtml(locale.nativeName || locale.name),
+  ]);
+}
+
+/**
+ * Returns the headings of a languages table: Code | Language | Native name.
+ *
+ * @param {string} locale Active locale.
+ * @returns {string[]} Column headings.
+ */
+function localeTableHeaders(locale) {
+  return [
+    t('handout.availableLocales.colCode', locale),
+    t('handout.availableLocales.colLanguage', locale),
+    t('handout.availableLocales.colNative', locale),
+  ];
 }
 
 /**
@@ -1894,6 +1875,17 @@ export function handleClassify(msg, args) {
   ]);
 }
 
+// --config words for true/false settings, and the setting each one changes.
+const BOOLEAN_CONFIG_OPTIONS = Object.freeze({
+  useMarkers: 'useMarkers',
+  icons: 'useIcons',
+  subjectPromptBypass: 'subjectPromptBypass',
+  suppressPublicChat: 'suppressPublicChat',
+  enablePostApplyMacroButtons: 'enablePostApplyMacroButtons',
+  moveDefeatedNpcsToMap: 'moveDefeatedNpcsToMap',
+  showReadyMessage: 'showReadyMessage',
+});
+
 /**
  * Handles configuration commands.
  *
@@ -1926,28 +1918,8 @@ export function handleConfig(playerId, configText) {
     return;
   }
 
-  if (option === 'useMarkers') {
-    updateBooleanConfig(playerId, 'useMarkers', value);
-    return;
-  }
-
-  if (option === 'icons') {
-    updateBooleanConfig(playerId, 'useIcons', value);
-    return;
-  }
-
-  if (option === 'subjectPromptBypass') {
-    updateBooleanConfig(playerId, 'subjectPromptBypass', value);
-    return;
-  }
-
-  if (option === 'suppressPublicChat') {
-    updateBooleanConfig(playerId, 'suppressPublicChat', value);
-    return;
-  }
-
-  if (option === 'enablePostApplyMacroButtons') {
-    updateBooleanConfig(playerId, 'enablePostApplyMacroButtons', value);
+  if (Object.hasOwn(BOOLEAN_CONFIG_OPTIONS, option)) {
+    updateBooleanConfig(playerId, BOOLEAN_CONFIG_OPTIONS[option], value);
     return;
   }
 
@@ -2004,13 +1976,7 @@ export function updateLocaleConfig(playerId, value) {
     const locale = getConfig().language;
     whisperWarning(playerId, [
       invalidLocaleIntro(locale),
-      htmlTable(
-        [
-          t('handout.availableLocales.colLocale', locale),
-          t('handout.availableLocales.colLanguage', locale),
-        ],
-        localeTableRows()
-      ),
+      htmlTable(localeTableHeaders(locale), localeTableRows()),
     ]);
     return;
   }
@@ -2146,12 +2112,12 @@ export function showMarkerPicker(playerId, condition) {
     'margin:1px',
     'padding:2px',
     'border-radius:3px',
-    `background:${COLOR_ACCENT_DARK}`,
+    `background:${COLOR_BUTTON_BG}`,
     'vertical-align:middle',
     'line-height:0',
   ].join(';');
 
-  const ICON_BTN_SELECTED = `${ICON_BTN_BASE};outline:2px solid ${COLOR_ACCENT_LIGHT}`;
+  const ICON_BTN_SELECTED = `${ICON_BTN_BASE};outline:2px solid ${COLOR_ACCENT}`;
 
   const iconButtons = iconMarkers.map((m) => {
     const isSelected = m.tag === currentMarker || m.name === currentMarker;
@@ -2406,8 +2372,10 @@ export function showConfig(playerId) {
         ['subjectPromptBypass', code(String(config.subjectPromptBypass))],
         ['suppressPublicChat', code(String(config.suppressPublicChat))],
         ['enablePostApplyMacroButtons', code(String(config.enablePostApplyMacroButtons))],
+        ['moveDefeatedNpcsToMap', code(String(config.moveDefeatedNpcsToMap))],
         ['healthBar', code(config.healthBar)],
         ['language', code(config.language)],
+        ['showReadyMessage', code(String(config.showReadyMessage))],
       ]
     ),
     sectionSpacer(),
@@ -2481,13 +2449,7 @@ export function showHelp(playerId) {
     sectionSpacer(),
     heading(t('handout.availableLocales.heading', locale)),
     t('handout.availableLocales.intro', locale),
-    htmlTable(
-      [
-        t('handout.availableLocales.colLocale', locale),
-        t('handout.availableLocales.colLanguage', locale),
-      ],
-      localeTableRows()
-    ),
+    htmlTable(localeTableHeaders(locale), localeTableRows()),
     sectionSpacer(),
     heading(t('handout.quickStart.heading', locale)),
     htmlTable(
@@ -2901,6 +2863,10 @@ export function formatDuration(duration, locale) {
 export function promptZeroHpConditionRemoval(token, targetName, isPlayer) {
   const locale = getConfig().language;
   const tokenId = token.id;
+  if (!isPlayer && getConfig().moveDefeatedNpcsToMap) {
+    defeatNpc(token, targetName);
+    return;
+  }
   const active = getActiveByTarget(tokenId);
   const title = t('ui.title.zeroHp', locale, { name: targetName });
 
@@ -2944,6 +2910,38 @@ export function promptZeroHpConditionRemoval(token, targetName, isPlayer) {
   }
 
   whisperGms(title, lines);
+}
+
+/**
+ * Takes a defeated NPC out of play without asking (moveDefeatedNpcsToMap):
+ * ends the conditions on it, takes its row out of the Turn Tracker and moves
+ * the token to the map layer, then tells every GM what was done.
+ *
+ * @param {object} token Roll20 graphic object.
+ * @param {string} targetName Token display name.
+ * @returns {void}
+ */
+function defeatNpc(token, targetName) {
+  const locale = getConfig().language;
+  const tokenId = token.id;
+  const active = getActiveByTarget(tokenId);
+  for (const condition of active) {
+    removeConditionById(condition.id, {
+      reason: t('ui.msg.reachedZeroHp', locale, { name: targetName }),
+      publicAnnounce: true,
+      whisperResult: false,
+      locale,
+    });
+  }
+  removeTokenRow(tokenId);
+  token.set('layer', 'map');
+  whisperGms(t('ui.title.npcDefeated', locale, { name: targetName }), [
+    t('ui.msg.npcDefeatedAuto', locale, { name: targetName, count: active.length }),
+    buildButton(
+      t('ui.btn.stopMovingDefeated', locale),
+      `${COMMAND} --config moveDefeatedNpcsToMap false`
+    ),
+  ]);
 }
 
 /**

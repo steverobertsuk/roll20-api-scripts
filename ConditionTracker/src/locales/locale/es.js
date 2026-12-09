@@ -345,6 +345,9 @@ const TRANSLATION = {
       macroButtonsEnable: 'Habilitar botones de macro',
       macroButtonsDisable: 'Deshabilitar botones de macros',
       markUsed: 'Marcar como usado',
+      hideReady: 'Ocultar al cargar',
+      stopMovingDefeated: 'Desactivar esto',
+      removeCondition: 'Quitar: {name}',
     },
     title: {
       menu: 'Menú',
@@ -379,6 +382,7 @@ const TRANSLATION = {
       hiddenEffects: 'Efectos ocultos: {name}',
       macroCreated: 'Macro creada',
       macroCreateFailed: 'Error al crear la macro',
+      npcDefeated: '{name} derrotado',
     },
     heading: {
       quickActions: 'Acciones rápidas',
@@ -519,6 +523,8 @@ const TRANSLATION = {
       onceInvalid: '--once espera verdadero o falso cuando se proporciona un valor.',
       effectUsed: 'fue usado',
       unknownPreset: 'Preajuste desconocido. Preajustes disponibles: {presets}.',
+      npcDefeatedAuto:
+        '{name} llegó a 0 PV, así que se quitó del orden de iniciativa y se movió a la capa del mapa. Condiciones terminadas: {count}.',
     },
     removal: {
       conditionField: 'Condición',
@@ -588,6 +594,11 @@ const TRANSLATION = {
         'El objetivo no estaba en el orden de iniciativa; se agregó la fila de condición.',
       turnInserted: 'Fila de condición insertada debajo de la ficha objetivo.',
       usesField: 'Usos',
+    },
+    ready: {
+      welcome:
+        'Gracias por instalar {name} {version}. Abre el menú, o el asistente para añadir tu primera condición. El documento de ayuda lo explica todo.',
+      hint: 'El mensaje de listo en cada inicio está desactivado. Actívalo con !condition-tracker --config showReadyMessage true.',
     },
   },
   handout: {
@@ -990,6 +1001,11 @@ const TRANSLATION = {
           'Mostrar botones Crear macro en el susurro de confirmación de aplicación. Si está activado, tras cada aplicación correcta aparecen dos botones: uno que crea una macro que repite los mismos objetivos y otro que aplica a la ficha seleccionada actualmente.',
         ],
         [
+          'moveDefeatedNpcsToMap',
+          'true / false',
+          'Cuando un PNJ llega a 0 PV, termina sus condiciones, lo quita del orden de iniciativa y lo mueve a la capa del mapa sin preguntar. Desactivado por defecto, así que primero se pregunta al DJ.',
+        ],
+        [
           'healthBar',
           'bar1_value / bar2_value / bar3_value',
           'Barra a vigilar; cuando llega a 0 se le pide al GM que limpie las condiciones',
@@ -998,6 +1014,11 @@ const TRANSLATION = {
           'language',
           'en-US / fr / de / es / pt-BR / ko',
           'Idioma de los mensajes de chat y el folleto de ayuda',
+        ],
+        [
+          'showReadyMessage',
+          'true / false',
+          'Muestra un mensaje de listo con los botones Menú, Ayuda y Configuración cada vez que se inicia el sandbox. Desactivado por defecto; el mensaje de bienvenida se sigue mostrando una vez tras la instalación.',
         ],
         [
           'marker',
@@ -1054,6 +1075,9 @@ const TRANSLATION = {
       colLocale: 'Configuración regional',
       colLanguage: 'Idioma',
       colFile: 'Archivo de traducción',
+      colCode: 'Código',
+      colNative: 'Nombre nativo',
+      switch: 'Haz clic en un código para cambiar a ese idioma.',
     },
   },
 };

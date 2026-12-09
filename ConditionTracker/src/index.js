@@ -5,7 +5,6 @@ import {
   isPlayerToken,
   promptZeroHpConditionRemoval,
   removeExpiredConditions,
-  showMenu,
 } from './commands.js';
 import {
   COMMAND,
@@ -18,6 +17,7 @@ import { decrementDuration, expiresAtTurnStart } from './durations.js';
 import { installHandout } from './handout.js';
 import { t } from './i18n.js';
 import { installMacro } from './macros.js';
+import { sendStartMessage } from './ready.js';
 import { containsMarker, getTokenMarkers, removeMarkerIfUnused } from './markers.js';
 import { clearCombatSnoozes, removeSavedEffectsForToken } from './savedEffects.js';
 import { processSavedEffectReminders } from './savedEffectsCommands.js';
@@ -61,20 +61,7 @@ function checkInstall() {
   installMacro();
   installHandout(getConfig().language);
   log(`-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] <=-`);
-
-  const locale = getConfig().language;
-  const gmIds = getGmPlayerIds();
-  for (const gmId of gmIds) {
-    whisper(
-      gmId,
-      t('ui.title.scriptReady', locale),
-      t('ui.msg.scriptReady', locale, {
-        name: SCRIPT_NAME,
-        version: SCRIPT_VERSION,
-      })
-    );
-    showMenu(gmId);
-  }
+  sendStartMessage();
 }
 
 /**

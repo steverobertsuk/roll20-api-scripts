@@ -1,9 +1,14 @@
-import { buildButton, htmlTable, rawHtml, whisper, whisperError, whisperWarning } from './chat.js';
+import {
+  buildButton,
+  heading,
+  htmlTable,
+  rawHtml,
+  whisper,
+  whisperError,
+  whisperWarning,
+} from './chat.js';
 import { isCustomTextCondition } from './conditions.js';
 import {
-  COLOR_BG_SOFT_BLACK,
-  COLOR_HEADER_DARK,
-  COLOR_HEADER_LIGHT,
   COMMAND,
   DURATION_UNTIL_REMOVED,
   SAVED_SNOOZE_COMBAT,
@@ -36,30 +41,6 @@ import {
   getTokenName,
   toText,
 } from './utils.js';
-
-const SECTION_HEADING_STYLE = [
-  `background:${COLOR_HEADER_LIGHT}`,
-  `color:${COLOR_HEADER_DARK}`,
-  `border-left:4px solid ${COLOR_BG_SOFT_BLACK}`,
-  `border-bottom:1px solid ${COLOR_BG_SOFT_BLACK}`,
-  `box-shadow:inset 0 -1px 0 ${COLOR_BG_SOFT_BLACK}`,
-  `text-transform:uppercase`,
-  `letter-spacing:0.06em`,
-  `font-size:11px`,
-  `font-weight:bold`,
-  `padding:3px 6px`,
-  `margin:2px 0`,
-].join(';');
-
-/**
- * Builds an in-card section heading.
- *
- * @param {string} text Heading text.
- * @returns {object} Trusted HTML line.
- */
-function heading(text) {
-  return rawHtml(`<div style="${SECTION_HEADING_STYLE}">${escapeHtml(text)}</div>`);
-}
 
 /**
  * Wraps text in chat-safe code tags.

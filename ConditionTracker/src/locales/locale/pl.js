@@ -344,6 +344,9 @@ const TRANSLATION = {
       macroButtonsEnable: 'Włącz przyciski makro',
       macroButtonsDisable: 'Wyłącz przyciski makro',
       markUsed: 'Oznacz jako używane',
+      hideReady: 'Ukryj przy wczytaniu',
+      stopMovingDefeated: 'Wyłącz to',
+      removeCondition: 'Usuń: {name}',
     },
     title: {
       menu: 'Menu',
@@ -378,6 +381,7 @@ const TRANSLATION = {
       hiddenEffects: 'Ukryte efekty — {name}',
       macroCreated: 'Utworzono makro',
       macroCreateFailed: 'Tworzenie makra nie powiodło się',
+      npcDefeated: '{name} pokonany',
     },
     heading: {
       quickActions: 'Szybkie akcje',
@@ -515,6 +519,8 @@ const TRANSLATION = {
       onceInvalid: '--once oczekuje prawdy lub fałszu, gdy podana zostanie wartość.',
       effectUsed: 'był używany',
       unknownPreset: 'Nieznane ustawienie wstępne. Dostępne ustawienia wstępne: {presets}.',
+      npcDefeatedAuto:
+        '{name} spadł do 0 PŻ, więc został usunięty z kolejności tur i przeniesiony na warstwę mapy. Zakończone stany: {count}.',
     },
     removal: {
       conditionField: 'Stan',
@@ -582,6 +588,11 @@ const TRANSLATION = {
       turnAppended: 'Cel nie był w kolejności tur; wiersz stanu został dołączony na końcu.',
       turnInserted: 'Wiersz stanu wstawiony poniżej żetonu celu.',
       usesField: 'Używa',
+    },
+    ready: {
+      welcome:
+        'Dziękujemy za zainstalowanie {name} {version}. Otwórz menu lub kreator, aby dodać pierwszy stan. Materiał pomocy wyjaśnia wszystko.',
+      hint: 'Komunikat gotowości przy każdym starcie jest wyłączony. Włącz go poleceniem !condition-tracker --config showReadyMessage true.',
     },
   },
   handout: {
@@ -970,6 +981,11 @@ const TRANSLATION = {
           'Pokaż przyciski Utwórz makro w szepcie z potwierdzeniem zastosowania. Po włączeniu po każdym udanym zastosowaniu pojawiają się dwa przyciski: jeden tworzy makro, które ponownie wykonuje te same cele, a drugi stosuje je do aktualnie wybranego tokena.',
         ],
         [
+          'moveDefeatedNpcsToMap',
+          'true / false',
+          'Gdy BN spadnie do 0 PŻ, kończy jego stany, usuwa go z kolejności tur i bez pytania przenosi na warstwę mapy. Domyślnie wyłączone, więc najpierw pytany jest MG.',
+        ],
+        [
           'healthBar',
           'bar1_value / bar2_value / bar3_value',
           'Pasek do obserwacji; gdy spadnie do 0, MG jest proszony o wyczyszczenie stanów',
@@ -978,6 +994,11 @@ const TRANSLATION = {
           'language',
           'en-US / fr / de / es / pt-BR / ko',
           'Język wyjściowy dla wiadomości czatu i handoutu pomocy',
+        ],
+        [
+          'showReadyMessage',
+          'true / false',
+          'Pokazuje komunikat gotowości z przyciskami Menu, Pomoc i Ustawienia przy każdym starcie piaskownicy. Domyślnie wyłączone; wiadomość powitalna nadal pojawia się raz po instalacji.',
         ],
         [
           'marker',
@@ -1034,6 +1055,9 @@ const TRANSLATION = {
       colLocale: 'Widownia',
       colLanguage: 'Język',
       colFile: 'Plik tłumaczenia',
+      colCode: 'Kod',
+      colNative: 'Nazwa własna',
+      switch: 'Kliknij kod, aby przełączyć na ten język.',
     },
   },
 };

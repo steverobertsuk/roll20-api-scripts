@@ -1,6 +1,8 @@
 import {
   CANONICAL_CUSTOM_TYPES,
   CANONICAL_TEXT_CONDITIONS,
+  COLOR_ACCENT,
+  COLOR_HEADER_TEXT,
   CONDITION_ADVANTAGE,
   CONDITION_DISADVANTAGE,
 } from './constants.js';
@@ -453,7 +455,7 @@ function isSelfTarget(details) {
  * @returns {string} HTML span.
  */
 function actorSpan(name) {
-  return `<span style="color:#5B21B6;font-weight:bold">${escapeHtml(name)}</span>`;
+  return `<span style="color:${COLOR_HEADER_TEXT};font-weight:bold">${escapeHtml(name)}</span>`;
 }
 
 /**
@@ -463,5 +465,5 @@ function actorSpan(name) {
  * @returns {string} HTML span.
  */
 function effectSpan(label) {
-  return `<span style="color:#FF4D6D;font-style:italic">${escapeHtml(label)}</span>`;
+  return `<span style="color:${COLOR_ACCENT};font-style:italic">${escapeHtml(label)}</span>`;
 }

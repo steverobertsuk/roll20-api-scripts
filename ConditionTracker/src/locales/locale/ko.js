@@ -342,6 +342,9 @@ const TRANSLATION = {
       macroButtonsEnable: '매크로 버튼 활성화',
       macroButtonsDisable: '매크로 버튼 비활성화',
       markUsed: '중고로 표시',
+      hideReady: '로드 시 숨기기',
+      stopMovingDefeated: '이 기능 끄기',
+      removeCondition: '제거: {name}',
     },
     title: {
       menu: '메뉴',
@@ -376,6 +379,7 @@ const TRANSLATION = {
       hiddenEffects: '숨겨진 효과 — {name}',
       macroCreated: '매크로가 생성되었습니다.',
       macroCreateFailed: '매크로 생성 실패',
+      npcDefeated: '{name} 쓰러짐',
     },
     heading: {
       quickActions: '빠른 작업',
@@ -506,6 +510,8 @@ const TRANSLATION = {
       onceInvalid: '--once은 값이 제공될 때 true 또는 false를 예상합니다.',
       effectUsed: '그것은 사용되었다',
       unknownPreset: '알 수 없는 사전 설정입니다. 사용 가능한 사전 설정: {presets}.',
+      npcDefeatedAuto:
+        '{name} 의 HP가 0이 되어 턴 순서에서 빠지고 지도 레이어로 이동했습니다. 종료된 상태: {count}.',
     },
     removal: {
       conditionField: '상태',
@@ -571,6 +577,11 @@ const TRANSLATION = {
       turnAppended: '대상이 턴 순서에 없었습니다. 상태 행이 추가되었습니다.',
       turnInserted: '대상 토큰 아래에 상태 행이 삽입되었습니다.',
       usesField: '용도',
+    },
+    ready: {
+      welcome:
+        '{name} {version} 을(를) 설치해 주셔서 감사합니다. 메뉴나 마법사를 열어 첫 상태를 추가하세요. 도움말 핸드아웃에 모든 설명이 있습니다.',
+      hint: '시작할 때마다 표시되는 준비 메시지가 꺼져 있습니다. !condition-tracker --config showReadyMessage true 로 켤 수 있습니다.',
     },
   },
   handout: {
@@ -920,6 +931,11 @@ const TRANSLATION = {
           '적용 확인 귓속말에 매크로 만들기 버튼을 표시합니다. 활성화하면 적용에 성공할 때마다 두 개의 버튼이 나타납니다. 하나는 같은 대상에 다시 적용하는 매크로를 만들고, 다른 하나는 현재 선택한 토큰에 적용하는 매크로를 만듭니다.',
         ],
         [
+          'moveDefeatedNpcsToMap',
+          'true / false',
+          'NPC의 HP가 0이 되면 그 상태를 끝내고, 턴 순서에서 빼고, 묻지 않고 지도 레이어로 옮깁니다. 기본값은 꺼짐이므로 먼저 GM에게 묻습니다.',
+        ],
+        [
           'healthBar',
           'bar1_value / bar2_value / bar3_value',
           '모니터링할 토큰 바; 0으로 떨어지면 GM에게 상태 정리를 요청합니다.',
@@ -928,6 +944,11 @@ const TRANSLATION = {
           'language',
           'en-US / fr / de / es / pt-BR / ko',
           '채팅 메시지 및 도움말 유인물의 출력 언어',
+        ],
+        [
+          'showReadyMessage',
+          'true / false',
+          '샌드박스가 시작될 때마다 메뉴, 도움말, 설정 버튼이 있는 준비 메시지를 표시합니다. 기본값은 꺼짐이며, 환영 메시지는 설치 후 한 번 표시됩니다.',
         ],
         [
           'marker',
@@ -984,6 +1005,9 @@ const TRANSLATION = {
       colLocale: '로케일',
       colLanguage: '언어',
       colFile: '번역 파일',
+      colCode: '코드',
+      colNative: '고유 이름',
+      switch: '코드를 클릭하면 해당 언어로 바뀝니다.',
     },
   },
 };

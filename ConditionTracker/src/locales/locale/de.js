@@ -346,6 +346,9 @@ const TRANSLATION = {
       macroButtonsEnable: 'Makroschaltflächen aktivieren',
       macroButtonsDisable: 'Makroschaltflächen deaktivieren',
       markUsed: 'Als gebraucht markieren',
+      hideReady: 'Beim Laden ausblenden',
+      stopMovingDefeated: 'Ausschalten',
+      removeCondition: 'Entfernen: {name}',
     },
     title: {
       menu: 'Menü',
@@ -380,6 +383,7 @@ const TRANSLATION = {
       hiddenEffects: 'Versteckte Effekte – {name}',
       macroCreated: 'Makro erstellt',
       macroCreateFailed: 'Makroerstellung fehlgeschlagen',
+      npcDefeated: '{name} besiegt',
     },
     heading: {
       quickActions: 'Schnellaktionen',
@@ -521,6 +525,8 @@ const TRANSLATION = {
       onceInvalid: '--once erwartet true oder false, wenn ein Wert angegeben wird.',
       effectUsed: 'es wurde benutzt',
       unknownPreset: 'Unbekannte Voreinstellung. Verfügbare Voreinstellungen: {presets}.',
+      npcDefeatedAuto:
+        '{name} ist auf 0 TP gefallen, wurde daher aus der Rundenreihenfolge genommen und auf die Kartenebene verschoben. Beendete Zustände: {count}.',
     },
     removal: {
       conditionField: 'Zustand',
@@ -588,6 +594,11 @@ const TRANSLATION = {
       turnAppended: 'Ziel war nicht in der Rundenreihenfolge; Zustandszeile wurde angehängt.',
       turnInserted: 'Zustandszeile unterhalb des Ziel-Tokens eingefügt.',
       usesField: 'Verwendungsmöglichkeiten',
+    },
+    ready: {
+      welcome:
+        'Danke, dass du {name} {version} installiert hast. Öffne das Menü oder den Assistenten, um deinen ersten Zustand hinzuzufügen. Das Hilfe-Handout erklärt alles.',
+      hint: 'Die Bereit-Meldung bei jedem Start ist aus. Schalte sie mit !condition-tracker --config showReadyMessage true ein.',
     },
   },
   handout: {
@@ -999,6 +1010,11 @@ const TRANSLATION = {
           'Schaltflächen „Makro erstellen“ in der Bestätigungsflüsterung nach dem Anwenden anzeigen. Wenn aktiviert, erscheinen nach jeder erfolgreichen Anwendung zwei Schaltflächen: eine erstellt ein Makro, das dieselben Ziele wiederholt, die andere wendet auf das aktuell ausgewählte Token an.',
         ],
         [
+          'moveDefeatedNpcsToMap',
+          'true / false',
+          'Wenn ein NSC auf 0 TP fällt, seine Zustände beenden, ihn aus der Rundenreihenfolge nehmen und ohne Nachfrage auf die Kartenebene verschieben. Standardmäßig aus, sodass zuerst der SL gefragt wird.',
+        ],
+        [
           'healthBar',
           'bar1_value / bar2_value / bar3_value',
           'Zu überwachende Leiste; wenn sie auf 0 fällt, wird der GM zur Bereinigung aufgefordert',
@@ -1007,6 +1023,11 @@ const TRANSLATION = {
           'language',
           'en-US / fr / de / es / pt-BR / ko',
           'Ausgabesprache für Chat-Nachrichten und das Hilfe-Handout',
+        ],
+        [
+          'showReadyMessage',
+          'true / false',
+          'Bei jedem Start der Sandbox eine Bereit-Meldung mit den Schaltflächen Menü, Hilfe und Einstellungen zeigen. Standardmäßig aus; die Willkommensmeldung erscheint nach der Installation trotzdem einmal.',
         ],
         [
           'marker',
@@ -1063,6 +1084,9 @@ const TRANSLATION = {
       colLocale: 'Gebietsschema',
       colLanguage: 'Sprache',
       colFile: 'Übersetzungsdatei',
+      colCode: 'Code',
+      colNative: 'Eigenname',
+      switch: 'Klicke auf einen Code, um zu dieser Sprache zu wechseln.',
     },
   },
 };

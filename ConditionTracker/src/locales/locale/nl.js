@@ -343,6 +343,9 @@ const TRANSLATION = {
       macroButtonsEnable: 'Macroknoppen inschakelen',
       macroButtonsDisable: 'Macroknoppen uitschakelen',
       markUsed: 'Markeer als gebruikt',
+      hideReady: 'Verbergen bij laden',
+      stopMovingDefeated: 'Zet dit uit',
+      removeCondition: 'Verwijderen: {name}',
     },
     title: {
       menu: 'Menu',
@@ -377,6 +380,7 @@ const TRANSLATION = {
       hiddenEffects: 'Verborgen effecten — {name}',
       macroCreated: 'Macro gemaakt',
       macroCreateFailed: 'Maken van macro mislukt',
+      npcDefeated: '{name} verslagen',
     },
     heading: {
       quickActions: 'Snelle Acties',
@@ -517,6 +521,8 @@ const TRANSLATION = {
       onceInvalid: '--once verwacht waar of onwaar wanneer een waarde wordt opgegeven.',
       effectUsed: 'het werd gebruikt',
       unknownPreset: 'Onbekende voorinstelling. Beschikbare voorinstellingen: {presets}.',
+      npcDefeatedAuto:
+        '{name} zakte naar 0 LP, dus werd het uit de beurtenvolgorde gehaald en naar de kaartlaag verplaatst. Beëindigde condities: {count}.',
     },
     removal: {
       conditionField: 'Conditie',
@@ -582,6 +588,11 @@ const TRANSLATION = {
       turnAppended: 'Doel stond niet in de beurtenvolgorde; conditierij is toegevoegd.',
       turnInserted: 'Conditierij ingevoegd onder het doeltoken.',
       usesField: 'Gebruik',
+    },
+    ready: {
+      welcome:
+        'Bedankt voor het installeren van {name} {version}. Open het menu, of de wizard om je eerste conditie toe te voegen. Het Help-handout legt alles uit.',
+      hint: 'Het klaarbericht bij elke start staat uit. Zet het aan met !condition-tracker --config showReadyMessage true.',
     },
   },
   handout: {
@@ -994,6 +1005,11 @@ const TRANSLATION = {
           'Toon knoppen Macro maken in het bevestigingsfluisterbericht na het toepassen. Als dit is ingeschakeld, verschijnen na elke geslaagde toepassing twee knoppen: één om een macro te maken die dezelfde doelen opnieuw afspeelt, en één die wordt toegepast op het momenteel geselecteerde token.',
         ],
         [
+          'moveDefeatedNpcsToMap',
+          'true / false',
+          'Als een NPC naar 0 LP zakt, de condities erop beëindigen, het uit de beurtenvolgorde halen en zonder te vragen naar de kaartlaag verplaatsen. Standaard uit, zodat eerst de GM wordt gevraagd.',
+        ],
+        [
           'healthBar',
           'bar1_value / bar2_value / bar3_value',
           'Token-balk om te bewaken; wanneer deze op 0 komt, wordt de GM gevraagd condities op te ruimen',
@@ -1002,6 +1018,11 @@ const TRANSLATION = {
           'language',
           'en-US / fr / de / es / pt-BR / ko',
           'Uitvoertaal voor chatberichten en de help-handout',
+        ],
+        [
+          'showReadyMessage',
+          'true / false',
+          'Toon bij elke start van de sandbox een klaarbericht met de knoppen Menu, Help en Instellingen. Standaard uit; het welkomstbericht verschijnt na installatie nog steeds één keer.',
         ],
         [
           'marker',
@@ -1058,6 +1079,9 @@ const TRANSLATION = {
       colLocale: 'Lokaal',
       colLanguage: 'Taal',
       colFile: 'Vertaalbestand',
+      colCode: 'Code',
+      colNative: 'Eigen naam',
+      switch: 'Klik op een code om naar die taal over te schakelen.',
     },
   },
 };

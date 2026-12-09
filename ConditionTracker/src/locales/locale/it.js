@@ -346,6 +346,9 @@ const TRANSLATION = {
       macroButtonsEnable: 'Abilita i pulsanti macro',
       macroButtonsDisable: 'Disabilita i pulsanti macro',
       markUsed: 'Contrassegna come usato',
+      hideReady: 'Nascondi al caricamento',
+      stopMovingDefeated: 'Disattiva',
+      removeCondition: 'Rimuovi: {name}',
     },
     title: {
       menu: 'Menu',
@@ -380,6 +383,7 @@ const TRANSLATION = {
       hiddenEffects: 'Effetti nascosti — {name}',
       macroCreated: 'Macro creata',
       macroCreateFailed: 'Creazione macro non riuscita',
+      npcDefeated: '{name} sconfitto',
     },
     heading: {
       quickActions: 'Azioni rapide',
@@ -523,6 +527,8 @@ const TRANSLATION = {
       onceInvalid: '--once si aspetta vero o falso quando viene fornito un valore.',
       effectUsed: 'è stato usato',
       unknownPreset: 'Preimpostazione sconosciuta. Preimpostazioni disponibili: {presets}.',
+      npcDefeatedAuto:
+        "{name} è sceso a 0 PF, quindi è stato tolto dall'ordine di iniziativa e spostato al livello mappa. Condizioni terminate: {count}.",
     },
     removal: {
       conditionField: 'Condizione',
@@ -592,6 +598,11 @@ const TRANSLATION = {
         "Il bersaglio non era nell'ordine di iniziativa; la riga della condizione è stata aggiunta in fondo.",
       turnInserted: 'Riga della condizione inserita sotto il token bersaglio.',
       usesField: 'Usi',
+    },
+    ready: {
+      welcome:
+        'Grazie per aver installato {name} {version}. Apri il menu, o la procedura guidata per aggiungere la tua prima condizione. La dispensa di aiuto spiega tutto.',
+      hint: 'Il messaggio di pronto a ogni avvio è disattivato. Attivalo con !condition-tracker --config showReadyMessage true.',
     },
   },
   handout: {
@@ -1007,6 +1018,11 @@ const TRANSLATION = {
           "Mostra i pulsanti Crea macro nel sussurro di conferma dell'applicazione. Se attivato, dopo ogni applicazione riuscita compaiono due pulsanti: uno crea una macro che ripete gli stessi bersagli, l'altro si applica al token attualmente selezionato.",
         ],
         [
+          'moveDefeatedNpcsToMap',
+          'true / false',
+          "Quando un PNG scende a 0 PF, termina le sue condizioni, lo toglie dall'ordine di iniziativa e lo sposta al livello mappa senza chiedere. Disattivato per impostazione predefinita, così prima viene chiesto al GM.",
+        ],
+        [
           'healthBar',
           'bar1_value / bar2_value / bar3_value',
           'Barra del token da monitorare; quando scende a 0 il GM viene invitato a rimuovere le condizioni',
@@ -1015,6 +1031,11 @@ const TRANSLATION = {
           'language',
           'en-US / fr / de / es / pt-BR / ko',
           'Lingua dei messaggi nella chat e del documento di aiuto',
+        ],
+        [
+          'showReadyMessage',
+          'true / false',
+          "Mostra un messaggio di pronto con i pulsanti Menu, Aiuto e Impostazioni a ogni avvio della sandbox. Disattivato per impostazione predefinita; il messaggio di benvenuto compare comunque una volta dopo l'installazione.",
         ],
         [
           'marker',
@@ -1071,6 +1092,9 @@ const TRANSLATION = {
       colLocale: 'Locale',
       colLanguage: 'Lingua',
       colFile: 'File di traduzione',
+      colCode: 'Codice',
+      colNative: 'Nome nativo',
+      switch: 'Fai clic su un codice per passare a quella lingua.',
     },
   },
 };

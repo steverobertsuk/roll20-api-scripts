@@ -5,14 +5,36 @@ export const SCRIPT_LAST_UPDATED = '__BUILD_DATE__';
 
 export { DEFAULT_LOCALE, SUPPORTED_LOCALES, VALID_LOCALES } from './locales/metadata.js';
 
-export const COLOR_BG_SOFT_BLACK = '#0A0A12';
-export const COLOR_TEXT_ARCANE_SILVER = '#E6DFFF';
-export const COLOR_TEXT_DIM_SILVER = '#B8AFCF';
-export const COLOR_ACCENT_LIGHT = '#FF4D6D';
-export const COLOR_ACCENT_DARK = '#5B21B6';
-export const COLOR_HEADER_LIGHT = '#E9D5FF';
-export const COLOR_HEADER_DARK = '#1E40AF';
-export const COLOR_TEXT_WHITE = '#FFFFFF';
+// House colours shared by MidNiteShadow7's Mods (see GMEyesOnly): the same
+// dark slate card, header, border and text everywhere; only the accent and
+// the primary button are Condition Tracker's own (its rose and violet).
+export const COLOR_HEADER_BG = '#1e2733';
+export const COLOR_HEADER_TEXT = '#eef3f8';
+export const COLOR_CARD_BG_TOP = '#33414f';
+export const COLOR_CARD_BG_BOTTOM = '#19212b';
+export const COLOR_BORDER = '#4f6276';
+export const COLOR_TEXT = '#e7edf3';
+export const COLOR_MUTED = '#a7b5c3';
+export const COLOR_ACCENT = '#ff4d6d';
+export const COLOR_BUTTON_BG = '#5b21b6';
+export const COLOR_BUTTON_TEXT = '#ffffff';
+export const COLOR_BUTTON_ALT_BG = '#26303c';
+export const COLOR_BUTTON_ALT_BORDER = '#5d7186';
+export const COLOR_SUCCESS = '#5fd38d';
+export const COLOR_FAILURE = '#ff7b7b';
+export const COLOR_WARNING_BG = '#fef3c7';
+export const COLOR_WARNING_BORDER = '#92400e';
+export const COLOR_WARNING_TEXT = '#92400e';
+export const COLOR_ERROR_BG = '#fee2e2';
+export const COLOR_ERROR_BORDER = '#991b1b';
+export const COLOR_ERROR_TEXT = '#991b1b';
+
+// The Mod's plain 100 px journal icon (memory reference_mod_icon_urls.md):
+// the avatar of every handout and the small icon in every chat card header.
+export const HANDOUT_ICON_PATH = '/images/506991605/A5AahbmpWT3E-LegPJ63DQ/';
+export const HANDOUT_ICON = HANDOUT_ICON_PATH
+  ? `https://files.d20.io${HANDOUT_ICON_PATH}thumb.webp`
+  : '';
 
 export const STATE_KEY = SCRIPT_NAME.replaceAll(/\s+/g, '');
 export const HANDOUT_NAME = `${SCRIPT_NAME} — Help & Reference`;
@@ -95,12 +117,3 @@ export const DURATION_OPTIONS = Object.freeze([
   '3 rounds',
   '10 rounds',
 ]);
-
-export const LOGO_URL_256 =
-  'https://files.d20.io/images/485066521/0h0oZF8g-5RuLMztE7mTSw/original.png';
-export const LOGO_URL_512 =
-  'https://files.d20.io/images/485066393/v9LJk9VFfPohrzbTJ3b51Q/original.png';
-export const LOGO_URL_600 =
-  'https://files.d20.io/images/485066394/rqPgJDQcfjbuZDBORsV7aA/original.png';
-export const LOGO_URL_1024 =
-  'https://files.d20.io/images/485066395/4x8ZFtSThYT1-BE88p_OYQ/original.png';

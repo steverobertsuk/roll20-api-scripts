@@ -343,6 +343,9 @@ const TRANSLATION = {
       macroButtonsEnable: 'Aktivera makroknappar',
       macroButtonsDisable: 'Inaktivera makroknappar',
       markUsed: 'Markera som använd',
+      hideReady: 'Dölj vid start',
+      stopMovingDefeated: 'Stäng av detta',
+      removeCondition: 'Ta bort: {name}',
     },
     title: {
       menu: 'Meny',
@@ -377,6 +380,7 @@ const TRANSLATION = {
       hiddenEffects: 'Dolda effekter — {name}',
       macroCreated: 'Makro skapat',
       macroCreateFailed: 'Makroskapandet misslyckades',
+      npcDefeated: '{name} besegrad',
     },
     heading: {
       quickActions: 'Snabbåtgärder',
@@ -513,6 +517,8 @@ const TRANSLATION = {
       onceInvalid: '--once förväntar sig sant eller falskt när ett värde tillhandahålls.',
       effectUsed: 'den användes',
       unknownPreset: 'Okänd förinställning. Tillgängliga förinställningar: {presets}.',
+      npcDefeatedAuto:
+        '{name} föll till 0 HP, så den togs bort från turordningen och flyttades till kartlagret. Avslutade tillstånd: {count}.',
     },
     removal: {
       conditionField: 'Tillstånd',
@@ -580,6 +586,11 @@ const TRANSLATION = {
       turnAppended: 'Målet var inte i turordningen; tillståndsrad lades till sist.',
       turnInserted: 'Tillståndsrad infogad under måltoken.',
       usesField: 'Används',
+    },
+    ready: {
+      welcome:
+        'Tack för att du installerade {name} {version}. Öppna menyn, eller guiden för att lägga till ditt första tillstånd. Hjälpdokumentet förklarar allt.',
+      hint: 'Klar-meddelandet vid varje start är avstängt. Slå på det med !condition-tracker --config showReadyMessage true.',
     },
   },
   handout: {
@@ -955,6 +966,11 @@ const TRANSLATION = {
           'Visa knappar för Skapa makro i bekräftelseviskningen efter applicering. När det är aktiverat visas två knappar efter varje lyckad applicering: en som skapar ett makro som upprepar samma mål och en som applicerar på den för tillfället valda token.',
         ],
         [
+          'moveDefeatedNpcsToMap',
+          'true / false',
+          'När en NPC faller till 0 HP avslutas tillstånden på den, den tas bort från turordningen och flyttas till kartlagret utan att fråga. Av som standard, så att spelledaren tillfrågas först.',
+        ],
+        [
           'healthBar',
           'bar1_value / bar2_value / bar3_value',
           'Token-mätare att bevaka; när den når 0 uppmanas GM att rensa upp tillstånd',
@@ -963,6 +979,11 @@ const TRANSLATION = {
           'language',
           'en-US / fr / de / es / pt-BR / ko',
           'Utdataspråk för chattmeddelanden och hjälp-handouten',
+        ],
+        [
+          'showReadyMessage',
+          'true / false',
+          'Visa ett klar-meddelande med knapparna Meny, Hjälp och Inställningar varje gång sandlådan startar. Av som standard; välkomstmeddelandet visas fortfarande en gång efter installationen.',
         ],
         [
           'marker',
@@ -1019,6 +1040,9 @@ const TRANSLATION = {
       colLocale: 'Plats',
       colLanguage: 'Språk',
       colFile: 'Översättningsfil',
+      colCode: 'Kod',
+      colNative: 'Eget namn',
+      switch: 'Klicka på en kod för att byta till det språket.',
     },
   },
 };

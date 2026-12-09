@@ -342,6 +342,9 @@ const TRANSLATION = {
       macroButtonsEnable: 'אפשר כפתורי מאקרו',
       macroButtonsDisable: 'השבת את כפתורי המאקרו',
       markUsed: 'סמן כמשומש',
+      hideReady: 'הסתר בטעינה',
+      stopMovingDefeated: 'כבה את זה',
+      removeCondition: 'הסר: {name}',
     },
     title: {
       menu: 'תפריט',
@@ -376,6 +379,7 @@ const TRANSLATION = {
       hiddenEffects: 'אפקטים נסתרים - {name}',
       macroCreated: 'מאקרו נוצר',
       macroCreateFailed: 'יצירת המאקרו נכשלה',
+      npcDefeated: '{name} הובס',
     },
     heading: {
       quickActions: 'פעולות מהירות',
@@ -499,6 +503,8 @@ const TRANSLATION = {
       onceInvalid: '--once מצפה ל-true או false כאשר מסופק ערך.',
       effectUsed: 'זה היה בשימוש',
       unknownPreset: 'הגדרה לא ידועה מראש. הגדרות קבועות מראש זמינות: {presets}.',
+      npcDefeatedAuto:
+        '{name} ירד ל־0 נק״פ, ולכן הוצא מסדר התורות והועבר לשכבת המפה. מצבים שהסתיימו: {count}.',
     },
     removal: {
       conditionField: 'מצב',
@@ -564,6 +570,11 @@ const TRANSLATION = {
       turnAppended: 'היעד לא היה בסדר התורות; שורת המצב נוספה.',
       turnInserted: 'שורת המצב נוספה מתחת לאסימון היעד.',
       usesField: 'שימושים',
+    },
+    ready: {
+      welcome:
+        'תודה שהתקנת את {name} {version}. פתח את התפריט, או את האשף כדי להוסיף את המצב הראשון שלך. דף העזרה מסביר הכול.',
+      hint: 'הודעת המוכנות בכל הפעלה כבויה. הפעל אותה עם !condition-tracker --config showReadyMessage true.',
     },
   },
   handout: {
@@ -894,11 +905,21 @@ const TRANSLATION = {
           'הצגת כפתורי יצירת מאקרו בלחישת אישור ההחלה. כשהאפשרות פעילה, מופיעים שני כפתורים אחרי כל החלה מוצלחת: אחד ליצירת מאקרו שמחיל שוב על אותם יעדים, ואחד שמחיל על האסימון הנבחר כעת.',
         ],
         [
+          'moveDefeatedNpcsToMap',
+          'true / false',
+          'כאשר דמות שאינה שחקן יורדת ל־0 נק״פ, מסיים את המצבים שלה, מוציא אותה מסדר התורות ומעביר אותה לשכבת המפה בלי לשאול. כבוי כברירת מחדל, כך שמנהל המשחק נשאל קודם.',
+        ],
+        [
           'healthBar',
           'bar1_value / bar2_value / bar3_value',
           'סרגל האסימון למעקב; כשהוא יורד ל-0 ה-GM מתבקש לנקות תנאים',
         ],
         ['language', 'en-US / fr / de / es / pt-BR / ko', 'שפת הודעות הצ׳אט ודף העזרה'],
+        [
+          'showReadyMessage',
+          'true / false',
+          'מציג הודעת מוכנות עם הכפתורים תפריט, עזרה והגדרות בכל הפעלה של ארגז החול. כבוי כברירת מחדל; הודעת הפתיחה עדיין מוצגת פעם אחת אחרי ההתקנה.',
+        ],
         [
           'marker',
           '&lt;Condition&gt;=&lt;marker name&gt;',
@@ -954,6 +975,9 @@ const TRANSLATION = {
       colLocale: 'מקום',
       colLanguage: 'שפה',
       colFile: 'קובץ תרגום',
+      colCode: 'קוד',
+      colNative: 'שם מקורי',
+      switch: 'לחץ על קוד כדי לעבור לשפה זו.',
     },
   },
 };

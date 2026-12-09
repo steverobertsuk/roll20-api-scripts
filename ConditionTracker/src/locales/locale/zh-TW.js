@@ -341,6 +341,9 @@ const TRANSLATION = {
       macroButtonsEnable: '啟用巨集按鈕',
       macroButtonsDisable: '禁用巨集按鈕',
       markUsed: '標記為已使用',
+      hideReady: '載入時隱藏',
+      stopMovingDefeated: '關閉此功能',
+      removeCondition: '移除：{name}',
     },
     title: {
       menu: '選單',
@@ -375,6 +378,7 @@ const TRANSLATION = {
       hiddenEffects: '隱藏效果 — {name}',
       macroCreated: '巨集已建立',
       macroCreateFailed: '巨集建立失敗',
+      npcDefeated: '{name} 已被擊敗',
     },
     heading: {
       quickActions: '快速動作',
@@ -497,6 +501,8 @@ const TRANSLATION = {
       onceInvalid: '提供值時，--once 期望 true 或 false。',
       effectUsed: '它被使用了',
       unknownPreset: '未知預設。可用預設：{presets}。',
+      npcDefeatedAuto:
+        '{name} 已降至 0 HP，因此已從回合順序移除並移至地圖圖層。結束的狀態：{count}。',
     },
     removal: {
       conditionField: '狀態',
@@ -562,6 +568,11 @@ const TRANSLATION = {
       turnAppended: '目標不在回合順序中；狀態列已附加。',
       turnInserted: '狀態列已插入目標 Token 下方。',
       usesField: '用途',
+    },
+    ready: {
+      welcome:
+        '感謝安裝 {name} {version}。開啟選單，或用精靈加入第一個狀態。說明講義會解釋所有內容。',
+      hint: '每次啟動時的就緒訊息已關閉。可用 !condition-tracker --config showReadyMessage true 開啟。',
     },
   },
   handout: {
@@ -876,11 +887,21 @@ const TRANSLATION = {
           '在套用確認私訊中顯示「建立巨集」按鈕。啟用後，每次成功套用之後會出現兩個按鈕：一個用來建立重播相同目標的巨集，另一個則套用到目前選取的 Token。',
         ],
         [
+          'moveDefeatedNpcsToMap',
+          'true / false',
+          '當 NPC 降至 0 HP 時，結束其身上的狀態、將其移出回合順序，並不經詢問移至地圖圖層。預設關閉，因此會先詢問 GM。',
+        ],
+        [
           'healthBar',
           'bar1_value / bar2_value / bar3_value',
           '要監控的 Token 欄位；降至 0 時提示 GM 清理狀態',
         ],
         ['language', 'en-US / fr / de / es / pt-BR / ko', '聊天訊息與說明講義的輸出語言'],
+        [
+          'showReadyMessage',
+          'true / false',
+          '每次沙盒啟動時，顯示附有選單、說明與設定按鈕的就緒訊息。預設關閉；歡迎訊息仍會在安裝後顯示一次。',
+        ],
         [
           'marker',
           '&lt;Condition&gt;=&lt;marker name&gt;',
@@ -936,6 +957,9 @@ const TRANSLATION = {
       colLocale: '語言環境',
       colLanguage: '語言',
       colFile: '翻譯檔案',
+      colCode: '代碼',
+      colNative: '原文名稱',
+      switch: '點選代碼即可切換到該語言。',
     },
   },
 };

@@ -342,6 +342,9 @@ const TRANSLATION = {
       macroButtonsEnable: 'マクロボタンを有効にする',
       macroButtonsDisable: 'マクロボタンを無効にする',
       markUsed: '使用済みとしてマーク',
+      hideReady: '読み込み時に隠す',
+      stopMovingDefeated: 'これをオフにする',
+      removeCondition: '削除: {name}',
     },
     title: {
       menu: 'メニュー',
@@ -376,6 +379,7 @@ const TRANSLATION = {
       hiddenEffects: '隠し効果 — {name}',
       macroCreated: 'マクロが作成されました',
       macroCreateFailed: 'マクロの作成に失敗しました',
+      npcDefeated: '{name}を撃破',
     },
     heading: {
       quickActions: 'クイックアクション',
@@ -514,6 +518,8 @@ const TRANSLATION = {
       onceInvalid: '--once は、値が指定されたときに true または false を期待します。',
       effectUsed: 'それは使われました',
       unknownPreset: '不明なプリセット。利用可能なプリセット: {presets}。',
+      npcDefeatedAuto:
+        '{name}のHPが0になったため、ターン順序から外し、マップレイヤーに移動しました。終了した状態: {count}。',
     },
     removal: {
       conditionField: '状態',
@@ -579,6 +585,11 @@ const TRANSLATION = {
       turnAppended: 'ターゲットはターン順序にありませんでした。状態行を末尾に追加しました。',
       turnInserted: 'ターゲットトークンの下に状態行を挿入しました。',
       usesField: '用途',
+    },
+    ready: {
+      welcome:
+        '{name} {version}をインストールしていただきありがとうございます。メニュー、またはウィザードを開いて最初の状態を追加してください。ヘルプのハンドアウトですべて説明しています。',
+      hint: '起動時の準備完了メッセージはオフです。!condition-tracker --config showReadyMessage true でオンにできます。',
     },
   },
   handout: {
@@ -943,6 +954,11 @@ const TRANSLATION = {
           '適用確認のウィスパーにマクロ作成ボタンを表示します。有効にすると、適用に成功するたびに2つのボタンが表示されます。1つは同じターゲットを再現するマクロを作成し、もう1つは現在選択中のトークンに適用します。',
         ],
         [
+          'moveDefeatedNpcsToMap',
+          'true / false',
+          'NPCのHPが0になったとき、その状態を終了し、ターン順序から外して、確認せずにマップレイヤーへ移動します。既定ではオフで、まずGMに確認します。',
+        ],
+        [
           'healthBar',
           'bar1_value / bar2_value / bar3_value',
           '監視するトークンバー。0になるとGMに状態のクリーンアップを促す',
@@ -951,6 +967,11 @@ const TRANSLATION = {
           'language',
           'en-US / fr / de / es / pt-BR / ko',
           'チャットメッセージとヘルプハンドアウトの出力言語',
+        ],
+        [
+          'showReadyMessage',
+          'true / false',
+          'サンドボックスの起動ごとに、メニュー・ヘルプ・設定ボタン付きの準備完了メッセージを表示します。既定ではオフです。ようこそメッセージはインストール後に一度だけ表示されます。',
         ],
         [
           'marker',
@@ -1007,6 +1028,9 @@ const TRANSLATION = {
       colLocale: 'ロケール',
       colLanguage: '言語',
       colFile: '翻訳ファイル',
+      colCode: 'コード',
+      colNative: '現地語名',
+      switch: 'コードをクリックするとその言語に切り替わります。',
     },
   },
 };

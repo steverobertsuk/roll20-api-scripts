@@ -345,6 +345,9 @@ const TRANSLATION = {
       macroButtonsEnable: 'Makro Düğmelerini Etkinleştir',
       macroButtonsDisable: 'Makro Düğmelerini Devre Dışı Bırak',
       markUsed: 'Kullanıldı Olarak İşaretle',
+      hideReady: 'Yüklemede gizle',
+      stopMovingDefeated: 'Bunu kapat',
+      removeCondition: 'Kaldır: {name}',
     },
     title: {
       menu: 'Menü',
@@ -379,6 +382,7 @@ const TRANSLATION = {
       hiddenEffects: 'Gizli Efektler — {name}',
       macroCreated: 'Makro Oluşturuldu',
       macroCreateFailed: 'Makro Oluşturulamadı',
+      npcDefeated: '{name} yenildi',
     },
     heading: {
       quickActions: 'Hızlı İşlemler',
@@ -517,6 +521,8 @@ const TRANSLATION = {
       onceInvalid: '--once, bir değer sağlandığında doğru veya yanlış olmasını bekler.',
       effectUsed: 'kullanılmış',
       unknownPreset: 'Bilinmeyen ön ayar. Mevcut ön ayarlar: {presets}.',
+      npcDefeatedAuto:
+        "{name} 0 KP'ye düştü, bu yüzden tur sırasından çıkarıldı ve harita katmanına taşındı. Sona eren durumlar: {count}.",
     },
     removal: {
       conditionField: 'Durum',
@@ -584,6 +590,11 @@ const TRANSLATION = {
       turnAppended: 'Hedef tur sırasında değildi; durum satırı sona eklendi.',
       turnInserted: 'Durum satırı hedef tokenın altına eklendi.',
       usesField: 'Kullanım Alanları',
+    },
+    ready: {
+      welcome:
+        '{name} {version} sürümünü kurduğunuz için teşekkürler. İlk durumunuzu eklemek için menüyü ya da sihirbazı açın. Yardım belgesi her şeyi açıklıyor.',
+      hint: 'Her başlangıçtaki hazır mesajı kapalı. !condition-tracker --config showReadyMessage true ile açabilirsiniz.',
     },
   },
   handout: {
@@ -974,6 +985,11 @@ const TRANSLATION = {
           'Uygulama onayı fısıltısında Makro Oluştur düğmelerini göster. Etkinleştirildiğinde, her başarılı uygulamadan sonra iki düğme görünür: biri aynı hedefleri yeniden uygulayan bir makro oluşturur, diğeri ise o anda seçili tokena uygular.',
         ],
         [
+          'moveDefeatedNpcsToMap',
+          'true / false',
+          "Bir NPC 0 KP'ye düştüğünde üzerindeki durumları bitirir, onu tur sırasından çıkarır ve sormadan harita katmanına taşır. Varsayılan olarak kapalıdır, bu yüzden önce GM'e sorulur.",
+        ],
+        [
           'healthBar',
           'bar1_value / bar2_value / bar3_value',
           "İzlenecek token çubuğu; 0'a düştüğünde GM'den durumları temizlemesi istenir",
@@ -982,6 +998,11 @@ const TRANSLATION = {
           'language',
           'en-US / fr / de / es / pt-BR / ko',
           'Sohbet mesajları ve yardım el ilanı için çıktı dili',
+        ],
+        [
+          'showReadyMessage',
+          'true / false',
+          'Korumalı alan her başladığında Menü, Yardım ve Ayarlar düğmeleriyle bir hazır mesajı gösterir. Varsayılan olarak kapalıdır; hoş geldin mesajı kurulumdan sonra yine bir kez gösterilir.',
         ],
         [
           'marker',
@@ -1038,6 +1059,9 @@ const TRANSLATION = {
       colLocale: 'Yerel Ayar',
       colLanguage: 'Dil',
       colFile: 'Çeviri Dosyası',
+      colCode: 'Kod',
+      colNative: 'Yerel ad',
+      switch: 'O dile geçmek için bir koda tıklayın.',
     },
   },
 };

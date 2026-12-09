@@ -345,6 +345,9 @@ const TRANSLATION = {
       macroButtonsEnable: 'Makrógombok engedélyezése',
       macroButtonsDisable: 'Makrógombok letiltása',
       markUsed: 'Megjelölés használtként',
+      hideReady: 'Elrejtés betöltéskor',
+      stopMovingDefeated: 'Kikapcsolás',
+      removeCondition: 'Eltávolítás: {name}',
     },
     title: {
       menu: 'Menü',
@@ -379,6 +382,7 @@ const TRANSLATION = {
       hiddenEffects: 'Rejtett effektusok – {name}',
       macroCreated: 'Makró létrehozva',
       macroCreateFailed: 'A makró létrehozása nem sikerült',
+      npcDefeated: '{name} legyőzve',
     },
     heading: {
       quickActions: 'Gyorsműveletek',
@@ -519,6 +523,8 @@ const TRANSLATION = {
       onceInvalid: '--once igaz vagy hamis értéket vár egy érték megadásakor.',
       effectUsed: 'azt használták',
       unknownPreset: 'Ismeretlen előbeállítás. Elérhető előre beállított értékek: {presets}.',
+      npcDefeatedAuto:
+        '{name} 0 ÉP-re esett, ezért kikerült a körsorrendből, és átkerült a térképrétegre. Megszűnt állapotok: {count}.',
     },
     removal: {
       conditionField: 'Állapot',
@@ -587,6 +593,11 @@ const TRANSLATION = {
       turnAppended: 'A célpont nem volt a körsorendben; az állapotsor hozzáfűzve a végéhez.',
       turnInserted: 'Az állapotsor a célpont token alá lett illesztve.',
       usesField: 'Felhasználások',
+    },
+    ready: {
+      welcome:
+        'Köszönjük, hogy telepítetted a(z) {name} {version} modot. Nyisd meg a menüt vagy a varázslót az első állapot hozzáadásához. A súgó kiosztmány mindent elmagyaráz.',
+      hint: 'Az indításonkénti kész üzenet ki van kapcsolva. Kapcsold be ezzel: !condition-tracker --config showReadyMessage true.',
     },
   },
   handout: {
@@ -984,6 +995,11 @@ const TRANSLATION = {
           'Makrólétrehozó gombok megjelenítése az alkalmazást megerősítő suttogásban. Bekapcsolva minden sikeres alkalmazás után két gomb jelenik meg: az egyik olyan makrót hoz létre, amely ugyanazokat a célpontokat ismétli meg, a másik pedig a jelenleg kiválasztott tokenre alkalmaz.',
         ],
         [
+          'moveDefeatedNpcsToMap',
+          'true / false',
+          'Ha egy NJK 0 ÉP-re esik, megszünteti az állapotait, kiveszi a körsorrendből, és kérdés nélkül áthelyezi a térképrétegre. Alapból ki van kapcsolva, így előbb a KM-et kérdezi.',
+        ],
+        [
           'healthBar',
           'bar1_value / bar2_value / bar3_value',
           'A figyelendő token sáv; ha 0-ra csökken, a GM felszólítást kap az állapotok rendezésére',
@@ -992,6 +1008,11 @@ const TRANSLATION = {
           'language',
           'en-US / fr / de / es / pt-BR / ko',
           'A chat-üzenetek és a súgó-handout kimeneti nyelve',
+        ],
+        [
+          'showReadyMessage',
+          'true / false',
+          'A homokozó minden indításakor kész üzenetet mutat Menü, Súgó és Beállítások gombokkal. Alapból ki van kapcsolva; az üdvözlő üzenet telepítés után egyszer így is megjelenik.',
         ],
         [
           'marker',
@@ -1048,6 +1069,9 @@ const TRANSLATION = {
       colLocale: 'Nyelv',
       colLanguage: 'Nyelv',
       colFile: 'Fordítási fájl',
+      colCode: 'Kód',
+      colNative: 'Saját név',
+      switch: 'Kattints egy kódra az adott nyelvre váltáshoz.',
     },
   },
 };

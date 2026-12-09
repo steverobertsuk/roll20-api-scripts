@@ -348,6 +348,9 @@ const TRANSLATION = {
       macroButtonsEnable: 'Activer les boutons macro',
       macroButtonsDisable: 'Désactiver les boutons macro',
       markUsed: 'Marquer comme utilisé',
+      hideReady: 'Masquer au chargement',
+      stopMovingDefeated: 'Désactiver',
+      removeCondition: 'Retirer : {name}',
     },
     title: {
       menu: 'Menu',
@@ -382,6 +385,7 @@ const TRANSLATION = {
       hiddenEffects: 'Effets cachés — {name}',
       macroCreated: 'Macro créée',
       macroCreateFailed: 'Échec de la création de la macro',
+      npcDefeated: '{name} vaincu',
     },
     heading: {
       quickActions: 'Actions rapides',
@@ -522,6 +526,8 @@ const TRANSLATION = {
       onceInvalid: "--once attend vrai ou faux lorsqu'une valeur est fournie.",
       effectUsed: 'il a été utilisé',
       unknownPreset: 'Préréglage inconnu. Préréglages disponibles : {presets}.',
+      npcDefeatedAuto:
+        '{name} est tombé à 0 PV : il a été retiré de l’ordre d’initiative et déplacé vers le calque carte. Conditions terminées : {count}.',
     },
     removal: {
       conditionField: 'Condition',
@@ -591,6 +597,11 @@ const TRANSLATION = {
         'La cible n’était pas dans l’ordre d’initiative ; la ligne de condition a été ajoutée.',
       turnInserted: 'Ligne de condition insérée sous le jeton cible.',
       usesField: 'Utilisations',
+    },
+    ready: {
+      welcome:
+        'Merci d’avoir installé {name} {version}. Ouvrez le menu, ou l’assistant pour ajouter votre première condition. L’aide explique tout.',
+      hint: 'Le message de démarrage est désactivé. Activez-le avec !condition-tracker --config showReadyMessage true.',
     },
   },
   handout: {
@@ -996,6 +1007,11 @@ const TRANSLATION = {
           "Afficher des boutons Créer une macro dans le murmure de confirmation d'application. Lorsque cette option est activée, deux boutons apparaissent après chaque application réussie : l'un crée une macro qui rejoue les mêmes cibles, l'autre s'applique au jeton actuellement sélectionné.",
         ],
         [
+          'moveDefeatedNpcsToMap',
+          'true / false',
+          'Quand un PNJ tombe à 0 PV, met fin à ses conditions, le retire de l’ordre d’initiative et le déplace vers le calque carte sans demander. Désactivé par défaut : le MJ est d’abord consulté.',
+        ],
+        [
           'healthBar',
           'bar1_value / bar2_value / bar3_value',
           'Barre à surveiller ; quand elle atteint 0 le MJ est invité à nettoyer les conditions',
@@ -1004,6 +1020,11 @@ const TRANSLATION = {
           'language',
           'en-US / fr / de / es / pt-BR / ko',
           'Langue des messages de chat et du livret d’aide',
+        ],
+        [
+          'showReadyMessage',
+          'true / false',
+          'Affiche un message de démarrage avec les boutons Menu, Aide et Paramètres à chaque démarrage du sandbox. Désactivé par défaut ; le message de bienvenue s’affiche tout de même une fois après l’installation.',
         ],
         [
           'marker',
@@ -1060,6 +1081,9 @@ const TRANSLATION = {
       colLocale: 'Lieu',
       colLanguage: 'Langue',
       colFile: 'Fichier de traduction',
+      colCode: 'Code',
+      colNative: 'Nom natif',
+      switch: 'Cliquez sur un code pour passer à cette langue.',
     },
   },
 };

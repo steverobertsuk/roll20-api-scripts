@@ -372,6 +372,9 @@ const TRANSLATION = {
       macroButtonsEnable: 'Enable Macro Buttons',
       macroButtonsDisable: 'Disable Macro Buttons',
       markUsed: 'Mark as Used',
+      hideReady: 'Hide at Load',
+      stopMovingDefeated: 'Turn This Off',
+      removeCondition: 'Remove: {name}',
     },
     title: {
       menu: 'Menu',
@@ -406,6 +409,7 @@ const TRANSLATION = {
       hiddenEffects: 'Hidden Effects — {name}',
       macroCreated: 'Macro Created',
       macroCreateFailed: 'Macro Creation Failed',
+      npcDefeated: '{name} Defeated',
     },
     heading: {
       quickActions: 'Quick Actions',
@@ -538,6 +542,8 @@ const TRANSLATION = {
       onceInvalid: '--once expects true or false when a value is provided.',
       effectUsed: 'it was used',
       unknownPreset: 'Unknown preset. Available presets: {presets}.',
+      npcDefeatedAuto:
+        '{name} dropped to 0 HP, so it was taken out of the turn order and moved to the map layer. Conditions ended: {count}.',
     },
     removal: {
       conditionField: 'Condition',
@@ -576,6 +582,11 @@ const TRANSLATION = {
         enterPublicLabel: 'Vague label shown to players',
       },
       snoozed: 'snoozed',
+    },
+    ready: {
+      welcome:
+        'Thanks for installing {name} {version}. Open the menu, or the wizard to add your first condition. The Help handout explains everything.',
+      hint: 'The ready message at each start is off. Turn it on with !condition-tracker --config showReadyMessage true.',
     },
     classify: {
       title: 'Actor Classification',
@@ -969,6 +980,11 @@ const TRANSLATION = {
           'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
         ],
         [
+          'moveDefeatedNpcsToMap',
+          'true / false',
+          'When an NPC drops to 0 HP, end the conditions on it, take it out of the turn order and move it to the map layer without asking. Off by default, so the GM is asked first.',
+        ],
+        [
           'healthBar',
           'bar1_value / bar2_value / bar3_value',
           'Token bar to watch; when it drops to 0 the GM is prompted to clean up conditions',
@@ -977,6 +993,11 @@ const TRANSLATION = {
           'language',
           'en-US / fr / de / es / pt-BR / ko',
           'Output language for chat messages and the help handout',
+        ],
+        [
+          'showReadyMessage',
+          'true / false',
+          'Show a ready message with Menu, Help and Settings buttons each time the sandbox starts. Off by default; the welcome message still shows once after installing.',
         ],
         [
           'marker',
@@ -1033,6 +1054,9 @@ const TRANSLATION = {
       colLocale: 'Locale',
       colLanguage: 'Language',
       colFile: 'Translation File',
+      colCode: 'Code',
+      colNative: 'Native name',
+      switch: 'Click a code to switch to that language.',
     },
   },
 };

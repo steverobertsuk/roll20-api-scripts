@@ -343,6 +343,9 @@ const TRANSLATION = {
       macroButtonsEnable: 'Aktiveer makro-knoppies',
       macroButtonsDisable: 'Deaktiveer makro-knoppies',
       markUsed: 'Merk as gebruik',
+      hideReady: 'Versteek by laai',
+      stopMovingDefeated: 'Skakel dit af',
+      removeCondition: 'Verwyder: {name}',
     },
     title: {
       menu: 'Kieslys',
@@ -377,6 +380,7 @@ const TRANSLATION = {
       hiddenEffects: 'Versteekte effekte — {name}',
       macroCreated: 'Makro geskep',
       macroCreateFailed: 'Makroskepping het misluk',
+      npcDefeated: '{name} verslaan',
     },
     heading: {
       quickActions: 'Vinnige Aksies',
@@ -515,6 +519,8 @@ const TRANSLATION = {
       onceInvalid: "--once verwag waar of onwaar wanneer 'n waarde verskaf word.",
       effectUsed: 'dit is gebruik',
       unknownPreset: 'Onbekende voorafinstelling. Beskikbare voorafinstellings: {presets}.',
+      npcDefeatedAuto:
+        '{name} het 0 LP bereik, dus is dit uit die beurtorde gehaal en na die kaartlaag verskuif. Toestande beëindig: {count}.',
     },
     removal: {
       conditionField: 'Toestand',
@@ -580,6 +586,11 @@ const TRANSLATION = {
       turnAppended: 'Teiken was nie in die beurtorde nie; toestandry is aangeheg.',
       turnInserted: 'Toestandry ingevoeg onder die teikentoken.',
       usesField: 'Gebruike',
+    },
+    ready: {
+      welcome:
+        'Dankie dat jy {name} {version} geïnstalleer het. Maak die kieslys oop, of die towenaar om jou eerste toestand by te voeg. Die Hulp-uitdeelstuk verduidelik alles.',
+      hint: 'Die gereed-boodskap by elke begin is af. Skakel dit aan met !condition-tracker --config showReadyMessage true.',
     },
   },
   handout: {
@@ -967,6 +978,11 @@ const TRANSLATION = {
           "Wys Skep makro-knoppies in die bevestigingsfluistering ná toepassing. Wanneer geaktiveer, verskyn twee knoppies ná elke suksesvolle toepassing: een om 'n makro te skep wat dieselfde teikens herhaal, en een wat op die tans geselekteerde token toegepas word.",
         ],
         [
+          'moveDefeatedNpcsToMap',
+          'true / false',
+          'Wanneer ’n NPC 0 LP bereik, beëindig die toestande daarop, haal dit uit die beurtorde en skuif dit na die kaartlaag sonder om te vra. By verstek af, sodat die SL eers gevra word.',
+        ],
+        [
           'healthBar',
           'bar1_value / bar2_value / bar3_value',
           'Tokenstaaf om te monitor; wanneer dit op 0 daal, word die GM gevra om toestande op te ruim',
@@ -975,6 +991,11 @@ const TRANSLATION = {
           'language',
           'en-US / fr / de / es / pt-BR / ko',
           'Uitvoertaal vir kletsboodskappe en die hulp-handout',
+        ],
+        [
+          'showReadyMessage',
+          'true / false',
+          'Wys ’n gereed-boodskap met Kieslys-, Hulp- en Instellings-knoppies elke keer as die sandput begin. By verstek af; die welkomsboodskap verskyn steeds een keer ná installering.',
         ],
         [
           'marker',
@@ -1031,6 +1052,9 @@ const TRANSLATION = {
       colLocale: 'Lokaal',
       colLanguage: 'Taal',
       colFile: 'Vertaallêer',
+      colCode: 'Kode',
+      colNative: 'Eie naam',
+      switch: 'Klik op ’n kode om na daardie taal oor te skakel.',
     },
   },
 };

@@ -343,6 +343,9 @@ const TRANSLATION = {
       macroButtonsEnable: 'Activa els botons de macro',
       macroButtonsDisable: 'Desactiva els botons de macro',
       markUsed: 'Marca com a utilitzat',
+      hideReady: 'Amaga en carregar',
+      stopMovingDefeated: 'Desactiva-ho',
+      removeCondition: 'Elimina: {name}',
     },
     title: {
       menu: 'Menú',
@@ -377,6 +380,7 @@ const TRANSLATION = {
       hiddenEffects: 'Efectes ocults — {name}',
       macroCreated: 'Macro creada',
       macroCreateFailed: "No s'ha pogut crear la macro",
+      npcDefeated: '{name} derrotat',
     },
     heading: {
       quickActions: 'Accions ràpides',
@@ -521,6 +525,8 @@ const TRANSLATION = {
       onceInvalid: '--once espera vertader o fals quan es proporciona un valor.',
       effectUsed: 'es va utilitzar',
       unknownPreset: 'Preestablert desconegut. Valors predefinits disponibles: {presets}.',
+      npcDefeatedAuto:
+        "{name} ha arribat a 0 PV, així que s'ha tret de l'ordre d'iniciativa i s'ha mogut al calque del mapa. Condicions acabades: {count}.",
     },
     removal: {
       conditionField: 'Condició',
@@ -588,6 +594,11 @@ const TRANSLATION = {
         "El destinatari no era a l'ordre d'iniciativa; la fila de condició s'ha afegit al final.",
       turnInserted: 'Fila de condició inserida sota el testimoni destinatari.',
       usesField: 'Usos',
+    },
+    ready: {
+      welcome:
+        "Gràcies per instal·lar {name} {version}. Obre el menú, o l'assistent per afegir la teva primera condició. El document d'ajuda ho explica tot.",
+      hint: "El missatge de preparat a cada inici està desactivat. Activa'l amb !condition-tracker --config showReadyMessage true.",
     },
   },
   handout: {
@@ -997,6 +1008,11 @@ const TRANSLATION = {
           "Mostra botons Crea macro al xiuxiueig de confirmació d'aplicació. Quan està activat, després de cada aplicació correcta apareixen dos botons: un per crear una macro que repeteix els mateixos objectius i un altre que s'aplica al testimoni seleccionat actualment.",
         ],
         [
+          'moveDefeatedNpcsToMap',
+          'true / false',
+          "Quan un PNJ arriba a 0 PV, acaba les condicions que té, el treu de l'ordre d'iniciativa i el mou al calque del mapa sense preguntar. Desactivat per defecte, de manera que primer es pregunta al DJ.",
+        ],
+        [
           'healthBar',
           'bar1_value / bar2_value / bar3_value',
           'Barra del testimoni a vigilar; quan arriba a 0 el MJ rep un avís per netejar les condicions',
@@ -1005,6 +1021,11 @@ const TRANSLATION = {
           'language',
           'en-US / fr / de / es / pt-BR / ko',
           "Idioma dels missatges del xat i del fullet d'ajuda",
+        ],
+        [
+          'showReadyMessage',
+          'true / false',
+          "Mostra un missatge de preparat amb els botons Menú, Ajuda i Configuració cada vegada que s'inicia l'entorn. Desactivat per defecte; el missatge de benvinguda encara es mostra una vegada després d'instal·lar.",
         ],
         [
           'marker',
@@ -1061,6 +1082,9 @@ const TRANSLATION = {
       colLocale: 'Localització',
       colLanguage: 'Idioma',
       colFile: 'Fitxer de traducció',
+      colCode: 'Codi',
+      colNative: 'Nom propi',
+      switch: 'Fes clic en un codi per canviar a aquest idioma.',
     },
   },
 };

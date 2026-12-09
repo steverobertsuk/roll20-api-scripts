@@ -1,50 +1,55 @@
 import { getConditionDisplayName } from './conditions.js';
-import { HANDOUT_NAME, LOGO_URL_512, SCRIPT_NAME, SCRIPT_VERSION } from './constants.js';
 import {
-  getLocale,
-  getLocalizedLanguageName,
-  isRtlLocale,
-  LOCALE_DEFINITIONS,
-  t,
-  tRaw,
-} from './i18n.js';
+  COLOR_ACCENT,
+  COLOR_BORDER,
+  COLOR_BUTTON_ALT_BG,
+  COLOR_BUTTON_ALT_BORDER,
+  COLOR_BUTTON_BG,
+  COLOR_BUTTON_TEXT,
+  COLOR_CARD_BG_BOTTOM,
+  COLOR_HEADER_BG,
+  COLOR_HEADER_TEXT,
+  COLOR_MUTED,
+  COLOR_TEXT,
+  COMMAND,
+  HANDOUT_ICON,
+  HANDOUT_ICON_PATH,
+  HANDOUT_NAME,
+  SCRIPT_NAME,
+  SCRIPT_VERSION,
+} from './constants.js';
+import { getLocale, isRtlLocale, LOCALE_DEFINITIONS, t, tRaw } from './i18n.js';
 import { getConfig } from './state.js';
 import { GAME_SYSTEM_DEFINITIONS, getSystemProfile } from './systems/index.js';
 import { escapeHtml, queryObjects } from './utils.js';
 
+// Zebra rows of the handout's tables, on the house slate card.
+const ROW_EVEN = '#222c38';
+const ROW_ODD = '#1b232d';
+// Command words and option names (house code colour).
+const COLOR_CODE = '#ffd58a';
+
+const TH = `padding:7px 10px;text-align:left;color:${COLOR_HEADER_TEXT};font-weight:bold;`;
+
 const STYLE = {
-  outer:
-    "font-family:'Georgia',serif;background-color:#0A0A12;color:#E6DFFF;padding:24px;border-radius:8px;",
-  header:
-    'background:linear-gradient(135deg,#5B21B6 0%,#FF4D6D 100%);padding:18px 24px;border-radius:6px;margin-bottom:24px;text-align:center;',
-  h1: "color:#FFFFFF;margin:0;font-size:1.6em;font-family:'Georgia',serif;letter-spacing:1px;",
-  subtitle: 'color:#E9D5FF;margin:6px 0 0;font-size:0.85em;letter-spacing:0.5px;',
-  h2: "color:#FF4D6D;font-family:'Georgia',serif;border-bottom:1px solid #5B21B6;padding-bottom:6px;margin-top:24px;",
-  h2first:
-    "color:#FF4D6D;font-family:'Georgia',serif;border-bottom:1px solid #5B21B6;padding-bottom:6px;margin-top:0;",
-  body: 'color:#B8AFCF;line-height:1.6;margin-top:0;',
-  intro: 'color:#B8AFCF;font-size:0.9em;margin-top:0;',
+  outer: `font-family:Arial,sans-serif;background-color:${COLOR_CARD_BG_BOTTOM};color:${COLOR_TEXT};padding:14px 18px;border:1px solid ${COLOR_BORDER};border-radius:6px;line-height:1.5;`,
+  header: `background:${COLOR_HEADER_BG};padding:12px;border-radius:4px;text-align:center;border-bottom:3px solid ${COLOR_ACCENT};margin-bottom:12px;`,
+  h1: `color:${COLOR_HEADER_TEXT};margin:0;font-size:1.8em;letter-spacing:0.05em;`,
+  subtitle: `color:${COLOR_MUTED};margin:4px 0 0 0;font-size:0.9em;`,
+  h2: `color:${COLOR_ACCENT};border-bottom:1px solid ${COLOR_BORDER};padding-bottom:3px;margin:18px 0 8px 0;font-size:1.25em;`,
+  h2first: `color:${COLOR_ACCENT};border-bottom:1px solid ${COLOR_BORDER};padding-bottom:3px;margin:0 0 8px 0;font-size:1.25em;`,
+  body: `color:${COLOR_TEXT};line-height:1.6;margin-top:0;`,
+  intro: `color:${COLOR_MUTED};font-size:0.9em;margin-top:0;`,
   table: 'width:100%;border-collapse:collapse;font-size:0.9em;margin-bottom:8px;',
   tableSmall: 'width:100%;border-collapse:collapse;font-size:0.85em;',
-  thRow: 'background-color:#1E40AF;',
-  th: 'padding:7px 10px;text-align:left;color:#E9D5FF;font-weight:bold;',
-  thW42: 'padding:7px 10px;text-align:left;color:#E9D5FF;font-weight:bold;width:42%;',
-  thW30: 'padding:7px 10px;text-align:left;color:#E9D5FF;font-weight:bold;width:30%;',
-  thW50: 'padding:7px 10px;text-align:left;color:#E9D5FF;font-weight:bold;width:50%;',
-  thW40: 'padding:7px 10px;text-align:left;color:#E9D5FF;font-weight:bold;width:40%;',
-  tdA: 'padding:7px 10px;background-color:#12122a;border-radius:4px;font-family:monospace;color:#E9D5FF;white-space:nowrap;width:45%;',
-  tdB: 'padding:7px 10px;color:#B8AFCF;',
-  tdEven: 'padding:6px 10px;font-family:monospace;color:#E9D5FF;background-color:#12122a;',
-  tdOdd: 'padding:6px 10px;font-family:monospace;color:#E9D5FF;background-color:#0e0e22;',
-  tdDescEven: 'padding:6px 10px;color:#B8AFCF;background-color:#12122a;',
-  tdDescOdd: 'padding:6px 10px;color:#B8AFCF;background-color:#0e0e22;',
-  tdCondEven: 'padding:7px 10px;color:#E6DFFF;background-color:#12122a;',
-  tdCondOdd: 'padding:7px 10px;color:#E6DFFF;background-color:#0e0e22;',
+  thRow: `background-color:${COLOR_HEADER_BG};`,
+  th: TH,
   spacer: 'padding:3px;',
-  footer:
-    'margin-top:28px;padding-top:14px;border-top:1px solid #5B21B6;text-align:center;color:#B8AFCF;font-size:0.8em;',
+  footer: `margin-top:16px;padding-top:8px;border-top:1px solid ${COLOR_BORDER};text-align:center;color:${COLOR_MUTED};font-size:0.85em;`,
   footerP: 'margin:0;line-height:1.8;',
-  code: 'background-color:#1a1a2e;padding:1px 4px;border-radius:2px;',
+  code: `font-family:monospace;color:${COLOR_CODE};white-space:nowrap;`,
+  btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
+  btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
 };
 
 /**
@@ -54,7 +59,7 @@ const STYLE = {
  * @returns {string} Hex color for the row background.
  */
 function row(even) {
-  return even ? '#12122a' : '#0e0e22';
+  return even ? ROW_EVEN : ROW_ODD;
 }
 
 /**
@@ -100,8 +105,8 @@ function buildTable(headers, rows, widths, locale) {
         .map((cell, ci) => {
           const isFirst = ci === 0;
           const style = isFirst
-            ? `padding:6px 10px;font-family:monospace;color:#E9D5FF;background-color:${bg};`
-            : `padding:6px 10px;color:#B8AFCF;background-color:${bg};`;
+            ? `padding:6px 10px;font-family:monospace;color:${COLOR_CODE};background-color:${bg};`
+            : `padding:6px 10px;color:${COLOR_TEXT};background-color:${bg};`;
           return `<td style="${style}">${cell}</td>`;
         })
         .join('');
@@ -124,7 +129,7 @@ function buildConditionTable(profile, colLabel, locale) {
   if (conditions.length === 0) {
     const bg = row(true);
     const msg = escapeHtml(t('handout.standardConditions.none', locale));
-    return `<table style="${STYLE.tableSmall}"><tbody><tr><td style="padding:7px 10px;color:#B8AFCF;background-color:${bg};" colspan="2">${msg}</td></tr></tbody></table>`;
+    return `<table style="${STYLE.tableSmall}"><tbody><tr><td style="padding:7px 10px;color:${COLOR_TEXT};background-color:${bg};" colspan="2">${msg}</td></tr></tbody></table>`;
   }
   const half = Math.ceil(conditions.length / 2);
   const left = conditions.slice(0, half);
@@ -132,7 +137,7 @@ function buildConditionTable(profile, colLabel, locale) {
   const rows = left.map((lc, i) => {
     const bg = row(i % 2 === 0);
     const cell = (condition) =>
-      `<td style="padding:7px 10px;color:#E6DFFF;background-color:${bg};">${escapeHtml(conditionLabel(condition, profile, locale))}</td>`;
+      `<td style="padding:7px 10px;color:${COLOR_TEXT};background-color:${bg};">${escapeHtml(conditionLabel(condition, profile, locale))}</td>`;
     return `<tr>${cell(lc)}${cell(right[i])}</tr>`;
   });
 
@@ -170,7 +175,7 @@ function buildMarkersTable(profile, colCondition, colMarker, locale) {
   if (entries.length === 0) {
     const bg = row(true);
     const msg = escapeHtml(t('handout.defaultMarkers.none', locale));
-    return `<table style="${STYLE.tableSmall}"><tbody><tr><td style="padding:7px 10px;color:#B8AFCF;background-color:${bg};" colspan="2">${msg}</td></tr></tbody></table>`;
+    return `<table style="${STYLE.tableSmall}"><tbody><tr><td style="padding:7px 10px;color:${COLOR_TEXT};background-color:${bg};" colspan="2">${msg}</td></tr></tbody></table>`;
   }
   const rows = entries
     .map(([condition, marker], i) => {
@@ -180,8 +185,8 @@ function buildMarkersTable(profile, colCondition, colMarker, locale) {
       const label = getConditionDisplayName(condition, profile, locale);
       return (
         `<tr>` +
-        `<td style="padding:6px 10px;color:#E6DFFF;background-color:${bg};">${escapeHtml(emoji)} ${escapeHtml(label)}</td>` +
-        `<td style="padding:6px 10px;font-family:monospace;color:#B8AFCF;background-color:${bg};">${escapeHtml(marker)}</td>` +
+        `<td style="padding:6px 10px;color:${COLOR_TEXT};background-color:${bg};">${escapeHtml(emoji)} ${escapeHtml(label)}</td>` +
+        `<td style="padding:6px 10px;font-family:monospace;color:${COLOR_CODE};background-color:${bg};">${escapeHtml(marker)}</td>` +
         `</tr>`
       );
     })
@@ -210,8 +215,8 @@ function buildQuickStartTable(colCommand, colDesc, rows, locale) {
       const bg = row(i % 2 === 0);
       return (
         `<tr>` +
-        `<td style="padding:7px 10px;background-color:${bg};border-radius:4px;font-family:monospace;color:#E9D5FF;white-space:nowrap;width:45%;">${cmd}</td>` +
-        `<td style="padding:7px 10px;color:#B8AFCF;background-color:${bg};">${desc}</td>` +
+        `<td style="padding:7px 10px;background-color:${bg};border-radius:4px;font-family:monospace;color:${COLOR_CODE};white-space:nowrap;width:45%;">${cmd}</td>` +
+        `<td style="padding:7px 10px;color:${COLOR_TEXT};background-color:${bg};">${desc}</td>` +
         `</tr>` +
         `<tr><td colspan="2" style="${STYLE.spacer}"></td></tr>`
       );
@@ -270,34 +275,41 @@ function buildLocaleFlag(locale) {
 }
 
 /**
- * Builds a display label for a locale in the current handout language.
+ * Builds the first cell of a Languages-table row: the flag and code as a
+ * button that switches the Mod to that language. The language in use is a
+ * primary button; the others are secondary ones.
  *
  * @param {object} locale Locale metadata.
- * @param {string} displayLocale Locale to use for the language name.
- * @returns {string} Locale label HTML.
+ * @param {string} current Locale code in use.
+ * @returns {string} HTML anchor.
  */
-function buildLocaleLabel(locale, displayLocale) {
-  return `${buildLocaleFlag(locale)} ${escapeHtml(locale.code)} — ${escapeHtml(getLocalizedLanguageName(locale.code, displayLocale))}`;
+function buildLocaleButton(locale, current) {
+  const style = locale.code === current ? STYLE.btn : STYLE.btnDark;
+  const command = `${COMMAND} --config language ${locale.code}`;
+  return `<a href="${escapeHtml(command)}" style="${style}white-space:nowrap;">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
 }
 
 /**
- * Builds the available translations table.
+ * Builds the Languages table: Code (flag and code, as a switch button) |
+ * Language (English name) | Native name, in LOCALE_DEFINITIONS order.
  *
- * @param {string} locale Locale code for table direction.
+ * @param {string} locale Locale in use, for the headings and the highlight.
  * @returns {string} Locale table HTML.
  */
 function buildLocalesTable(locale) {
   const rows = LOCALE_DEFINITIONS.map((definition) => [
-    `<span style="${STYLE.code}">${escapeHtml(definition.code)}</span>`,
-    buildLocaleLabel(definition, locale),
+    buildLocaleButton(definition, locale),
+    escapeHtml(definition.name),
+    escapeHtml(definition.nativeName || definition.name),
   ]);
   return buildTable(
     [
-      t('handout.availableLocales.colLocale', locale),
+      t('handout.availableLocales.colCode', locale),
       t('handout.availableLocales.colLanguage', locale),
+      t('handout.availableLocales.colNative', locale),
     ],
     rows,
-    ['24%', '76%'],
+    ['22%', '39%', '39%'],
     locale
   );
 }
@@ -360,9 +372,9 @@ function buildConfigurationSection(hs, hr, locale) {
       const bg = row(i % 2 === 0);
       return (
         `<tr>` +
-        `<td style="padding:6px 10px;font-family:monospace;color:#E9D5FF;background-color:${bg};">${opt}</td>` +
-        `<td style="padding:6px 10px;color:#B8AFCF;background-color:${bg};">${vals}</td>` +
-        `<td style="padding:6px 10px;color:#B8AFCF;background-color:${bg};">${desc}</td>` +
+        `<td style="padding:6px 10px;font-family:monospace;color:${COLOR_CODE};background-color:${bg};">${opt}</td>` +
+        `<td style="padding:6px 10px;color:${COLOR_TEXT};background-color:${bg};">${vals}</td>` +
+        `<td style="padding:6px 10px;color:${COLOR_TEXT};background-color:${bg};">${desc}</td>` +
         `</tr>`
       );
     })
@@ -379,6 +391,34 @@ function buildConfigurationSection(hs, hr, locale) {
 }
 
 /**
+ * Builds a handout's header: the title and a line of small print under it.
+ * The Mod's icon is the handout's journal avatar, which Roll20 shows above the
+ * notes and in the Journal list, so the header does not repeat it.
+ *
+ * @param {string} title Title text.
+ * @param {string} subtitle Small print.
+ * @returns {string} HTML.
+ */
+function handoutHeader(title, subtitle) {
+  return `<div style="${STYLE.header}"><h1 style="${STYLE.h1}">${escapeHtml(title)}</h1><p style="${STYLE.subtitle}">${escapeHtml(subtitle)}</p></div>`;
+}
+
+/**
+ * Gives a handout the Mod's journal icon unless it already has it. Roll20
+ * stores the avatar as .../max.webp?<number>, so compare by the image path.
+ *
+ * @param {object} handout Roll20 handout object.
+ * @returns {void}
+ */
+function ensureHandoutIcon(handout) {
+  if (!HANDOUT_ICON) return;
+  const avatar = String(handout.get('avatar') || '');
+  if (!avatar.includes(HANDOUT_ICON_PATH)) {
+    handout.set('avatar', HANDOUT_ICON);
+  }
+}
+
+/**
  * Applies all handout fields that Condition Tracker owns.
  *
  * @param {object} handout Roll20 handout object.
@@ -392,6 +432,7 @@ function updateHandoutObject(handout, html) {
     controlledby: '',
   });
   handout.set('notes', html);
+  ensureHandoutIcon(handout);
 }
 
 /**
@@ -405,8 +446,8 @@ function buildGameSystemsTable(locale) {
     const bg = row(i % 2 === 0);
     return (
       `<tr>` +
-      `<td style="padding:6px 10px;font-family:monospace;color:#E9D5FF;background-color:${bg};">${escapeHtml(def.id)}</td>` +
-      `<td style="padding:6px 10px;color:#B8AFCF;background-color:${bg};">${escapeHtml(def.name)}</td>` +
+      `<td style="padding:6px 10px;font-family:monospace;color:${COLOR_CODE};background-color:${bg};">${escapeHtml(def.id)}</td>` +
+      `<td style="padding:6px 10px;color:${COLOR_TEXT};background-color:${bg};">${escapeHtml(def.name)}</td>` +
       `</tr>`
     );
   }).join('');
@@ -481,7 +522,7 @@ function buildHandoutHtml(locale) {
 
   const availableLocales = `
     <h2 style="${STYLE.h2}">${hs('availableLocales.heading')}</h2>
-    <p style="${STYLE.intro}">${hs('availableLocales.intro')}</p>
+    <p style="${STYLE.intro}">${hs('availableLocales.intro')} ${hs('availableLocales.switch')}</p>
     ${buildLocalesTable(lang)}`;
 
   const markers = `
@@ -494,11 +535,7 @@ function buildHandoutHtml(locale) {
     </div>`;
 
   return `<div style="${STYLE.outer}${directionStyle}">
-    <div style="${STYLE.header}">
-      <img src="${LOGO_URL_512}" style="max-width:220px;height:auto;margin-bottom:10px;display:block;margin-left:auto;margin-right:auto;" alt="${SCRIPT_NAME} logo" title="${SCRIPT_NAME}" />
-      <h1 style="${STYLE.h1}">${SCRIPT_NAME}</h1>
-      <p style="${STYLE.subtitle}">${hs('versionLabel')} ${version} &nbsp;•&nbsp; ${hs('subtitle')}</p>
-    </div>
+    ${handoutHeader(SCRIPT_NAME, `${hs('versionLabel')} ${version} • ${hs('subtitle')}`)}
     ${overview}${quickStart}${examples}${commandsRef}${standardConds}${customEffects}${durationOpts}${configSection}${gameSystems}${modApi}${availableLocales}${markers}${footer}
   </div>`;
 }
@@ -517,6 +554,7 @@ export function installHandout(locale) {
   if (existing.length === 0) {
     const handout = createObj('handout', {
       name: HANDOUT_NAME,
+      ...(HANDOUT_ICON ? { avatar: HANDOUT_ICON } : {}),
     });
     updateHandoutObject(handout, html);
     log(`${SCRIPT_NAME}: Help handout created.`);

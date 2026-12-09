@@ -343,6 +343,9 @@ const TRANSLATION = {
       macroButtonsEnable: 'Povolit tlačítka makra',
       macroButtonsDisable: 'Zakázat tlačítka makra',
       markUsed: 'Označit jako použité',
+      hideReady: 'Skrýt při načtení',
+      stopMovingDefeated: 'Vypnout',
+      removeCondition: 'Odstranit: {name}',
     },
     title: {
       menu: 'Nabídka',
@@ -377,6 +380,7 @@ const TRANSLATION = {
       hiddenEffects: 'Skryté efekty – {name}',
       macroCreated: 'Makro vytvořeno',
       macroCreateFailed: 'Vytvoření makra se nezdařilo',
+      npcDefeated: '{name} poražen',
     },
     heading: {
       quickActions: 'Rychlé akce',
@@ -513,6 +517,8 @@ const TRANSLATION = {
       onceInvalid: '--once očekává hodnotu true nebo false, když je zadána hodnota.',
       effectUsed: 'bylo použito',
       unknownPreset: 'Neznámá předvolba. Dostupné předvolby: {presets}.',
+      npcDefeatedAuto:
+        '{name} klesl na 0 životů, proto byl odebrán z pořadí tahů a přesunut na vrstvu mapy. Ukončené stavy: {count}.',
     },
     removal: {
       conditionField: 'Stav',
@@ -578,6 +584,11 @@ const TRANSLATION = {
       turnAppended: 'Cíl nebyl v pořadí tahů; řádek stavu byl připojen na konec.',
       turnInserted: 'Řádek stavu vložen pod žeton cíle.',
       usesField: 'Použití',
+    },
+    ready: {
+      welcome:
+        'Děkujeme za instalaci {name} {version}. Otevřete nabídku nebo průvodce a přidejte první stav. Vše vysvětluje příručka nápovědy.',
+      hint: 'Zpráva o připravenosti při každém spuštění je vypnutá. Zapněte ji pomocí !condition-tracker --config showReadyMessage true.',
     },
   },
   handout: {
@@ -945,6 +956,11 @@ const TRANSLATION = {
           'Zobrazovat tlačítka Vytvořit makro v šepotu s potvrzením uplatnění. Když je zapnuto, po každém úspěšném uplatnění se zobrazí dvě tlačítka: jedno vytvoří makro, které zopakuje stejné cíle, a druhé uplatní stav na aktuálně vybraný token.',
         ],
         [
+          'moveDefeatedNpcsToMap',
+          'true / false',
+          'Když NPC klesne na 0 životů, ukončí jeho stavy, odebere ho z pořadí tahů a bez ptaní ho přesune na vrstvu mapy. Ve výchozím stavu vypnuto, takže se nejprve zeptá GM.',
+        ],
+        [
           'healthBar',
           'bar1_value / bar2_value / bar3_value',
           'Sledovaná lišta; když klesne na 0, GM je vyzván k vyčištění stavů',
@@ -953,6 +969,11 @@ const TRANSLATION = {
           'language',
           'en-US / fr / de / es / pt-BR / ko',
           'Výstupní jazyk pro chatové zprávy a pomocnou příručku',
+        ],
+        [
+          'showReadyMessage',
+          'true / false',
+          'Při každém spuštění sandboxu zobrazí zprávu o připravenosti s tlačítky Nabídka, Nápověda a Nastavení. Ve výchozím stavu vypnuto; uvítací zpráva se po instalaci přesto zobrazí jednou.',
         ],
         [
           'marker',
@@ -1009,6 +1030,9 @@ const TRANSLATION = {
       colLocale: 'Národní prostředí',
       colLanguage: 'Jazyk',
       colFile: 'Soubor překladu',
+      colCode: 'Kód',
+      colNative: 'Vlastní název',
+      switch: 'Klikněte na kód pro přepnutí do daného jazyka.',
     },
   },
 };

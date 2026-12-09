@@ -5,7 +5,7 @@
  * Name: Condition Tracker
  * Script: ConditionTracker.js
  * Version: 1.4.0
- * Built: 2026-12-09T14:53:19.317Z
+ * Built: 2026-12-09T16:38:36.136Z
  */
 const ConditionTrackerMod = (() => {
   'use strict';
@@ -256,23 +256,41 @@ const ConditionTrackerMod = (() => {
 
   const SCRIPT_NAME = 'Condition Tracker';
   const SCRIPT_VERSION = '1.4.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T14:53:19.317Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T16:38:36.136Z';
 
-  const COLOR_BG_SOFT_BLACK = '#0A0A12';
-  const COLOR_TEXT_ARCANE_SILVER = '#E6DFFF';
-  const COLOR_TEXT_DIM_SILVER = '#B8AFCF';
-  const COLOR_ACCENT_LIGHT = '#FF4D6D';
-  const COLOR_ACCENT_DARK = '#5B21B6';
-  const COLOR_HEADER_LIGHT = '#E9D5FF';
-  const COLOR_HEADER_DARK = '#1E40AF';
-  const COLOR_TEXT_WHITE = '#FFFFFF';
+  // House colours shared by MidNiteShadow7's Mods (see GMEyesOnly): the same
+  // dark slate card, header, border and text everywhere; only the accent and
+  // the primary button are Condition Tracker's own (its rose and violet).
+  const COLOR_HEADER_BG = '#1e2733';
+  const COLOR_HEADER_TEXT = '#eef3f8';
+  const COLOR_CARD_BG_TOP = '#33414f';
+  const COLOR_CARD_BG_BOTTOM = '#19212b';
+  const COLOR_BORDER = '#4f6276';
+  const COLOR_TEXT = '#e7edf3';
+  const COLOR_MUTED = '#a7b5c3';
+  const COLOR_ACCENT = '#ff4d6d';
+  const COLOR_BUTTON_BG = '#5b21b6';
+  const COLOR_BUTTON_TEXT = '#ffffff';
+  const COLOR_BUTTON_ALT_BG = '#26303c';
+  const COLOR_BUTTON_ALT_BORDER = '#5d7186';
+  const COLOR_WARNING_BG = '#fef3c7';
+  const COLOR_WARNING_BORDER = '#92400e';
+  const COLOR_WARNING_TEXT = '#92400e';
+  const COLOR_ERROR_BG = '#fee2e2';
+  const COLOR_ERROR_BORDER = '#991b1b';
+  const COLOR_ERROR_TEXT = '#991b1b';
 
+  // The Mod's plain 100 px journal icon (memory reference_mod_icon_urls.md):
+  // the avatar of every handout and the small icon in every chat card header.
+  const HANDOUT_ICON_PATH = '/images/506991605/A5AahbmpWT3E-LegPJ63DQ/';
+  const HANDOUT_ICON = `https://files.d20.io${HANDOUT_ICON_PATH}thumb.webp`;
   const STATE_KEY = SCRIPT_NAME.replaceAll(/\s+/g, '');
   const HANDOUT_NAME = `${SCRIPT_NAME} — Help & Reference`;
   const MACRO_NAME = `${STATE_KEY}Wizard`;
   const MACRO_NAME_MULTI_TARGET = `${STATE_KEY}MultiTarget`;
   const MACRO_NAME_REPORT_TOKEN = `${STATE_KEY}ReportToken`;
   const COMMAND = '!condition-tracker';
+  const COMMAND_HELP = `${COMMAND} --help`;
   const COMMAND_PROMPT = `${COMMAND} --prompt`;
   const COMMAND_MULTI_TARGET = `${COMMAND} --multi-target`;
   const COMMAND_REPORT_TOKEN = `${COMMAND} --report-token`;
@@ -347,9 +365,6 @@ const ConditionTrackerMod = (() => {
     '3 rounds',
     '10 rounds',
   ]);
-
-  const LOGO_URL_256 = 'https://files.d20.io/images/485066521/0h0oZF8g-5RuLMztE7mTSw/original.png';
-  const LOGO_URL_512 = 'https://files.d20.io/images/485066393/v9LJk9VFfPohrzbTJ3b51Q/original.png';
 
   const TRANSLATION$n = {
     conditions: {
@@ -696,6 +711,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'Aktiveer makro-knoppies',
         macroButtonsDisable: 'Deaktiveer makro-knoppies',
         markUsed: 'Merk as gebruik',
+        hideReady: 'Versteek by laai',
+        stopMovingDefeated: 'Skakel dit af',
+        removeCondition: 'Verwyder: {name}',
       },
       title: {
         menu: 'Kieslys',
@@ -730,6 +748,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'Versteekte effekte — {name}',
         macroCreated: 'Makro geskep',
         macroCreateFailed: 'Makroskepping het misluk',
+        npcDefeated: '{name} verslaan',
       },
       heading: {
         quickActions: 'Vinnige Aksies',
@@ -869,6 +888,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: "--once verwag waar of onwaar wanneer 'n waarde verskaf word.",
         effectUsed: 'dit is gebruik',
         unknownPreset: 'Onbekende voorafinstelling. Beskikbare voorafinstellings: {presets}.',
+        npcDefeatedAuto:
+          '{name} het 0 LP bereik, dus is dit uit die beurtorde gehaal en na die kaartlaag verskuif. Toestande beëindig: {count}.',
       },
       removal: {
         conditionField: 'Toestand',
@@ -934,6 +955,11 @@ const ConditionTrackerMod = (() => {
         turnAppended: 'Teiken was nie in die beurtorde nie; toestandry is aangeheg.',
         turnInserted: 'Toestandry ingevoeg onder die teikentoken.',
         usesField: 'Gebruike',
+      },
+      ready: {
+        welcome:
+          'Dankie dat jy {name} {version} geïnstalleer het. Maak die kieslys oop, of die towenaar om jou eerste toestand by te voeg. Die Hulp-uitdeelstuk verduidelik alles.',
+        hint: 'Die gereed-boodskap by elke begin is af. Skakel dit aan met !condition-tracker --config showReadyMessage true.',
       },
     },
     handout: {
@@ -1336,6 +1362,11 @@ const ConditionTrackerMod = (() => {
             "Wys Skep makro-knoppies in die bevestigingsfluistering ná toepassing. Wanneer geaktiveer, verskyn twee knoppies ná elke suksesvolle toepassing: een om 'n makro te skep wat dieselfde teikens herhaal, en een wat op die tans geselekteerde token toegepas word.",
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            'Wanneer ’n NPC 0 LP bereik, beëindig die toestande daarop, haal dit uit die beurtorde en skuif dit na die kaartlaag sonder om te vra. By verstek af, sodat die SL eers gevra word.',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             'Tokenstaaf om te monitor; wanneer dit op 0 daal, word die GM gevra om toestande op te ruim',
@@ -1344,6 +1375,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             'Uitvoertaal vir kletsboodskappe en die hulp-handout',
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            'Wys ’n gereed-boodskap met Kieslys-, Hulp- en Instellings-knoppies elke keer as die sandput begin. By verstek af; die welkomsboodskap verskyn steeds een keer ná installering.',
           ],
           [
             'marker',
@@ -1400,6 +1436,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'Lokaal',
         colLanguage: 'Taal',
         colFile: 'Vertaallêer',
+        colCode: 'Kode',
+        colNative: 'Eie naam',
+        switch: 'Klik op ’n kode om na daardie taal oor te skakel.',
       },
     },
   };
@@ -1749,6 +1788,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'Activa els botons de macro',
         macroButtonsDisable: 'Desactiva els botons de macro',
         markUsed: 'Marca com a utilitzat',
+        hideReady: 'Amaga en carregar',
+        stopMovingDefeated: 'Desactiva-ho',
+        removeCondition: 'Elimina: {name}',
       },
       title: {
         menu: 'Menú',
@@ -1783,6 +1825,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'Efectes ocults — {name}',
         macroCreated: 'Macro creada',
         macroCreateFailed: "No s'ha pogut crear la macro",
+        npcDefeated: '{name} derrotat',
       },
       heading: {
         quickActions: 'Accions ràpides',
@@ -1927,6 +1970,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '--once espera vertader o fals quan es proporciona un valor.',
         effectUsed: 'es va utilitzar',
         unknownPreset: 'Preestablert desconegut. Valors predefinits disponibles: {presets}.',
+        npcDefeatedAuto:
+          "{name} ha arribat a 0 PV, així que s'ha tret de l'ordre d'iniciativa i s'ha mogut al calque del mapa. Condicions acabades: {count}.",
       },
       removal: {
         conditionField: 'Condició',
@@ -1995,6 +2040,11 @@ const ConditionTrackerMod = (() => {
           "El destinatari no era a l'ordre d'iniciativa; la fila de condició s'ha afegit al final.",
         turnInserted: 'Fila de condició inserida sota el testimoni destinatari.',
         usesField: 'Usos',
+      },
+      ready: {
+        welcome:
+          "Gràcies per instal·lar {name} {version}. Obre el menú, o l'assistent per afegir la teva primera condició. El document d'ajuda ho explica tot.",
+        hint: "El missatge de preparat a cada inici està desactivat. Activa'l amb !condition-tracker --config showReadyMessage true.",
       },
     },
     handout: {
@@ -2407,6 +2457,11 @@ const ConditionTrackerMod = (() => {
             "Mostra botons Crea macro al xiuxiueig de confirmació d'aplicació. Quan està activat, després de cada aplicació correcta apareixen dos botons: un per crear una macro que repeteix els mateixos objectius i un altre que s'aplica al testimoni seleccionat actualment.",
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            "Quan un PNJ arriba a 0 PV, acaba les condicions que té, el treu de l'ordre d'iniciativa i el mou al calque del mapa sense preguntar. Desactivat per defecte, de manera que primer es pregunta al DJ.",
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             'Barra del testimoni a vigilar; quan arriba a 0 el MJ rep un avís per netejar les condicions',
@@ -2415,6 +2470,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             "Idioma dels missatges del xat i del fullet d'ajuda",
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            "Mostra un missatge de preparat amb els botons Menú, Ajuda i Configuració cada vegada que s'inicia l'entorn. Desactivat per defecte; el missatge de benvinguda encara es mostra una vegada després d'instal·lar.",
           ],
           [
             'marker',
@@ -2471,6 +2531,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'Localització',
         colLanguage: 'Idioma',
         colFile: 'Fitxer de traducció',
+        colCode: 'Codi',
+        colNative: 'Nom propi',
+        switch: 'Fes clic en un codi per canviar a aquest idioma.',
       },
     },
   };
@@ -2818,6 +2881,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: '啟用巨集按鈕',
         macroButtonsDisable: '禁用巨集按鈕',
         markUsed: '標記為已使用',
+        hideReady: '載入時隱藏',
+        stopMovingDefeated: '關閉此功能',
+        removeCondition: '移除：{name}',
       },
       title: {
         menu: '選單',
@@ -2852,6 +2918,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: '隱藏效果 — {name}',
         macroCreated: '巨集已建立',
         macroCreateFailed: '巨集建立失敗',
+        npcDefeated: '{name} 已被擊敗',
       },
       heading: {
         quickActions: '快速動作',
@@ -2974,6 +3041,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '提供值時，--once 期望 true 或 false。',
         effectUsed: '它被使用了',
         unknownPreset: '未知預設。可用預設：{presets}。',
+        npcDefeatedAuto:
+          '{name} 已降至 0 HP，因此已從回合順序移除並移至地圖圖層。結束的狀態：{count}。',
       },
       removal: {
         conditionField: '狀態',
@@ -3039,6 +3108,11 @@ const ConditionTrackerMod = (() => {
         turnAppended: '目標不在回合順序中；狀態列已附加。',
         turnInserted: '狀態列已插入目標 Token 下方。',
         usesField: '用途',
+      },
+      ready: {
+        welcome:
+          '感謝安裝 {name} {version}。開啟選單，或用精靈加入第一個狀態。說明講義會解釋所有內容。',
+        hint: '每次啟動時的就緒訊息已關閉。可用 !condition-tracker --config showReadyMessage true 開啟。',
       },
     },
     handout: {
@@ -3356,11 +3430,21 @@ const ConditionTrackerMod = (() => {
             '在套用確認私訊中顯示「建立巨集」按鈕。啟用後，每次成功套用之後會出現兩個按鈕：一個用來建立重播相同目標的巨集，另一個則套用到目前選取的 Token。',
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            '當 NPC 降至 0 HP 時，結束其身上的狀態、將其移出回合順序，並不經詢問移至地圖圖層。預設關閉，因此會先詢問 GM。',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             '要監控的 Token 欄位；降至 0 時提示 GM 清理狀態',
           ],
           ['language', 'en-US / fr / de / es / pt-BR / ko', '聊天訊息與說明講義的輸出語言'],
+          [
+            'showReadyMessage',
+            'true / false',
+            '每次沙盒啟動時，顯示附有選單、說明與設定按鈕的就緒訊息。預設關閉；歡迎訊息仍會在安裝後顯示一次。',
+          ],
           [
             'marker',
             '&lt;Condition&gt;=&lt;marker name&gt;',
@@ -3416,6 +3500,9 @@ const ConditionTrackerMod = (() => {
         colLocale: '語言環境',
         colLanguage: '語言',
         colFile: '翻譯檔案',
+        colCode: '代碼',
+        colNative: '原文名稱',
+        switch: '點選代碼即可切換到該語言。',
       },
     },
   };
@@ -3765,6 +3852,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'Povolit tlačítka makra',
         macroButtonsDisable: 'Zakázat tlačítka makra',
         markUsed: 'Označit jako použité',
+        hideReady: 'Skrýt při načtení',
+        stopMovingDefeated: 'Vypnout',
+        removeCondition: 'Odstranit: {name}',
       },
       title: {
         menu: 'Nabídka',
@@ -3799,6 +3889,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'Skryté efekty – {name}',
         macroCreated: 'Makro vytvořeno',
         macroCreateFailed: 'Vytvoření makra se nezdařilo',
+        npcDefeated: '{name} poražen',
       },
       heading: {
         quickActions: 'Rychlé akce',
@@ -3935,6 +4026,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '--once očekává hodnotu true nebo false, když je zadána hodnota.',
         effectUsed: 'bylo použito',
         unknownPreset: 'Neznámá předvolba. Dostupné předvolby: {presets}.',
+        npcDefeatedAuto:
+          '{name} klesl na 0 životů, proto byl odebrán z pořadí tahů a přesunut na vrstvu mapy. Ukončené stavy: {count}.',
       },
       removal: {
         conditionField: 'Stav',
@@ -4000,6 +4093,11 @@ const ConditionTrackerMod = (() => {
         turnAppended: 'Cíl nebyl v pořadí tahů; řádek stavu byl připojen na konec.',
         turnInserted: 'Řádek stavu vložen pod žeton cíle.',
         usesField: 'Použití',
+      },
+      ready: {
+        welcome:
+          'Děkujeme za instalaci {name} {version}. Otevřete nabídku nebo průvodce a přidejte první stav. Vše vysvětluje příručka nápovědy.',
+        hint: 'Zpráva o připravenosti při každém spuštění je vypnutá. Zapněte ji pomocí !condition-tracker --config showReadyMessage true.',
       },
     },
     handout: {
@@ -4388,6 +4486,11 @@ const ConditionTrackerMod = (() => {
             'Zobrazovat tlačítka Vytvořit makro v šepotu s potvrzením uplatnění. Když je zapnuto, po každém úspěšném uplatnění se zobrazí dvě tlačítka: jedno vytvoří makro, které zopakuje stejné cíle, a druhé uplatní stav na aktuálně vybraný token.',
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            'Když NPC klesne na 0 životů, ukončí jeho stavy, odebere ho z pořadí tahů a bez ptaní ho přesune na vrstvu mapy. Ve výchozím stavu vypnuto, takže se nejprve zeptá GM.',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             'Sledovaná lišta; když klesne na 0, GM je vyzván k vyčištění stavů',
@@ -4396,6 +4499,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             'Výstupní jazyk pro chatové zprávy a pomocnou příručku',
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            'Při každém spuštění sandboxu zobrazí zprávu o připravenosti s tlačítky Nabídka, Nápověda a Nastavení. Ve výchozím stavu vypnuto; uvítací zpráva se po instalaci přesto zobrazí jednou.',
           ],
           [
             'marker',
@@ -4452,6 +4560,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'Národní prostředí',
         colLanguage: 'Jazyk',
         colFile: 'Soubor překladu',
+        colCode: 'Kód',
+        colNative: 'Vlastní název',
+        switch: 'Klikněte na kód pro přepnutí do daného jazyka.',
       },
     },
   };
@@ -4801,6 +4912,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'Aktiver makroknapper',
         macroButtonsDisable: 'Deaktiver makroknapper',
         markUsed: 'Marker som brugt',
+        hideReady: 'Skjul ved start',
+        stopMovingDefeated: 'Slå dette fra',
+        removeCondition: 'Fjern: {name}',
       },
       title: {
         menu: 'Menu',
@@ -4835,6 +4949,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'Skjulte effekter — {name}',
         macroCreated: 'Makro oprettet',
         macroCreateFailed: 'Makrooprettelse mislykkedes',
+        npcDefeated: '{name} besejret',
       },
       heading: {
         quickActions: 'Hurtighandlinger',
@@ -4972,6 +5087,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '--once forventer sand eller falsk, når en værdi er angivet.',
         effectUsed: 'den blev brugt',
         unknownPreset: 'Ukendt forudindstilling. Tilgængelige forudindstillinger: {presets}.',
+        npcDefeatedAuto:
+          '{name} faldt til 0 HP, så den blev taget ud af turrækkefølgen og flyttet til kortlaget. Afsluttede tilstande: {count}.',
       },
       removal: {
         conditionField: 'Tilstand',
@@ -5039,6 +5156,11 @@ const ConditionTrackerMod = (() => {
         turnAppended: 'Mål var ikke i turrækkefølgen; tilstandsrække tilføjet til sidst.',
         turnInserted: 'Tilstandsrække indsat under måltoken.',
         usesField: 'Bruger',
+      },
+      ready: {
+        welcome:
+          'Tak fordi du installerede {name} {version}. Åbn menuen, eller guiden for at tilføje din første tilstand. Hjælpe-uddelingsarket forklarer alt.',
+        hint: 'Klar-beskeden ved hver start er slået fra. Slå den til med !condition-tracker --config showReadyMessage true.',
       },
     },
     handout: {
@@ -5424,6 +5546,11 @@ const ConditionTrackerMod = (() => {
             'Vis knapper til oprettelse af makro i bekræftelseshviskningen efter anvendelse. Når det er aktiveret, vises to knapper efter hver vellykket anvendelse: én der opretter en makro, som gentager de samme mål, og én der anvender på det aktuelt valgte token.',
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            'Når en NPC falder til 0 HP, afsluttes tilstandene på den, den tages ud af turrækkefølgen og flyttes til kortlaget uden at spørge. Slået fra som standard, så GM bliver spurgt først.',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             'Tokenbjælke der overvåges; når den når 0, bliver GM bedt om at rydde op i tilstande',
@@ -5432,6 +5559,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             'Outputsprog for chatbeskeder og hjælpe-handouttet',
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            'Vis en klar-besked med knapperne Menu, Hjælp og Indstillinger hver gang sandkassen starter. Slået fra som standard; velkomstbeskeden vises stadig én gang efter installation.',
           ],
           [
             'marker',
@@ -5488,6 +5620,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'Lokalitet',
         colLanguage: 'Sprog',
         colFile: 'Oversættelsesfil',
+        colCode: 'Kode',
+        colNative: 'Eget navn',
+        switch: 'Klik på en kode for at skifte til det sprog.',
       },
     },
   };
@@ -5840,6 +5975,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'Macroknoppen inschakelen',
         macroButtonsDisable: 'Macroknoppen uitschakelen',
         markUsed: 'Markeer als gebruikt',
+        hideReady: 'Verbergen bij laden',
+        stopMovingDefeated: 'Zet dit uit',
+        removeCondition: 'Verwijderen: {name}',
       },
       title: {
         menu: 'Menu',
@@ -5874,6 +6012,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'Verborgen effecten — {name}',
         macroCreated: 'Macro gemaakt',
         macroCreateFailed: 'Maken van macro mislukt',
+        npcDefeated: '{name} verslagen',
       },
       heading: {
         quickActions: 'Snelle Acties',
@@ -6015,6 +6154,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '--once verwacht waar of onwaar wanneer een waarde wordt opgegeven.',
         effectUsed: 'het werd gebruikt',
         unknownPreset: 'Onbekende voorinstelling. Beschikbare voorinstellingen: {presets}.',
+        npcDefeatedAuto:
+          '{name} zakte naar 0 LP, dus werd het uit de beurtenvolgorde gehaald en naar de kaartlaag verplaatst. Beëindigde condities: {count}.',
       },
       removal: {
         conditionField: 'Conditie',
@@ -6080,6 +6221,11 @@ const ConditionTrackerMod = (() => {
         turnAppended: 'Doel stond niet in de beurtenvolgorde; conditierij is toegevoegd.',
         turnInserted: 'Conditierij ingevoegd onder het doeltoken.',
         usesField: 'Gebruik',
+      },
+      ready: {
+        welcome:
+          'Bedankt voor het installeren van {name} {version}. Open het menu, of de wizard om je eerste conditie toe te voegen. Het Help-handout legt alles uit.',
+        hint: 'Het klaarbericht bij elke start staat uit. Zet het aan met !condition-tracker --config showReadyMessage true.',
       },
     },
     handout: {
@@ -6495,6 +6641,11 @@ const ConditionTrackerMod = (() => {
             'Toon knoppen Macro maken in het bevestigingsfluisterbericht na het toepassen. Als dit is ingeschakeld, verschijnen na elke geslaagde toepassing twee knoppen: één om een macro te maken die dezelfde doelen opnieuw afspeelt, en één die wordt toegepast op het momenteel geselecteerde token.',
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            'Als een NPC naar 0 LP zakt, de condities erop beëindigen, het uit de beurtenvolgorde halen en zonder te vragen naar de kaartlaag verplaatsen. Standaard uit, zodat eerst de GM wordt gevraagd.',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             'Token-balk om te bewaken; wanneer deze op 0 komt, wordt de GM gevraagd condities op te ruimen',
@@ -6503,6 +6654,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             'Uitvoertaal voor chatberichten en de help-handout',
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            'Toon bij elke start van de sandbox een klaarbericht met de knoppen Menu, Help en Instellingen. Standaard uit; het welkomstbericht verschijnt na installatie nog steeds één keer.',
           ],
           [
             'marker',
@@ -6559,6 +6715,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'Lokaal',
         colLanguage: 'Taal',
         colFile: 'Vertaalbestand',
+        colCode: 'Code',
+        colNative: 'Eigen naam',
+        switch: 'Klik op een code om naar die taal over te schakelen.',
       },
     },
   };
@@ -6937,6 +7096,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'Enable Macro Buttons',
         macroButtonsDisable: 'Disable Macro Buttons',
         markUsed: 'Mark as Used',
+        hideReady: 'Hide at Load',
+        stopMovingDefeated: 'Turn This Off',
+        removeCondition: 'Remove: {name}',
       },
       title: {
         menu: 'Menu',
@@ -6971,6 +7133,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'Hidden Effects — {name}',
         macroCreated: 'Macro Created',
         macroCreateFailed: 'Macro Creation Failed',
+        npcDefeated: '{name} Defeated',
       },
       heading: {
         quickActions: 'Quick Actions',
@@ -7105,6 +7268,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '--once expects true or false when a value is provided.',
         effectUsed: 'it was used',
         unknownPreset: 'Unknown preset. Available presets: {presets}.',
+        npcDefeatedAuto:
+          '{name} dropped to 0 HP, so it was taken out of the turn order and moved to the map layer. Conditions ended: {count}.',
       },
       removal: {
         conditionField: 'Condition',
@@ -7143,6 +7308,11 @@ const ConditionTrackerMod = (() => {
           enterPublicLabel: 'Vague label shown to players',
         },
         snoozed: 'snoozed',
+      },
+      ready: {
+        welcome:
+          'Thanks for installing {name} {version}. Open the menu, or the wizard to add your first condition. The Help handout explains everything.',
+        hint: 'The ready message at each start is off. Turn it on with !condition-tracker --config showReadyMessage true.',
       },
       classify: {
         title: 'Actor Classification',
@@ -7539,6 +7709,11 @@ const ConditionTrackerMod = (() => {
             'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            'When an NPC drops to 0 HP, end the conditions on it, take it out of the turn order and move it to the map layer without asking. Off by default, so the GM is asked first.',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             'Token bar to watch; when it drops to 0 the GM is prompted to clean up conditions',
@@ -7547,6 +7722,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             'Output language for chat messages and the help handout',
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            'Show a ready message with Menu, Help and Settings buttons each time the sandbox starts. Off by default; the welcome message still shows once after installing.',
           ],
           [
             'marker',
@@ -7603,6 +7783,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'Locale',
         colLanguage: 'Language',
         colFile: 'Translation File',
+        colCode: 'Code',
+        colNative: 'Native name',
+        switch: 'Click a code to switch to that language.',
       },
     },
   };
@@ -7953,6 +8136,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'Ota makropainikkeet käyttöön',
         macroButtonsDisable: 'Poista makropainikkeet käytöstä',
         markUsed: 'Merkitse käytetyksi',
+        hideReady: 'Piilota latauksessa',
+        stopMovingDefeated: 'Poista tämä käytöstä',
+        removeCondition: 'Poista: {name}',
       },
       title: {
         menu: 'Valikko',
@@ -7987,6 +8173,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'Piilotetut tehosteet – {name}',
         macroCreated: 'Makro luotu',
         macroCreateFailed: 'Makron luominen epäonnistui',
+        npcDefeated: '{name} kukistettu',
       },
       heading: {
         quickActions: 'Pikavalinnat',
@@ -8122,6 +8309,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '--once odottaa arvon tosi tai epätosi, kun arvo annetaan.',
         effectUsed: 'sitä käytettiin',
         unknownPreset: 'Tuntematon esiasetus. Saatavilla olevat esiasetukset: {presets}.',
+        npcDefeatedAuto:
+          '{name} putosi 0 HP:hen, joten se poistettiin vuorojärjestyksestä ja siirrettiin karttatasolle. Päättyneet tilat: {count}.',
       },
       removal: {
         conditionField: 'Tila',
@@ -8188,6 +8377,11 @@ const ConditionTrackerMod = (() => {
         turnAppended: 'Kohde ei ollut vuorojärjestyksessä; tilarivi lisättiin loppuun.',
         turnInserted: 'Tilarivi lisätty kohde-tokenin alapuolelle.',
         usesField: 'Käyttää',
+      },
+      ready: {
+        welcome:
+          'Kiitos, että asensit {name} {version}. Avaa valikko tai ohjattu toiminto lisätäksesi ensimmäisen tilan. Ohjemoniste selittää kaiken.',
+        hint: 'Valmis-viesti jokaisella käynnistyksellä on pois päältä. Ota se käyttöön komennolla !condition-tracker --config showReadyMessage true.',
       },
     },
     handout: {
@@ -8580,6 +8774,11 @@ const ConditionTrackerMod = (() => {
             'Näytä Luo makro -painikkeet käyttövahvistuksen kuiskauksessa. Kun asetus on käytössä, jokaisen onnistuneen käytön jälkeen näkyy kaksi painiketta: toinen luo makron, joka toistaa samat kohteet, ja toinen kohdistuu tällä hetkellä valittuun tokeniin.',
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            'Kun NPC putoaa 0 HP:hen, sen tilat päätetään, se poistetaan vuorojärjestyksestä ja siirretään karttatasolle kysymättä. Oletuksena pois päältä, joten pelinjohtajalta kysytään ensin.',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             'Seurattava tokenpalkki; kun se tippuu 0:aan, GM:ää kehotetaan siivoamaan tilat',
@@ -8588,6 +8787,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             'Chat-viestien ja ohje-handoutin tulostuskieli',
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            'Näytä valmis-viesti Valikko-, Ohje- ja Asetukset-painikkeineen aina kun hiekkalaatikko käynnistyy. Oletuksena pois päältä; tervetuloviesti näytetään silti kerran asennuksen jälkeen.',
           ],
           [
             'marker',
@@ -8644,6 +8848,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'Alue',
         colLanguage: 'Kieli',
         colFile: 'Käännöstiedosto',
+        colCode: 'Koodi',
+        colNative: 'Oma nimi',
+        switch: 'Vaihda kieltä napsauttamalla koodia.',
       },
     },
   };
@@ -8998,6 +9205,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'Activer les boutons macro',
         macroButtonsDisable: 'Désactiver les boutons macro',
         markUsed: 'Marquer comme utilisé',
+        hideReady: 'Masquer au chargement',
+        stopMovingDefeated: 'Désactiver',
+        removeCondition: 'Retirer : {name}',
       },
       title: {
         menu: 'Menu',
@@ -9032,6 +9242,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'Effets cachés — {name}',
         macroCreated: 'Macro créée',
         macroCreateFailed: 'Échec de la création de la macro',
+        npcDefeated: '{name} vaincu',
       },
       heading: {
         quickActions: 'Actions rapides',
@@ -9174,6 +9385,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: "--once attend vrai ou faux lorsqu'une valeur est fournie.",
         effectUsed: 'il a été utilisé',
         unknownPreset: 'Préréglage inconnu. Préréglages disponibles : {presets}.',
+        npcDefeatedAuto:
+          '{name} est tombé à 0 PV : il a été retiré de l’ordre d’initiative et déplacé vers le calque carte. Conditions terminées : {count}.',
       },
       removal: {
         conditionField: 'Condition',
@@ -9243,6 +9456,11 @@ const ConditionTrackerMod = (() => {
           'La cible n’était pas dans l’ordre d’initiative ; la ligne de condition a été ajoutée.',
         turnInserted: 'Ligne de condition insérée sous le jeton cible.',
         usesField: 'Utilisations',
+      },
+      ready: {
+        welcome:
+          'Merci d’avoir installé {name} {version}. Ouvrez le menu, ou l’assistant pour ajouter votre première condition. L’aide explique tout.',
+        hint: 'Le message de démarrage est désactivé. Activez-le avec !condition-tracker --config showReadyMessage true.',
       },
     },
     handout: {
@@ -9651,6 +9869,11 @@ const ConditionTrackerMod = (() => {
             "Afficher des boutons Créer une macro dans le murmure de confirmation d'application. Lorsque cette option est activée, deux boutons apparaissent après chaque application réussie : l'un crée une macro qui rejoue les mêmes cibles, l'autre s'applique au jeton actuellement sélectionné.",
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            'Quand un PNJ tombe à 0 PV, met fin à ses conditions, le retire de l’ordre d’initiative et le déplace vers le calque carte sans demander. Désactivé par défaut : le MJ est d’abord consulté.',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             'Barre à surveiller ; quand elle atteint 0 le MJ est invité à nettoyer les conditions',
@@ -9659,6 +9882,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             'Langue des messages de chat et du livret d’aide',
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            'Affiche un message de démarrage avec les boutons Menu, Aide et Paramètres à chaque démarrage du sandbox. Désactivé par défaut ; le message de bienvenue s’affiche tout de même une fois après l’installation.',
           ],
           [
             'marker',
@@ -9715,6 +9943,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'Lieu',
         colLanguage: 'Langue',
         colFile: 'Fichier de traduction',
+        colCode: 'Code',
+        colNative: 'Nom natif',
+        switch: 'Cliquez sur un code pour passer à cette langue.',
       },
     },
   };
@@ -10070,6 +10301,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'Makroschaltflächen aktivieren',
         macroButtonsDisable: 'Makroschaltflächen deaktivieren',
         markUsed: 'Als gebraucht markieren',
+        hideReady: 'Beim Laden ausblenden',
+        stopMovingDefeated: 'Ausschalten',
+        removeCondition: 'Entfernen: {name}',
       },
       title: {
         menu: 'Menü',
@@ -10104,6 +10338,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'Versteckte Effekte – {name}',
         macroCreated: 'Makro erstellt',
         macroCreateFailed: 'Makroerstellung fehlgeschlagen',
+        npcDefeated: '{name} besiegt',
       },
       heading: {
         quickActions: 'Schnellaktionen',
@@ -10247,6 +10482,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '--once erwartet true oder false, wenn ein Wert angegeben wird.',
         effectUsed: 'es wurde benutzt',
         unknownPreset: 'Unbekannte Voreinstellung. Verfügbare Voreinstellungen: {presets}.',
+        npcDefeatedAuto:
+          '{name} ist auf 0 TP gefallen, wurde daher aus der Rundenreihenfolge genommen und auf die Kartenebene verschoben. Beendete Zustände: {count}.',
       },
       removal: {
         conditionField: 'Zustand',
@@ -10314,6 +10551,11 @@ const ConditionTrackerMod = (() => {
         turnAppended: 'Ziel war nicht in der Rundenreihenfolge; Zustandszeile wurde angehängt.',
         turnInserted: 'Zustandszeile unterhalb des Ziel-Tokens eingefügt.',
         usesField: 'Verwendungsmöglichkeiten',
+      },
+      ready: {
+        welcome:
+          'Danke, dass du {name} {version} installiert hast. Öffne das Menü oder den Assistenten, um deinen ersten Zustand hinzuzufügen. Das Hilfe-Handout erklärt alles.',
+        hint: 'Die Bereit-Meldung bei jedem Start ist aus. Schalte sie mit !condition-tracker --config showReadyMessage true ein.',
       },
     },
     handout: {
@@ -10729,6 +10971,11 @@ const ConditionTrackerMod = (() => {
             'Schaltflächen „Makro erstellen“ in der Bestätigungsflüsterung nach dem Anwenden anzeigen. Wenn aktiviert, erscheinen nach jeder erfolgreichen Anwendung zwei Schaltflächen: eine erstellt ein Makro, das dieselben Ziele wiederholt, die andere wendet auf das aktuell ausgewählte Token an.',
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            'Wenn ein NSC auf 0 TP fällt, seine Zustände beenden, ihn aus der Rundenreihenfolge nehmen und ohne Nachfrage auf die Kartenebene verschieben. Standardmäßig aus, sodass zuerst der SL gefragt wird.',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             'Zu überwachende Leiste; wenn sie auf 0 fällt, wird der GM zur Bereinigung aufgefordert',
@@ -10737,6 +10984,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             'Ausgabesprache für Chat-Nachrichten und das Hilfe-Handout',
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            'Bei jedem Start der Sandbox eine Bereit-Meldung mit den Schaltflächen Menü, Hilfe und Einstellungen zeigen. Standardmäßig aus; die Willkommensmeldung erscheint nach der Installation trotzdem einmal.',
           ],
           [
             'marker',
@@ -10793,6 +11045,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'Gebietsschema',
         colLanguage: 'Sprache',
         colFile: 'Übersetzungsdatei',
+        colCode: 'Code',
+        colNative: 'Eigenname',
+        switch: 'Klicke auf einen Code, um zu dieser Sprache zu wechseln.',
       },
     },
   };
@@ -11148,6 +11403,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'Ενεργοποιήστε τα κουμπιά μακροεντολών',
         macroButtonsDisable: 'Απενεργοποιήστε τα κουμπιά μακροεντολών',
         markUsed: 'Επισημάνετε ως χρησιμοποιημένο',
+        hideReady: 'Απόκρυψη κατά τη φόρτωση',
+        stopMovingDefeated: 'Απενεργοποίηση',
+        removeCondition: 'Αφαίρεση: {name}',
       },
       title: {
         menu: 'Μενού',
@@ -11182,6 +11440,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'Κρυφά εφέ — {name}',
         macroCreated: 'Δημιουργήθηκε μακροεντολή',
         macroCreateFailed: 'Η δημιουργία μακροεντολής απέτυχε',
+        npcDefeated: '{name} ηττήθηκε',
       },
       heading: {
         quickActions: 'Γρήγορες Ενέργειες',
@@ -11323,6 +11582,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: 'Το --once αναμένει true ή false όταν παρέχεται μια τιμή.',
         effectUsed: 'χρησιμοποιήθηκε',
         unknownPreset: 'Άγνωστη προεπιλογή. Διαθέσιμες προεπιλογές: {presets}.',
+        npcDefeatedAuto:
+          'Το {name} έπεσε στα 0 ΒΖ, οπότε αφαιρέθηκε από τη σειρά πρωτοβουλίας και μετακινήθηκε στο επίπεδο χάρτη. Καταστάσεις που έληξαν: {count}.',
       },
       removal: {
         conditionField: 'Κατάσταση',
@@ -11392,6 +11653,11 @@ const ConditionTrackerMod = (() => {
           'Ο στόχος δεν ήταν στη σειρά πρωτοβουλίας· η σειρά κατάστασης προστέθηκε στο τέλος.',
         turnInserted: 'Η σειρά κατάστασης εισήχθη κάτω από το token στόχου.',
         usesField: 'Χρήσεις',
+      },
+      ready: {
+        welcome:
+          'Ευχαριστούμε που εγκαταστήσατε το {name} {version}. Ανοίξτε το μενού ή τον οδηγό για να προσθέσετε την πρώτη σας κατάσταση. Το έγγραφο βοήθειας τα εξηγεί όλα.',
+        hint: 'Το μήνυμα ετοιμότητας σε κάθε εκκίνηση είναι απενεργοποιημένο. Ενεργοποιήστε το με !condition-tracker --config showReadyMessage true.',
       },
     },
     handout: {
@@ -11813,6 +12079,11 @@ const ConditionTrackerMod = (() => {
             'Εμφάνιση κουμπιών Δημιουργία macro στον ψίθυρο επιβεβαίωσης εφαρμογής. Όταν ενεργοποιηθεί, μετά από κάθε επιτυχή εφαρμογή εμφανίζονται δύο κουμπιά: ένα που δημιουργεί macro που επαναλαμβάνει τους ίδιους στόχους και ένα που εφαρμόζεται στο τρέχον επιλεγμένο token.',
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            'Όταν ένας NPC πέφτει στα 0 ΒΖ, τερματίζει τις καταστάσεις του, τον αφαιρεί από τη σειρά πρωτοβουλίας και τον μετακινεί στο επίπεδο χάρτη χωρίς ερώτηση. Απενεργοποιημένο από προεπιλογή, ώστε να ερωτάται πρώτα ο GM.',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             'Μπάρα token προς παρακολούθηση· όταν πέσει στο 0, ο GM ειδοποιείται να εκκαθαρίσει τις καταστάσεις',
@@ -11821,6 +12092,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             'Γλώσσα εξόδου για μηνύματα chat και το handout βοήθειας',
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            'Εμφανίζει μήνυμα ετοιμότητας με τα κουμπιά Μενού, Βοήθεια και Ρυθμίσεις σε κάθε εκκίνηση του sandbox. Απενεργοποιημένο από προεπιλογή· το μήνυμα καλωσορίσματος εμφανίζεται ακόμη μία φορά μετά την εγκατάσταση.',
           ],
           [
             'marker',
@@ -11880,6 +12156,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'Μικρός λοβός',
         colLanguage: 'Γλώσσα',
         colFile: 'Αρχείο Μετάφρασης',
+        colCode: 'Κωδικός',
+        colNative: 'Εγχώριο όνομα',
+        switch: 'Κάντε κλικ σε έναν κωδικό για αλλαγή σε αυτή τη γλώσσα.',
       },
     },
   };
@@ -12228,6 +12507,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'אפשר כפתורי מאקרו',
         macroButtonsDisable: 'השבת את כפתורי המאקרו',
         markUsed: 'סמן כמשומש',
+        hideReady: 'הסתר בטעינה',
+        stopMovingDefeated: 'כבה את זה',
+        removeCondition: 'הסר: {name}',
       },
       title: {
         menu: 'תפריט',
@@ -12262,6 +12544,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'אפקטים נסתרים - {name}',
         macroCreated: 'מאקרו נוצר',
         macroCreateFailed: 'יצירת המאקרו נכשלה',
+        npcDefeated: '{name} הובס',
       },
       heading: {
         quickActions: 'פעולות מהירות',
@@ -12385,6 +12668,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '--once מצפה ל-true או false כאשר מסופק ערך.',
         effectUsed: 'זה היה בשימוש',
         unknownPreset: 'הגדרה לא ידועה מראש. הגדרות קבועות מראש זמינות: {presets}.',
+        npcDefeatedAuto:
+          '{name} ירד ל־0 נק״פ, ולכן הוצא מסדר התורות והועבר לשכבת המפה. מצבים שהסתיימו: {count}.',
       },
       removal: {
         conditionField: 'מצב',
@@ -12450,6 +12735,11 @@ const ConditionTrackerMod = (() => {
         turnAppended: 'היעד לא היה בסדר התורות; שורת המצב נוספה.',
         turnInserted: 'שורת המצב נוספה מתחת לאסימון היעד.',
         usesField: 'שימושים',
+      },
+      ready: {
+        welcome:
+          'תודה שהתקנת את {name} {version}. פתח את התפריט, או את האשף כדי להוסיף את המצב הראשון שלך. דף העזרה מסביר הכול.',
+        hint: 'הודעת המוכנות בכל הפעלה כבויה. הפעל אותה עם !condition-tracker --config showReadyMessage true.',
       },
     },
     handout: {
@@ -12789,11 +13079,21 @@ const ConditionTrackerMod = (() => {
             'הצגת כפתורי יצירת מאקרו בלחישת אישור ההחלה. כשהאפשרות פעילה, מופיעים שני כפתורים אחרי כל החלה מוצלחת: אחד ליצירת מאקרו שמחיל שוב על אותם יעדים, ואחד שמחיל על האסימון הנבחר כעת.',
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            'כאשר דמות שאינה שחקן יורדת ל־0 נק״פ, מסיים את המצבים שלה, מוציא אותה מסדר התורות ומעביר אותה לשכבת המפה בלי לשאול. כבוי כברירת מחדל, כך שמנהל המשחק נשאל קודם.',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             'סרגל האסימון למעקב; כשהוא יורד ל-0 ה-GM מתבקש לנקות תנאים',
           ],
           ['language', 'en-US / fr / de / es / pt-BR / ko', 'שפת הודעות הצ׳אט ודף העזרה'],
+          [
+            'showReadyMessage',
+            'true / false',
+            'מציג הודעת מוכנות עם הכפתורים תפריט, עזרה והגדרות בכל הפעלה של ארגז החול. כבוי כברירת מחדל; הודעת הפתיחה עדיין מוצגת פעם אחת אחרי ההתקנה.',
+          ],
           [
             'marker',
             '&lt;Condition&gt;=&lt;marker name&gt;',
@@ -12849,6 +13149,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'מקום',
         colLanguage: 'שפה',
         colFile: 'קובץ תרגום',
+        colCode: 'קוד',
+        colNative: 'שם מקורי',
+        switch: 'לחץ על קוד כדי לעבור לשפה זו.',
       },
     },
   };
@@ -13201,6 +13504,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'Makrógombok engedélyezése',
         macroButtonsDisable: 'Makrógombok letiltása',
         markUsed: 'Megjelölés használtként',
+        hideReady: 'Elrejtés betöltéskor',
+        stopMovingDefeated: 'Kikapcsolás',
+        removeCondition: 'Eltávolítás: {name}',
       },
       title: {
         menu: 'Menü',
@@ -13235,6 +13541,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'Rejtett effektusok – {name}',
         macroCreated: 'Makró létrehozva',
         macroCreateFailed: 'A makró létrehozása nem sikerült',
+        npcDefeated: '{name} legyőzve',
       },
       heading: {
         quickActions: 'Gyorsműveletek',
@@ -13375,6 +13682,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '--once igaz vagy hamis értéket vár egy érték megadásakor.',
         effectUsed: 'azt használták',
         unknownPreset: 'Ismeretlen előbeállítás. Elérhető előre beállított értékek: {presets}.',
+        npcDefeatedAuto:
+          '{name} 0 ÉP-re esett, ezért kikerült a körsorrendből, és átkerült a térképrétegre. Megszűnt állapotok: {count}.',
       },
       removal: {
         conditionField: 'Állapot',
@@ -13443,6 +13752,11 @@ const ConditionTrackerMod = (() => {
         turnAppended: 'A célpont nem volt a körsorendben; az állapotsor hozzáfűzve a végéhez.',
         turnInserted: 'Az állapotsor a célpont token alá lett illesztve.',
         usesField: 'Felhasználások',
+      },
+      ready: {
+        welcome:
+          'Köszönjük, hogy telepítetted a(z) {name} {version} modot. Nyisd meg a menüt vagy a varázslót az első állapot hozzáadásához. A súgó kiosztmány mindent elmagyaráz.',
+        hint: 'Az indításonkénti kész üzenet ki van kapcsolva. Kapcsold be ezzel: !condition-tracker --config showReadyMessage true.',
       },
     },
     handout: {
@@ -13846,6 +14160,11 @@ const ConditionTrackerMod = (() => {
             'Makrólétrehozó gombok megjelenítése az alkalmazást megerősítő suttogásban. Bekapcsolva minden sikeres alkalmazás után két gomb jelenik meg: az egyik olyan makrót hoz létre, amely ugyanazokat a célpontokat ismétli meg, a másik pedig a jelenleg kiválasztott tokenre alkalmaz.',
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            'Ha egy NJK 0 ÉP-re esik, megszünteti az állapotait, kiveszi a körsorrendből, és kérdés nélkül áthelyezi a térképrétegre. Alapból ki van kapcsolva, így előbb a KM-et kérdezi.',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             'A figyelendő token sáv; ha 0-ra csökken, a GM felszólítást kap az állapotok rendezésére',
@@ -13854,6 +14173,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             'A chat-üzenetek és a súgó-handout kimeneti nyelve',
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            'A homokozó minden indításakor kész üzenetet mutat Menü, Súgó és Beállítások gombokkal. Alapból ki van kapcsolva; az üdvözlő üzenet telepítés után egyszer így is megjelenik.',
           ],
           [
             'marker',
@@ -13910,6 +14234,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'Nyelv',
         colLanguage: 'Nyelv',
         colFile: 'Fordítási fájl',
+        colCode: 'Kód',
+        colNative: 'Saját név',
+        switch: 'Kattints egy kódra az adott nyelvre váltáshoz.',
       },
     },
   };
@@ -14264,6 +14591,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'Abilita i pulsanti macro',
         macroButtonsDisable: 'Disabilita i pulsanti macro',
         markUsed: 'Contrassegna come usato',
+        hideReady: 'Nascondi al caricamento',
+        stopMovingDefeated: 'Disattiva',
+        removeCondition: 'Rimuovi: {name}',
       },
       title: {
         menu: 'Menu',
@@ -14298,6 +14628,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'Effetti nascosti — {name}',
         macroCreated: 'Macro creata',
         macroCreateFailed: 'Creazione macro non riuscita',
+        npcDefeated: '{name} sconfitto',
       },
       heading: {
         quickActions: 'Azioni rapide',
@@ -14442,6 +14773,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '--once si aspetta vero o falso quando viene fornito un valore.',
         effectUsed: 'è stato usato',
         unknownPreset: 'Preimpostazione sconosciuta. Preimpostazioni disponibili: {presets}.',
+        npcDefeatedAuto:
+          "{name} è sceso a 0 PF, quindi è stato tolto dall'ordine di iniziativa e spostato al livello mappa. Condizioni terminate: {count}.",
       },
       removal: {
         conditionField: 'Condizione',
@@ -14511,6 +14844,11 @@ const ConditionTrackerMod = (() => {
           "Il bersaglio non era nell'ordine di iniziativa; la riga della condizione è stata aggiunta in fondo.",
         turnInserted: 'Riga della condizione inserita sotto il token bersaglio.',
         usesField: 'Usi',
+      },
+      ready: {
+        welcome:
+          'Grazie per aver installato {name} {version}. Apri il menu, o la procedura guidata per aggiungere la tua prima condizione. La dispensa di aiuto spiega tutto.',
+        hint: 'Il messaggio di pronto a ogni avvio è disattivato. Attivalo con !condition-tracker --config showReadyMessage true.',
       },
     },
     handout: {
@@ -14935,6 +15273,11 @@ const ConditionTrackerMod = (() => {
             "Mostra i pulsanti Crea macro nel sussurro di conferma dell'applicazione. Se attivato, dopo ogni applicazione riuscita compaiono due pulsanti: uno crea una macro che ripete gli stessi bersagli, l'altro si applica al token attualmente selezionato.",
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            "Quando un PNG scende a 0 PF, termina le sue condizioni, lo toglie dall'ordine di iniziativa e lo sposta al livello mappa senza chiedere. Disattivato per impostazione predefinita, così prima viene chiesto al GM.",
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             'Barra del token da monitorare; quando scende a 0 il GM viene invitato a rimuovere le condizioni',
@@ -14943,6 +15286,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             'Lingua dei messaggi nella chat e del documento di aiuto',
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            "Mostra un messaggio di pronto con i pulsanti Menu, Aiuto e Impostazioni a ogni avvio della sandbox. Disattivato per impostazione predefinita; il messaggio di benvenuto compare comunque una volta dopo l'installazione.",
           ],
           [
             'marker',
@@ -15002,6 +15350,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'Locale',
         colLanguage: 'Lingua',
         colFile: 'File di traduzione',
+        colCode: 'Codice',
+        colNative: 'Nome nativo',
+        switch: 'Fai clic su un codice per passare a quella lingua.',
       },
     },
   };
@@ -15351,6 +15702,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'マクロボタンを有効にする',
         macroButtonsDisable: 'マクロボタンを無効にする',
         markUsed: '使用済みとしてマーク',
+        hideReady: '読み込み時に隠す',
+        stopMovingDefeated: 'これをオフにする',
+        removeCondition: '削除: {name}',
       },
       title: {
         menu: 'メニュー',
@@ -15385,6 +15739,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: '隠し効果 — {name}',
         macroCreated: 'マクロが作成されました',
         macroCreateFailed: 'マクロの作成に失敗しました',
+        npcDefeated: '{name}を撃破',
       },
       heading: {
         quickActions: 'クイックアクション',
@@ -15524,6 +15879,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '--once は、値が指定されたときに true または false を期待します。',
         effectUsed: 'それは使われました',
         unknownPreset: '不明なプリセット。利用可能なプリセット: {presets}。',
+        npcDefeatedAuto:
+          '{name}のHPが0になったため、ターン順序から外し、マップレイヤーに移動しました。終了した状態: {count}。',
       },
       removal: {
         conditionField: '状態',
@@ -15591,6 +15948,11 @@ const ConditionTrackerMod = (() => {
         turnAppended: 'ターゲットはターン順序にありませんでした。状態行を末尾に追加しました。',
         turnInserted: 'ターゲットトークンの下に状態行を挿入しました。',
         usesField: '用途',
+      },
+      ready: {
+        welcome:
+          '{name} {version}をインストールしていただきありがとうございます。メニュー、またはウィザードを開いて最初の状態を追加してください。ヘルプのハンドアウトですべて説明しています。',
+        hint: '起動時の準備完了メッセージはオフです。!condition-tracker --config showReadyMessage true でオンにできます。',
       },
     },
     handout: {
@@ -15966,6 +16328,11 @@ const ConditionTrackerMod = (() => {
             '適用確認のウィスパーにマクロ作成ボタンを表示します。有効にすると、適用に成功するたびに2つのボタンが表示されます。1つは同じターゲットを再現するマクロを作成し、もう1つは現在選択中のトークンに適用します。',
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            'NPCのHPが0になったとき、その状態を終了し、ターン順序から外して、確認せずにマップレイヤーへ移動します。既定ではオフで、まずGMに確認します。',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             '監視するトークンバー。0になるとGMに状態のクリーンアップを促す',
@@ -15974,6 +16341,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             'チャットメッセージとヘルプハンドアウトの出力言語',
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            'サンドボックスの起動ごとに、メニュー・ヘルプ・設定ボタン付きの準備完了メッセージを表示します。既定ではオフです。ようこそメッセージはインストール後に一度だけ表示されます。',
           ],
           [
             'marker',
@@ -16030,6 +16402,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'ロケール',
         colLanguage: '言語',
         colFile: '翻訳ファイル',
+        colCode: 'コード',
+        colNative: '現地語名',
+        switch: 'コードをクリックするとその言語に切り替わります。',
       },
     },
   };
@@ -16378,6 +16753,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: '매크로 버튼 활성화',
         macroButtonsDisable: '매크로 버튼 비활성화',
         markUsed: '중고로 표시',
+        hideReady: '로드 시 숨기기',
+        stopMovingDefeated: '이 기능 끄기',
+        removeCondition: '제거: {name}',
       },
       title: {
         menu: '메뉴',
@@ -16412,6 +16790,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: '숨겨진 효과 — {name}',
         macroCreated: '매크로가 생성되었습니다.',
         macroCreateFailed: '매크로 생성 실패',
+        npcDefeated: '{name} 쓰러짐',
       },
       heading: {
         quickActions: '빠른 작업',
@@ -16547,6 +16926,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '--once은 값이 제공될 때 true 또는 false를 예상합니다.',
         effectUsed: '그것은 사용되었다',
         unknownPreset: '알 수 없는 사전 설정입니다. 사용 가능한 사전 설정: {presets}.',
+        npcDefeatedAuto:
+          '{name} 의 HP가 0이 되어 턴 순서에서 빠지고 지도 레이어로 이동했습니다. 종료된 상태: {count}.',
       },
       removal: {
         conditionField: '상태',
@@ -16612,6 +16993,11 @@ const ConditionTrackerMod = (() => {
         turnAppended: '대상이 턴 순서에 없었습니다. 상태 행이 추가되었습니다.',
         turnInserted: '대상 토큰 아래에 상태 행이 삽입되었습니다.',
         usesField: '용도',
+      },
+      ready: {
+        welcome:
+          '{name} {version} 을(를) 설치해 주셔서 감사합니다. 메뉴나 마법사를 열어 첫 상태를 추가하세요. 도움말 핸드아웃에 모든 설명이 있습니다.',
+        hint: '시작할 때마다 표시되는 준비 메시지가 꺼져 있습니다. !condition-tracker --config showReadyMessage true 로 켤 수 있습니다.',
       },
     },
     handout: {
@@ -16970,6 +17356,11 @@ const ConditionTrackerMod = (() => {
             '적용 확인 귓속말에 매크로 만들기 버튼을 표시합니다. 활성화하면 적용에 성공할 때마다 두 개의 버튼이 나타납니다. 하나는 같은 대상에 다시 적용하는 매크로를 만들고, 다른 하나는 현재 선택한 토큰에 적용하는 매크로를 만듭니다.',
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            'NPC의 HP가 0이 되면 그 상태를 끝내고, 턴 순서에서 빼고, 묻지 않고 지도 레이어로 옮깁니다. 기본값은 꺼짐이므로 먼저 GM에게 묻습니다.',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             '모니터링할 토큰 바; 0으로 떨어지면 GM에게 상태 정리를 요청합니다.',
@@ -16978,6 +17369,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             '채팅 메시지 및 도움말 유인물의 출력 언어',
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            '샌드박스가 시작될 때마다 메뉴, 도움말, 설정 버튼이 있는 준비 메시지를 표시합니다. 기본값은 꺼짐이며, 환영 메시지는 설치 후 한 번 표시됩니다.',
           ],
           [
             'marker',
@@ -17034,6 +17430,9 @@ const ConditionTrackerMod = (() => {
         colLocale: '로케일',
         colLanguage: '언어',
         colFile: '번역 파일',
+        colCode: '코드',
+        colNative: '고유 이름',
+        switch: '코드를 클릭하면 해당 언어로 바뀝니다.',
       },
     },
   };
@@ -17386,6 +17785,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'Włącz przyciski makro',
         macroButtonsDisable: 'Wyłącz przyciski makro',
         markUsed: 'Oznacz jako używane',
+        hideReady: 'Ukryj przy wczytaniu',
+        stopMovingDefeated: 'Wyłącz to',
+        removeCondition: 'Usuń: {name}',
       },
       title: {
         menu: 'Menu',
@@ -17420,6 +17822,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'Ukryte efekty — {name}',
         macroCreated: 'Utworzono makro',
         macroCreateFailed: 'Tworzenie makra nie powiodło się',
+        npcDefeated: '{name} pokonany',
       },
       heading: {
         quickActions: 'Szybkie akcje',
@@ -17558,6 +17961,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '--once oczekuje prawdy lub fałszu, gdy podana zostanie wartość.',
         effectUsed: 'był używany',
         unknownPreset: 'Nieznane ustawienie wstępne. Dostępne ustawienia wstępne: {presets}.',
+        npcDefeatedAuto:
+          '{name} spadł do 0 PŻ, więc został usunięty z kolejności tur i przeniesiony na warstwę mapy. Zakończone stany: {count}.',
       },
       removal: {
         conditionField: 'Stan',
@@ -17625,6 +18030,11 @@ const ConditionTrackerMod = (() => {
         turnAppended: 'Cel nie był w kolejności tur; wiersz stanu został dołączony na końcu.',
         turnInserted: 'Wiersz stanu wstawiony poniżej żetonu celu.',
         usesField: 'Używa',
+      },
+      ready: {
+        welcome:
+          'Dziękujemy za zainstalowanie {name} {version}. Otwórz menu lub kreator, aby dodać pierwszy stan. Materiał pomocy wyjaśnia wszystko.',
+        hint: 'Komunikat gotowości przy każdym starcie jest wyłączony. Włącz go poleceniem !condition-tracker --config showReadyMessage true.',
       },
     },
     handout: {
@@ -18025,6 +18435,11 @@ const ConditionTrackerMod = (() => {
             'Pokaż przyciski Utwórz makro w szepcie z potwierdzeniem zastosowania. Po włączeniu po każdym udanym zastosowaniu pojawiają się dwa przyciski: jeden tworzy makro, które ponownie wykonuje te same cele, a drugi stosuje je do aktualnie wybranego tokena.',
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            'Gdy BN spadnie do 0 PŻ, kończy jego stany, usuwa go z kolejności tur i bez pytania przenosi na warstwę mapy. Domyślnie wyłączone, więc najpierw pytany jest MG.',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             'Pasek do obserwacji; gdy spadnie do 0, MG jest proszony o wyczyszczenie stanów',
@@ -18033,6 +18448,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             'Język wyjściowy dla wiadomości czatu i handoutu pomocy',
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            'Pokazuje komunikat gotowości z przyciskami Menu, Pomoc i Ustawienia przy każdym starcie piaskownicy. Domyślnie wyłączone; wiadomość powitalna nadal pojawia się raz po instalacji.',
           ],
           [
             'marker',
@@ -18089,6 +18509,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'Widownia',
         colLanguage: 'Język',
         colFile: 'Plik tłumaczenia',
+        colCode: 'Kod',
+        colNative: 'Nazwa własna',
+        switch: 'Kliknij kod, aby przełączyć na ten język.',
       },
     },
   };
@@ -18438,6 +18861,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'Ativar botões macro',
         macroButtonsDisable: 'Desativar botões macro',
         markUsed: 'Marcar como usado',
+        hideReady: 'Ocultar ao carregar',
+        stopMovingDefeated: 'Desactivar isto',
+        removeCondition: 'Remover: {name}',
       },
       title: {
         menu: 'Menu',
@@ -18472,6 +18898,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'Efeitos ocultos — {name}',
         macroCreated: 'Macro criada',
         macroCreateFailed: 'Falha na criação da macro',
+        npcDefeated: '{name} derrotado',
       },
       heading: {
         quickActions: 'Acções rápidas',
@@ -18616,6 +19043,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '--once espera verdadeiro ou falso quando um valor é fornecido.',
         effectUsed: 'foi usado',
         unknownPreset: 'Predefinição desconhecida. Predefinições disponíveis: {presets}.',
+        npcDefeatedAuto:
+          '{name} chegou a 0 PV, por isso foi retirado da ordem de iniciativa e movido para a camada do mapa. Condições terminadas: {count}.',
       },
       removal: {
         conditionField: 'Condição',
@@ -18684,6 +19113,11 @@ const ConditionTrackerMod = (() => {
           'O alvo não estava na ordem de iniciativa; a linha de condição foi adicionada no fim.',
         turnInserted: 'Linha de condição inserida abaixo da ficha alvo.',
         usesField: 'Usos',
+      },
+      ready: {
+        welcome:
+          'Obrigado por instalar {name} {version}. Abra o menu, ou o assistente para adicionar a sua primeira condição. O documento de ajuda explica tudo.',
+        hint: 'A mensagem de pronto em cada início está desactivada. Active-a com !condition-tracker --config showReadyMessage true.',
       },
     },
     handout: {
@@ -19097,6 +19531,11 @@ const ConditionTrackerMod = (() => {
             'Mostrar botões Criar Macro na mensagem sussurrada de confirmação da aplicação. Quando ativado, surgem dois botões após cada aplicação bem-sucedida: um para criar uma macro que repete os mesmos alvos e outro que aplica ao token atualmente selecionado.',
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            'Quando um PNJ chega a 0 PV, termina as condições dele, retira-o da ordem de iniciativa e move-o para a camada do mapa sem perguntar. Desactivado por predefinição, por isso o mestre é consultado primeiro.',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             'Barra da ficha a monitorizar; quando chega a 0 o Mestre é alertado para limpar as condições',
@@ -19105,6 +19544,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             'Idioma das mensagens do chat e do documento de ajuda',
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            'Mostra uma mensagem de pronto com os botões Menu, Ajuda e Definições sempre que o sandbox inicia. Desactivado por predefinição; a mensagem de boas-vindas continua a aparecer uma vez após a instalação.',
           ],
           [
             'marker',
@@ -19161,6 +19605,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'Localidade',
         colLanguage: 'Idioma',
         colFile: 'Ficheiro de tradução',
+        colCode: 'Código',
+        colNative: 'Nome nativo',
+        switch: 'Clique num código para mudar para esse idioma.',
       },
     },
   };
@@ -19510,6 +19957,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'Habilitar botões macro',
         macroButtonsDisable: 'Desativar botões macro',
         markUsed: 'Marcar como usado',
+        hideReady: 'Ocultar ao carregar',
+        stopMovingDefeated: 'Desativar isto',
+        removeCondition: 'Remover: {name}',
       },
       title: {
         menu: 'Menu',
@@ -19544,6 +19994,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'Efeitos ocultos — {name}',
         macroCreated: 'Macro criada',
         macroCreateFailed: 'Falha na criação da macro',
+        npcDefeated: '{name} derrotado',
       },
       heading: {
         quickActions: 'Ações rápidas',
@@ -19685,6 +20136,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '--once espera verdadeiro ou falso quando um valor é fornecido.',
         effectUsed: 'foi usado',
         unknownPreset: 'Predefinição desconhecida. Predefinições disponíveis: {presets}.',
+        npcDefeatedAuto:
+          '{name} chegou a 0 PV, então foi retirado da ordem de iniciativa e movido para a camada do mapa. Condições encerradas: {count}.',
       },
       removal: {
         conditionField: 'Condição',
@@ -19753,6 +20206,11 @@ const ConditionTrackerMod = (() => {
           'O alvo não estava na ordem de iniciativa; a linha de condição foi adicionada.',
         turnInserted: 'Linha de condição inserida abaixo da ficha alvo.',
         usesField: 'Usos',
+      },
+      ready: {
+        welcome:
+          'Obrigado por instalar {name} {version}. Abra o menu, ou o assistente para adicionar sua primeira condição. O documento de ajuda explica tudo.',
+        hint: 'A mensagem de pronto a cada início está desativada. Ative-a com !condition-tracker --config showReadyMessage true.',
       },
     },
     handout: {
@@ -20151,6 +20609,11 @@ const ConditionTrackerMod = (() => {
             'Mostrar botões Criar Macro no sussurro de confirmação da aplicação. Quando ativado, dois botões aparecem após cada aplicação bem-sucedida: um para criar uma macro que repete os mesmos alvos e outro que aplica ao token atualmente selecionado.',
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            'Quando um PdM chega a 0 PV, encerra as condições dele, retira-o da ordem de iniciativa e o move para a camada do mapa sem perguntar. Desativado por padrão, então o mestre é consultado primeiro.',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             'Barra a monitorar; quando chega a 0 o GM é solicitado a limpar as condições',
@@ -20159,6 +20622,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             'Idioma das mensagens de chat e do livreto de ajuda',
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            'Mostra uma mensagem de pronto com os botões Menu, Ajuda e Configurações sempre que o sandbox inicia. Desativado por padrão; a mensagem de boas-vindas ainda aparece uma vez após a instalação.',
           ],
           [
             'marker',
@@ -20215,6 +20683,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'Localidade',
         colLanguage: 'Idioma',
         colFile: 'Arquivo de tradução',
+        colCode: 'Código',
+        colNative: 'Nome nativo',
+        switch: 'Clique em um código para mudar para esse idioma.',
       },
     },
   };
@@ -20565,6 +21036,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'Включить кнопки макросов',
         macroButtonsDisable: 'Отключить кнопки макросов',
         markUsed: 'Отметить как использованный',
+        hideReady: 'Скрывать при загрузке',
+        stopMovingDefeated: 'Отключить',
+        removeCondition: 'Удалить: {name}',
       },
       title: {
         menu: 'Меню',
@@ -20599,6 +21073,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'Скрытые эффекты — {name}',
         macroCreated: 'Макрос создан',
         macroCreateFailed: 'Ошибка создания макроса',
+        npcDefeated: '{name} повержен',
       },
       heading: {
         quickActions: 'Быстрые действия',
@@ -20737,6 +21212,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '--once ожидает true или false при предоставлении значения.',
         effectUsed: 'оно было использовано',
         unknownPreset: 'Неизвестная предустановка. Доступные пресеты: {presets}.',
+        npcDefeatedAuto:
+          '{name} упал до 0 ХП, поэтому был убран из порядка ходов и перемещён на слой карты. Завершено состояний: {count}.',
       },
       removal: {
         conditionField: 'Состояние',
@@ -20805,6 +21282,11 @@ const ConditionTrackerMod = (() => {
         turnAppended: 'Цель не была в порядке ходов; строка состояния добавлена в конец.',
         turnInserted: 'Строка состояния вставлена ниже жетона цели.',
         usesField: 'Использование',
+      },
+      ready: {
+        welcome:
+          'Спасибо за установку {name} {version}. Откройте меню или мастер, чтобы добавить первое состояние. Раздаточный материал справки всё объясняет.',
+        hint: 'Сообщение о готовности при каждом запуске отключено. Включите его командой !condition-tracker --config showReadyMessage true.',
       },
     },
     handout: {
@@ -21229,6 +21711,11 @@ const ConditionTrackerMod = (() => {
             'Показывать кнопки «Создать макрос» в шёпоте с подтверждением применения. Если включено, после каждого успешного применения появляются две кнопки: одна создаёт макрос, повторяющий те же цели, другая применяет состояние к выбранному в данный момент жетону.',
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            'Когда NPC падает до 0 ХП, завершает его состояния, убирает его из порядка ходов и без вопросов перемещает на слой карты. По умолчанию выключено, поэтому сначала спрашивается ведущий.',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             'Наблюдаемая полоса; когда опускается до 0, ДМ предлагается очистить состояния',
@@ -21237,6 +21724,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             'Язык вывода для сообщений чата и справочного хэндаута',
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            'Показывает сообщение о готовности с кнопками Меню, Справка и Настройки при каждом запуске песочницы. По умолчанию выключено; приветственное сообщение всё равно показывается один раз после установки.',
           ],
           [
             'marker',
@@ -21293,6 +21785,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'Языковой стандарт',
         colLanguage: 'Язык',
         colFile: 'Файл перевода',
+        colCode: 'Код',
+        colNative: 'Самоназвание',
+        switch: 'Нажмите на код, чтобы переключиться на этот язык.',
       },
     },
   };
@@ -21645,6 +22140,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'Habilitar botones de macro',
         macroButtonsDisable: 'Deshabilitar botones de macros',
         markUsed: 'Marcar como usado',
+        hideReady: 'Ocultar al cargar',
+        stopMovingDefeated: 'Desactivar esto',
+        removeCondition: 'Quitar: {name}',
       },
       title: {
         menu: 'Menú',
@@ -21679,6 +22177,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'Efectos ocultos: {name}',
         macroCreated: 'Macro creada',
         macroCreateFailed: 'Error al crear la macro',
+        npcDefeated: '{name} derrotado',
       },
       heading: {
         quickActions: 'Acciones rápidas',
@@ -21822,6 +22321,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '--once espera verdadero o falso cuando se proporciona un valor.',
         effectUsed: 'fue usado',
         unknownPreset: 'Preajuste desconocido. Preajustes disponibles: {presets}.',
+        npcDefeatedAuto:
+          '{name} llegó a 0 PV, así que se quitó del orden de iniciativa y se movió a la capa del mapa. Condiciones terminadas: {count}.',
       },
       removal: {
         conditionField: 'Condición',
@@ -21892,6 +22393,11 @@ const ConditionTrackerMod = (() => {
           'El objetivo no estaba en el orden de iniciativa; se agregó la fila de condición.',
         turnInserted: 'Fila de condición insertada debajo de la ficha objetivo.',
         usesField: 'Usos',
+      },
+      ready: {
+        welcome:
+          'Gracias por instalar {name} {version}. Abre el menú, o el asistente para añadir tu primera condición. El documento de ayuda lo explica todo.',
+        hint: 'El mensaje de listo en cada inicio está desactivado. Actívalo con !condition-tracker --config showReadyMessage true.',
       },
     },
     handout: {
@@ -22308,6 +22814,11 @@ const ConditionTrackerMod = (() => {
             'Mostrar botones Crear macro en el susurro de confirmación de aplicación. Si está activado, tras cada aplicación correcta aparecen dos botones: uno que crea una macro que repite los mismos objetivos y otro que aplica a la ficha seleccionada actualmente.',
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            'Cuando un PNJ llega a 0 PV, termina sus condiciones, lo quita del orden de iniciativa y lo mueve a la capa del mapa sin preguntar. Desactivado por defecto, así que primero se pregunta al DJ.',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             'Barra a vigilar; cuando llega a 0 se le pide al GM que limpie las condiciones',
@@ -22316,6 +22827,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             'Idioma de los mensajes de chat y el folleto de ayuda',
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            'Muestra un mensaje de listo con los botones Menú, Ayuda y Configuración cada vez que se inicia el sandbox. Desactivado por defecto; el mensaje de bienvenida se sigue mostrando una vez tras la instalación.',
           ],
           [
             'marker',
@@ -22375,6 +22891,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'Configuración regional',
         colLanguage: 'Idioma',
         colFile: 'Archivo de traducción',
+        colCode: 'Código',
+        colNative: 'Nombre nativo',
+        switch: 'Haz clic en un código para cambiar a ese idioma.',
       },
     },
   };
@@ -22724,6 +23243,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'Aktivera makroknappar',
         macroButtonsDisable: 'Inaktivera makroknappar',
         markUsed: 'Markera som använd',
+        hideReady: 'Dölj vid start',
+        stopMovingDefeated: 'Stäng av detta',
+        removeCondition: 'Ta bort: {name}',
       },
       title: {
         menu: 'Meny',
@@ -22758,6 +23280,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'Dolda effekter — {name}',
         macroCreated: 'Makro skapat',
         macroCreateFailed: 'Makroskapandet misslyckades',
+        npcDefeated: '{name} besegrad',
       },
       heading: {
         quickActions: 'Snabbåtgärder',
@@ -22896,6 +23419,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '--once förväntar sig sant eller falskt när ett värde tillhandahålls.',
         effectUsed: 'den användes',
         unknownPreset: 'Okänd förinställning. Tillgängliga förinställningar: {presets}.',
+        npcDefeatedAuto:
+          '{name} föll till 0 HP, så den togs bort från turordningen och flyttades till kartlagret. Avslutade tillstånd: {count}.',
       },
       removal: {
         conditionField: 'Tillstånd',
@@ -22963,6 +23488,11 @@ const ConditionTrackerMod = (() => {
         turnAppended: 'Målet var inte i turordningen; tillståndsrad lades till sist.',
         turnInserted: 'Tillståndsrad infogad under måltoken.',
         usesField: 'Används',
+      },
+      ready: {
+        welcome:
+          'Tack för att du installerade {name} {version}. Öppna menyn, eller guiden för att lägga till ditt första tillstånd. Hjälpdokumentet förklarar allt.',
+        hint: 'Klar-meddelandet vid varje start är avstängt. Slå på det med !condition-tracker --config showReadyMessage true.',
       },
     },
     handout: {
@@ -23341,6 +23871,11 @@ const ConditionTrackerMod = (() => {
             'Visa knappar för Skapa makro i bekräftelseviskningen efter applicering. När det är aktiverat visas två knappar efter varje lyckad applicering: en som skapar ett makro som upprepar samma mål och en som applicerar på den för tillfället valda token.',
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            'När en NPC faller till 0 HP avslutas tillstånden på den, den tas bort från turordningen och flyttas till kartlagret utan att fråga. Av som standard, så att spelledaren tillfrågas först.',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             'Token-mätare att bevaka; när den når 0 uppmanas GM att rensa upp tillstånd',
@@ -23349,6 +23884,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             'Utdataspråk för chattmeddelanden och hjälp-handouten',
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            'Visa ett klar-meddelande med knapparna Meny, Hjälp och Inställningar varje gång sandlådan startar. Av som standard; välkomstmeddelandet visas fortfarande en gång efter installationen.',
           ],
           [
             'marker',
@@ -23405,6 +23945,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'Plats',
         colLanguage: 'Språk',
         colFile: 'Översättningsfil',
+        colCode: 'Kod',
+        colNative: 'Eget namn',
+        switch: 'Klicka på en kod för att byta till det språket.',
       },
     },
   };
@@ -23757,6 +24300,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'Makro Düğmelerini Etkinleştir',
         macroButtonsDisable: 'Makro Düğmelerini Devre Dışı Bırak',
         markUsed: 'Kullanıldı Olarak İşaretle',
+        hideReady: 'Yüklemede gizle',
+        stopMovingDefeated: 'Bunu kapat',
+        removeCondition: 'Kaldır: {name}',
       },
       title: {
         menu: 'Menü',
@@ -23791,6 +24337,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'Gizli Efektler — {name}',
         macroCreated: 'Makro Oluşturuldu',
         macroCreateFailed: 'Makro Oluşturulamadı',
+        npcDefeated: '{name} yenildi',
       },
       heading: {
         quickActions: 'Hızlı İşlemler',
@@ -23930,6 +24477,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '--once, bir değer sağlandığında doğru veya yanlış olmasını bekler.',
         effectUsed: 'kullanılmış',
         unknownPreset: 'Bilinmeyen ön ayar. Mevcut ön ayarlar: {presets}.',
+        npcDefeatedAuto:
+          "{name} 0 KP'ye düştü, bu yüzden tur sırasından çıkarıldı ve harita katmanına taşındı. Sona eren durumlar: {count}.",
       },
       removal: {
         conditionField: 'Durum',
@@ -23997,6 +24546,11 @@ const ConditionTrackerMod = (() => {
         turnAppended: 'Hedef tur sırasında değildi; durum satırı sona eklendi.',
         turnInserted: 'Durum satırı hedef tokenın altına eklendi.',
         usesField: 'Kullanım Alanları',
+      },
+      ready: {
+        welcome:
+          '{name} {version} sürümünü kurduğunuz için teşekkürler. İlk durumunuzu eklemek için menüyü ya da sihirbazı açın. Yardım belgesi her şeyi açıklıyor.',
+        hint: 'Her başlangıçtaki hazır mesajı kapalı. !condition-tracker --config showReadyMessage true ile açabilirsiniz.',
       },
     },
     handout: {
@@ -24394,6 +24948,11 @@ const ConditionTrackerMod = (() => {
             'Uygulama onayı fısıltısında Makro Oluştur düğmelerini göster. Etkinleştirildiğinde, her başarılı uygulamadan sonra iki düğme görünür: biri aynı hedefleri yeniden uygulayan bir makro oluşturur, diğeri ise o anda seçili tokena uygular.',
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            "Bir NPC 0 KP'ye düştüğünde üzerindeki durumları bitirir, onu tur sırasından çıkarır ve sormadan harita katmanına taşır. Varsayılan olarak kapalıdır, bu yüzden önce GM'e sorulur.",
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             "İzlenecek token çubuğu; 0'a düştüğünde GM'den durumları temizlemesi istenir",
@@ -24402,6 +24961,11 @@ const ConditionTrackerMod = (() => {
             'language',
             'en-US / fr / de / es / pt-BR / ko',
             'Sohbet mesajları ve yardım el ilanı için çıktı dili',
+          ],
+          [
+            'showReadyMessage',
+            'true / false',
+            'Korumalı alan her başladığında Menü, Yardım ve Ayarlar düğmeleriyle bir hazır mesajı gösterir. Varsayılan olarak kapalıdır; hoş geldin mesajı kurulumdan sonra yine bir kez gösterilir.',
           ],
           [
             'marker',
@@ -24458,6 +25022,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'Yerel Ayar',
         colLanguage: 'Dil',
         colFile: 'Çeviri Dosyası',
+        colCode: 'Kod',
+        colNative: 'Yerel ad',
+        switch: 'O dile geçmek için bir koda tıklayın.',
       },
     },
   };
@@ -24809,6 +25376,9 @@ const ConditionTrackerMod = (() => {
         macroButtonsEnable: 'Увімкнути кнопки макросів',
         macroButtonsDisable: 'Вимкнути кнопки макросів',
         markUsed: 'Позначити як використане',
+        hideReady: 'Ховати під час завантаження',
+        stopMovingDefeated: 'Вимкнути',
+        removeCondition: 'Видалити: {name}',
       },
       title: {
         menu: 'Меню',
@@ -24843,6 +25413,7 @@ const ConditionTrackerMod = (() => {
         hiddenEffects: 'Приховані ефекти — {name}',
         macroCreated: 'Макрос створено',
         macroCreateFailed: 'Помилка створення макросу',
+        npcDefeated: '{name} переможено',
       },
       heading: {
         quickActions: 'Швидкі дії',
@@ -24979,6 +25550,8 @@ const ConditionTrackerMod = (() => {
         onceInvalid: '--once очікує true або false, коли вказано значення.',
         effectUsed: 'це було використано',
         unknownPreset: 'Невідомий стиль. Доступні стилі: {presets}.',
+        npcDefeatedAuto:
+          '{name} впав до 0 HP, тому його прибрано з порядку ходів і переміщено на шар мапи. Завершено станів: {count}.',
       },
       removal: {
         conditionField: 'Стан',
@@ -25048,6 +25621,11 @@ const ConditionTrackerMod = (() => {
         turnAppended: 'Цілі не було в порядку ходів; рядок стану додано в кінець.',
         turnInserted: 'Рядок стану вставлено під токеном цілі.',
         usesField: 'Використання',
+      },
+      ready: {
+        welcome:
+          'Дякуємо за встановлення {name} {version}. Відкрийте меню або майстер, щоб додати перший стан. Роздатковий матеріал довідки все пояснює.',
+        hint: 'Повідомлення про готовність під час кожного запуску вимкнено. Увімкніть його командою !condition-tracker --config showReadyMessage true.',
       },
     },
     handout: {
@@ -25439,11 +26017,21 @@ const ConditionTrackerMod = (() => {
             'Показувати кнопки «Створити макрос» у шепоті з підтвердженням застосування. Коли ввімкнено, після кожного успішного застосування з’являються дві кнопки: одна створює макрос, що повторює ті самі цілі, а друга застосовує до поточного вибраного токена.',
           ],
           [
+            'moveDefeatedNpcsToMap',
+            'true / false',
+            'Коли NPC падає до 0 HP, завершує його стани, прибирає його з порядку ходів і без запитання переміщує на шар мапи. Типово вимкнено, тож спершу запитують ведучого.',
+          ],
+          [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
             'Панель токена для відстеження; коли вона падає до 0, GM отримує запит на очищення станів',
           ],
           ['language', 'en-US / fr / de / es / pt-BR / ko', 'Мова повідомлень чату та довідника'],
+          [
+            'showReadyMessage',
+            'true / false',
+            'Показує повідомлення про готовність із кнопками Меню, Довідка й Налаштування під час кожного запуску пісочниці. Типово вимкнено; вітальне повідомлення все одно з’являється один раз після встановлення.',
+          ],
           [
             'marker',
             '&lt;Condition&gt;=&lt;marker name&gt;',
@@ -25499,6 +26087,9 @@ const ConditionTrackerMod = (() => {
         colLocale: 'Локаль',
         colLanguage: 'Мова',
         colFile: 'Файл перекладу',
+        colCode: 'Код',
+        colNative: 'Власна назва',
+        switch: 'Натисніть код, щоб перейти на цю мову.',
       },
     },
   };
@@ -25575,54 +26166,6 @@ const ConditionTrackerMod = (() => {
    */
   function getLocale(lang) {
     return normalizeLocale(lang) || DEFAULT_LOCALE;
-  }
-
-  /**
-   * Returns a locale definition by canonical code.
-   *
-   * @param {string} locale Locale code.
-   * @returns {object|null} Locale metadata or null.
-   */
-  function getLocaleDefinition(locale) {
-    const lang = getLocale(locale);
-    return LOCALE_DEFINITIONS.find((definition) => definition.code === lang) || null;
-  }
-
-  /**
-   * Returns a language name localized to the active display locale.
-   *
-   * Uses a locale-provided `languageNames` map first, then `Intl.DisplayNames`
-   * when available, then the English metadata name.
-   *
-   * @param {string} locale Locale code to name.
-   * @param {string} displayLocale Locale to use for the language name.
-   * @returns {string} Localized language name with native fallback context.
-   */
-  function getLocalizedLanguageName(locale, displayLocale) {
-    const definition = getLocaleDefinition(locale);
-    if (!definition) {
-      return locale;
-    }
-
-    const lang = getLocale(displayLocale);
-    let localizedName = TRANSLATIONS[lang]?.languageNames?.[definition.code] || '';
-    try {
-      localizedName =
-        localizedName || new Intl.DisplayNames([lang], { type: 'language' }).of(definition.code);
-    } catch (error) {
-      if (!localizedName) {
-        throw error;
-      }
-    }
-
-    const name = localizedName || definition.name;
-    const nativeName =
-      definition.nativeName &&
-      definition.nativeName !== name &&
-      definition.nativeName !== definition.name
-        ? ` (${definition.nativeName})`
-        : '';
-    return `${name}${nativeName}`;
   }
 
   /**
@@ -29919,11 +30462,24 @@ const ConditionTrackerMod = (() => {
       subjectPromptBypass: false,
       suppressPublicChat: false,
       enablePostApplyMacroButtons: false,
+      moveDefeatedNpcsToMap: false,
       healthBar: VALID_HEALTH_BARS[0],
       language: DEFAULT_LOCALE,
+      showReadyMessage: false,
       markers: { ...profile.DEFAULT_MARKERS },
     };
   }
+
+  // Settings that are true or false, in the order the settings card lists them.
+  const BOOLEAN_SETTINGS = [
+    'useMarkers',
+    'useIcons',
+    'subjectPromptBypass',
+    'suppressPublicChat',
+    'enablePostApplyMacroButtons',
+    'moveDefeatedNpcsToMap',
+    'showReadyMessage',
+  ];
 
   /**
    * Creates a new runtime bookkeeping object.
@@ -30013,23 +30569,16 @@ const ConditionTrackerMod = (() => {
     const defaults = createDefaultConfig(systemId);
     const markers = isRecord(nextConfig.markers) ? nextConfig.markers : {};
 
+    const booleans = Object.fromEntries(
+      BOOLEAN_SETTINGS.map((key) => [
+        key,
+        typeof nextConfig[key] === 'boolean' ? nextConfig[key] : defaults[key],
+      ])
+    );
+
     return {
       gameSystem: systemId,
-      useMarkers:
-        typeof nextConfig.useMarkers === 'boolean' ? nextConfig.useMarkers : defaults.useMarkers,
-      useIcons: typeof nextConfig.useIcons === 'boolean' ? nextConfig.useIcons : defaults.useIcons,
-      subjectPromptBypass:
-        typeof nextConfig.subjectPromptBypass === 'boolean'
-          ? nextConfig.subjectPromptBypass
-          : defaults.subjectPromptBypass,
-      suppressPublicChat:
-        typeof nextConfig.suppressPublicChat === 'boolean'
-          ? nextConfig.suppressPublicChat
-          : defaults.suppressPublicChat,
-      enablePostApplyMacroButtons:
-        typeof nextConfig.enablePostApplyMacroButtons === 'boolean'
-          ? nextConfig.enablePostApplyMacroButtons
-          : defaults.enablePostApplyMacroButtons,
+      ...booleans,
       healthBar: VALID_HEALTH_BARS.includes(nextConfig.healthBar)
         ? nextConfig.healthBar
         : defaults.healthBar,
@@ -30058,15 +30607,6 @@ const ConditionTrackerMod = (() => {
     trackerState.config = mergeConfig(config);
     return trackerState.config;
   }
-
-  // One-Click options that map straight onto a boolean setting.
-  const BOOLEAN_USEROPTIONS = [
-    'useMarkers',
-    'useIcons',
-    'subjectPromptBypass',
-    'suppressPublicChat',
-    'enablePostApplyMacroButtons',
-  ];
 
   /**
    * Imports Roll20 One-Click useroptions into persisted config when available.
@@ -30100,7 +30640,7 @@ const ConditionTrackerMod = (() => {
       };
     }
 
-    for (const key of BOOLEAN_USEROPTIONS) {
+    for (const key of BOOLEAN_SETTINGS) {
       if (changed(key)) {
         nextConfig[key] = parseBooleanOption(options[key], config[key]);
       }
@@ -30422,57 +30962,119 @@ const ConditionTrackerMod = (() => {
       : [];
   }
 
+  // House chat style shared by MidNiteShadow7's Mods (GMEyesOnly src/chat.js):
+  // every message starts with a box that sets its own background and text
+  // colour, so it reads the same in Roll20's light and dark themes.
+
   const DEFAULT_WHISPER_TARGET = 'gm';
 
   const CHAT_CARD_STYLE = [
     'width:100%',
     'border-radius:4px',
-    `box-shadow:1px 1px 1px ${COLOR_TEXT_DIM_SILVER}`,
-    'text-align:left',
-    'vertical-align:middle',
-    'margin:0px auto',
-    `border:1px solid ${COLOR_BG_SOFT_BLACK}`,
-    `color:${COLOR_TEXT_ARCANE_SILVER}`,
-    `background-image:-webkit-linear-gradient(-45deg,${COLOR_ACCENT_DARK} 0%,${COLOR_ACCENT_LIGHT} 100%)`,
+    'box-shadow:1px 1px 3px rgba(0,0,0,0.4)',
+    'margin:2px auto',
+    `border:1px solid ${COLOR_BORDER}`,
+    `color:${COLOR_TEXT}`,
+    `background-image:-webkit-linear-gradient(135deg,${COLOR_CARD_BG_TOP} 0%,${COLOR_CARD_BG_BOTTOM} 100%)`,
+    `background-color:${COLOR_CARD_BG_BOTTOM}`,
     'overflow:hidden',
   ].join(';');
 
   const CHAT_HEADER_STYLE = [
-    `background:${COLOR_HEADER_LIGHT}`,
-    `color:${COLOR_HEADER_DARK}`,
-    'padding:2px 5px',
-    `border-bottom:1px solid ${COLOR_BG_SOFT_BLACK}`,
+    `background:${COLOR_HEADER_BG}`,
+    `color:${COLOR_HEADER_TEXT}`,
+    'padding:4px 8px',
+    `border-bottom:2px solid ${COLOR_ACCENT}`,
     'font-variant:small-caps',
     'font-weight:bold',
+    'font-size:1.05em',
     'text-align:center',
+    'letter-spacing:0.05em',
   ].join(';');
 
-  const CHAT_CONTENT_STYLE = 'padding:3px 8px';
+  const CHAT_CONTENT_STYLE = 'padding:5px 8px;line-height:1.5';
+
+  // The Mod's icon at the left of every card header (house style).
+  const CHAT_ICON_STYLE =
+    'width:18px;height:18px;vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px';
+
+  // A one-line message (a public announcement): a small box with its own
+  // background and text colour.
+  const LINE_STYLE = [
+    `border:1px solid ${COLOR_BORDER}`,
+    `border-left:3px solid ${COLOR_ACCENT}`,
+    'border-radius:3px',
+    'padding:3px 6px',
+    'margin:2px 0',
+    `background:${COLOR_CARD_BG_BOTTOM}`,
+    `color:${COLOR_TEXT}`,
+    'font-size:0.92em',
+  ].join(';');
+
+  const WARNING_BOX_STYLE = [
+    `background:${COLOR_WARNING_BG}`,
+    `color:${COLOR_WARNING_TEXT}`,
+    `border:1px solid ${COLOR_WARNING_BORDER}`,
+    'padding:4px 8px',
+    'border-radius:4px',
+    'font-size:0.95em',
+  ].join(';');
+
+  const ERROR_BOX_STYLE = [
+    `background:${COLOR_ERROR_BG}`,
+    `color:${COLOR_ERROR_TEXT}`,
+    `border:1px solid ${COLOR_ERROR_BORDER}`,
+    'padding:4px 8px',
+    'border-radius:4px',
+    'font-size:0.95em',
+  ].join(';');
+
+  // Matches the section headings of the Help handout.
+  const SECTION_LABEL_STYLE = [
+    `background:${COLOR_HEADER_BG}`,
+    `color:${COLOR_ACCENT}`,
+    `border-left:3px solid ${COLOR_ACCENT}`,
+    'padding:2px 8px',
+    'font-variant:small-caps',
+    'font-weight:bold',
+    'letter-spacing:0.05em',
+    'margin:8px 0 3px 0',
+  ].join(';');
+
+  const NOTE_STYLE = `color:${COLOR_MUTED};font-size:0.85em;line-height:1.35;margin:2px 0`;
 
   const TABLE_HEADER_STYLE = [
     'text-align:left',
     'padding:2px 4px',
-    `border-bottom:1px solid ${COLOR_TEXT_ARCANE_SILVER}`,
+    `color:${COLOR_MUTED}`,
+    `border-bottom:1px solid ${COLOR_BORDER}`,
   ].join(';');
 
-  const CHAT_BUTTON_STYLE = [
-    `background:${COLOR_ACCENT_DARK}`,
-    `color:${COLOR_TEXT_WHITE}`,
-    'padding:2px 6px',
-    'border-radius:4px',
+  // How a button sits in a line of text, and how it fills a cell of a button grid.
+  const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
+  const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
+
+  const BUTTON_STYLE = [
+    `background:${COLOR_BUTTON_BG}`,
+    `color:${COLOR_BUTTON_TEXT}`,
+    // Same width of border as the secondary button, so both are the same height.
+    `border:1px solid ${COLOR_BUTTON_BG}`,
+    'padding:2px 7px',
+    'border-radius:3px',
     'text-decoration:none',
+    'font-size:0.9em',
+    BUTTON_INLINE_LAYOUT,
   ].join(';');
 
-  const CHAT_HEADER_SCRIPT_READY = 'Script Ready';
-
-  const CHAT_HEADER_WARNING_STYLE = [
-    'background:#FEF3C7',
-    'color:#92400E',
-    'padding:2px 5px',
-    'border-bottom:1px solid #92400E',
-    'font-variant:small-caps',
-    'font-weight:bold',
-    'text-align:center',
+  const BUTTON_SECONDARY_STYLE = [
+    `background:${COLOR_BUTTON_ALT_BG}`,
+    `color:${COLOR_TEXT}`,
+    `border:1px solid ${COLOR_BUTTON_ALT_BORDER}`,
+    'padding:2px 7px',
+    'border-radius:3px',
+    'text-decoration:none',
+    'font-size:0.9em',
+    BUTTON_INLINE_LAYOUT,
   ].join(';');
 
   /**
@@ -30497,16 +31099,6 @@ const ConditionTrackerMod = (() => {
       : TABLE_HEADER_STYLE;
   }
 
-  const CHAT_HEADER_ERROR_STYLE = [
-    'background:#FEE2E2',
-    'color:#991B1B',
-    'padding:2px 5px',
-    'border-bottom:1px solid #991B1B',
-    'font-variant:small-caps',
-    'font-weight:bold',
-    'text-align:center',
-  ].join(';');
-
   /**
    * Marks a string as trusted HTML for controlled chat rendering.
    *
@@ -30518,7 +31110,21 @@ const ConditionTrackerMod = (() => {
   }
 
   /**
-   * Sends a public chat message as raw HTML.
+   * Builds a one-line message: a small box with its own colours, for a line
+   * that does not need a whole card.
+   *
+   * @param {string} html Trusted HTML.
+   * @param {string} [extraStyle=''] More CSS, such as 'font-style:italic'.
+   * @returns {string} HTML string.
+   */
+  function buildLine(html, extraStyle = '') {
+    const locale = getConfig().language;
+    const style = [LINE_STYLE, getDirectionStyle$1(locale), extraStyle].filter(Boolean).join(';');
+    return `<div style="${style}">${html}</div>`;
+  }
+
+  /**
+   * Sends a public chat message from trusted HTML as a one-line message.
    * Skipped when suppressPublicChat is enabled in config.
    *
    * @param {string} html Trusted HTML message body.
@@ -30526,11 +31132,11 @@ const ConditionTrackerMod = (() => {
    */
   function announceHtml(html) {
     if (getConfig().suppressPublicChat) return;
-    sendChat(SCRIPT_NAME, html);
+    sendChat(SCRIPT_NAME, buildLine(html));
   }
 
   /**
-   * Whispers a message to a GM or player.
+   * Whispers a card to a GM or player.
    *
    * @param {string} playerId Player id.
    * @param {string} title Message title.
@@ -30538,11 +31144,11 @@ const ConditionTrackerMod = (() => {
    * @returns {void}
    */
   function whisper(playerId, title, body) {
-    whisperWithBox(playerId, body, (lines) => buildBox(title, lines));
+    whisperWithBox(playerId, body, (lines, locale) => buildBox(title, lines, locale));
   }
 
   /**
-   * Whispers a message to every GM in the game.
+   * Whispers a card to every GM in the game.
    *
    * @param {string} title Message title.
    * @param {string|string[]} body Message body lines.
@@ -30556,51 +31162,44 @@ const ConditionTrackerMod = (() => {
   }
 
   /**
-   * Builds a styled chat box.
+   * Builds a house-style chat card: a header with the Mod's icon and the title,
+   * then the body lines.
    *
    * @param {string} title Message title.
-   * @param {string[]} lines Message body lines.
+   * @param {(string|object)[]} lines Message body lines.
+   * @param {string} [locale] Locale for text direction.
    * @returns {string} Chat HTML.
    */
-  function buildBox(title, lines) {
-    const safeTitle = escapeHtml(title);
-    const locale = getConfig().language;
-    const headerLabel =
-      toText(title) === CHAT_HEADER_SCRIPT_READY ||
-      toText(title) === t('ui.title.scriptReady', locale)
-        ? `😎 ${safeTitle} 😎`
-        : `ℹ️ ${safeTitle}`;
-    return buildStyledBox(lines, CHAT_HEADER_STYLE, headerLabel, locale);
+  function buildBox(title, lines, locale = getConfig().language) {
+    const icon = HANDOUT_ICON
+      ? `<img src="${HANDOUT_ICON}" alt="" style="${CHAT_ICON_STYLE}">`
+      : '';
+    const directionStyle = getDirectionStyle$1(locale);
+    return [
+      `<div style="${CHAT_CARD_STYLE};${directionStyle}">`,
+      `<div style="${CHAT_HEADER_STYLE}">${icon}${escapeHtml(title)}</div>`,
+      `<div style="${CHAT_CONTENT_STYLE};${directionStyle}">${buildBody(lines)}</div>`,
+      '</div>',
+    ].join('');
   }
 
   /**
-   * Builds a styled warning chat box.
+   * Builds a warning or error box: a light box with dark text, its title in
+   * bold, then the body lines.
    *
-   * @param {string[]} lines Message body lines.
+   * @param {string} style Box style.
+   * @param {string} title Title text.
+   * @param {(string|object)[]} lines Message body lines.
+   * @param {string} locale Locale for text direction.
    * @returns {string} Chat HTML.
    */
-  function buildWarningBox(lines, locale) {
-    return buildStyledBox(
-      lines,
-      CHAT_HEADER_WARNING_STYLE,
-      `⚠️ ${escapeHtml(t('ui.title.warning', locale))}`,
-      locale
-    );
-  }
-
-  /**
-   * Builds a styled error chat box.
-   *
-   * @param {string[]} lines Message body lines.
-   * @returns {string} Chat HTML.
-   */
-  function buildErrorBox(lines, locale) {
-    return buildStyledBox(
-      lines,
-      CHAT_HEADER_ERROR_STYLE,
-      `❌ ${escapeHtml(t('ui.title.error', locale))}`,
-      locale
-    );
+  function buildNoticeBox(style, title, lines, locale) {
+    return [
+      `<div style="${style};${getDirectionStyle$1(locale)}">`,
+      `<div style="font-weight:bold;margin-bottom:2px">${escapeHtml(title)}</div>`,
+      buildBody(lines),
+      '</div>',
+    ].join('');
   }
 
   /**
@@ -30611,7 +31210,9 @@ const ConditionTrackerMod = (() => {
    * @returns {void}
    */
   function whisperWarning(playerId, body) {
-    whisperWithBox(playerId, body, (lines, locale) => buildWarningBox(lines, locale));
+    whisperWithBox(playerId, body, (lines, locale) =>
+      buildNoticeBox(WARNING_BOX_STYLE, `⚠️ ${t('ui.title.warning', locale)}`, lines, locale)
+    );
   }
 
   /**
@@ -30622,25 +31223,9 @@ const ConditionTrackerMod = (() => {
    * @returns {void}
    */
   function whisperError(playerId, body) {
-    whisperWithBox(playerId, body, (lines, locale) => buildErrorBox(lines, locale));
-  }
-
-  /**
-   * Builds one of the styled chat card variants.
-   *
-   * @param {string[]} lines Message body lines.
-   * @param {string} headerStyle Header style string.
-   * @param {string} headerText Header label.
-   * @param {string} locale Locale for text direction.
-   * @returns {string} Chat HTML.
-   */
-  function buildStyledBox(lines, headerStyle, headerText, locale) {
-    const body = buildBody(lines);
-    const directionStyle = getDirectionStyle$1(locale);
-    const logo = `<div style="text-align:center;padding:6px 0 4px;"><img src="${LOGO_URL_256}" style="height:48px;width:auto;" alt="${SCRIPT_NAME} logo" title="${SCRIPT_NAME}" /></div>`;
-    const header = `<div style="${headerStyle}">${headerText}</div>`;
-    const content = `<div style="${CHAT_CONTENT_STYLE};${directionStyle}">${body}</div>`;
-    return `<div style="${CHAT_CARD_STYLE};${directionStyle}">${logo}${header}${content}</div>`;
+    whisperWithBox(playerId, body, (lines, locale) =>
+      buildNoticeBox(ERROR_BOX_STYLE, `❌ ${t('ui.title.error', locale)}`, lines, locale)
+    );
   }
 
   /**
@@ -30652,14 +31237,14 @@ const ConditionTrackerMod = (() => {
    * @returns {void}
    */
   function whisperWithBox(playerId, body, boxBuilder) {
-    const lines = normalizeBodyLines(body);
+    const lines = Array.isArray(body) ? body : [body];
     const locale = getConfig().language;
-    const html = boxBuilder(lines, locale);
-    sendWhisperHtml(playerId, html);
+    sendWhisperHtml(playerId, boxBuilder(lines, locale));
   }
 
   /**
-   * Sends prebuilt whisper HTML to a player or GM target.
+   * Sends prebuilt whisper HTML to a player or GM target. Whispers are not
+   * kept in the chat archive.
    *
    * @param {string} playerId Player id.
    * @param {string} html Prebuilt chat card HTML.
@@ -30667,33 +31252,17 @@ const ConditionTrackerMod = (() => {
    */
   function sendWhisperHtml(playerId, html) {
     const target = getWhisperTarget(playerId);
-    sendChat(SCRIPT_NAME, `/w "${target}" ${html}`);
-  }
-
-  /**
-   * Normalizes whisper body input to a string array.
-   *
-   * @param {string|string[]} body Message body lines.
-   * @returns {string[]} Body lines array.
-   */
-  function normalizeBodyLines(body) {
-    return Array.isArray(body) ? body : [body];
+    sendChat(SCRIPT_NAME, `/w "${target}" ${html}`, null, { noarchive: true });
   }
 
   /**
    * Builds escaped chat body HTML.
    *
-   * @param {string[]} lines Body lines.
+   * @param {(string|object)[]} lines Body lines.
    * @returns {string} Body HTML.
    */
   function buildBody(lines) {
-    const parts = [];
-    for (const line of lines) {
-      const content = formatChatLine(line);
-      parts.push(`<div>${content}</div>`);
-    }
-
-    return parts.join('');
+    return lines.map((line) => `<div>${formatChatLine(line)}</div>`).join('');
   }
 
   /**
@@ -30745,26 +31314,95 @@ const ConditionTrackerMod = (() => {
   }
 
   /**
-   * Builds a Roll20 API command button.
+   * Builds a primary Roll20 API command button.
    *
    * @param {string} label Button label.
    * @param {string} command Command text.
-   * @returns {string} Button HTML.
+   * @returns {object} Trusted button HTML.
    */
   function buildButton(label, command) {
     return rawHtml(
-      `<a style="${CHAT_BUTTON_STYLE}" href="${escapeHtml(command)}">${escapeHtml(label)}</a>`
+      `<a style="${BUTTON_STYLE}" href="${escapeHtml(command)}">${escapeHtml(label)}</a>`
     );
+  }
+
+  /**
+   * Builds a secondary Roll20 API command button (dark, with a border).
+   *
+   * @param {string} label Button label.
+   * @param {string} command Command text.
+   * @returns {object} Trusted button HTML.
+   */
+  function buildSecondaryButton(label, command) {
+    return rawHtml(
+      `<a style="${BUTTON_SECONDARY_STYLE}" href="${escapeHtml(command)}">${escapeHtml(label)}</a>`
+    );
+  }
+
+  /**
+   * Lays buttons out in equal columns, each button filling its cell. A button
+   * left over on the last row takes the whole row.
+   *
+   * @param {object[]} buttons Buttons from buildButton or buildSecondaryButton; empty items are skipped.
+   * @param {number} [columns=2] Buttons per row.
+   * @returns {object|string} Trusted table HTML, or an empty string when there are no buttons.
+   */
+  function buildButtonGrid(buttons, columns = 2) {
+    const list = buttons.filter(Boolean).map(getTrustedHtml);
+    if (list.length === 0) {
+      return '';
+    }
+    const width = Math.floor(100 / columns);
+    const rows = [];
+    for (let i = 0; i < list.length; i += columns) {
+      const row = list.slice(i, i + columns);
+      const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
+      const cells = row
+        .map(
+          (button) =>
+            `<td${span} style="width:${span ? 100 : width}%;padding:2px">${button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT)}</td>`
+        )
+        .join('');
+      rows.push(`<tr>${cells}</tr>`);
+    }
+    return rawHtml(
+      `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`
+    );
+  }
+
+  /**
+   * Builds an in-card section heading, matching the Help handout's headings.
+   *
+   * @param {string} text Heading text.
+   * @returns {object} Trusted HTML line.
+   */
+  function heading(text) {
+    return rawHtml(`<div style="${SECTION_LABEL_STYLE}">${escapeHtml(text)}</div>`);
+  }
+
+  /**
+   * Builds a line of small print.
+   *
+   * @param {string} text Text (escaped).
+   * @returns {object} Trusted HTML line.
+   */
+  function buildNote(text) {
+    return rawHtml(`<div style="${NOTE_STYLE}">${escapeHtml(text)}</div>`);
   }
 
   /**
    * Builds a remove button for an active condition.
    *
    * @param {object} condition Active condition record.
-   * @returns {string} Button HTML.
+   * @returns {object} Trusted button HTML.
    */
   function buildRemoveButton(condition) {
-    return buildButton(`Remove: ${condition.displayText}`, `${COMMAND} --remove ${condition.id}`);
+    return buildButton(
+      t('ui.btn.removeCondition', getConfig().language, {
+        name: condition.displayText,
+      }),
+      `${COMMAND} --remove ${condition.id}`
+    );
   }
 
   /**
@@ -31633,7 +32271,7 @@ const ConditionTrackerMod = (() => {
    * @returns {string} HTML span.
    */
   function actorSpan(name) {
-    return `<span style="color:#5B21B6;font-weight:bold">${escapeHtml(name)}</span>`;
+    return `<span style="color:${COLOR_HEADER_TEXT};font-weight:bold">${escapeHtml(name)}</span>`;
   }
 
   /**
@@ -31643,7 +32281,7 @@ const ConditionTrackerMod = (() => {
    * @returns {string} HTML span.
    */
   function effectSpan(label) {
-    return `<span style="color:#FF4D6D;font-style:italic">${escapeHtml(label)}</span>`;
+    return `<span style="color:${COLOR_ACCENT};font-style:italic">${escapeHtml(label)}</span>`;
   }
 
   /**
@@ -33026,27 +33664,32 @@ const ConditionTrackerMod = (() => {
     ]);
   }
 
+  // Zebra rows of the handout's tables, on the house slate card.
+  const ROW_EVEN = '#222c38';
+  const ROW_ODD = '#1b232d';
+  // Command words and option names (house code colour).
+  const COLOR_CODE = '#ffd58a';
+
+  const TH = `padding:7px 10px;text-align:left;color:${COLOR_HEADER_TEXT};font-weight:bold;`;
+
   const STYLE = {
-    outer:
-      "font-family:'Georgia',serif;background-color:#0A0A12;color:#E6DFFF;padding:24px;border-radius:8px;",
-    header:
-      'background:linear-gradient(135deg,#5B21B6 0%,#FF4D6D 100%);padding:18px 24px;border-radius:6px;margin-bottom:24px;text-align:center;',
-    h1: "color:#FFFFFF;margin:0;font-size:1.6em;font-family:'Georgia',serif;letter-spacing:1px;",
-    subtitle: 'color:#E9D5FF;margin:6px 0 0;font-size:0.85em;letter-spacing:0.5px;',
-    h2: "color:#FF4D6D;font-family:'Georgia',serif;border-bottom:1px solid #5B21B6;padding-bottom:6px;margin-top:24px;",
-    h2first:
-      "color:#FF4D6D;font-family:'Georgia',serif;border-bottom:1px solid #5B21B6;padding-bottom:6px;margin-top:0;",
-    body: 'color:#B8AFCF;line-height:1.6;margin-top:0;',
-    intro: 'color:#B8AFCF;font-size:0.9em;margin-top:0;',
+    outer: `font-family:Arial,sans-serif;background-color:${COLOR_CARD_BG_BOTTOM};color:${COLOR_TEXT};padding:14px 18px;border:1px solid ${COLOR_BORDER};border-radius:6px;line-height:1.5;`,
+    header: `background:${COLOR_HEADER_BG};padding:12px;border-radius:4px;text-align:center;border-bottom:3px solid ${COLOR_ACCENT};margin-bottom:12px;`,
+    h1: `color:${COLOR_HEADER_TEXT};margin:0;font-size:1.8em;letter-spacing:0.05em;`,
+    subtitle: `color:${COLOR_MUTED};margin:4px 0 0 0;font-size:0.9em;`,
+    h2: `color:${COLOR_ACCENT};border-bottom:1px solid ${COLOR_BORDER};padding-bottom:3px;margin:18px 0 8px 0;font-size:1.25em;`,
+    h2first: `color:${COLOR_ACCENT};border-bottom:1px solid ${COLOR_BORDER};padding-bottom:3px;margin:0 0 8px 0;font-size:1.25em;`,
+    body: `color:${COLOR_TEXT};line-height:1.6;margin-top:0;`,
+    intro: `color:${COLOR_MUTED};font-size:0.9em;margin-top:0;`,
     table: 'width:100%;border-collapse:collapse;font-size:0.9em;margin-bottom:8px;',
     tableSmall: 'width:100%;border-collapse:collapse;font-size:0.85em;',
-    thRow: 'background-color:#1E40AF;',
-    th: 'padding:7px 10px;text-align:left;color:#E9D5FF;font-weight:bold;',
+    thRow: `background-color:${COLOR_HEADER_BG};`,
+    th: TH,
     spacer: 'padding:3px;',
-    footer:
-      'margin-top:28px;padding-top:14px;border-top:1px solid #5B21B6;text-align:center;color:#B8AFCF;font-size:0.8em;',
+    footer: `margin-top:16px;padding-top:8px;border-top:1px solid ${COLOR_BORDER};text-align:center;color:${COLOR_MUTED};font-size:0.85em;`,
     footerP: 'margin:0;line-height:1.8;',
-    code: 'background-color:#1a1a2e;padding:1px 4px;border-radius:2px;',
+    btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
+    btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
   };
 
   /**
@@ -33056,7 +33699,7 @@ const ConditionTrackerMod = (() => {
    * @returns {string} Hex color for the row background.
    */
   function row(even) {
-    return even ? '#12122a' : '#0e0e22';
+    return even ? ROW_EVEN : ROW_ODD;
   }
 
   /**
@@ -33104,8 +33747,8 @@ const ConditionTrackerMod = (() => {
           .map((cell, ci) => {
             const isFirst = ci === 0;
             const style = isFirst
-              ? `padding:6px 10px;font-family:monospace;color:#E9D5FF;background-color:${bg};`
-              : `padding:6px 10px;color:#B8AFCF;background-color:${bg};`;
+              ? `padding:6px 10px;font-family:monospace;color:${COLOR_CODE};background-color:${bg};`
+              : `padding:6px 10px;color:${COLOR_TEXT};background-color:${bg};`;
             return `<td style="${style}">${cell}</td>`;
           })
           .join('');
@@ -33128,7 +33771,7 @@ const ConditionTrackerMod = (() => {
     if (conditions.length === 0) {
       const bg = row(true);
       const msg = escapeHtml(t('handout.standardConditions.none', locale));
-      return `<table style="${STYLE.tableSmall}"><tbody><tr><td style="padding:7px 10px;color:#B8AFCF;background-color:${bg};" colspan="2">${msg}</td></tr></tbody></table>`;
+      return `<table style="${STYLE.tableSmall}"><tbody><tr><td style="padding:7px 10px;color:${COLOR_TEXT};background-color:${bg};" colspan="2">${msg}</td></tr></tbody></table>`;
     }
     const half = Math.ceil(conditions.length / 2);
     const left = conditions.slice(0, half);
@@ -33136,7 +33779,7 @@ const ConditionTrackerMod = (() => {
     const rows = left.map((lc, i) => {
       const bg = row(i % 2 === 0);
       const cell = (condition) =>
-        `<td style="padding:7px 10px;color:#E6DFFF;background-color:${bg};">${escapeHtml(conditionLabel(condition, profile, locale))}</td>`;
+        `<td style="padding:7px 10px;color:${COLOR_TEXT};background-color:${bg};">${escapeHtml(conditionLabel(condition, profile, locale))}</td>`;
       return `<tr>${cell(lc)}${cell(right[i])}</tr>`;
     });
 
@@ -33174,7 +33817,7 @@ const ConditionTrackerMod = (() => {
     if (entries.length === 0) {
       const bg = row(true);
       const msg = escapeHtml(t('handout.defaultMarkers.none', locale));
-      return `<table style="${STYLE.tableSmall}"><tbody><tr><td style="padding:7px 10px;color:#B8AFCF;background-color:${bg};" colspan="2">${msg}</td></tr></tbody></table>`;
+      return `<table style="${STYLE.tableSmall}"><tbody><tr><td style="padding:7px 10px;color:${COLOR_TEXT};background-color:${bg};" colspan="2">${msg}</td></tr></tbody></table>`;
     }
     const rows = entries
       .map(([condition, marker], i) => {
@@ -33184,8 +33827,8 @@ const ConditionTrackerMod = (() => {
         const label = getConditionDisplayName(condition, profile, locale);
         return (
           `<tr>` +
-          `<td style="padding:6px 10px;color:#E6DFFF;background-color:${bg};">${escapeHtml(emoji)} ${escapeHtml(label)}</td>` +
-          `<td style="padding:6px 10px;font-family:monospace;color:#B8AFCF;background-color:${bg};">${escapeHtml(marker)}</td>` +
+          `<td style="padding:6px 10px;color:${COLOR_TEXT};background-color:${bg};">${escapeHtml(emoji)} ${escapeHtml(label)}</td>` +
+          `<td style="padding:6px 10px;font-family:monospace;color:${COLOR_CODE};background-color:${bg};">${escapeHtml(marker)}</td>` +
           `</tr>`
         );
       })
@@ -33214,8 +33857,8 @@ const ConditionTrackerMod = (() => {
         const bg = row(i % 2 === 0);
         return (
           `<tr>` +
-          `<td style="padding:7px 10px;background-color:${bg};border-radius:4px;font-family:monospace;color:#E9D5FF;white-space:nowrap;width:45%;">${cmd}</td>` +
-          `<td style="padding:7px 10px;color:#B8AFCF;background-color:${bg};">${desc}</td>` +
+          `<td style="padding:7px 10px;background-color:${bg};border-radius:4px;font-family:monospace;color:${COLOR_CODE};white-space:nowrap;width:45%;">${cmd}</td>` +
+          `<td style="padding:7px 10px;color:${COLOR_TEXT};background-color:${bg};">${desc}</td>` +
           `</tr>` +
           `<tr><td colspan="2" style="${STYLE.spacer}"></td></tr>`
         );
@@ -33274,34 +33917,41 @@ const ConditionTrackerMod = (() => {
   }
 
   /**
-   * Builds a display label for a locale in the current handout language.
+   * Builds the first cell of a Languages-table row: the flag and code as a
+   * button that switches the Mod to that language. The language in use is a
+   * primary button; the others are secondary ones.
    *
    * @param {object} locale Locale metadata.
-   * @param {string} displayLocale Locale to use for the language name.
-   * @returns {string} Locale label HTML.
+   * @param {string} current Locale code in use.
+   * @returns {string} HTML anchor.
    */
-  function buildLocaleLabel(locale, displayLocale) {
-    return `${buildLocaleFlag(locale)} ${escapeHtml(locale.code)} — ${escapeHtml(getLocalizedLanguageName(locale.code, displayLocale))}`;
+  function buildLocaleButton(locale, current) {
+    const style = locale.code === current ? STYLE.btn : STYLE.btnDark;
+    const command = `${COMMAND} --config language ${locale.code}`;
+    return `<a href="${escapeHtml(command)}" style="${style}white-space:nowrap;">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
   }
 
   /**
-   * Builds the available translations table.
+   * Builds the Languages table: Code (flag and code, as a switch button) |
+   * Language (English name) | Native name, in LOCALE_DEFINITIONS order.
    *
-   * @param {string} locale Locale code for table direction.
+   * @param {string} locale Locale in use, for the headings and the highlight.
    * @returns {string} Locale table HTML.
    */
   function buildLocalesTable(locale) {
     const rows = LOCALE_DEFINITIONS.map((definition) => [
-      `<span style="${STYLE.code}">${escapeHtml(definition.code)}</span>`,
-      buildLocaleLabel(definition, locale),
+      buildLocaleButton(definition, locale),
+      escapeHtml(definition.name),
+      escapeHtml(definition.nativeName || definition.name),
     ]);
     return buildTable(
       [
-        t('handout.availableLocales.colLocale', locale),
+        t('handout.availableLocales.colCode', locale),
         t('handout.availableLocales.colLanguage', locale),
+        t('handout.availableLocales.colNative', locale),
       ],
       rows,
-      ['24%', '76%'],
+      ['22%', '39%', '39%'],
       locale
     );
   }
@@ -33364,9 +34014,9 @@ const ConditionTrackerMod = (() => {
         const bg = row(i % 2 === 0);
         return (
           `<tr>` +
-          `<td style="padding:6px 10px;font-family:monospace;color:#E9D5FF;background-color:${bg};">${opt}</td>` +
-          `<td style="padding:6px 10px;color:#B8AFCF;background-color:${bg};">${vals}</td>` +
-          `<td style="padding:6px 10px;color:#B8AFCF;background-color:${bg};">${desc}</td>` +
+          `<td style="padding:6px 10px;font-family:monospace;color:${COLOR_CODE};background-color:${bg};">${opt}</td>` +
+          `<td style="padding:6px 10px;color:${COLOR_TEXT};background-color:${bg};">${vals}</td>` +
+          `<td style="padding:6px 10px;color:${COLOR_TEXT};background-color:${bg};">${desc}</td>` +
           `</tr>`
         );
       })
@@ -33383,6 +34033,34 @@ const ConditionTrackerMod = (() => {
   }
 
   /**
+   * Builds a handout's header: the title and a line of small print under it.
+   * The Mod's icon is the handout's journal avatar, which Roll20 shows above the
+   * notes and in the Journal list, so the header does not repeat it.
+   *
+   * @param {string} title Title text.
+   * @param {string} subtitle Small print.
+   * @returns {string} HTML.
+   */
+  function handoutHeader(title, subtitle) {
+    return `<div style="${STYLE.header}"><h1 style="${STYLE.h1}">${escapeHtml(title)}</h1><p style="${STYLE.subtitle}">${escapeHtml(subtitle)}</p></div>`;
+  }
+
+  /**
+   * Gives a handout the Mod's journal icon unless it already has it. Roll20
+   * stores the avatar as .../max.webp?<number>, so compare by the image path.
+   *
+   * @param {object} handout Roll20 handout object.
+   * @returns {void}
+   */
+  function ensureHandoutIcon(handout) {
+    if (!HANDOUT_ICON) return;
+    const avatar = String(handout.get('avatar') || '');
+    if (!avatar.includes(HANDOUT_ICON_PATH)) {
+      handout.set('avatar', HANDOUT_ICON);
+    }
+  }
+
+  /**
    * Applies all handout fields that Condition Tracker owns.
    *
    * @param {object} handout Roll20 handout object.
@@ -33396,6 +34074,7 @@ const ConditionTrackerMod = (() => {
       controlledby: '',
     });
     handout.set('notes', html);
+    ensureHandoutIcon(handout);
   }
 
   /**
@@ -33409,8 +34088,8 @@ const ConditionTrackerMod = (() => {
       const bg = row(i % 2 === 0);
       return (
         `<tr>` +
-        `<td style="padding:6px 10px;font-family:monospace;color:#E9D5FF;background-color:${bg};">${escapeHtml(def.id)}</td>` +
-        `<td style="padding:6px 10px;color:#B8AFCF;background-color:${bg};">${escapeHtml(def.name)}</td>` +
+        `<td style="padding:6px 10px;font-family:monospace;color:${COLOR_CODE};background-color:${bg};">${escapeHtml(def.id)}</td>` +
+        `<td style="padding:6px 10px;color:${COLOR_TEXT};background-color:${bg};">${escapeHtml(def.name)}</td>` +
         `</tr>`
       );
     }).join('');
@@ -33485,7 +34164,7 @@ const ConditionTrackerMod = (() => {
 
     const availableLocales = `
     <h2 style="${STYLE.h2}">${hs('availableLocales.heading')}</h2>
-    <p style="${STYLE.intro}">${hs('availableLocales.intro')}</p>
+    <p style="${STYLE.intro}">${hs('availableLocales.intro')} ${hs('availableLocales.switch')}</p>
     ${buildLocalesTable(lang)}`;
 
     const markers = `
@@ -33498,11 +34177,7 @@ const ConditionTrackerMod = (() => {
     </div>`;
 
     return `<div style="${STYLE.outer}${directionStyle}">
-    <div style="${STYLE.header}">
-      <img src="${LOGO_URL_512}" style="max-width:220px;height:auto;margin-bottom:10px;display:block;margin-left:auto;margin-right:auto;" alt="${SCRIPT_NAME} logo" title="${SCRIPT_NAME}" />
-      <h1 style="${STYLE.h1}">${SCRIPT_NAME}</h1>
-      <p style="${STYLE.subtitle}">${hs('versionLabel')} ${version} &nbsp;•&nbsp; ${hs('subtitle')}</p>
-    </div>
+    ${handoutHeader(SCRIPT_NAME, `${hs('versionLabel')} ${version} • ${hs('subtitle')}`)}
     ${overview}${quickStart}${examples}${commandsRef}${standardConds}${customEffects}${durationOpts}${configSection}${gameSystems}${modApi}${availableLocales}${markers}${footer}
   </div>`;
   }
@@ -33521,6 +34196,7 @@ const ConditionTrackerMod = (() => {
     if (existing.length === 0) {
       const handout = createObj('handout', {
         name: HANDOUT_NAME,
+        ...(HANDOUT_ICON ? { avatar: HANDOUT_ICON } : {}),
       });
       updateHandoutObject(handout, html);
       log(`${SCRIPT_NAME}: Help handout created.`);
@@ -33914,30 +34590,6 @@ const ConditionTrackerMod = (() => {
     return cleared;
   }
 
-  const SECTION_HEADING_STYLE$1 = [
-    `background:${COLOR_HEADER_LIGHT}`,
-    `color:${COLOR_HEADER_DARK}`,
-    `border-left:4px solid ${COLOR_BG_SOFT_BLACK}`,
-    `border-bottom:1px solid ${COLOR_BG_SOFT_BLACK}`,
-    `box-shadow:inset 0 -1px 0 ${COLOR_BG_SOFT_BLACK}`,
-    `text-transform:uppercase`,
-    `letter-spacing:0.06em`,
-    `font-size:11px`,
-    `font-weight:bold`,
-    `padding:3px 6px`,
-    `margin:2px 0`,
-  ].join(';');
-
-  /**
-   * Builds an in-card section heading.
-   *
-   * @param {string} text Heading text.
-   * @returns {object} Trusted HTML line.
-   */
-  function heading$1(text) {
-    return rawHtml(`<div style="${SECTION_HEADING_STYLE$1}">${escapeHtml(text)}</div>`);
-  }
-
   /**
    * Wraps text in chat-safe code tags.
    *
@@ -34247,7 +34899,7 @@ const ConditionTrackerMod = (() => {
     const addCmd = buildCmd([`--saved add --token ${tokenId}`]);
 
     const body = [
-      heading$1(t('ui.heading.savedEffectsFor', locale, { name: tokenName })),
+      heading(t('ui.heading.savedEffectsFor', locale, { name: tokenName })),
       buildButton(t('ui.btn.addSavedEffect', locale), addCmd),
     ];
 
@@ -34414,7 +35066,7 @@ const ConditionTrackerMod = (() => {
     ]);
 
     whisper(playerId, t('ui.title.savedAdd', locale), [
-      heading$1(t('ui.heading.visibility', locale)),
+      heading(t('ui.heading.visibility', locale)),
       buildButton(
         `${t('ui.saved.visibility.public', locale)} — ${t('ui.msg.visibilityPublicHint', locale)}`,
         publicCmd
@@ -34566,7 +35218,7 @@ const ConditionTrackerMod = (() => {
     const visGmCmd = buildCmd([`--saved edit ${effect.id} --visibility ${SAVED_VISIBILITY_GM}`]);
 
     whisper(playerId, t('ui.title.savedEdit', locale), [
-      heading$1(effectGmLabel(effect)),
+      heading(effectGmLabel(effect)),
       htmlTable(
         [t('ui.col.field', locale), t('ui.col.value', locale)],
         [
@@ -34579,11 +35231,11 @@ const ConditionTrackerMod = (() => {
         ]
       ),
       rawHtml('<br>'),
-      heading$1(t('ui.heading.editActions', locale)),
+      heading(t('ui.heading.editActions', locale)),
       buildButton(`${t('ui.saved.field.gmLabel', locale)}: ?{…}`, gmLabelCmd),
       buildButton(`${t('ui.saved.field.publicLabel', locale)}: ?{…}`, publicLabelCmd),
       rawHtml('<br>'),
-      heading$1(t('ui.heading.visibility', locale)),
+      heading(t('ui.heading.visibility', locale)),
       buildButton(t('ui.saved.visibility.public', locale), visPublicCmd),
       buildButton(t('ui.saved.visibility.masked', locale), visMaskedCmd),
       buildButton(t('ui.saved.visibility.gm', locale), visGmCmd),
@@ -34649,8 +35301,8 @@ const ConditionTrackerMod = (() => {
     const gmCmd = buildCmd([`--saved promote ${effectId} --visibility ${SAVED_VISIBILITY_GM}`]);
 
     whisper(playerId, t('ui.title.savedPromoted', locale), [
-      heading$1(effectGmLabel(effect)),
-      heading$1(t('ui.heading.promoteOptions', locale)),
+      heading(effectGmLabel(effect)),
+      heading(t('ui.heading.promoteOptions', locale)),
       buildButton(t('ui.saved.visibility.public', locale), publicCmd),
       buildButton(t('ui.saved.visibility.masked', locale), maskedCmd),
       buildButton(t('ui.saved.visibility.gm', locale), gmCmd),
@@ -34797,8 +35449,8 @@ const ConditionTrackerMod = (() => {
     const clearCmd = buildCmd([`--saved snooze-clear ${effectId}`]);
 
     whisper(playerId, t('ui.title.savedSnoozed', locale), [
-      heading$1(effectGmLabel(effect)),
-      heading$1(t('ui.heading.snoozeOptions', locale)),
+      heading(effectGmLabel(effect)),
+      heading(t('ui.heading.snoozeOptions', locale)),
       buildButton(t('ui.saved.snooze.thisTurn', locale), snoozeCmd(SAVED_SNOOZE_TURN, 0)),
       buildButton(t('ui.saved.snooze.oneRound', locale), snoozeCmd(SAVED_SNOOZE_ROUNDS, 1)),
       buildButton(t('ui.saved.snooze.threeRounds', locale), snoozeCmd(SAVED_SNOOZE_ROUNDS, 3)),
@@ -34984,7 +35636,7 @@ const ConditionTrackerMod = (() => {
     const lines = [t('ui.msg.hiddenEffectsReminder', locale, { name: tokenName })];
 
     for (const effect of effects) {
-      lines.push(rawHtml('<br>'), heading$1(effectGmLabel(effect)));
+      lines.push(rawHtml('<br>'), heading(effectGmLabel(effect)));
 
       const rows = [
         [
@@ -35492,30 +36144,6 @@ const ConditionTrackerMod = (() => {
 
   const SUBJECT_NONE = '__none__';
 
-  const SECTION_HEADING_STYLE = [
-    `background:${COLOR_HEADER_LIGHT}`,
-    `color:${COLOR_HEADER_DARK}`,
-    `border-left:4px solid ${COLOR_BG_SOFT_BLACK}`,
-    `border-bottom:1px solid ${COLOR_BG_SOFT_BLACK}`,
-    `box-shadow:inset 0 -1px 0 ${COLOR_BG_SOFT_BLACK}`,
-    `text-transform:uppercase`,
-    `letter-spacing:0.06em`,
-    `font-size:11px`,
-    `font-weight:bold`,
-    `padding:3px 6px`,
-    `margin:2px 0`,
-  ].join(';');
-
-  /**
-   * Builds an in-card section heading distinct from the message header.
-   *
-   * @param {string} text Heading text.
-   * @returns {object} Trusted HTML line.
-   */
-  function heading(text) {
-    return rawHtml(`<div style="${SECTION_HEADING_STYLE}">${escapeHtml(text)}</div>`);
-  }
-
   /**
    * Wraps a value in chat-safe code tags.
    *
@@ -35567,17 +36195,6 @@ const ConditionTrackerMod = (() => {
   }
 
   /**
-   * Builds the readable language label for a locale in the active configured language.
-   *
-   * @param {object} locale Locale metadata.
-   * @returns {string} Trusted HTML locale label.
-   */
-  function localeLabel(locale) {
-    const displayLocale = getConfig().language;
-    return `${localeFlag(locale)} ${escapeHtml(getLocalizedLanguageName(locale.code, displayLocale))}`;
-  }
-
-  /**
    * Builds a readable locale name for confirmation messages without flag imagery.
    *
    * @param {string} localeCode Locale code.
@@ -35613,7 +36230,25 @@ const ConditionTrackerMod = (() => {
    * @returns {string[][]} Trusted HTML table rows.
    */
   function localeTableRows() {
-    return LOCALE_DEFINITIONS.map((locale) => [code(locale.code), localeLabel(locale)]);
+    return LOCALE_DEFINITIONS.map((locale) => [
+      `${localeFlag(locale)} ${code(locale.code)}`,
+      escapeHtml(locale.name),
+      escapeHtml(locale.nativeName || locale.name),
+    ]);
+  }
+
+  /**
+   * Returns the headings of a languages table: Code | Language | Native name.
+   *
+   * @param {string} locale Active locale.
+   * @returns {string[]} Column headings.
+   */
+  function localeTableHeaders(locale) {
+    return [
+      t('handout.availableLocales.colCode', locale),
+      t('handout.availableLocales.colLanguage', locale),
+      t('handout.availableLocales.colNative', locale),
+    ];
   }
 
   /**
@@ -37263,6 +37898,17 @@ const ConditionTrackerMod = (() => {
     ]);
   }
 
+  // --config words for true/false settings, and the setting each one changes.
+  const BOOLEAN_CONFIG_OPTIONS = Object.freeze({
+    useMarkers: 'useMarkers',
+    icons: 'useIcons',
+    subjectPromptBypass: 'subjectPromptBypass',
+    suppressPublicChat: 'suppressPublicChat',
+    enablePostApplyMacroButtons: 'enablePostApplyMacroButtons',
+    moveDefeatedNpcsToMap: 'moveDefeatedNpcsToMap',
+    showReadyMessage: 'showReadyMessage',
+  });
+
   /**
    * Handles configuration commands.
    *
@@ -37295,28 +37941,8 @@ const ConditionTrackerMod = (() => {
       return;
     }
 
-    if (option === 'useMarkers') {
-      updateBooleanConfig(playerId, 'useMarkers', value);
-      return;
-    }
-
-    if (option === 'icons') {
-      updateBooleanConfig(playerId, 'useIcons', value);
-      return;
-    }
-
-    if (option === 'subjectPromptBypass') {
-      updateBooleanConfig(playerId, 'subjectPromptBypass', value);
-      return;
-    }
-
-    if (option === 'suppressPublicChat') {
-      updateBooleanConfig(playerId, 'suppressPublicChat', value);
-      return;
-    }
-
-    if (option === 'enablePostApplyMacroButtons') {
-      updateBooleanConfig(playerId, 'enablePostApplyMacroButtons', value);
+    if (Object.hasOwn(BOOLEAN_CONFIG_OPTIONS, option)) {
+      updateBooleanConfig(playerId, BOOLEAN_CONFIG_OPTIONS[option], value);
       return;
     }
 
@@ -37373,13 +37999,7 @@ const ConditionTrackerMod = (() => {
       const locale = getConfig().language;
       whisperWarning(playerId, [
         invalidLocaleIntro(locale),
-        htmlTable(
-          [
-            t('handout.availableLocales.colLocale', locale),
-            t('handout.availableLocales.colLanguage', locale),
-          ],
-          localeTableRows()
-        ),
+        htmlTable(localeTableHeaders(locale), localeTableRows()),
       ]);
       return;
     }
@@ -37515,12 +38135,12 @@ const ConditionTrackerMod = (() => {
       'margin:1px',
       'padding:2px',
       'border-radius:3px',
-      `background:${COLOR_ACCENT_DARK}`,
+      `background:${COLOR_BUTTON_BG}`,
       'vertical-align:middle',
       'line-height:0',
     ].join(';');
 
-    const ICON_BTN_SELECTED = `${ICON_BTN_BASE};outline:2px solid ${COLOR_ACCENT_LIGHT}`;
+    const ICON_BTN_SELECTED = `${ICON_BTN_BASE};outline:2px solid ${COLOR_ACCENT}`;
 
     const iconButtons = iconMarkers.map((m) => {
       const isSelected = m.tag === currentMarker || m.name === currentMarker;
@@ -37775,8 +38395,10 @@ const ConditionTrackerMod = (() => {
           ['subjectPromptBypass', code(String(config.subjectPromptBypass))],
           ['suppressPublicChat', code(String(config.suppressPublicChat))],
           ['enablePostApplyMacroButtons', code(String(config.enablePostApplyMacroButtons))],
+          ['moveDefeatedNpcsToMap', code(String(config.moveDefeatedNpcsToMap))],
           ['healthBar', code(config.healthBar)],
           ['language', code(config.language)],
+          ['showReadyMessage', code(String(config.showReadyMessage))],
         ]
       ),
       sectionSpacer(),
@@ -37852,13 +38474,7 @@ const ConditionTrackerMod = (() => {
       sectionSpacer(),
       heading(t('handout.availableLocales.heading', locale)),
       t('handout.availableLocales.intro', locale),
-      htmlTable(
-        [
-          t('handout.availableLocales.colLocale', locale),
-          t('handout.availableLocales.colLanguage', locale),
-        ],
-        localeTableRows()
-      ),
+      htmlTable(localeTableHeaders(locale), localeTableRows()),
       sectionSpacer(),
       heading(t('handout.quickStart.heading', locale)),
       htmlTable(
@@ -38271,6 +38887,10 @@ const ConditionTrackerMod = (() => {
   function promptZeroHpConditionRemoval(token, targetName, isPlayer) {
     const locale = getConfig().language;
     const tokenId = token.id;
+    if (!isPlayer && getConfig().moveDefeatedNpcsToMap) {
+      defeatNpc(token, targetName);
+      return;
+    }
     const active = getActiveByTarget(tokenId);
     const title = t('ui.title.zeroHp', locale, { name: targetName });
 
@@ -38314,6 +38934,41 @@ const ConditionTrackerMod = (() => {
     }
 
     whisperGms(title, lines);
+  }
+
+  /**
+   * Takes a defeated NPC out of play without asking (moveDefeatedNpcsToMap):
+   * ends the conditions on it, takes its row out of the Turn Tracker and moves
+   * the token to the map layer, then tells every GM what was done.
+   *
+   * @param {object} token Roll20 graphic object.
+   * @param {string} targetName Token display name.
+   * @returns {void}
+   */
+  function defeatNpc(token, targetName) {
+    const locale = getConfig().language;
+    const tokenId = token.id;
+    const active = getActiveByTarget(tokenId);
+    for (const condition of active) {
+      removeConditionById(condition.id, {
+        reason: t('ui.msg.reachedZeroHp', locale, { name: targetName }),
+        publicAnnounce: true,
+        whisperResult: false,
+        locale,
+      });
+    }
+    removeTokenRow(tokenId);
+    token.set('layer', 'map');
+    whisperGms(t('ui.title.npcDefeated', locale, { name: targetName }), [
+      t('ui.msg.npcDefeatedAuto', locale, {
+        name: targetName,
+        count: active.length,
+      }),
+      buildButton(
+        t('ui.btn.stopMovingDefeated', locale),
+        `${COMMAND} --config moveDefeatedNpcsToMap false`
+      ),
+    ]);
   }
 
   /**
@@ -38724,6 +39379,91 @@ const ConditionTrackerMod = (() => {
     });
   }
 
+  // The welcome card (first install) and the ready card (each sandbox start,
+  // when the GM turns on showReadyMessage). House pattern for every Mod: off by
+  // default; Menu, Help, Settings and Hide-at-load buttons.
+
+  /**
+   * Returns a button that opens the Help handout, or shows the help card when
+   * the handout is missing.
+   *
+   * @param {string} locale Output locale.
+   * @returns {object} Trusted button HTML.
+   */
+  function helpButton(locale) {
+    const [handout] = queryObjects({ _type: 'handout', name: HANDOUT_NAME });
+    const target = handout ? `http://journal.roll20.net/handout/${handout.id}` : COMMAND_HELP;
+    return buildSecondaryButton(t('ui.btn.showHelp', locale), target);
+  }
+
+  /**
+   * Builds the ready card's body.
+   *
+   * @param {string} locale Output locale.
+   * @returns {object[]} Body lines.
+   */
+  function buildReadyBody(locale) {
+    return [
+      t('ui.msg.scriptReady', locale, {
+        name: SCRIPT_NAME,
+        version: SCRIPT_VERSION,
+      }),
+      buildButtonGrid([
+        buildButton(t('ui.title.menu', locale), `${COMMAND} --menu`),
+        helpButton(locale),
+        buildSecondaryButton(t('ui.btn.showConfig', locale), `${COMMAND} --config`),
+        buildSecondaryButton(
+          t('ui.btn.hideReady', locale),
+          `${COMMAND} --config showReadyMessage false`
+        ),
+      ]),
+    ];
+  }
+
+  /**
+   * Builds the welcome card's body (first install only).
+   *
+   * @param {string} locale Output locale.
+   * @returns {object[]} Body lines.
+   */
+  function buildWelcomeBody(locale) {
+    return [
+      t('ui.ready.welcome', locale, {
+        name: SCRIPT_NAME,
+        version: SCRIPT_VERSION,
+      }),
+      buildButtonGrid([
+        buildButton(t('ui.title.menu', locale), `${COMMAND} --menu`),
+        buildButton(t('ui.btn.openWizard', locale), COMMAND_PROMPT),
+        helpButton(locale),
+        buildSecondaryButton(t('ui.btn.showConfig', locale), `${COMMAND} --config`),
+      ]),
+      buildNote(t('ui.ready.hint', locale)),
+    ];
+  }
+
+  /**
+   * Whispers the GMs the welcome card on first install, or the ready card when
+   * showReadyMessage is on. Call once from the ready handler, after the Help
+   * handout is made (so the Help button can open it).
+   *
+   * @returns {'welcome'|'ready'|''} Which card was sent.
+   */
+  function sendStartMessage() {
+    const notices = ensureState().notices;
+    const locale = getConfig().language;
+    if (!notices.installed) {
+      notices.installed = true;
+      whisperGms(SCRIPT_NAME, buildWelcomeBody(locale));
+      return 'welcome';
+    }
+    if (getConfig().showReadyMessage) {
+      whisperGms(SCRIPT_NAME, buildReadyBody(locale));
+      return 'ready';
+    }
+    return '';
+  }
+
   /**
    * Initializes state, macros, and runtime turn bookkeeping.
    *
@@ -38743,20 +39483,7 @@ const ConditionTrackerMod = (() => {
     installMacro();
     installHandout(getConfig().language);
     log(`-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] <=-`);
-
-    const locale = getConfig().language;
-    const gmIds = getGmPlayerIds();
-    for (const gmId of gmIds) {
-      whisper(
-        gmId,
-        t('ui.title.scriptReady', locale),
-        t('ui.msg.scriptReady', locale, {
-          name: SCRIPT_NAME,
-          version: SCRIPT_VERSION,
-        })
-      );
-      showMenu(gmId);
-    }
+    sendStartMessage();
   }
 
   /**

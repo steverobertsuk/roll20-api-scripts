@@ -344,6 +344,9 @@ const TRANSLATION = {
       macroButtonsEnable: 'Ota makropainikkeet käyttöön',
       macroButtonsDisable: 'Poista makropainikkeet käytöstä',
       markUsed: 'Merkitse käytetyksi',
+      hideReady: 'Piilota latauksessa',
+      stopMovingDefeated: 'Poista tämä käytöstä',
+      removeCondition: 'Poista: {name}',
     },
     title: {
       menu: 'Valikko',
@@ -378,6 +381,7 @@ const TRANSLATION = {
       hiddenEffects: 'Piilotetut tehosteet – {name}',
       macroCreated: 'Makro luotu',
       macroCreateFailed: 'Makron luominen epäonnistui',
+      npcDefeated: '{name} kukistettu',
     },
     heading: {
       quickActions: 'Pikavalinnat',
@@ -512,6 +516,8 @@ const TRANSLATION = {
       onceInvalid: '--once odottaa arvon tosi tai epätosi, kun arvo annetaan.',
       effectUsed: 'sitä käytettiin',
       unknownPreset: 'Tuntematon esiasetus. Saatavilla olevat esiasetukset: {presets}.',
+      npcDefeatedAuto:
+        '{name} putosi 0 HP:hen, joten se poistettiin vuorojärjestyksestä ja siirrettiin karttatasolle. Päättyneet tilat: {count}.',
     },
     removal: {
       conditionField: 'Tila',
@@ -577,6 +583,11 @@ const TRANSLATION = {
       turnAppended: 'Kohde ei ollut vuorojärjestyksessä; tilarivi lisättiin loppuun.',
       turnInserted: 'Tilarivi lisätty kohde-tokenin alapuolelle.',
       usesField: 'Käyttää',
+    },
+    ready: {
+      welcome:
+        'Kiitos, että asensit {name} {version}. Avaa valikko tai ohjattu toiminto lisätäksesi ensimmäisen tilan. Ohjemoniste selittää kaiken.',
+      hint: 'Valmis-viesti jokaisella käynnistyksellä on pois päältä. Ota se käyttöön komennolla !condition-tracker --config showReadyMessage true.',
     },
   },
   handout: {
@@ -960,6 +971,11 @@ const TRANSLATION = {
           'Näytä Luo makro -painikkeet käyttövahvistuksen kuiskauksessa. Kun asetus on käytössä, jokaisen onnistuneen käytön jälkeen näkyy kaksi painiketta: toinen luo makron, joka toistaa samat kohteet, ja toinen kohdistuu tällä hetkellä valittuun tokeniin.',
         ],
         [
+          'moveDefeatedNpcsToMap',
+          'true / false',
+          'Kun NPC putoaa 0 HP:hen, sen tilat päätetään, se poistetaan vuorojärjestyksestä ja siirretään karttatasolle kysymättä. Oletuksena pois päältä, joten pelinjohtajalta kysytään ensin.',
+        ],
+        [
           'healthBar',
           'bar1_value / bar2_value / bar3_value',
           'Seurattava tokenpalkki; kun se tippuu 0:aan, GM:ää kehotetaan siivoamaan tilat',
@@ -968,6 +984,11 @@ const TRANSLATION = {
           'language',
           'en-US / fr / de / es / pt-BR / ko',
           'Chat-viestien ja ohje-handoutin tulostuskieli',
+        ],
+        [
+          'showReadyMessage',
+          'true / false',
+          'Näytä valmis-viesti Valikko-, Ohje- ja Asetukset-painikkeineen aina kun hiekkalaatikko käynnistyy. Oletuksena pois päältä; tervetuloviesti näytetään silti kerran asennuksen jälkeen.',
         ],
         [
           'marker',
@@ -1024,6 +1045,9 @@ const TRANSLATION = {
       colLocale: 'Alue',
       colLanguage: 'Kieli',
       colFile: 'Käännöstiedosto',
+      colCode: 'Koodi',
+      colNative: 'Oma nimi',
+      switch: 'Vaihda kieltä napsauttamalla koodia.',
     },
   },
 };
