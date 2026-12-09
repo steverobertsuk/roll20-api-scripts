@@ -5,7 +5,7 @@
  * Name: TokenController
  * Script: TokenController.js
  * Version: 5.1.0
- * Built: 2026-12-09T05:59:48.417Z
+ * Built: 2026-12-09T06:08:48.051Z
  */
 const TokenControllerMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const TokenControllerMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TokenController';
   const SCRIPT_VERSION = '5.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T05:59:48.417Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T06:08:48.051Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -15806,6 +15806,84 @@ const TokenControllerMod = (() => {
   }
 
   /**
+   * Returns a valid validation result.
+   *
+   * @param {*} value Normalised value.
+   * @returns {{valid: true, value: *}} Result.
+   */
+  function valid(value) {
+    return { valid: true, value };
+  }
+
+  /**
+   * Returns an invalid validation result.
+   *
+   * @returns {{valid: false}} Result.
+   */
+  function invalid() {
+    return { valid: false };
+  }
+
+  /**
+   * Matches a value against a list of options, ignoring case.
+   *
+   * @param {string[]} list Options.
+   * @param {*} raw Raw value.
+   * @returns {{valid: boolean, value?: string}} Result; `value` is the option as listed.
+   */
+  function matchOption(list, raw) {
+    const text = toText(raw).toLowerCase();
+    const found = list.find((o) => o.toLowerCase() === text);
+    return found ? valid(found) : invalid();
+  }
+
+  // Config keys whose value is one of a fixed list of options.
+  const CONFIG_OPTION_LISTS = {
+    movement: MOVEMENT_OPTIONS,
+    facing: FACING_OPTIONS,
+    combatDetection: COMBAT_DETECTION_OPTIONS,
+    combatBehaviour: COMBAT_BEHAVIOUR_OPTIONS,
+    lockMode: LOCK_MODE_OPTIONS,
+    followMode: FOLLOW_MODE_OPTIONS,
+    manualMove: MANUAL_MOVE_OPTIONS,
+    markerAction: MARKER_ACTION_OPTIONS,
+    wallMode: WALL_MODE_OPTIONS,
+    wallCheck: WALL_CHECK_OPTIONS,
+    oneWayWalls: WALL_PASS_OPTIONS,
+    transparentWalls: WALL_PASS_OPTIONS,
+  };
+
+  // Validators for the other config keys, each taking the raw value.
+  const CONFIG_VALIDATORS = {
+    language(raw) {
+      const lang = normalizeLocale(raw);
+      return lang ? valid(lang) : invalid();
+    },
+    interval(raw) {
+      const ms = parseInterval(raw);
+      return ms === null ? invalid() : valid(ms);
+    },
+    lockMarker(raw) {
+      const text = toText(raw);
+      if (!text || ['none', 'off', '-'].includes(text.toLowerCase())) {
+        return valid('none');
+      }
+      return /^[\w:-]{1,60}$/.test(text) ? valid(text) : invalid();
+    },
+    stopMarkers(raw) {
+      const markers = parseMarkerList(raw);
+      if (markers === null) {
+        return invalid();
+      }
+      return valid(markers.length > 0 ? markers.join(';') : 'none');
+    },
+    buttonStep(raw) {
+      const n = typeof raw === 'number' ? Math.trunc(raw) : parseStrictInt(raw);
+      return n === null || n < 1 ? invalid() : valid(clamp(n, 1, MAX_BUTTON_STEP));
+    },
+  };
+
+  /**
    * Validates one configuration value.
    *
    * @param {string} key Config key.
@@ -15813,67 +15891,13 @@ const TokenControllerMod = (() => {
    * @returns {{valid: boolean, value?: *}} Result; `value` is the normalised value when valid.
    */
   function validateConfigValue(key, raw) {
-    const ok = (value) => ({ valid: true, value });
-    const bad = { valid: false };
-    const option = (list) => {
-      const text = toText(raw).toLowerCase();
-      const found = list.find((o) => o.toLowerCase() === text);
-      return found ? ok(found) : bad;
-    };
-
-    switch (key) {
-      case 'language': {
-        const lang = normalizeLocale(raw);
-        return lang ? ok(lang) : bad;
-      }
-      case 'interval': {
-        const ms = parseInterval(raw);
-        return ms === null ? bad : ok(ms);
-      }
-      case 'movement':
-        return option(MOVEMENT_OPTIONS);
-      case 'facing':
-        return option(FACING_OPTIONS);
-      case 'combatDetection':
-        return option(COMBAT_DETECTION_OPTIONS);
-      case 'combatBehaviour':
-        return option(COMBAT_BEHAVIOUR_OPTIONS);
-      case 'lockMode':
-        return option(LOCK_MODE_OPTIONS);
-      case 'followMode':
-        return option(FOLLOW_MODE_OPTIONS);
-      case 'manualMove':
-        return option(MANUAL_MOVE_OPTIONS);
-      case 'lockMarker': {
-        const text = toText(raw);
-        if (!text || ['none', 'off', '-'].includes(text.toLowerCase())) {
-          return ok('none');
-        }
-        return /^[\w:-]{1,60}$/.test(text) ? ok(text) : bad;
-      }
-      case 'stopMarkers': {
-        const markers = parseMarkerList(raw);
-        if (markers === null) {
-          return bad;
-        }
-        return ok(markers.length > 0 ? markers.join(';') : 'none');
-      }
-      case 'markerAction':
-        return option(MARKER_ACTION_OPTIONS);
-      case 'wallMode':
-        return option(WALL_MODE_OPTIONS);
-      case 'wallCheck':
-        return option(WALL_CHECK_OPTIONS);
-      case 'oneWayWalls':
-      case 'transparentWalls':
-        return option(WALL_PASS_OPTIONS);
-      case 'buttonStep': {
-        const n = typeof raw === 'number' ? Math.trunc(raw) : parseStrictInt(raw);
-        return n === null || n < 1 ? bad : ok(clamp(n, 1, MAX_BUTTON_STEP));
-      }
-      default:
-        return bad;
+    if (Object.hasOwn(CONFIG_OPTION_LISTS, key)) {
+      return matchOption(CONFIG_OPTION_LISTS[key], raw);
     }
+    if (Object.hasOwn(CONFIG_VALIDATORS, key)) {
+      return CONFIG_VALIDATORS[key](raw);
+    }
+    return invalid();
   }
 
   /**
@@ -15909,6 +15933,52 @@ const TokenControllerMod = (() => {
   }
 
   /**
+   * Returns true when a route option's text turns the option off (back to the
+   * default).
+   *
+   * @param {string} text Lower-case option text.
+   * @returns {boolean} True when the option is off.
+   */
+  function routeOptionOff(text) {
+    return ['', '0', 'off', 'none', 'default', '-'].includes(text);
+  }
+
+  // Validators for each route option, taking the raw value and its lower-case text.
+  const ROUTE_OPTION_VALIDATORS = {
+    mode(raw, text) {
+      return ROUTE_MODE_OPTIONS.includes(text) ? valid(text) : invalid();
+    },
+    interval(raw, text) {
+      if (routeOptionOff(text)) {
+        return valid(null);
+      }
+      const ms = parseInterval(raw);
+      return ms === null ? invalid() : valid(ms);
+    },
+    maxTokens(raw, text) {
+      if (routeOptionOff(text)) {
+        return valid(null);
+      }
+      const n = parseStrictInt(raw);
+      return n === null || n < 1 ? invalid() : valid(Math.min(n, MAX_TOKENS_PER_ROUTE));
+    },
+    randomStart(raw) {
+      const b = parseBoolean(raw);
+      return b === null ? invalid() : valid(b);
+    },
+    walls(raw, text) {
+      // Empty or "default" follows the Walls setting; "off" means walk through.
+      if (['', 'default', '-'].includes(text)) {
+        return valid(null);
+      }
+      if (['off', 'none', '0'].includes(text)) {
+        return valid('ignore');
+      }
+      return WALL_MODE_OPTIONS.includes(text) ? valid(text) : invalid();
+    },
+  };
+
+  /**
    * Validates one route option.
    *
    * @param {string} key Option: mode, interval, maxTokens, randomStart or walls.
@@ -15917,42 +15987,10 @@ const TokenControllerMod = (() => {
    */
   function validateRouteOption(key, raw) {
     const text = toText(raw).toLowerCase();
-    const off = ['', '0', 'off', 'none', 'default', '-'].includes(text);
-    switch (key) {
-      case 'mode':
-        return ROUTE_MODE_OPTIONS.includes(text) ? { valid: true, value: text } : { valid: false };
-      case 'interval': {
-        if (off) {
-          return { valid: true, value: null };
-        }
-        const ms = parseInterval(raw);
-        return ms === null ? { valid: false } : { valid: true, value: ms };
-      }
-      case 'maxTokens': {
-        if (off) {
-          return { valid: true, value: null };
-        }
-        const n = parseStrictInt(raw);
-        return n === null || n < 1
-          ? { valid: false }
-          : { valid: true, value: Math.min(n, MAX_TOKENS_PER_ROUTE) };
-      }
-      case 'randomStart': {
-        const b = parseBoolean(raw);
-        return b === null ? { valid: false } : { valid: true, value: b };
-      }
-      case 'walls':
-        // Empty or "default" follows the Walls setting; "off" means walk through.
-        if (['', 'default', '-'].includes(text)) {
-          return { valid: true, value: null };
-        }
-        if (['off', 'none', '0'].includes(text)) {
-          return { valid: true, value: 'ignore' };
-        }
-        return WALL_MODE_OPTIONS.includes(text) ? { valid: true, value: text } : { valid: false };
-      default:
-        return { valid: false };
+    if (!Object.hasOwn(ROUTE_OPTION_VALIDATORS, key)) {
+      return invalid();
     }
+    return ROUTE_OPTION_VALIDATORS[key](raw, text);
   }
 
   /**
@@ -16002,6 +16040,37 @@ const TokenControllerMod = (() => {
   }
 
   /**
+   * Adds the fields for a route's kind (step code, area or waypoints) to a clean
+   * route.
+   *
+   * @param {object} route Clean route so far; changed in place.
+   * @param {object} raw Stored route.
+   * @returns {boolean} True when the route's path is usable.
+   */
+  function normaliseRoutePath(route, raw) {
+    if (route.kind === ROUTE_KIND_CODE) {
+      if (!parseCode(raw.code).ok) {
+        return false;
+      }
+      route.code = toText(raw.code);
+      return true;
+    }
+    if (route.kind === ROUTE_KIND_AREA) {
+      // An area is a polygon fixed to the page it was drawn on.
+      route.anchor = ANCHOR_PAGE;
+      route.pageId = toText(raw.pageId);
+      route.points = normalisePoints(raw.points).filter((p) => 'x' in p);
+      return route.points.length >= 3;
+    }
+    route.anchor = raw.anchor === ANCHOR_PAGE ? ANCHOR_PAGE : ANCHOR_TOKEN;
+    route.points = normalisePoints(raw.points);
+    if (route.anchor === ANCHOR_PAGE) {
+      route.pageId = toText(raw.pageId);
+    }
+    return route.points.filter((p) => 'x' in p).length >= 2;
+  }
+
+  /**
    * Normalises one stored route, or returns null when it is unusable.
    *
    * @param {*} raw Stored route.
@@ -16022,30 +16091,7 @@ const TokenControllerMod = (() => {
       walls: validateRouteOption('walls', raw.walls ?? '').value ?? null,
       start: normaliseStart(raw.start),
     };
-    if (route.kind === ROUTE_KIND_CODE) {
-      if (!parseCode(raw.code).ok) {
-        return null;
-      }
-      route.code = toText(raw.code);
-    } else if (route.kind === ROUTE_KIND_AREA) {
-      // An area is a polygon fixed to the page it was drawn on.
-      route.anchor = ANCHOR_PAGE;
-      route.pageId = toText(raw.pageId);
-      route.points = normalisePoints(raw.points).filter((p) => 'x' in p);
-      if (route.points.length < 3) {
-        return null;
-      }
-    } else {
-      route.anchor = raw.anchor === ANCHOR_PAGE ? ANCHOR_PAGE : ANCHOR_TOKEN;
-      route.points = normalisePoints(raw.points);
-      if (route.anchor === ANCHOR_PAGE) {
-        route.pageId = toText(raw.pageId);
-      }
-      if (route.points.filter((p) => 'x' in p).length < 2) {
-        return null;
-      }
-    }
-    return route;
+    return normaliseRoutePath(route, raw) ? route : null;
   }
 
   // ---------------------------------------------------------------------------
@@ -16131,21 +16177,24 @@ const TokenControllerMod = (() => {
   }
 
   /**
-   * Converts v4 state (`storedVariables`) into a clean v5 state.
+   * Returns a v4 array, or an empty array when the value is not one.
    *
-   * v4 kept everything in arrays keyed by name: `paths` (name, path code,
-   * isCycle and the 4.x options), `activeTokenPaths` (tokens on paths, by path
-   * name), `tokenMemory` (locked and following tokens) and `pathDrafts`
-   * (unfinished paths built with the menu buttons). Drafts with any steps are
-   * kept as routes so no work is lost.
+   * @param {*} value Stored value.
+   * @returns {Array} The array.
+   */
+  function v4List(value) {
+    return Array.isArray(value) ? value : [];
+  }
+
+  /**
+   * Converts v4 settings into a v5 config.
    *
    * @param {object} vars v4 storedVariables.
-   * @returns {object} Clean v5 state.
+   * @returns {object} Config.
    */
-  function migrateV4(vars) {
-    const fresh = createDefaultState();
+  function migrateV4Config(vars) {
     const v4Interval = parseInterval(vars.interval);
-    fresh.config = {
+    return {
       ...DEFAULT_CONFIG,
       interval: v4Interval ?? 5000,
       movement: vars.subStepMovement === true ? 'cell' : 'segment',
@@ -16157,62 +16206,67 @@ const TokenControllerMod = (() => {
       followMode: 'trail',
       buttonStep: validateConfigValue('buttonStep', vars.unitPerClick).value ?? 1,
     };
+  }
 
-    const byName = {};
-    const addRoute = (route) => {
-      const clean = normaliseRoute({ ...route, id: `r${fresh.nextId}` });
-      if (!clean || byName[clean.name.toLowerCase()]) {
-        return null;
-      }
-      fresh.nextId++;
-      fresh.routes[clean.id] = clean;
-      byName[clean.name.toLowerCase()] = clean;
-      return clean;
+  /**
+   * Converts one v4 path record into route fields.
+   *
+   * @param {object} p v4 path.
+   * @returns {object} Route fields for normaliseRoute.
+   */
+  function v4PathRoute(p) {
+    // 4.0.0 could store the path record itself in `path` by mistake.
+    const code = typeof p.path === 'string' ? p.path : toText(p.path?.path);
+    // v4 worked out isCycle when a path was first started if it was missing.
+    const parsed = parseCode(code);
+    const cycles = p.isCycle ?? (parsed.ok && stepsReturnToStart(parsed.steps));
+    return {
+      name: p.name,
+      kind: ROUTE_KIND_CODE,
+      code,
+      mode: legacyRouteMode(p.runOnce === true, cycles),
+      interval: p.intervalOverride,
+      maxTokens: p.maxTokens,
+      randomStart: p.randomStart === true,
+      start:
+        p.fixedStart === true
+          ? {
+              pageId: p.startPageId,
+              left: p.startLeft,
+              top: p.startTop,
+              rotation: p.startRotation,
+            }
+          : null,
     };
+  }
 
-    for (const p of Array.isArray(vars.paths) ? vars.paths : []) {
-      if (!isRecord(p)) {
-        continue;
-      }
-      // 4.0.0 could store the path record itself in `path` by mistake.
-      const code = typeof p.path === 'string' ? p.path : toText(p.path?.path);
-      // v4 worked out isCycle when a path was first started if it was missing.
-      const parsed = parseCode(code);
-      const cycles = p.isCycle ?? (parsed.ok && stepsReturnToStart(parsed.steps));
-      addRoute({
-        name: p.name,
-        kind: ROUTE_KIND_CODE,
-        code,
-        mode: legacyRouteMode(p.runOnce === true, cycles),
-        interval: p.intervalOverride,
-        maxTokens: p.maxTokens,
-        randomStart: p.randomStart === true,
-        start:
-          p.fixedStart === true
-            ? {
-                pageId: p.startPageId,
-                left: p.startLeft,
-                top: p.startTop,
-                rotation: p.startRotation,
-              }
-            : null,
-      });
-    }
+  /**
+   * Converts one v4 path draft into route fields.
+   *
+   * @param {object} d v4 draft with a path.
+   * @returns {object} Route fields for normaliseRoute.
+   */
+  function v4DraftRoute(d) {
+    const code = toText(d.path);
+    const parsed = parseCode(code);
+    return {
+      name: `${cleanName(d.name)} (draft)`,
+      kind: ROUTE_KIND_CODE,
+      code,
+      mode: parsed.ok && stepsReturnToStart(parsed.steps) ? 'loop' : 'pingpong',
+    };
+  }
 
-    for (const d of Array.isArray(vars.pathDrafts) ? vars.pathDrafts : []) {
-      if (isRecord(d) && toText(d.path)) {
-        const code = toText(d.path);
-        const parsed = parseCode(code);
-        addRoute({
-          name: `${cleanName(d.name)} (draft)`,
-          kind: ROUTE_KIND_CODE,
-          code,
-          mode: parsed.ok && stepsReturnToStart(parsed.steps) ? 'loop' : 'pingpong',
-        });
-      }
-    }
-
-    for (const tp of Array.isArray(vars.activeTokenPaths) ? vars.activeTokenPaths : []) {
+  /**
+   * Adds v4 tokens on paths to a v5 state as patrols.
+   *
+   * @param {object} fresh v5 state; changed in place.
+   * @param {*} activeTokenPaths v4 activeTokenPaths.
+   * @param {object} byName Migrated routes by lower-case name.
+   * @returns {void}
+   */
+  function migrateV4Patrols(fresh, activeTokenPaths, byName) {
+    for (const tp of v4List(activeTokenPaths)) {
       const route = isRecord(tp) ? byName[cleanName(tp.pathName).toLowerCase()] : null;
       const tokenId = toText(tp?.tokenId);
       // v4 allowed several paths per token; v5 keeps the first.
@@ -16234,25 +16288,79 @@ const TokenControllerMod = (() => {
         dueAt: 0,
       };
     }
+  }
 
-    for (const tm of Array.isArray(vars.tokenMemory) ? vars.tokenMemory : []) {
-      const tokenId = toText(tm?.tokenId);
-      if (!tokenId) {
-        continue;
+  /**
+   * Adds one v4 token memory entry to a v5 state as a lock or a follower.
+   *
+   * @param {object} fresh v5 state; changed in place.
+   * @param {string} tokenId Token ID.
+   * @param {object} tm v4 tokenMemory entry.
+   * @returns {void}
+   */
+  function migrateV4TokenMemory(fresh, tokenId, tm) {
+    if (tm.isLocked === true) {
+      const pos = normalisePosition(tm);
+      if (pos) {
+        fresh.locks[tokenId] = {
+          pageId: toText(tm.pageId),
+          ...pos,
+          marker: 'red',
+          mode: 'revert',
+          native: false,
+        };
       }
-      if (tm.isLocked === true) {
-        const pos = normalisePosition(tm);
-        if (pos) {
-          fresh.locks[tokenId] = {
-            pageId: toText(tm.pageId),
-            ...pos,
-            marker: 'red',
-            mode: 'revert',
-            native: false,
-          };
-        }
-      } else if (tm.isFollowing === true && toText(tm.followingTokenId)) {
-        fresh.follows[tokenId] = { leaderId: toText(tm.followingTokenId), offset: null };
+    } else if (tm.isFollowing === true && toText(tm.followingTokenId)) {
+      fresh.follows[tokenId] = { leaderId: toText(tm.followingTokenId), offset: null };
+    }
+  }
+
+  /**
+   * Converts v4 state (`storedVariables`) into a clean v5 state.
+   *
+   * v4 kept everything in arrays keyed by name: `paths` (name, path code,
+   * isCycle and the 4.x options), `activeTokenPaths` (tokens on paths, by path
+   * name), `tokenMemory` (locked and following tokens) and `pathDrafts`
+   * (unfinished paths built with the menu buttons). Drafts with any steps are
+   * kept as routes so no work is lost.
+   *
+   * @param {object} vars v4 storedVariables.
+   * @returns {object} Clean v5 state.
+   */
+  function migrateV4(vars) {
+    const fresh = createDefaultState();
+    fresh.config = migrateV4Config(vars);
+
+    const byName = {};
+    const addRoute = (route) => {
+      const clean = normaliseRoute({ ...route, id: `r${fresh.nextId}` });
+      if (!clean || byName[clean.name.toLowerCase()]) {
+        return null;
+      }
+      fresh.nextId++;
+      fresh.routes[clean.id] = clean;
+      byName[clean.name.toLowerCase()] = clean;
+      return clean;
+    };
+
+    for (const p of v4List(vars.paths)) {
+      if (isRecord(p)) {
+        addRoute(v4PathRoute(p));
+      }
+    }
+
+    for (const d of v4List(vars.pathDrafts)) {
+      if (isRecord(d) && toText(d.path)) {
+        addRoute(v4DraftRoute(d));
+      }
+    }
+
+    migrateV4Patrols(fresh, vars.activeTokenPaths, byName);
+
+    for (const tm of v4List(vars.tokenMemory)) {
+      const tokenId = toText(tm?.tokenId);
+      if (tokenId) {
+        migrateV4TokenMemory(fresh, tokenId, tm);
       }
     }
 
@@ -16262,6 +16370,179 @@ const TokenControllerMod = (() => {
       unitPx: Number(vars.unitPx) || 70,
     };
     return fresh;
+  }
+
+  /**
+   * Calls a function for each entry of a stored record; does nothing when the
+   * value is not a record.
+   *
+   * @param {*} raw Stored record.
+   * @param {Function} fn Called with (key, value).
+   * @returns {void}
+   */
+  function forEachStored(raw, fn) {
+    if (!isRecord(raw)) {
+      return;
+    }
+    for (const [key, value] of Object.entries(raw)) {
+      fn(key, value);
+    }
+  }
+
+  /**
+   * Adds stored routes to a clean state, moving nextId past their IDs.
+   *
+   * @param {object} fresh Clean state; changed in place.
+   * @param {*} routes Stored routes.
+   * @returns {void}
+   */
+  function restoreRoutes(fresh, routes) {
+    if (!isRecord(routes)) {
+      return;
+    }
+    for (const value of Object.values(routes)) {
+      const route = normaliseRoute(value);
+      if (!route) {
+        continue;
+      }
+      fresh.routes[route.id] = route;
+      const n = Number(route.id.replace(/^r/, ''));
+      if (Number.isInteger(n) && n >= fresh.nextId) {
+        fresh.nextId = n + 1;
+      }
+    }
+  }
+
+  /**
+   * Normalises one stored lock.
+   *
+   * @param {*} value Stored lock.
+   * @returns {object|null} Clean lock, or null when unusable.
+   */
+  function normaliseLock(value) {
+    const pos = normalisePosition(value);
+    if (!pos) {
+      return null;
+    }
+    return {
+      pageId: toText(value.pageId),
+      ...pos,
+      marker: toText(value.marker) || 'none',
+      // Locks saved before modes were stored undo moves, unless native.
+      mode: savedLockMode(value),
+      native: value.native === true,
+    };
+  }
+
+  /**
+   * Normalises one stored follower.
+   *
+   * @param {string} tokenId Following token ID.
+   * @param {*} value Stored follow.
+   * @returns {object|null} Clean follow, or null when unusable.
+   */
+  function normaliseFollow(tokenId, value) {
+    if (!isRecord(value) || !toText(value.leaderId) || value.leaderId === tokenId) {
+      return null;
+    }
+    const offset =
+      Array.isArray(value.offset) && value.offset.every(Number.isFinite)
+        ? [value.offset[0], value.offset[1]]
+        : null;
+    return { leaderId: toText(value.leaderId), offset };
+  }
+
+  /**
+   * Normalises one stored recording.
+   *
+   * @param {string} id Recording ID.
+   * @param {*} rec Stored recording.
+   * @returns {object|null} Clean recording, or null when unusable.
+   */
+  function normaliseRecording(id, rec) {
+    if (
+      !isRecord(rec) ||
+      !toText(rec.tokenId) ||
+      !cleanName(rec.name) ||
+      !Array.isArray(rec.entries)
+    ) {
+      return null;
+    }
+    return {
+      id,
+      name: cleanName(rec.name),
+      tokenId: toText(rec.tokenId),
+      pageId: toText(rec.pageId),
+      entries: normalisePoints(rec.entries),
+    };
+  }
+
+  /**
+   * Normalises one stored page calibration.
+   *
+   * @param {*} cal Stored calibration.
+   * @returns {object|null} { dx, dy, scale }, or null when unusable.
+   */
+  function normaliseCalibration(cal) {
+    if (isRecord(cal) && [cal.dx, cal.dy, cal.scale].every(Number.isFinite) && cal.scale > 0) {
+      return { dx: cal.dx, dy: cal.dy, scale: cal.scale };
+    }
+    return null;
+  }
+
+  /**
+   * Adds stored token records (patrols, locks, follows and leaders) to a clean state.
+   *
+   * @param {object} fresh Clean state with its routes; changed in place.
+   * @param {object} raw Stored state.
+   * @returns {void}
+   */
+  function restoreTokenRecords(fresh, raw) {
+    forEachStored(raw.patrols, (tokenId, value) => {
+      const patrol = normalisePatrol(value, fresh.routes);
+      if (patrol) {
+        fresh.patrols[tokenId] = patrol;
+      }
+    });
+    forEachStored(raw.locks, (tokenId, value) => {
+      const lock = normaliseLock(value);
+      if (lock) {
+        fresh.locks[tokenId] = lock;
+      }
+    });
+    forEachStored(raw.follows, (tokenId, value) => {
+      const follow = normaliseFollow(tokenId, value);
+      if (follow) {
+        fresh.follows[tokenId] = follow;
+      }
+    });
+    forEachStored(raw.leaders, (playerId, tokenId) => {
+      if (toText(tokenId)) {
+        fresh.leaders[playerId] = toText(tokenId);
+      }
+    });
+  }
+
+  /**
+   * Adds stored recordings and page calibrations to a clean state.
+   *
+   * @param {object} fresh Clean state; changed in place.
+   * @param {object} raw Stored state.
+   * @returns {void}
+   */
+  function restorePageRecords(fresh, raw) {
+    forEachStored(raw.recordings, (id, rec) => {
+      const recording = normaliseRecording(id, rec);
+      if (recording) {
+        fresh.recordings[id] = recording;
+      }
+    });
+    forEachStored(raw.calibrations, (pageId, cal) => {
+      const calibration = normaliseCalibration(cal);
+      if (calibration) {
+        fresh.calibrations[pageId] = calibration;
+      }
+    });
   }
 
   /**
@@ -16282,84 +16563,9 @@ const TokenControllerMod = (() => {
     const fresh = createDefaultState();
     fresh.config = mergeConfig(raw.config);
     fresh.nextId = Number.isInteger(raw.nextId) && raw.nextId > 0 ? raw.nextId : 1;
-    if (isRecord(raw.routes)) {
-      for (const value of Object.values(raw.routes)) {
-        const route = normaliseRoute(value);
-        if (route) {
-          fresh.routes[route.id] = route;
-          const n = Number(route.id.replace(/^r/, ''));
-          if (Number.isInteger(n) && n >= fresh.nextId) {
-            fresh.nextId = n + 1;
-          }
-        }
-      }
-    }
-    if (isRecord(raw.patrols)) {
-      for (const [tokenId, value] of Object.entries(raw.patrols)) {
-        const patrol = normalisePatrol(value, fresh.routes);
-        if (patrol) {
-          fresh.patrols[tokenId] = patrol;
-        }
-      }
-    }
-    if (isRecord(raw.locks)) {
-      for (const [tokenId, value] of Object.entries(raw.locks)) {
-        const pos = normalisePosition(value);
-        if (pos) {
-          fresh.locks[tokenId] = {
-            pageId: toText(value.pageId),
-            ...pos,
-            marker: toText(value.marker) || 'none',
-            // Locks saved before modes were stored undo moves, unless native.
-            mode: savedLockMode(value),
-            native: value.native === true,
-          };
-        }
-      }
-    }
-    if (isRecord(raw.follows)) {
-      for (const [tokenId, value] of Object.entries(raw.follows)) {
-        if (isRecord(value) && toText(value.leaderId) && value.leaderId !== tokenId) {
-          const offset =
-            Array.isArray(value.offset) && value.offset.every(Number.isFinite)
-              ? [value.offset[0], value.offset[1]]
-              : null;
-          fresh.follows[tokenId] = { leaderId: toText(value.leaderId), offset };
-        }
-      }
-    }
-    if (isRecord(raw.leaders)) {
-      for (const [playerId, tokenId] of Object.entries(raw.leaders)) {
-        if (toText(tokenId)) {
-          fresh.leaders[playerId] = toText(tokenId);
-        }
-      }
-    }
-    if (isRecord(raw.recordings)) {
-      for (const [id, rec] of Object.entries(raw.recordings)) {
-        if (
-          isRecord(rec) &&
-          toText(rec.tokenId) &&
-          cleanName(rec.name) &&
-          Array.isArray(rec.entries)
-        ) {
-          fresh.recordings[id] = {
-            id,
-            name: cleanName(rec.name),
-            tokenId: toText(rec.tokenId),
-            pageId: toText(rec.pageId),
-            entries: normalisePoints(rec.entries),
-          };
-        }
-      }
-    }
-    if (isRecord(raw.calibrations)) {
-      for (const [pageId, cal] of Object.entries(raw.calibrations)) {
-        if (isRecord(cal) && [cal.dx, cal.dy, cal.scale].every(Number.isFinite) && cal.scale > 0) {
-          fresh.calibrations[pageId] = { dx: cal.dx, dy: cal.dy, scale: cal.scale };
-        }
-      }
-    }
+    restoreRoutes(fresh, raw.routes);
+    restoreTokenRecords(fresh, raw);
+    restorePageRecords(fresh, raw);
     if (isRecord(raw.combat)) {
       fresh.combat = {
         manual: raw.combat.manual === true,
