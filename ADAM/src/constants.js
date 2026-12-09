@@ -113,6 +113,9 @@ export const FACTORY_DEFAULTS = {
 
 export const MOVE_HISTORY_LENGTH = 6;
 
+// Roll20 page width and height are in units of 70 px.
+export const PAGE_UNIT_PX = 70;
+
 export const NO_TOKEN_SELECTED_FUNNY_THRESHOLD_1 = 20;
 export const NO_TOKEN_SELECTED_FUNNY_THRESHOLD_2 = 100;
 export const SNEAK_SPAM_THRESHOLD = 10;
