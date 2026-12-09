@@ -5,7 +5,7 @@
  * Name: RowForge
  * Script: RowForge.js
  * Version: 1.0.0
- * Built: 2026-12-09T14:59:01.581Z
+ * Built: 2026-12-09T16:13:42.586Z
  */
 const RowForgeMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const RowForgeMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'RowForge';
   const SCRIPT_VERSION = '1.0.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T14:59:01.581Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T16:13:42.586Z';
 
   const STATE_KEY = SCRIPT_NAME;
   const SCHEMA_VERSION = 1;
@@ -294,55 +294,6 @@ const RowForgeMod = (() => {
   // Small print under an item or at the foot of a card.
   const NOTE_STYLE = `color:${COLOR_MUTED};font-size:0.85em;line-height:1.35;margin:2px 0`;
 
-  // How a button sits in a line of text, and how it fills a cell of a button
-  // grid: the whole cell, so buttons side by side share the tallest one's height.
-  // Roll20's chat drops display:flex, so the button is a block stretched to the
-  // cell's height.
-  const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
-  const BUTTON_GRID_LAYOUT = [
-    'display:block',
-    'height:100%',
-    'box-sizing:border-box',
-    'margin:0',
-    'text-align:center',
-  ].join(';');
-
-  // Every button in a row of label and buttons has this one width, so the buttons
-  // of a card form straight columns whatever their labels say (house style).
-  const ROW_BUTTON_WIDTH = 72;
-  const ROW_BUTTON_LAYOUT = [
-    'display:inline-block',
-    `width:${ROW_BUTTON_WIDTH - 4}px`,
-    'box-sizing:border-box',
-    'margin:1px 2px',
-    'text-align:center',
-    'white-space:normal',
-    'vertical-align:middle',
-  ].join(';');
-
-  const BUTTON_STYLE = [
-    `background:${COLOR_BUTTON_BG}`,
-    `color:${COLOR_BUTTON_TEXT}`,
-    // Same width of border as the secondary button, so both are the same height.
-    `border:1px solid ${COLOR_BUTTON_BG}`,
-    'padding:2px 7px',
-    'border-radius:3px',
-    'text-decoration:none',
-    'font-size:0.9em',
-    BUTTON_INLINE_LAYOUT,
-  ].join(';');
-
-  const BUTTON_SECONDARY_STYLE = [
-    `background:${COLOR_BUTTON_ALT_BG}`,
-    `color:${COLOR_TEXT}`,
-    `border:1px solid ${COLOR_BUTTON_ALT_BORDER}`,
-    'padding:2px 7px',
-    'border-radius:3px',
-    'text-decoration:none',
-    'font-size:0.9em',
-    BUTTON_INLINE_LAYOUT,
-  ].join(';');
-
   const SECTION_LABEL_STYLE = [
     `background:${COLOR_HEADER_BG}`,
     `color:${COLOR_ACCENT}`,
@@ -439,58 +390,191 @@ const RowForgeMod = (() => {
     return `<div style="${NOTE_STYLE}">${escapeForChat(text)}</div>`;
   }
 
+  // Aligned buttons (house rule, 2026-12-09, as Blood and Honor): every button in
+  // a grid or a column of rows has the same width and height and lines up with
+  // its neighbours. The button is drawn by its table cell, so all cells of a row
+  // share one height; widths are fixed, so labels wrap instead of widening a
+  // button; and the height is set from the longest label, so a wrapped label
+  // does not leave the other buttons shorter.
+
+  // Usable width of a chat card's body, and a character's width at the buttons'
+  // font size, used to guess how many lines a label needs.
+  const CHAT_BODY_PX = 250;
+  const CHAR_PX = 6.5;
+  const BUTTON_LINE_EM = 1.35;
+  const BUTTON_CELL_PAD_EM = 0.45;
+
+  // The width of every button beside a label (Change, Create, Details,
+  // Re-apply, Forget, Delete), so they form straight columns.
+  const ROW_BUTTON_PX = 62;
+
+  // Rows and grids use the same spacing, so their buttons share a right-hand edge.
+  const BUTTON_TABLE_STYLE =
+    'width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0';
+  const ROW_BUTTON_TABLE_STYLE = 'width:100%;border-collapse:collapse;table-layout:fixed;margin:0';
+
   /**
-   * Builds a primary action button.
+   * Describes a primary button for buildButtonGrid and buildButtonRows.
    *
-   * @param {string} label Button label.
-   * @param {string} command Chat command the button runs.
-   * @returns {string} HTML anchor.
+   * @param {string} label Button label (escaped when drawn).
+   * @param {string} command Chat command or link the button runs.
+   * @returns {{label: string, command: string, primary: boolean, prefixHtml: string}} Button.
    */
   function buildButton(label, command) {
-    return `<a href="${escapeHtml(command)}" style="${BUTTON_STYLE}">${escapeHtml(label)}</a>`;
+    return { label: String(label), command, primary: true, prefixHtml: '' };
   }
 
   /**
-   * Builds a secondary action button.
+   * Describes a secondary button for buildButtonGrid and buildButtonRows.
    *
-   * @param {string} label Button label.
-   * @param {string} command Chat command the button runs.
-   * @param {string} [prefixHtml=''] Trusted HTML shown before the label, such as a flag.
-   * @returns {string} HTML anchor.
+   * @param {string} label Button label (escaped when drawn).
+   * @param {string} command Chat command or link the button runs.
+   * @param {string} [prefixHtml=''] Trusted HTML shown before the label.
+   * @returns {{label: string, command: string, primary: boolean, prefixHtml: string}} Button.
    */
   function buildSecondaryButton(label, command, prefixHtml = '') {
-    return `<a href="${escapeHtml(command)}" style="${BUTTON_SECONDARY_STYLE}">${prefixHtml}${escapeHtml(label)}</a>`;
+    return { label: String(label), command, primary: false, prefixHtml };
   }
 
   /**
-   * Lays buttons out in equal columns, each button filling its cell, so a set
-   * of buttons lines up instead of wrapping wherever the labels happen to end.
-   * A button left over on the last row takes the whole row.
+   * Guesses how many lines the longest label needs in a button of a given width.
    *
-   * @param {string[]} buttons Button HTML from buildButton or buildSecondaryButton; empty items are skipped.
+   * @param {Array<object|null|undefined|string>} buttons Buttons; empty items are skipped.
+   * @param {number} widthPx Button width in pixels.
+   * @returns {number} Lines, at least 1.
+   */
+  function buttonLines(buttons, widthPx) {
+    const perLine = Math.max(3, Math.floor((widthPx - 10) / CHAR_PX));
+    const lengths = buttons.filter(Boolean).map((b) => b.label.length + (b.prefixHtml ? 2 : 0));
+    return Math.max(1, ...lengths.map((n) => Math.ceil(n / perLine)));
+  }
+
+  /**
+   * Draws one button as a table cell.
+   *
+   * @param {object} b Button from buildButton or buildSecondaryButton.
+   * @param {{lines: number, width?: string, colspan?: number}} layout Height in lines, width and span.
+   * @returns {string} HTML table cell.
+   */
+  function buttonCell(b, { lines, width = '', colspan = 1 }) {
+    const height = (lines * BUTTON_LINE_EM * 0.9 + BUTTON_CELL_PAD_EM).toFixed(2);
+    const cell = [
+      `background:${b.primary ? COLOR_BUTTON_BG : COLOR_BUTTON_ALT_BG}`,
+      `border:1px solid ${b.primary ? COLOR_BUTTON_BG : COLOR_BUTTON_ALT_BORDER}`,
+      'border-radius:3px',
+      'padding:0',
+      'text-align:center',
+      'vertical-align:middle',
+      `height:${height}em`,
+      width ? `width:${width}` : '',
+    ]
+      .filter(Boolean)
+      .join(';');
+    const anchor = [
+      `color:${b.primary ? COLOR_BUTTON_TEXT : COLOR_TEXT}`,
+      'background:transparent',
+      'border:none',
+      'display:block',
+      'padding:1px 4px',
+      'text-decoration:none',
+      'font-size:0.9em',
+      `line-height:${BUTTON_LINE_EM}`,
+      'white-space:normal',
+      'overflow-wrap:anywhere',
+    ].join(';');
+    const span = colspan > 1 ? ` colspan="${colspan}"` : '';
+    return `<td${span} style="${cell}"><a href="${escapeHtml(b.command)}" style="${anchor}">${b.prefixHtml}${escapeHtml(b.label)}</a></td>`;
+  }
+
+  /**
+   * Lays buttons out in equal columns, every button the same size. A single
+   * button left over on the last row takes the whole row; other short rows
+   * keep the column widths.
+   *
+   * @param {Array<object|null|undefined|string>} buttons Buttons; empty items are skipped.
    * @param {number} [columns=2] Buttons per row.
+   * @param {number} [widthPx=CHAT_BODY_PX] Width the grid has, to work out the height.
    * @returns {string} HTML table, or an empty string when there are no buttons.
    */
-  function buildButtonGrid(buttons, columns = 2) {
+  function buildButtonGrid(buttons, columns = 2, widthPx = CHAT_BODY_PX) {
     const list = buttons.filter(Boolean);
     if (list.length === 0) {
       return '';
     }
-    const width = Math.floor(100 / columns);
+    const lines = buttonLines(list, widthPx / columns);
+    const width = `${(100 / columns).toFixed(2)}%`;
     const rows = [];
     for (let i = 0; i < list.length; i += columns) {
       const row = list.slice(i, i + columns);
-      const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
-      rows.push(
-        `<tr>${row
-          .map(
-            (button) =>
-              `<td${span} style="width:${span ? 100 : width}%;height:1px;padding:2px">${button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT)}</td>`
-          )
-          .join('')}</tr>`
+      if (row.length === 1 && columns > 1) {
+        rows.push(`<tr>${buttonCell(row[0], { lines, colspan: columns })}</tr>`);
+        continue;
+      }
+      const cells = row.map((b) => buttonCell(b, { lines, width }));
+      while (cells.length < columns) {
+        cells.push(`<td style="width:${width}"></td>`);
+      }
+      rows.push(`<tr>${cells.join('')}</tr>`);
+    }
+    return `<table style="${BUTTON_TABLE_STYLE}">${rows.join('')}</table>`;
+  }
+
+  /**
+   * Works out the height in lines for every button-row table of one card, so
+   * tables split by section labels still share one button height.
+   *
+   * @param {Array<{buttons?: Array<object|string|null|undefined>}>} rows All the card's rows.
+   * @param {number} columns Button columns.
+   * @returns {number} Lines, at least 1.
+   */
+  function rowButtonLines(rows, columns) {
+    let lines = 1;
+    for (let i = 0; i < columns; i++) {
+      lines = Math.max(
+        lines,
+        buttonLines(
+          rows.map((r) => (r.buttons || [])[i]),
+          ROW_BUTTON_PX
+        )
       );
     }
-    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+    return lines;
+  }
+
+  /**
+   * Builds rows of a label with buttons in fixed-width columns at the right-hand
+   * edge, so the buttons of every row form straight columns of one width and
+   * height. An empty item leaves its column free. The label is shown as
+   * written, so sheet text in it cannot run as chat commands.
+   *
+   * @param {Array<{label: string, noteHtml?: string, buttons?: Array<object|string|null|undefined>}>} rows
+   *   Rows: label text (escaped), trusted small print under it, buttons.
+   * @param {{columns?: number, lines?: number}} [layout] Button columns (default: the longest row) and a
+   *   height in lines (worked out from the labels when left out; pass rowButtonLines for a whole card).
+   * @returns {string} HTML table.
+   */
+  function buildButtonRows(rows, layout = {}) {
+    const columns = layout.columns || Math.max(1, ...rows.map((r) => (r.buttons || []).length));
+    const lines = layout.lines || rowButtonLines(rows, columns);
+    const body = rows.map((row) => {
+      const note = row.noteHtml ? `<div style="${NOTE_STYLE}">${row.noteHtml}</div>` : '';
+      const cells = [
+        `<td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;padding-right:4px">${escapeForChat(row.label)}${note}</td>`,
+      ];
+      // Each button sits in a table of its own, centred in the row, so a label
+      // that wraps or has small print under it does not stretch the button.
+      for (let i = 0; i < columns; i++) {
+        const b = (row.buttons || [])[i];
+        const inner = b
+          ? `<table style="${ROW_BUTTON_TABLE_STYLE}"><tr>${buttonCell(b, { lines })}</tr></table>`
+          : '';
+        cells.push(
+          `<td style="width:${ROW_BUTTON_PX}px;padding:0;vertical-align:middle">${inner}</td>`
+        );
+      }
+      return `<tr>${cells.join('')}</tr>`;
+    });
+    return `<table style="${BUTTON_TABLE_STYLE}">${body.join('')}</table>`;
   }
 
   /**
@@ -515,7 +599,7 @@ const RowForgeMod = (() => {
   /**
    * Builds a label/value row. The value may be trusted HTML. The label is shown
    * as written, so sheet text in it cannot run as chat commands. Rows with
-   * buttons use buildButtonRow.
+   * buttons use buildButtonRows.
    *
    * @param {string} label Label text (escaped).
    * @param {string} valueHtml Value HTML.
@@ -526,34 +610,6 @@ const RowForgeMod = (() => {
       '<table style="width:100%;border-collapse:collapse;margin:1px 0"><tr>',
       `<td style="color:${COLOR_MUTED};width:50%;font-size:0.9em;vertical-align:middle">${escapeForChat(label)}</td>`,
       `<td style="text-align:right;width:50%;vertical-align:middle">${valueHtml}</td>`,
-      '</tr></table>',
-    ].join('');
-  }
-
-  /**
-   * Builds a row of a label and buttons. Every button has the one fixed width
-   * and the row's right edge is shared with every other such row, so the
-   * buttons of a card form straight columns. An empty item keeps its slot
-   * free, so a row with fewer buttons still lines up with the others.
-   *
-   * @param {string} label Label text (escaped).
-   * @param {string[]} buttons Button HTML from buildButton or buildSecondaryButton; '' for a free slot.
-   * @param {string} [noteHtml=''] Trusted small print shown under the label.
-   * @returns {string} HTML string.
-   */
-  function buildButtonRow(label, buttons, noteHtml = '') {
-    const cells = buttons
-      .map((button) =>
-        button
-          ? button.replace(BUTTON_INLINE_LAYOUT, ROW_BUTTON_LAYOUT)
-          : `<span style="${ROW_BUTTON_LAYOUT}"></span>`
-      )
-      .join('');
-    const note = noteHtml ? `<div style="${NOTE_STYLE}">${noteHtml}</div>` : '';
-    return [
-      '<table style="width:100%;border-collapse:collapse;margin:1px 0"><tr>',
-      `<td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle">${escapeForChat(label)}${note}</td>`,
-      `<td style="text-align:right;width:${ROW_BUTTON_WIDTH * buttons.length}px;white-space:nowrap;vertical-align:middle">${cells}</td>`,
       '</tr></table>',
     ].join('');
   }
@@ -3182,7 +3238,8 @@ const RowForgeMod = (() => {
   }
 
   /**
-   * Builds the Create buttons of every master for one target.
+   * Builds the Create buttons of every master for one target, grouped by
+   * section. Every section's buttons share one width and height.
    *
    * @param {import('./forge.js').Master[]} masters Masters.
    * @param {object} target Target character.
@@ -3190,24 +3247,32 @@ const RowForgeMod = (() => {
    */
   function masterButtons(masters, target) {
     const lang = getLang();
-    const parts = [];
-    let section = '';
+    const sections = new Map();
     for (const master of masters) {
-      if (master.section !== section) {
-        section = master.section;
-        parts.push(buildNote(t('labels.section', lang, { section })));
-      }
       const { command, blocked } = createCommand(master, target);
       const details = buildSecondaryButton(
         t('buttons.details', lang),
         `${COMMAND} master --master ${refOf(master.character, master.row)}`
       );
       // A master that cannot make a row here keeps its Create slot free and says why.
-      const create = blocked ? '' : buildButton(t('buttons.create', lang), command);
-      const why = blocked
+      const create = blocked ? null : buildButton(t('buttons.create', lang), command);
+      const noteHtml = blocked
         ? escapeForChat(t('messages.noRowsToPick', lang, { section: blocked }))
         : '';
-      parts.push(buildButtonRow(master.name, [create, details], why));
+      if (!sections.has(master.section)) {
+        sections.set(master.section, []);
+      }
+      sections
+        .get(master.section)
+        .push({ label: master.name, noteHtml, buttons: [create, details] });
+    }
+    const lines = rowButtonLines([...sections.values()].flat(), 2);
+    const parts = [];
+    for (const [section, rows] of sections) {
+      parts.push(
+        buildNote(t('labels.section', lang, { section })),
+        buildButtonRows(rows, { columns: 2, lines })
+      );
     }
     return parts.join('');
   }
@@ -3239,16 +3304,19 @@ const RowForgeMod = (() => {
         );
       } else if (targets.length === 0) {
         body.push(`<div>${escapeForChat(t('messages.selectTarget', lang))}</div>`);
-        for (const master of masters) {
-          body.push(
-            buildButtonRow(`${master.name} (${master.section})`, [
-              buildSecondaryButton(
-                t('buttons.details', lang),
-                `${COMMAND} master --master ${refOf(master.character, master.row)}`
-              ),
-            ])
-          );
-        }
+        body.push(
+          buildButtonRows(
+            masters.map((master) => ({
+              label: `${master.name} (${master.section})`,
+              buttons: [
+                buildSecondaryButton(
+                  t('buttons.details', lang),
+                  `${COMMAND} master --master ${refOf(master.character, master.row)}`
+                ),
+              ],
+            }))
+          )
+        );
       }
       for (const target of targets) {
         body.push(
@@ -3364,12 +3432,12 @@ const RowForgeMod = (() => {
   }
 
   /**
-   * Builds one line of the rows list: the row's name and its buttons.
+   * Describes one line of the rows list: the row's name and its buttons.
    *
    * @param {{character: object, row: object, tracking: object}} item Tracked row.
    * @param {string[]} candidates Name fields.
    * @param {string} lang Language.
-   * @returns {string} HTML.
+   * @returns {{label: string, buttons: Array<object|null>}} Row for buildButtonRows.
    */
   function rowLine({ character, row, tracking }, candidates, lang) {
     const ref = refOf(character, row);
@@ -3381,16 +3449,13 @@ const RowForgeMod = (() => {
     const prompt = `?{${queryText(t('prompts.delete', lang))}|${t('prompts.no', lang)},no|${t('prompts.yes', lang)},yes}`;
     buttons.push(
       tracking.attached
-        ? ''
+        ? null
         : buildSecondaryButton(
             t('buttons.delete', lang),
             `${COMMAND} delete --row ${ref} --confirm ${prompt}`
           )
     );
-    return buildButtonRow(
-      `${character.get('name')}: ${rowName(row, candidates) || row.id}`,
-      buttons
-    );
+    return { label: `${character.get('name')}: ${rowName(row, candidates) || row.id}`, buttons };
   }
 
   /**
@@ -3408,17 +3473,27 @@ const RowForgeMod = (() => {
     if (rows.length === 0) {
       body.push(`<div>${escapeForChat(t('messages.noRows', lang))}</div>`);
     }
+    // Work out the rows first, so every group's buttons share one height.
+    const groups = [];
     let shown = 0;
     for (const [title, items] of groupByMaster(rows)) {
+      const room = Math.max(0, LIST_LIMIT - shown);
+      const lines = items.slice(0, room).map((item) => rowLine(item, candidates, lang));
+      groups.push({ title, gone: !masterOf(items[0].tracking), lines });
+      shown += Math.min(room, items.length);
+    }
+    const height = rowButtonLines(
+      groups.flatMap((g) => g.lines),
+      3
+    );
+    for (const { title, gone, lines } of groups) {
       body.push(buildSectionLabel(title));
-      if (!masterOf(items[0].tracking)) {
+      if (gone) {
         body.push(buildNote(t('messages.masterGone', lang)));
       }
-      const room = Math.max(0, LIST_LIMIT - shown);
-      for (const item of items.slice(0, room)) {
-        body.push(rowLine(item, candidates, lang));
+      if (lines.length > 0) {
+        body.push(buildButtonRows(lines, { columns: 3, lines: height }));
       }
-      shown += Math.min(room, items.length);
     }
     if (rows.length > shown) {
       body.push(
@@ -3478,19 +3553,22 @@ const RowForgeMod = (() => {
   function showSettings(playerId) {
     const lang = getLang();
     const settings = getSettings();
-    const body = [];
-    for (const key of Object.keys(DEFAULT_SETTINGS).filter((k) => k !== 'language')) {
-      const label = t(`settings.${key}.label`, lang);
-      body.push(
-        buildButtonRow(`${label}: ${settingText(key, settings[key], lang)}`, [
-          buildSecondaryButton(
-            t('buttons.change', lang),
-            settingCommand(key, settings[key], label, lang)
-          ),
-        ]),
-        buildNote(t(`settings.${key}.help`, lang))
-      );
-    }
+    const rows = Object.keys(DEFAULT_SETTINGS)
+      .filter((k) => k !== 'language')
+      .map((key) => {
+        const label = t(`settings.${key}.label`, lang);
+        return {
+          label: `${label}: ${settingText(key, settings[key], lang)}`,
+          noteHtml: escapeForChat(t(`settings.${key}.help`, lang)),
+          buttons: [
+            buildSecondaryButton(
+              t('buttons.change', lang),
+              settingCommand(key, settings[key], label, lang)
+            ),
+          ],
+        };
+      });
+    const body = [buildButtonRows(rows)];
     body.push(
       buildDivider(),
       buildButtonGrid([
