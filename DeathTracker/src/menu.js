@@ -2,7 +2,10 @@
 
 import {
   buildButton,
+  buildButtonGrid,
+  buildCommandHelp,
   buildDivider,
+  buildNote,
   buildRow,
   buildSecondaryButton,
   buildSectionLabel,
@@ -10,6 +13,7 @@ import {
 } from './chat.js';
 import {
   BOOLEAN_SETTINGS,
+  COLOR_MUTED,
   COMMAND,
   FX_COLOURS,
   FX_TYPES,
@@ -94,7 +98,7 @@ export function tokensWithHp(pageId) {
  * @returns {string} HTML.
  */
 function statusLabel(status, lang) {
-  const colour = STATUS_COLOURS[status] || '#a99fc9';
+  const colour = STATUS_COLOURS[status] || COLOR_MUTED;
   const label = escapeHtml(t('status.' + (status || 'none'), lang));
   return `<span style="color:${colour};font-weight:bold">${label}</span>`;
 }
@@ -153,7 +157,7 @@ export function showMenu(playerId) {
     .map((s) => `${statusLabel(s, lang)} ${counts[s]}`)
     .join(' • ');
   const sandbox = getSandboxVersion() || t('menu.sandboxUnknown', lang);
-  const hcNote = healthColorsInstalled() ? ' • ' + escapeHtml(t('menu.hcNote', lang)) : '';
+  const hcNote = healthColorsInstalled() ? ' • ' + t('menu.hcNote', lang) : '';
   whisper(playerId, t('titles.menu', lang), [
     `<div style="font-size:0.85em">${escapeHtml(t('status.page', lang, { page: escapeForChat(page?.get('name') || '') }))}</div>`,
     buildSectionLabel(t('menu.summary', lang)),
@@ -163,21 +167,28 @@ export function showMenu(playerId) {
       ? down.map((tok) => tokenLine(tok, lang)).join('')
       : `<div>${escapeHtml(t('menu.noneDown', lang))}</div>`,
     buildDivider(),
-    buildButton(t('buttons.checkPage', lang), `${COMMAND} check all`),
-    buildButton(t('buttons.status', lang), `${COMMAND} status`),
-    buildSecondaryButton(t('buttons.check', lang), `${COMMAND} check`),
-    buildSecondaryButton(t('buttons.stable', lang), `${COMMAND} stable`),
-    buildSecondaryButton(t('buttons.restore', lang), `${COMMAND} restore`),
-    buildSecondaryButton(t('buttons.clear', lang), `${COMMAND} clear`),
+    buildButtonGrid([
+      buildButton(t('buttons.checkPage', lang), `${COMMAND} check all`),
+      buildButton(t('buttons.status', lang), `${COMMAND} status`),
+      buildSecondaryButton(t('buttons.check', lang), `${COMMAND} check`),
+      buildSecondaryButton(t('buttons.stable', lang), `${COMMAND} stable`),
+      buildSecondaryButton(t('buttons.restore', lang), `${COMMAND} restore`),
+      buildSecondaryButton(t('buttons.clear', lang), `${COMMAND} clear`),
+    ]),
     buildSectionLabel(t('menu.tools', lang)),
-    buildSecondaryButton(t('buttons.pc', lang), `${COMMAND} pc`),
-    buildSecondaryButton(t('buttons.npc', lang), `${COMMAND} npc`),
-    buildSecondaryButton(t('buttons.auto', lang), `${COMMAND} auto`),
-    buildSecondaryButton(t('buttons.markers', lang), `${COMMAND} markers`),
-    buildButton(t('buttons.settings', lang), `${COMMAND} settings`),
-    buildSecondaryButton(t('buttons.help', lang), `${COMMAND} help`),
+    buildButtonGrid(
+      [
+        buildSecondaryButton(t('buttons.pc', lang), `${COMMAND} pc`),
+        buildSecondaryButton(t('buttons.npc', lang), `${COMMAND} npc`),
+        buildSecondaryButton(t('buttons.auto', lang), `${COMMAND} auto`),
+        buildSecondaryButton(t('buttons.markers', lang), `${COMMAND} markers`),
+        buildButton(t('buttons.settings', lang), `${COMMAND} settings`),
+        buildSecondaryButton(t('buttons.help', lang), `${COMMAND} help`),
+      ],
+      3
+    ),
     buildDivider(),
-    `<div style="font-size:0.8em;color:#a99fc9">v${SCRIPT_VERSION} • ${escapeHtml(t('menu.sandbox', lang, { version: sandbox }))}${hcNote}</div>`,
+    buildNote(`v${SCRIPT_VERSION} • ${t('menu.sandbox', lang, { version: sandbox })}${hcNote}`),
   ]);
 }
 
@@ -194,7 +205,7 @@ export function showStatus(playerId, tokens) {
   whisper(playerId, t('titles.status', lang), [
     lines.length ? lines.join('') : `<div>${escapeHtml(t('status.noneHere', lang))}</div>`,
     buildDivider(),
-    buildSecondaryButton(t('buttons.menu', lang), COMMAND),
+    buildButtonGrid([buildSecondaryButton(t('buttons.menu', lang), COMMAND)]),
   ]);
 }
 
@@ -314,7 +325,7 @@ const SETTING_SECTIONS = [
   ],
   ['onDeath', ['deathLayer', 'deathTurnOrder', 'deathActionsFor']],
   ['looks', ['tintPlayers', 'tintNpcs', 'hurtFx', 'hurtFxType', 'healFx', 'healFxType']],
-  ['general', ['language']],
+  ['general', ['language', 'showReadyMessage']],
 ];
 
 /**
@@ -335,17 +346,20 @@ export function showSettings(playerId) {
       parts.push(
         buildRow(
           t(`settings.${key}`, lang),
-          buildSecondaryButton(truncate(label, 24), settingCommand(key, value, lang))
+          buildSecondaryButton(truncate(label, 24), settingCommand(key, value, lang)),
+          true
         )
       );
     }
   }
   parts.push(
     buildDivider(),
-    buildSecondaryButton(t('buttons.macro', lang), `${COMMAND} macro`),
-    buildSecondaryButton(t('buttons.rebuild', lang), `${COMMAND} journal rebuild`),
-    buildSecondaryButton(t('buttons.reset', lang), `${COMMAND} reset`),
-    buildButton(t('buttons.back', lang), COMMAND)
+    buildButtonGrid([
+      buildSecondaryButton(t('buttons.macro', lang), `${COMMAND} macro`),
+      buildSecondaryButton(t('buttons.rebuild', lang), `${COMMAND} journal rebuild`),
+      buildSecondaryButton(t('buttons.reset', lang), `${COMMAND} reset`),
+      buildButton(t('buttons.back', lang), COMMAND),
+    ])
   );
   whisper(playerId, t('titles.settings', lang), parts);
 }
@@ -360,13 +374,15 @@ export function showMarkers(playerId) {
   const lang = getLang();
   const rows = listMarkers().map((m) => {
     const tag =
-      m.name === m.tag ? '' : ' <span style="color:#a99fc9">(' + escapeForChat(m.tag) + ')</span>';
+      m.name === m.tag
+        ? ''
+        : ` <span style="color:${COLOR_MUTED}">(${escapeForChat(m.tag)})</span>`;
     return `<div style="font-size:0.9em">${escapeForChat(m.name)}${tag}</div>`;
   });
   whisper(playerId, t('titles.markers', lang), [
     ...rows,
     buildDivider(),
-    buildButton(t('buttons.settings', lang), `${COMMAND} settings`),
+    buildButtonGrid([buildButton(t('buttons.settings', lang), `${COMMAND} settings`)]),
   ]);
 }
 
@@ -378,15 +394,13 @@ export function showMarkers(playerId) {
  */
 export function showHelp(playerId) {
   const lang = getLang();
-  const rows = COMMAND_LIST.map(([cmd, key]) => {
-    const line = escapeForChat((COMMAND + ' ' + cmd).trim());
-    const text = escapeHtml(t('help.' + key, lang));
-    return `<div style="margin:2px 0"><code>${line}</code><div style="font-size:0.85em;margin-left:8px">${text}</div></div>`;
-  });
+  const rows = COMMAND_LIST.map(([cmd, key]) =>
+    buildCommandHelp((COMMAND + ' ' + cmd).trim(), t('help.' + key, lang))
+  );
   whisper(playerId, t('titles.help', lang), [
     ...rows,
-    `<div style="font-size:0.85em">${escapeHtml(t('help.ids', lang))}</div>`,
     buildDivider(),
-    buildButton(t('buttons.menu', lang), COMMAND),
+    buildNote(t('help.ids', lang)),
+    buildButtonGrid([buildButton(t('buttons.menu', lang), COMMAND)]),
   ]);
 }
