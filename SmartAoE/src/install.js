@@ -237,6 +237,148 @@ export const CONTROL_TOKEN_ABILITIES = [
   ],
 ];
 
+/** Stored schema versions that only need their version number updated (anything else is reset). */
+const UPGRADABLE_SCHEMAS = new Set([0.1, 'UpdateSchemaVersion']);
+
+/**
+ * Creates the control token character (reticle default token plus CW/CCW/Trigger token actions and the preset AoE
+ * abilities) when the journal has none, and tells the GM.
+ *
+ * @param {string} charName - The character's name.
+ */
+const ensureControlTokenCharacter = function (charName) {
+  const URL = 'https://s3.amazonaws.com/files.d20.io/images/219939338/Q-RiO5B4NhyaPGwc1YMz9w/max.png?1620037815'; //reticle image
+
+  const controlTokenChars =
+    findObjs(
+      {
+        _type: 'character',
+        name: charName,
+      },
+      { caseInsensitive: true },
+    ) || [];
+
+  if (controlTokenChars.length === 0) {
+    log(`====> From ${scriptName}: The default ${charName} character does not exist! Creating now.`);
+
+    const charObj = {
+      avatar: URL,
+      name: charName,
+      inplayerjournals: 'all',
+      controlledby: 'all',
+    };
+    const newChar = createObj('character', charObj);
+    if (newChar) {
+      const charID = newChar.get('_id');
+      const pageID = Campaign().get('playerpageid');
+
+      //create/set the default token for the control token character
+      const tokObj = {
+        imgsrc: getCleanImgsrc(URL),
+        represents: charID,
+        name: charName,
+        has_bright_light_vision: true, //UDL
+        light_hassight: true, //LDL
+        width: 70,
+        height: 70,
+        left: 100,
+        top: 100,
+        layer: 'objects',
+        pageid: pageID,
+      };
+
+      const newTok = createObj('graphic', tokObj);
+      if (newTok) {
+        setDefaultTokenForCharacter(newChar, newTok);
+        newTok.remove();
+      }
+
+      //create common abilities for the new character
+      CONTROL_TOKEN_ABILITIES.forEach(([name, action, istokenaction]) => {
+        createObj('ability', { characterid: charID, name, action, istokenaction });
+      });
+
+      log(`====> From ${scriptName}: Character (${charName}) was created.`);
+      sendChat(
+        scriptName,
+        `/w gm \`\`SmartAoE has generated character (${charName}) with default token and abilities, for use as a control token.\`\``,
+      );
+    }
+  }
+};
+
+/**
+ * Creates the GM's AoE Generator collections macro when there is none, and tells the GM.
+ *
+ * @param {string} macroName - The macro's name.
+ */
+const ensureGeneratorMacro = function (macroName) {
+  const menuMacros =
+    findObjs(
+      {
+        _type: 'macro',
+        name: macroName,
+      },
+      { caseInsensitive: true },
+    ) || [];
+
+  if (menuMacros.length === 0) {
+    log(`====> From ${scriptName}: Creating collections macro: ${macroName}`);
+
+    const arrow = `🏹`;
+    const explosion = `💥`;
+
+    const actionText =
+      `/w gm &{template:default}{{name=AoE Generator}} {{${arrow}${arrow}&nbsp;***CAST AT RANGE*** ${arrow}${arrow}&nbsp;\n` +
+      `**_____Square / Cube______**&nbsp;\n` +
+      `[5ft](~AoEControlToken|5ft-Square) [10ft](~AoEControlToken|10ft-Square) [20ft](~AoEControlToken|20ft-Square) [30ft](~AoEControlToken|30ft-Square) [40ft](~AoEControlToken|40ft-Square)\n` +
+      `**_____Circle / Sphere______**&nbsp;\n` +
+      `[5ft](~AoEControlToken|5ft-Circle) [10ft](~AoEControlToken|10ft-Circle) [20ft](~AoEControlToken|20ft-Circle) [30ft](~AoEControlToken|30ft-Circle) [40ft](~AoEControlToken|40ft-Circle)\n` +
+      `**____PF Circle / Sphere____**&nbsp;\n` +
+      `[5ft](~AoEControlToken|5ft-PF-Circle) [10ft](~AoEControlToken|10ft-PF-Circle) [20ft](~AoEControlToken|20ft-PF-Circle) [30ft](~AoEControlToken|30ft-PF-Circle) [40ft](~AoEControlToken|40ft-PF-Circle)\n` +
+      `------------------------------------------\n` +
+      `((${explosion})) ***FROM CASTER*** ((${explosion}))&nbsp;&nbsp;\n` +
+      `**_____Square / Cube______**&nbsp;\n` +
+      `[5ft](~AoEControlToken|5ft-Square-Caster) [10ft](~AoEControlToken|10ft-Square-Caster) [15ft](~AoEControlToken|15ft-Square-Caster) [20ft](~AoEControlToken|20ft-Square-Caster) [30ft](~AoEControlToken|30ft-Square-Caster)\n` +
+      `[40ft](~AoEControlToken|40ft-Square-Caster) [Variable](~AoEControlToken|Variable-Square)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
+      `**_____Circle / Sphere______**&nbsp;\n` +
+      `[5ft](~AoEControlToken|5ft-Circle-Caster) [10ft](~AoEControlToken|10ft-Circle-Caster) [15ft](~AoEControlToken|15ft-Circle-Caster) [20ft](~AoEControlToken|20ft-Circle-Caster) [30ft](~AoEControlToken|30ft-Circle-Caster)\n` +
+      `[40ft](~AoEControlToken|40ft-Circle-Caster) [Variable](~AoEControlToken|Variable-Circle)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
+      `**____PF Circle / Sphere____**&nbsp;\n` +
+      `[5ft](~AoEControlToken|5ft-PF-Circle-Caster) [10ft](~AoEControlToken|10ft-PF-Circle-Caster) [15ft](~AoEControlToken|15ft-PF-Circle-Caster) [20ft](~AoEControlToken|20ft-PF-Circle-Caster) [30ft](~AoEControlToken|30ft-PF-Circle-Caster)\n` +
+      `[40ft](~AoEControlToken|40ft-PF-Circle-Caster) [Variable](~AoEControlToken|Variable-PF-Circle)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
+      `**__________Line__________**&nbsp;\n` +
+      `[30ft](~AoEControlToken|30ft-Line) [60ft](~AoEControlToken|60ft-Line) [100ft](~AoEControlToken|100ft-Line) [Variable](~AoEControlToken|Variable-Line)\n` +
+      `**_______Cone (Query)______**\n` +
+      `[15ft](~AoEControlToken|15ft-Cone) [30ft](~AoEControlToken|30ft-Cone) [60ft](~AoEControlToken|60ft-Cone) [Variable](~AoEControlToken|Variable-Cone)\n` +
+      `**_________5e-Cone________**\n` +
+      `[15ft](~AoEControlToken|15ft-5eCone) [30ft](~AoEControlToken|30ft-5eCone) [60ft](~AoEControlToken|60ft-5eCone) [Variable](~AoEControlToken|Variable-5eCone)\n` +
+      `**_________PF-Cone________**\n` +
+      `[15ft](~AoEControlToken|15ft-PFCone) [30ft](~AoEControlToken|30ft-PFCone) [60ft](~AoEControlToken|60ft-PFCone) [Variable](~AoEControlToken|Variable-PFCone)\n` +
+      `}}`;
+
+    const players = findObjs({ _type: 'player' }).filter((p) => playerIsGM(p.get('_id')));
+    if (players.length === 0) {
+      log(`====> From ${scriptName}: No GM found, so the collections macro (${macroName}) was not created.`);
+      return;
+    }
+    const gmID = players[0].get('_id');
+
+    const macro = createObj('macro', { playerid: gmID, name: macroName, visibleto: gmID, action: actionText });
+
+    if (macro) {
+      log(`====> From ${scriptName}: Collections macro (${macroName}) was created.`);
+      sendChat(
+        scriptName,
+        `/w gm \`\`SmartAoE has created a collections macro named (${macroName}). You may want to trim down the options depending on your game system of choice. \`\``,
+      );
+    } else {
+      log(`====> From ${scriptName}: Failed to create collections macro (${macroName}).`);
+      sendChat(scriptName, `/w gm \`\`SmartAoE failed to create a collections macro named (${macroName}) \`\``);
+    }
+  }
+};
+
 /**
  * Runs on startup: logs the version, creates or resets state[scriptName] when the schema version changes, and sets
  * up the default helpers.
@@ -253,16 +395,10 @@ export async function checkInstall() {
 
   if (!_.has(state, scriptName) || state[scriptName].version !== schemaVersion) {
     log('  > Updating Schema to v' + schemaVersion + ' <');
-    switch (state[scriptName]?.version) {
-      case 0.1:
-      /* falls through */
-      case 'UpdateSchemaVersion':
-        state[scriptName].version = schemaVersion;
-        break;
-
-      default:
-        resetLinks();
-        break;
+    if (UPGRADABLE_SCHEMAS.has(state[scriptName]?.version)) {
+      state[scriptName].version = schemaVersion;
+    } else {
+      resetLinks();
     }
   }
 
@@ -274,129 +410,8 @@ export async function checkInstall() {
   const charName = 'AoEControlToken';
   const macroName = 'AoEGenerator';
   try {
-    const URL = 'https://s3.amazonaws.com/files.d20.io/images/219939338/Q-RiO5B4NhyaPGwc1YMz9w/max.png?1620037815'; //reticle image
-
-    const controlTokenChars =
-      findObjs(
-        {
-          _type: 'character',
-          name: charName,
-        },
-        { caseInsensitive: true },
-      ) || [];
-
-    if (controlTokenChars.length === 0) {
-      log(`====> From ${scriptName}: The default ${charName} character does not exist! Creating now.`);
-
-      const charObj = {
-        avatar: URL,
-        name: charName,
-        inplayerjournals: 'all',
-        controlledby: 'all',
-      };
-      const newChar = createObj('character', charObj);
-      if (newChar) {
-        const charID = newChar.get('_id');
-        const pageID = Campaign().get('playerpageid');
-
-        //create/set the default token for the control token character
-        const tokObj = {
-          imgsrc: getCleanImgsrc(URL),
-          represents: charID,
-          name: charName,
-          has_bright_light_vision: true, //UDL
-          light_hassight: true, //LDL
-          width: 70,
-          height: 70,
-          left: 100,
-          top: 100,
-          layer: 'objects',
-          pageid: pageID,
-        };
-
-        const newTok = createObj('graphic', tokObj);
-        if (newTok) {
-          setDefaultTokenForCharacter(newChar, newTok);
-          newTok.remove();
-        }
-
-        //create common abilities for the new character
-        CONTROL_TOKEN_ABILITIES.forEach(([name, action, istokenaction]) => {
-          createObj('ability', { characterid: charID, name, action, istokenaction });
-        });
-
-        log(`====> From ${scriptName}: Character (${charName}) was created.`);
-        sendChat(
-          scriptName,
-          `/w gm \`\`SmartAoE has generated character (${charName}) with default token and abilities, for use as a control token.\`\``,
-        );
-      }
-    }
-
-    const menuMacros =
-      findObjs(
-        {
-          _type: 'macro',
-          name: macroName,
-        },
-        { caseInsensitive: true },
-      ) || [];
-
-    if (menuMacros.length === 0) {
-      log(`====> From ${scriptName}: Creating collections macro: ${macroName}`);
-
-      const arrow = `🏹`;
-      const explosion = `💥`;
-
-      const actionText =
-        `/w gm &{template:default}{{name=AoE Generator}} {{${arrow}${arrow}&nbsp;***CAST AT RANGE*** ${arrow}${arrow}&nbsp;\n` +
-        `**_____Square / Cube______**&nbsp;\n` +
-        `[5ft](~AoEControlToken|5ft-Square) [10ft](~AoEControlToken|10ft-Square) [20ft](~AoEControlToken|20ft-Square) [30ft](~AoEControlToken|30ft-Square) [40ft](~AoEControlToken|40ft-Square)\n` +
-        `**_____Circle / Sphere______**&nbsp;\n` +
-        `[5ft](~AoEControlToken|5ft-Circle) [10ft](~AoEControlToken|10ft-Circle) [20ft](~AoEControlToken|20ft-Circle) [30ft](~AoEControlToken|30ft-Circle) [40ft](~AoEControlToken|40ft-Circle)\n` +
-        `**____PF Circle / Sphere____**&nbsp;\n` +
-        `[5ft](~AoEControlToken|5ft-PF-Circle) [10ft](~AoEControlToken|10ft-PF-Circle) [20ft](~AoEControlToken|20ft-PF-Circle) [30ft](~AoEControlToken|30ft-PF-Circle) [40ft](~AoEControlToken|40ft-PF-Circle)\n` +
-        `------------------------------------------\n` +
-        `((${explosion})) ***FROM CASTER*** ((${explosion}))&nbsp;&nbsp;\n` +
-        `**_____Square / Cube______**&nbsp;\n` +
-        `[5ft](~AoEControlToken|5ft-Square-Caster) [10ft](~AoEControlToken|10ft-Square-Caster) [15ft](~AoEControlToken|15ft-Square-Caster) [20ft](~AoEControlToken|20ft-Square-Caster) [30ft](~AoEControlToken|30ft-Square-Caster)\n` +
-        `[40ft](~AoEControlToken|40ft-Square-Caster) [Variable](~AoEControlToken|Variable-Square)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
-        `**_____Circle / Sphere______**&nbsp;\n` +
-        `[5ft](~AoEControlToken|5ft-Circle-Caster) [10ft](~AoEControlToken|10ft-Circle-Caster) [15ft](~AoEControlToken|15ft-Circle-Caster) [20ft](~AoEControlToken|20ft-Circle-Caster) [30ft](~AoEControlToken|30ft-Circle-Caster)\n` +
-        `[40ft](~AoEControlToken|40ft-Circle-Caster) [Variable](~AoEControlToken|Variable-Circle)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
-        `**____PF Circle / Sphere____**&nbsp;\n` +
-        `[5ft](~AoEControlToken|5ft-PF-Circle-Caster) [10ft](~AoEControlToken|10ft-PF-Circle-Caster) [15ft](~AoEControlToken|15ft-PF-Circle-Caster) [20ft](~AoEControlToken|20ft-PF-Circle-Caster) [30ft](~AoEControlToken|30ft-PF-Circle-Caster)\n` +
-        `[40ft](~AoEControlToken|40ft-PF-Circle-Caster) [Variable](~AoEControlToken|Variable-PF-Circle)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
-        `**__________Line__________**&nbsp;\n` +
-        `[30ft](~AoEControlToken|30ft-Line) [60ft](~AoEControlToken|60ft-Line) [100ft](~AoEControlToken|100ft-Line) [Variable](~AoEControlToken|Variable-Line)\n` +
-        `**_______Cone (Query)______**\n` +
-        `[15ft](~AoEControlToken|15ft-Cone) [30ft](~AoEControlToken|30ft-Cone) [60ft](~AoEControlToken|60ft-Cone) [Variable](~AoEControlToken|Variable-Cone)\n` +
-        `**_________5e-Cone________**\n` +
-        `[15ft](~AoEControlToken|15ft-5eCone) [30ft](~AoEControlToken|30ft-5eCone) [60ft](~AoEControlToken|60ft-5eCone) [Variable](~AoEControlToken|Variable-5eCone)\n` +
-        `**_________PF-Cone________**\n` +
-        `[15ft](~AoEControlToken|15ft-PFCone) [30ft](~AoEControlToken|30ft-PFCone) [60ft](~AoEControlToken|60ft-PFCone) [Variable](~AoEControlToken|Variable-PFCone)\n` +
-        `}}`;
-
-      const players = findObjs({ _type: 'player' }).filter((p) => playerIsGM(p.get('_id')));
-      if (players.length === 0) {
-        log(`====> From ${scriptName}: No GM found, so the collections macro (${macroName}) was not created.`);
-        return;
-      }
-      const gmID = players[0].get('_id');
-
-      const macro = createObj('macro', { playerid: gmID, name: macroName, visibleto: gmID, action: actionText });
-
-      if (macro) {
-        log(`====> From ${scriptName}: Collections macro (${macroName}) was created.`);
-        sendChat(
-          scriptName,
-          `/w gm \`\`SmartAoE has created a collections macro named (${macroName}). You may want to trim down the options depending on your game system of choice. \`\``,
-        );
-      } else {
-        log(`====> From ${scriptName}: Failed to create collections macro (${macroName}).`);
-        sendChat(scriptName, `/w gm \`\`SmartAoE failed to create a collections macro named (${macroName}) \`\``);
-      }
-    }
+    ensureControlTokenCharacter(charName);
+    ensureGeneratorMacro(macroName);
   } catch (err) {
     log(`Error creating character ${charName} and/or macro ${macroName}: ${err.message}`);
   }

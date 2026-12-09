@@ -5,7 +5,7 @@
  * Name: SmartAoE
  * Script: SmartAoE.js
  * Version: 1.1.0
- * Built: 2026-12-09T06:17:42.755Z
+ * Built: 2026-12-09T06:27:29.640Z
  */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 const SmartAoEMod = (() => {
@@ -776,24 +776,11 @@ const SmartAoEMod = (() => {
    * @returns {boolean} True if inside or on the boundary.
    */
   const isPointInPolygon = function (P, polygon) {
-    const between = (p, a, b) => (p >= a && p <= b) || (p <= a && p >= b);
     let inside = false;
     for (let i = polygon.length - 1, j = 0; j < polygon.length; i = j, j++) {
-      const A = polygon[i];
-      const B = polygon[j];
-      // corner cases
-      if ((P.x == A.x && P.y == A.y) || (P.x == B.x && P.y == B.y)) return true;
-      if (A.y == B.y && P.y == A.y && between(P.x, A.x, B.x)) return true;
-
-      if (between(P.y, A.y, B.y)) {
-        // if P inside the vertical range
-        // filter out "ray pass vertex" problem by treating the line a little lower
-        if ((P.y == A.y && B.y >= A.y) || (P.y == B.y && A.y >= B.y)) continue;
-        // calc cross product `PA X PB`, P lays on left side of AB if c > 0
-        const c = (A.x - P.x) * (B.y - P.y) - (B.x - P.x) * (A.y - P.y);
-        if (c == 0) return true;
-        if (A.y < B.y == c > 0) inside = !inside;
-      }
+      const verdict = edgeVerdict(P, polygon[i], polygon[j]);
+      if (verdict === 'on') return true;
+      if (verdict === 'cross') inside = !inside;
     }
     return inside;
   };
@@ -873,6 +860,31 @@ const SmartAoEMod = (() => {
     }
     //If not on a line segment, use normal algorithm
     return isPointInPolygon(P, polygon);
+  };
+
+  /** Whether p lies between a and b, inclusive, in either order. */
+  const between = (p, a, b) => (p >= a && p <= b) || (p <= a && p >= b);
+
+  /**
+   * How a point relates to one polygon edge A-B for the ray-casting test: on the edge (or a corner), crossed by the
+   * point's ray, or neither. A ray through a vertex is treated as passing a little lower.
+   *
+   * @param {{x:number, y:number}} P - The point.
+   * @param {{x:number, y:number}} A - Edge start.
+   * @param {{x:number, y:number}} B - Edge end.
+   * @returns {string} 'on', 'cross' or 'none'.
+   */
+  const edgeVerdict = function (P, A, B) {
+    // corner cases
+    if ((P.x === A.x && P.y === A.y) || (P.x === B.x && P.y === B.y)) return 'on';
+    if (A.y === B.y && P.y === A.y && between(P.x, A.x, B.x)) return 'on';
+    // only edges whose vertical range holds P count, less the "ray passes a vertex" cases
+    if (!between(P.y, A.y, B.y)) return 'none';
+    if ((P.y === A.y && B.y >= A.y) || (P.y === B.y && A.y >= B.y)) return 'none';
+    // calc cross product `PA X PB`, P lays on left side of AB if c > 0
+    const c = (A.x - P.x) * (B.y - P.y) - (B.x - P.x) * (A.y - P.y);
+    if (c === 0) return 'on';
+    return A.y < B.y === c > 0 ? 'cross' : 'none';
   };
 
   /**
@@ -1330,8 +1342,7 @@ const SmartAoEMod = (() => {
    */
   const getCoveredCells = function (shape, bounds, minGridArea, pageGridIncrement) {
     const cellSize = 70 * pageGridIncrement;
-    const isPointInside = shape.isPointInside || shape.isCornerInside;
-    const vertices = shape.vertices || [];
+    const minArea = minGridArea * 70 * 70 * pageGridIncrement * pageGridIncrement;
     const covered = [];
 
     //columns, then rows, as the shapes always did (the order of the returned cells is kept)
@@ -1343,48 +1354,53 @@ const SmartAoEMod = (() => {
           farthestCorner: shape.farFrom ? getFarthestCorner(shape.farFrom, corners) : undefined,
         };
 
-        if (corners.slice(0, 4).every((c) => shape.isCornerInside(c))) {
-          covered.push(cell); //fully inside
-          continue;
-        }
-
-        //partly covered (or not at all): collect the AoE edge crossings on each side of the cell
-        let points = corners.slice();
-        let numAddedPts = 0;
-        for (let side = 0; side < 4; side++) {
-          const sideCrossings = [];
-          shape.edgeCrossings(corners[side], corners[side + 1], side).forEach((p) => {
-            if (p) pushUniquePtToArray(sideCrossings, p);
-          });
-          sideCrossings.forEach((p) => points.push(p));
-          numAddedPts += sideCrossings.length;
-        }
-        //and the AoE's own corners that sit inside this cell
-        vertices.forEach((v) => {
-          if (isPointInPolygon(v, corners)) {
-            numAddedPts += pushUniquePtToArray(points, v); //1 if added, 0 if already there
-          }
-        });
-
-        points = sortPtsClockwise(points);
-
-        if (numAddedPts < 2) {
-          //must have two crossing points to calculate an area
-          if (shape.keepUncrossed?.(corners)) {
-            covered.push(cell);
-          }
-          continue;
-        }
-
-        //clip the cell to the AoE, then measure what is left
-        points = sortPtsClockwise(points.filter((p) => isPointInside(p)));
-        const area = calcPolygonArea(points);
-        if (area >= minGridArea * 70 * 70 * pageGridIncrement * pageGridIncrement) {
+        if (isCellCovered(shape, corners, minArea)) {
           covered.push(cell);
         }
       }
     }
     return covered;
+  };
+
+  /**
+   * Whether the AoE covers a cell: wholly, or enough of it (the cell clipped to the AoE has at least minArea). A cell
+   * the AoE crosses fewer than twice is kept only when shape.keepUncrossed says so.
+   *
+   * @param {object} shape - As for getCoveredCells.
+   * @param {pt[]} corners - The cell's corners [UL, UR, LR, LL, UL].
+   * @param {number} minArea - The area in pixels that must be covered.
+   * @returns {boolean} True when the cell is covered.
+   */
+  const isCellCovered = function (shape, corners, minArea) {
+    if (corners.slice(0, 4).every((c) => shape.isCornerInside(c))) {
+      return true; //fully inside
+    }
+    //partly covered (or not at all): collect the AoE edge crossings on each side of the cell
+    let points = corners.slice();
+    let numAddedPts = 0;
+    for (let side = 0; side < 4; side++) {
+      const sideCrossings = [];
+      shape.edgeCrossings(corners[side], corners[side + 1], side).forEach((p) => {
+        if (p) pushUniquePtToArray(sideCrossings, p);
+      });
+      sideCrossings.forEach((p) => points.push(p));
+      numAddedPts += sideCrossings.length;
+    }
+    //and the AoE's own corners that sit inside this cell
+    (shape.vertices || []).forEach((v) => {
+      if (isPointInPolygon(v, corners)) {
+        numAddedPts += pushUniquePtToArray(points, v); //1 if added, 0 if already there
+      }
+    });
+    points = sortPtsClockwise(points);
+    if (numAddedPts < 2) {
+      //must have two crossing points to calculate an area
+      return Boolean(shape.keepUncrossed?.(corners));
+    }
+    //clip the cell to the AoE, then measure what is left
+    const isPointInside = shape.isPointInside || shape.isCornerInside;
+    points = sortPtsClockwise(points.filter((p) => isPointInside(p)));
+    return calcPolygonArea(points) >= minArea;
   };
 
   /**
@@ -1620,6 +1636,36 @@ const SmartAoEMod = (() => {
   //The following finds the intersection of the control line with the origin token (always thru center of token)
   //      then finds the closest possiblePt (corners or faces) to that intersection pt
   /**
+   * Where the line from a point to a box's centre crosses the box's edge. The sides are tried left, right, top,
+   * bottom, and the last crossing found wins.
+   *
+   * @param {{x:number, y:number}} cPt - The point.
+   * @param {number} minX - Left edge.
+   * @param {number} minY - Top edge.
+   * @param {number} maxX - Right edge.
+   * @param {number} maxY - Bottom edge.
+   * @returns {{x:number, y:number}|undefined} The crossing; the point itself when it is the centre.
+   */
+  const boxCrossing = function (cPt, minX, minY, maxX, maxY) {
+    const midX = (minX + maxX) / 2;
+    const midY = (minY + maxY) / 2;
+    // edge case when finding midpoint intersection: m = 0/0 = NaN
+    if (cPt.x === midX && cPt.y === midY) {
+      return { x: cPt.x, y: cPt.y };
+    }
+    const m = (midY - cPt.y) / (midX - cPt.x);
+    const inX = (x) => minX <= x && x <= maxX;
+    const inY = (y) => minY <= y && y <= maxY;
+    const candidates = [
+      cPt.x <= midX && { x: minX, y: m * (minX - cPt.x) + cPt.y }, // "left" side
+      cPt.x >= midX && { x: maxX, y: m * (maxX - cPt.x) + cPt.y }, // "right" side
+      cPt.y <= midY && { x: (minY - cPt.y) / m + cPt.x, y: minY }, // "top" side
+      cPt.y >= midY && { x: (maxY - cPt.y) / m + cPt.x, y: maxY }, // "bottom" side
+    ];
+    return candidates.filter((c) => c && inX(c.x) && inY(c.y)).at(-1);
+  };
+
+  /**
    * For 'nearest' origin modes: finds where the line from the control point to the token's centre crosses the token's
    * bounding box, then returns the candidate origin point closest to that crossing. Pixels.
    *
@@ -1632,65 +1678,19 @@ const SmartAoEMod = (() => {
    * @returns {{x:number, y:number}} The chosen origin point.
    */
   const getNearestOriginPt = function (cPt, minX, minY, maxX, maxY, possiblePts) {
-    let intersectPt;
-    let dist;
-    let minDist = 99999;
-    let nearestPt;
-
-    const midX = (minX + maxX) / 2;
-    const midY = (minY + maxY) / 2;
-    const m = (midY - cPt.y) / (midX - cPt.x);
-    if (cPt.x <= midX) {
-      // check "left" side
-      const minXy = m * (minX - cPt.x) + cPt.y;
-      if (minY <= minXy && minXy <= maxY) {
-        intersectPt = { x: minX, y: minXy };
-      }
-    }
-
-    if (cPt.x >= midX) {
-      // check "right" side
-      const maxXy = m * (maxX - cPt.x) + cPt.y;
-      if (minY <= maxXy && maxXy <= maxY) {
-        intersectPt = { x: maxX, y: maxXy };
-      }
-    }
-
-    if (cPt.y <= midY) {
-      // check "top" side
-      const minYx = (minY - cPt.y) / m + cPt.x;
-      if (minX <= minYx && minYx <= maxX) {
-        intersectPt = { x: minYx, y: minY };
-      }
-    }
-
-    if (cPt.y >= midY) {
-      // check "bottom" side
-      const maxYx = (maxY - cPt.y) / m + cPt.x;
-      if (minX <= maxYx && maxYx <= maxX) {
-        intersectPt = { x: maxYx, y: maxY };
-      }
-    }
-
-    // edge case when finding midpoint intersection: m = 0/0 = NaN
-    if (cPt.x === midX && cPt.y === midY) {
-      intersectPt = { x: cPt.x, y: cPt.y };
-    }
+    //no edge crossing found (floating-point edge case): use the control point
+    const intersectPt = boxCrossing(cPt, minX, minY, maxX, maxY) || { x: cPt.x, y: cPt.y };
 
     //Now, find the nearest "possiblePt" to this intersection pt
-
-    if (!intersectPt) {
-      intersectPt = { x: cPt.x, y: cPt.y }; //no edge crossing found (floating-point edge case): use the control point
-    }
-
-    for (let i = 0; i < possiblePts.length; i++) {
-      dist = distBetweenPts(intersectPt, possiblePts[i]);
+    let minDist = 99999;
+    let nearestPt;
+    possiblePts.forEach((possible, i) => {
+      const dist = distBetweenPts(intersectPt, possible);
       if (dist < minDist || i === 0) {
-        nearestPt = possiblePts[i];
+        nearestPt = possible;
         minDist = dist;
       }
-    }
-
+    });
     return nearestPt;
   };
 
@@ -2810,23 +2810,64 @@ const SmartAoEMod = (() => {
    * @returns {{xVals:number[], yVals:number[]}|undefined} Pixel centres of the covered cells.
    */
   const getPathLocations = function (link, oTok, originPtPx, controlPtPx, ctx) {
-    const { offsetX, offsetY, gridIncrement: pageGridIncrement, scale: pageScaleNumber, wallParams } = ctx;
-    let locationsArr; //return value - array of pts (x & y)
-    let coneDirection = 0; //angle (in degrees) between originPt & controlPt
-    let rad = 0; //radius of effect in pixels
-
-    //find center coords of each token
-    const oHeight = oTok.get('height');
-    const oWidth = oTok.get('width');
-
     const page = getObj('page', link.pageID);
-    const pageGridCenters = [];
+    if (!page) {
+      return undefined;
+    }
+    const { offsetX, offsetY, gridIncrement: pageGridIncrement, scale: pageScaleNumber, wallParams } = ctx;
+    const pageGridCenters = gridCentres(page, pageGridIncrement);
+    const area = { pageGridCenters, pageGridIncrement, pageScaleNumber, offsetX, offsetY };
+    const { aoeType, minGridArea } = link;
+
+    switch (aoeType) {
+      case '5econe':
+      case 'PFcone':
+      case 'cone': {
+        //use pt in pixels for cones (higher resolution needed)
+        const coneDirection = getAngle2ControlToken(originPtPx, controlPtPx);
+        const rad = link.radius === 'variable' ? distBetweenPts(originPtPx, controlPtPx) : link.radius;
+        const cone = { aoeType, minGridArea, coneDirection, coneWidth: link.coneWidth, rad };
+        return getConeLocations(area, cone, originPtPx, { width: oTok.get('width'), height: oTok.get('height') });
+      }
+      case 'square': {
+        let rad = link.radius;
+        if (link.radius === 'variable' && !link.aoeFloat) {
+          rad = Math.max(Math.abs(originPtPx.x - controlPtPx.x), Math.abs(originPtPx.y - controlPtPx.y));
+        }
+        return getSquareLocations(pageGridCenters, minGridArea, originPtPx, rad, pageGridIncrement, offsetX, offsetY);
+      }
+      case 'wall':
+        //wallParams were worked out by the caller, radius included
+        return getWallLocations(pageGridCenters, minGridArea, wallParams, pageGridIncrement);
+      case 'PFcircle':
+      case 'circle': {
+        let rad = link.radius;
+        if (link.radius === 'variable' && !link.aoeFloat) {
+          rad = distBetweenPts(originPtPx, controlPtPx);
+        }
+        const circle = { aoeType, minGridArea, rad, forceIntersection: link.forceIntersection };
+        return getCircleLocations(area, circle, originPtPx);
+      }
+      default:
+        // 'line' is the default
+        return lineLocations(link, originPtPx, controlPtPx, pageGridIncrement);
+    }
+  };
+
+  /**
+   * Every grid-cell centre on a page and a page's width and height beyond it on each side, in pixels.
+   *
+   * @param {object} page - Roll20 page.
+   * @param {number} pageGridIncrement - Page snapping_increment.
+   * @returns {pt[]} The centres, column by column.
+   */
+  const gridCentres = function (page, pageGridIncrement) {
     const pageWidth = page.get('width');
     const pageHeight = page.get('height');
-
+    const centres = [];
     for (let i = 0 - pageWidth; i < 2 * pageWidth * (1 / pageGridIncrement); i++) {
       for (let j = 0 - pageHeight; j < 2 * pageHeight * (1 / pageGridIncrement); j++) {
-        pageGridCenters.push(
+        centres.push(
           new pt(
             35 * pageGridIncrement + i * 70 * pageGridIncrement,
             35 * pageGridIncrement + j * 70 * pageGridIncrement,
@@ -2834,82 +2875,27 @@ const SmartAoEMod = (() => {
         );
       }
     }
-    const area = { pageGridCenters, pageGridIncrement, pageScaleNumber, offsetX, offsetY };
-    if (page) {
-      const originPtU = convertPtPixels2Units(originPtPx, pageGridIncrement);
-      let controlPtU = convertPtPixels2Units(controlPtPx, pageGridIncrement);
+    return centres;
+  };
 
-      //add error handling.  TBD
-      //etc..
-
-      switch (link.aoeType) {
-        case '5econe':
-        //Fall through
-        case 'PFcone':
-        //Fall through
-        case 'cone':
-          //use pt in pixels for cones (higher resolution needed)
-          coneDirection = getAngle2ControlToken(originPtPx, controlPtPx);
-          if (link.radius === 'variable') {
-            rad = distBetweenPts(originPtPx, controlPtPx);
-          } else {
-            rad = link.radius;
-          }
-          locationsArr = getConeLocations(
-            area,
-            { aoeType: link.aoeType, minGridArea: link.minGridArea, coneDirection, coneWidth: link.coneWidth, rad },
-            originPtPx,
-            { width: oWidth, height: oHeight },
-          );
-          break;
-        case 'square':
-          rad = link.radius;
-          if (link.radius === 'variable' && !link.aoeFloat) {
-            rad = Math.max(Math.abs(originPtPx.x - controlPtPx.x), Math.abs(originPtPx.y - controlPtPx.y));
-          }
-          locationsArr = getSquareLocations(
-            pageGridCenters,
-            link.minGridArea,
-            originPtPx,
-            rad,
-            pageGridIncrement,
-            offsetX,
-            offsetY,
-          );
-          break;
-        case 'wall':
-          //walls are a bit different. We passed wallParams into this function, which includes radius, so we don't have to calculate again.
-          locationsArr = getWallLocations(pageGridCenters, link.minGridArea, wallParams, pageGridIncrement);
-          break;
-        case 'PFcircle':
-        //Fall through
-        case 'circle':
-          rad = link.radius;
-          if (link.radius === 'variable' && !link.aoeFloat) {
-            rad = distBetweenPts(originPtPx, controlPtPx);
-          }
-          locationsArr = getCircleLocations(
-            area,
-            { aoeType: link.aoeType, minGridArea: link.minGridArea, rad, forceIntersection: link.forceIntersection },
-            originPtPx,
-          );
-          break;
-        case 'line':
-        // falls through: 'line' is the default
-        default:
-          if (link.radius !== 'variable') {
-            //if pre-defined radius, recalculate the controlPt (originPt remains the same)
-            const direction = getAngle2ControlToken(originPtPx, controlPtPx);
-
-            controlPtPx = getNewControlPt(originPtPx, link.radius, direction);
-            controlPtU = convertPtPixels2Units(controlPtPx, pageGridIncrement);
-          }
-          locationsArr = getLineLocations(originPtU.x, originPtU.y, controlPtU.x, controlPtU.y, pageGridIncrement);
-          break;
-      }
-
-      return locationsArr;
+  /**
+   * The cells a line covers. With a fixed length the control point is first moved to that length along the same
+   * bearing (the origin stays where it is).
+   *
+   * @param {object} link - The AoE link (radius).
+   * @param {pt} originPtPx - Origin point.
+   * @param {pt} controlPtPx - Control point.
+   * @param {number} pageGridIncrement - Page snapping_increment.
+   * @returns {{xVals:number[], yVals:number[]}} Pixel centres of the covered cells.
+   */
+  const lineLocations = function (link, originPtPx, controlPtPx, pageGridIncrement) {
+    const originPtU = convertPtPixels2Units(originPtPx, pageGridIncrement);
+    let endPx = controlPtPx;
+    if (link.radius !== 'variable') {
+      endPx = getNewControlPt(originPtPx, link.radius, getAngle2ControlToken(originPtPx, controlPtPx));
     }
+    const controlPtU = convertPtPixels2Units(endPx, pageGridIncrement);
+    return getLineLocations(originPtU.x, originPtU.y, controlPtU.x, controlPtU.y, pageGridIncrement);
   };
 
   /**
@@ -6138,6 +6124,148 @@ const SmartAoEMod = (() => {
     ],
   ];
 
+  /** Stored schema versions that only need their version number updated (anything else is reset). */
+  const UPGRADABLE_SCHEMAS = new Set([0.1, 'UpdateSchemaVersion']);
+
+  /**
+   * Creates the control token character (reticle default token plus CW/CCW/Trigger token actions and the preset AoE
+   * abilities) when the journal has none, and tells the GM.
+   *
+   * @param {string} charName - The character's name.
+   */
+  const ensureControlTokenCharacter = function (charName) {
+    const URL = 'https://s3.amazonaws.com/files.d20.io/images/219939338/Q-RiO5B4NhyaPGwc1YMz9w/max.png?1620037815'; //reticle image
+
+    const controlTokenChars =
+      findObjs(
+        {
+          _type: 'character',
+          name: charName,
+        },
+        { caseInsensitive: true },
+      ) || [];
+
+    if (controlTokenChars.length === 0) {
+      log(`====> From ${scriptName}: The default ${charName} character does not exist! Creating now.`);
+
+      const charObj = {
+        avatar: URL,
+        name: charName,
+        inplayerjournals: 'all',
+        controlledby: 'all',
+      };
+      const newChar = createObj('character', charObj);
+      if (newChar) {
+        const charID = newChar.get('_id');
+        const pageID = Campaign().get('playerpageid');
+
+        //create/set the default token for the control token character
+        const tokObj = {
+          imgsrc: getCleanImgsrc(URL),
+          represents: charID,
+          name: charName,
+          has_bright_light_vision: true, //UDL
+          light_hassight: true, //LDL
+          width: 70,
+          height: 70,
+          left: 100,
+          top: 100,
+          layer: 'objects',
+          pageid: pageID,
+        };
+
+        const newTok = createObj('graphic', tokObj);
+        if (newTok) {
+          setDefaultTokenForCharacter(newChar, newTok);
+          newTok.remove();
+        }
+
+        //create common abilities for the new character
+        CONTROL_TOKEN_ABILITIES.forEach(([name, action, istokenaction]) => {
+          createObj('ability', { characterid: charID, name, action, istokenaction });
+        });
+
+        log(`====> From ${scriptName}: Character (${charName}) was created.`);
+        sendChat(
+          scriptName,
+          `/w gm \`\`SmartAoE has generated character (${charName}) with default token and abilities, for use as a control token.\`\``,
+        );
+      }
+    }
+  };
+
+  /**
+   * Creates the GM's AoE Generator collections macro when there is none, and tells the GM.
+   *
+   * @param {string} macroName - The macro's name.
+   */
+  const ensureGeneratorMacro = function (macroName) {
+    const menuMacros =
+      findObjs(
+        {
+          _type: 'macro',
+          name: macroName,
+        },
+        { caseInsensitive: true },
+      ) || [];
+
+    if (menuMacros.length === 0) {
+      log(`====> From ${scriptName}: Creating collections macro: ${macroName}`);
+
+      const arrow = `🏹`;
+      const explosion = `💥`;
+
+      const actionText =
+        `/w gm &{template:default}{{name=AoE Generator}} {{${arrow}${arrow}&nbsp;***CAST AT RANGE*** ${arrow}${arrow}&nbsp;\n` +
+        `**_____Square / Cube______**&nbsp;\n` +
+        `[5ft](~AoEControlToken|5ft-Square) [10ft](~AoEControlToken|10ft-Square) [20ft](~AoEControlToken|20ft-Square) [30ft](~AoEControlToken|30ft-Square) [40ft](~AoEControlToken|40ft-Square)\n` +
+        `**_____Circle / Sphere______**&nbsp;\n` +
+        `[5ft](~AoEControlToken|5ft-Circle) [10ft](~AoEControlToken|10ft-Circle) [20ft](~AoEControlToken|20ft-Circle) [30ft](~AoEControlToken|30ft-Circle) [40ft](~AoEControlToken|40ft-Circle)\n` +
+        `**____PF Circle / Sphere____**&nbsp;\n` +
+        `[5ft](~AoEControlToken|5ft-PF-Circle) [10ft](~AoEControlToken|10ft-PF-Circle) [20ft](~AoEControlToken|20ft-PF-Circle) [30ft](~AoEControlToken|30ft-PF-Circle) [40ft](~AoEControlToken|40ft-PF-Circle)\n` +
+        `------------------------------------------\n` +
+        `((${explosion})) ***FROM CASTER*** ((${explosion}))&nbsp;&nbsp;\n` +
+        `**_____Square / Cube______**&nbsp;\n` +
+        `[5ft](~AoEControlToken|5ft-Square-Caster) [10ft](~AoEControlToken|10ft-Square-Caster) [15ft](~AoEControlToken|15ft-Square-Caster) [20ft](~AoEControlToken|20ft-Square-Caster) [30ft](~AoEControlToken|30ft-Square-Caster)\n` +
+        `[40ft](~AoEControlToken|40ft-Square-Caster) [Variable](~AoEControlToken|Variable-Square)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
+        `**_____Circle / Sphere______**&nbsp;\n` +
+        `[5ft](~AoEControlToken|5ft-Circle-Caster) [10ft](~AoEControlToken|10ft-Circle-Caster) [15ft](~AoEControlToken|15ft-Circle-Caster) [20ft](~AoEControlToken|20ft-Circle-Caster) [30ft](~AoEControlToken|30ft-Circle-Caster)\n` +
+        `[40ft](~AoEControlToken|40ft-Circle-Caster) [Variable](~AoEControlToken|Variable-Circle)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
+        `**____PF Circle / Sphere____**&nbsp;\n` +
+        `[5ft](~AoEControlToken|5ft-PF-Circle-Caster) [10ft](~AoEControlToken|10ft-PF-Circle-Caster) [15ft](~AoEControlToken|15ft-PF-Circle-Caster) [20ft](~AoEControlToken|20ft-PF-Circle-Caster) [30ft](~AoEControlToken|30ft-PF-Circle-Caster)\n` +
+        `[40ft](~AoEControlToken|40ft-PF-Circle-Caster) [Variable](~AoEControlToken|Variable-PF-Circle)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
+        `**__________Line__________**&nbsp;\n` +
+        `[30ft](~AoEControlToken|30ft-Line) [60ft](~AoEControlToken|60ft-Line) [100ft](~AoEControlToken|100ft-Line) [Variable](~AoEControlToken|Variable-Line)\n` +
+        `**_______Cone (Query)______**\n` +
+        `[15ft](~AoEControlToken|15ft-Cone) [30ft](~AoEControlToken|30ft-Cone) [60ft](~AoEControlToken|60ft-Cone) [Variable](~AoEControlToken|Variable-Cone)\n` +
+        `**_________5e-Cone________**\n` +
+        `[15ft](~AoEControlToken|15ft-5eCone) [30ft](~AoEControlToken|30ft-5eCone) [60ft](~AoEControlToken|60ft-5eCone) [Variable](~AoEControlToken|Variable-5eCone)\n` +
+        `**_________PF-Cone________**\n` +
+        `[15ft](~AoEControlToken|15ft-PFCone) [30ft](~AoEControlToken|30ft-PFCone) [60ft](~AoEControlToken|60ft-PFCone) [Variable](~AoEControlToken|Variable-PFCone)\n` +
+        `}}`;
+
+      const players = findObjs({ _type: 'player' }).filter((p) => playerIsGM(p.get('_id')));
+      if (players.length === 0) {
+        log(`====> From ${scriptName}: No GM found, so the collections macro (${macroName}) was not created.`);
+        return;
+      }
+      const gmID = players[0].get('_id');
+
+      const macro = createObj('macro', { playerid: gmID, name: macroName, visibleto: gmID, action: actionText });
+
+      if (macro) {
+        log(`====> From ${scriptName}: Collections macro (${macroName}) was created.`);
+        sendChat(
+          scriptName,
+          `/w gm \`\`SmartAoE has created a collections macro named (${macroName}). You may want to trim down the options depending on your game system of choice. \`\``,
+        );
+      } else {
+        log(`====> From ${scriptName}: Failed to create collections macro (${macroName}).`);
+        sendChat(scriptName, `/w gm \`\`SmartAoE failed to create a collections macro named (${macroName}) \`\``);
+      }
+    }
+  };
+
   /**
    * Runs on startup: logs the version, creates or resets state[scriptName] when the schema version changes, and sets
    * up the default helpers.
@@ -6154,16 +6282,10 @@ const SmartAoEMod = (() => {
 
     if (!_.has(state, scriptName) || state[scriptName].version !== schemaVersion) {
       log('  > Updating Schema to v' + schemaVersion + ' <');
-      switch (state[scriptName]?.version) {
-        case 0.1:
-        /* falls through */
-        case 'UpdateSchemaVersion':
-          state[scriptName].version = schemaVersion;
-          break;
-
-        default:
-          resetLinks();
-          break;
+      if (UPGRADABLE_SCHEMAS.has(state[scriptName]?.version)) {
+        state[scriptName].version = schemaVersion;
+      } else {
+        resetLinks();
       }
     }
 
@@ -6175,129 +6297,8 @@ const SmartAoEMod = (() => {
     const charName = 'AoEControlToken';
     const macroName = 'AoEGenerator';
     try {
-      const URL = 'https://s3.amazonaws.com/files.d20.io/images/219939338/Q-RiO5B4NhyaPGwc1YMz9w/max.png?1620037815'; //reticle image
-
-      const controlTokenChars =
-        findObjs(
-          {
-            _type: 'character',
-            name: charName,
-          },
-          { caseInsensitive: true },
-        ) || [];
-
-      if (controlTokenChars.length === 0) {
-        log(`====> From ${scriptName}: The default ${charName} character does not exist! Creating now.`);
-
-        const charObj = {
-          avatar: URL,
-          name: charName,
-          inplayerjournals: 'all',
-          controlledby: 'all',
-        };
-        const newChar = createObj('character', charObj);
-        if (newChar) {
-          const charID = newChar.get('_id');
-          const pageID = Campaign().get('playerpageid');
-
-          //create/set the default token for the control token character
-          const tokObj = {
-            imgsrc: getCleanImgsrc(URL),
-            represents: charID,
-            name: charName,
-            has_bright_light_vision: true, //UDL
-            light_hassight: true, //LDL
-            width: 70,
-            height: 70,
-            left: 100,
-            top: 100,
-            layer: 'objects',
-            pageid: pageID,
-          };
-
-          const newTok = createObj('graphic', tokObj);
-          if (newTok) {
-            setDefaultTokenForCharacter(newChar, newTok);
-            newTok.remove();
-          }
-
-          //create common abilities for the new character
-          CONTROL_TOKEN_ABILITIES.forEach(([name, action, istokenaction]) => {
-            createObj('ability', { characterid: charID, name, action, istokenaction });
-          });
-
-          log(`====> From ${scriptName}: Character (${charName}) was created.`);
-          sendChat(
-            scriptName,
-            `/w gm \`\`SmartAoE has generated character (${charName}) with default token and abilities, for use as a control token.\`\``,
-          );
-        }
-      }
-
-      const menuMacros =
-        findObjs(
-          {
-            _type: 'macro',
-            name: macroName,
-          },
-          { caseInsensitive: true },
-        ) || [];
-
-      if (menuMacros.length === 0) {
-        log(`====> From ${scriptName}: Creating collections macro: ${macroName}`);
-
-        const arrow = `🏹`;
-        const explosion = `💥`;
-
-        const actionText =
-          `/w gm &{template:default}{{name=AoE Generator}} {{${arrow}${arrow}&nbsp;***CAST AT RANGE*** ${arrow}${arrow}&nbsp;\n` +
-          `**_____Square / Cube______**&nbsp;\n` +
-          `[5ft](~AoEControlToken|5ft-Square) [10ft](~AoEControlToken|10ft-Square) [20ft](~AoEControlToken|20ft-Square) [30ft](~AoEControlToken|30ft-Square) [40ft](~AoEControlToken|40ft-Square)\n` +
-          `**_____Circle / Sphere______**&nbsp;\n` +
-          `[5ft](~AoEControlToken|5ft-Circle) [10ft](~AoEControlToken|10ft-Circle) [20ft](~AoEControlToken|20ft-Circle) [30ft](~AoEControlToken|30ft-Circle) [40ft](~AoEControlToken|40ft-Circle)\n` +
-          `**____PF Circle / Sphere____**&nbsp;\n` +
-          `[5ft](~AoEControlToken|5ft-PF-Circle) [10ft](~AoEControlToken|10ft-PF-Circle) [20ft](~AoEControlToken|20ft-PF-Circle) [30ft](~AoEControlToken|30ft-PF-Circle) [40ft](~AoEControlToken|40ft-PF-Circle)\n` +
-          `------------------------------------------\n` +
-          `((${explosion})) ***FROM CASTER*** ((${explosion}))&nbsp;&nbsp;\n` +
-          `**_____Square / Cube______**&nbsp;\n` +
-          `[5ft](~AoEControlToken|5ft-Square-Caster) [10ft](~AoEControlToken|10ft-Square-Caster) [15ft](~AoEControlToken|15ft-Square-Caster) [20ft](~AoEControlToken|20ft-Square-Caster) [30ft](~AoEControlToken|30ft-Square-Caster)\n` +
-          `[40ft](~AoEControlToken|40ft-Square-Caster) [Variable](~AoEControlToken|Variable-Square)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
-          `**_____Circle / Sphere______**&nbsp;\n` +
-          `[5ft](~AoEControlToken|5ft-Circle-Caster) [10ft](~AoEControlToken|10ft-Circle-Caster) [15ft](~AoEControlToken|15ft-Circle-Caster) [20ft](~AoEControlToken|20ft-Circle-Caster) [30ft](~AoEControlToken|30ft-Circle-Caster)\n` +
-          `[40ft](~AoEControlToken|40ft-Circle-Caster) [Variable](~AoEControlToken|Variable-Circle)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
-          `**____PF Circle / Sphere____**&nbsp;\n` +
-          `[5ft](~AoEControlToken|5ft-PF-Circle-Caster) [10ft](~AoEControlToken|10ft-PF-Circle-Caster) [15ft](~AoEControlToken|15ft-PF-Circle-Caster) [20ft](~AoEControlToken|20ft-PF-Circle-Caster) [30ft](~AoEControlToken|30ft-PF-Circle-Caster)\n` +
-          `[40ft](~AoEControlToken|40ft-PF-Circle-Caster) [Variable](~AoEControlToken|Variable-PF-Circle)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
-          `**__________Line__________**&nbsp;\n` +
-          `[30ft](~AoEControlToken|30ft-Line) [60ft](~AoEControlToken|60ft-Line) [100ft](~AoEControlToken|100ft-Line) [Variable](~AoEControlToken|Variable-Line)\n` +
-          `**_______Cone (Query)______**\n` +
-          `[15ft](~AoEControlToken|15ft-Cone) [30ft](~AoEControlToken|30ft-Cone) [60ft](~AoEControlToken|60ft-Cone) [Variable](~AoEControlToken|Variable-Cone)\n` +
-          `**_________5e-Cone________**\n` +
-          `[15ft](~AoEControlToken|15ft-5eCone) [30ft](~AoEControlToken|30ft-5eCone) [60ft](~AoEControlToken|60ft-5eCone) [Variable](~AoEControlToken|Variable-5eCone)\n` +
-          `**_________PF-Cone________**\n` +
-          `[15ft](~AoEControlToken|15ft-PFCone) [30ft](~AoEControlToken|30ft-PFCone) [60ft](~AoEControlToken|60ft-PFCone) [Variable](~AoEControlToken|Variable-PFCone)\n` +
-          `}}`;
-
-        const players = findObjs({ _type: 'player' }).filter((p) => playerIsGM(p.get('_id')));
-        if (players.length === 0) {
-          log(`====> From ${scriptName}: No GM found, so the collections macro (${macroName}) was not created.`);
-          return;
-        }
-        const gmID = players[0].get('_id');
-
-        const macro = createObj('macro', { playerid: gmID, name: macroName, visibleto: gmID, action: actionText });
-
-        if (macro) {
-          log(`====> From ${scriptName}: Collections macro (${macroName}) was created.`);
-          sendChat(
-            scriptName,
-            `/w gm \`\`SmartAoE has created a collections macro named (${macroName}). You may want to trim down the options depending on your game system of choice. \`\``,
-          );
-        } else {
-          log(`====> From ${scriptName}: Failed to create collections macro (${macroName}).`);
-          sendChat(scriptName, `/w gm \`\`SmartAoE failed to create a collections macro named (${macroName}) \`\``);
-        }
-      }
+      ensureControlTokenCharacter(charName);
+      ensureGeneratorMacro(macroName);
     } catch (err) {
       log(`Error creating character ${charName} and/or macro ${macroName}: ${err.message}`);
     }

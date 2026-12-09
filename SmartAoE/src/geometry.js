@@ -306,24 +306,11 @@ export const rectanglesOverlap = function (topLeft1, bottomRight1, topLeft2, bot
  * @returns {boolean} True if inside or on the boundary.
  */
 export const isPointInPolygon = function (P, polygon) {
-  const between = (p, a, b) => (p >= a && p <= b) || (p <= a && p >= b);
   let inside = false;
   for (let i = polygon.length - 1, j = 0; j < polygon.length; i = j, j++) {
-    const A = polygon[i];
-    const B = polygon[j];
-    // corner cases
-    if ((P.x == A.x && P.y == A.y) || (P.x == B.x && P.y == B.y)) return true;
-    if (A.y == B.y && P.y == A.y && between(P.x, A.x, B.x)) return true;
-
-    if (between(P.y, A.y, B.y)) {
-      // if P inside the vertical range
-      // filter out "ray pass vertex" problem by treating the line a little lower
-      if ((P.y == A.y && B.y >= A.y) || (P.y == B.y && A.y >= B.y)) continue;
-      // calc cross product `PA X PB`, P lays on left side of AB if c > 0
-      const c = (A.x - P.x) * (B.y - P.y) - (B.x - P.x) * (A.y - P.y);
-      if (c == 0) return true;
-      if (A.y < B.y == c > 0) inside = !inside;
-    }
+    const verdict = edgeVerdict(P, polygon[i], polygon[j]);
+    if (verdict === 'on') return true;
+    if (verdict === 'cross') inside = !inside;
   }
   return inside;
 };
@@ -403,6 +390,31 @@ export const isPointInWall = function (P, polygon) {
   }
   //If not on a line segment, use normal algorithm
   return isPointInPolygon(P, polygon);
+};
+
+/** Whether p lies between a and b, inclusive, in either order. */
+const between = (p, a, b) => (p >= a && p <= b) || (p <= a && p >= b);
+
+/**
+ * How a point relates to one polygon edge A-B for the ray-casting test: on the edge (or a corner), crossed by the
+ * point's ray, or neither. A ray through a vertex is treated as passing a little lower.
+ *
+ * @param {{x:number, y:number}} P - The point.
+ * @param {{x:number, y:number}} A - Edge start.
+ * @param {{x:number, y:number}} B - Edge end.
+ * @returns {string} 'on', 'cross' or 'none'.
+ */
+const edgeVerdict = function (P, A, B) {
+  // corner cases
+  if ((P.x === A.x && P.y === A.y) || (P.x === B.x && P.y === B.y)) return 'on';
+  if (A.y === B.y && P.y === A.y && between(P.x, A.x, B.x)) return 'on';
+  // only edges whose vertical range holds P count, less the "ray passes a vertex" cases
+  if (!between(P.y, A.y, B.y)) return 'none';
+  if ((P.y === A.y && B.y >= A.y) || (P.y === B.y && A.y >= B.y)) return 'none';
+  // calc cross product `PA X PB`, P lays on left side of AB if c > 0
+  const c = (A.x - P.x) * (B.y - P.y) - (B.x - P.x) * (A.y - P.y);
+  if (c === 0) return 'on';
+  return A.y < B.y === c > 0 ? 'cross' : 'none';
 };
 
 /**
@@ -860,8 +872,7 @@ export const getOriginGridBounds = function (oPt, radX, radY, offsetX, offsetY, 
  */
 export const getCoveredCells = function (shape, bounds, minGridArea, pageGridIncrement) {
   const cellSize = 70 * pageGridIncrement;
-  const isPointInside = shape.isPointInside || shape.isCornerInside;
-  const vertices = shape.vertices || [];
+  const minArea = minGridArea * 70 * 70 * pageGridIncrement * pageGridIncrement;
   const covered = [];
 
   //columns, then rows, as the shapes always did (the order of the returned cells is kept)
@@ -873,48 +884,53 @@ export const getCoveredCells = function (shape, bounds, minGridArea, pageGridInc
         farthestCorner: shape.farFrom ? getFarthestCorner(shape.farFrom, corners) : undefined,
       };
 
-      if (corners.slice(0, 4).every((c) => shape.isCornerInside(c))) {
-        covered.push(cell); //fully inside
-        continue;
-      }
-
-      //partly covered (or not at all): collect the AoE edge crossings on each side of the cell
-      let points = corners.slice();
-      let numAddedPts = 0;
-      for (let side = 0; side < 4; side++) {
-        const sideCrossings = [];
-        shape.edgeCrossings(corners[side], corners[side + 1], side).forEach((p) => {
-          if (p) pushUniquePtToArray(sideCrossings, p);
-        });
-        sideCrossings.forEach((p) => points.push(p));
-        numAddedPts += sideCrossings.length;
-      }
-      //and the AoE's own corners that sit inside this cell
-      vertices.forEach((v) => {
-        if (isPointInPolygon(v, corners)) {
-          numAddedPts += pushUniquePtToArray(points, v); //1 if added, 0 if already there
-        }
-      });
-
-      points = sortPtsClockwise(points);
-
-      if (numAddedPts < 2) {
-        //must have two crossing points to calculate an area
-        if (shape.keepUncrossed?.(corners)) {
-          covered.push(cell);
-        }
-        continue;
-      }
-
-      //clip the cell to the AoE, then measure what is left
-      points = sortPtsClockwise(points.filter((p) => isPointInside(p)));
-      const area = calcPolygonArea(points);
-      if (area >= minGridArea * 70 * 70 * pageGridIncrement * pageGridIncrement) {
+      if (isCellCovered(shape, corners, minArea)) {
         covered.push(cell);
       }
     }
   }
   return covered;
+};
+
+/**
+ * Whether the AoE covers a cell: wholly, or enough of it (the cell clipped to the AoE has at least minArea). A cell
+ * the AoE crosses fewer than twice is kept only when shape.keepUncrossed says so.
+ *
+ * @param {object} shape - As for getCoveredCells.
+ * @param {pt[]} corners - The cell's corners [UL, UR, LR, LL, UL].
+ * @param {number} minArea - The area in pixels that must be covered.
+ * @returns {boolean} True when the cell is covered.
+ */
+const isCellCovered = function (shape, corners, minArea) {
+  if (corners.slice(0, 4).every((c) => shape.isCornerInside(c))) {
+    return true; //fully inside
+  }
+  //partly covered (or not at all): collect the AoE edge crossings on each side of the cell
+  let points = corners.slice();
+  let numAddedPts = 0;
+  for (let side = 0; side < 4; side++) {
+    const sideCrossings = [];
+    shape.edgeCrossings(corners[side], corners[side + 1], side).forEach((p) => {
+      if (p) pushUniquePtToArray(sideCrossings, p);
+    });
+    sideCrossings.forEach((p) => points.push(p));
+    numAddedPts += sideCrossings.length;
+  }
+  //and the AoE's own corners that sit inside this cell
+  (shape.vertices || []).forEach((v) => {
+    if (isPointInPolygon(v, corners)) {
+      numAddedPts += pushUniquePtToArray(points, v); //1 if added, 0 if already there
+    }
+  });
+  points = sortPtsClockwise(points);
+  if (numAddedPts < 2) {
+    //must have two crossing points to calculate an area
+    return Boolean(shape.keepUncrossed?.(corners));
+  }
+  //clip the cell to the AoE, then measure what is left
+  const isPointInside = shape.isPointInside || shape.isCornerInside;
+  points = sortPtsClockwise(points.filter((p) => isPointInside(p)));
+  return calcPolygonArea(points) >= minArea;
 };
 
 /**
@@ -1156,6 +1172,36 @@ export const getConeLocations = function (area, cone, oPt, oSize) {
 //The following finds the intersection of the control line with the origin token (always thru center of token)
 //      then finds the closest possiblePt (corners or faces) to that intersection pt
 /**
+ * Where the line from a point to a box's centre crosses the box's edge. The sides are tried left, right, top,
+ * bottom, and the last crossing found wins.
+ *
+ * @param {{x:number, y:number}} cPt - The point.
+ * @param {number} minX - Left edge.
+ * @param {number} minY - Top edge.
+ * @param {number} maxX - Right edge.
+ * @param {number} maxY - Bottom edge.
+ * @returns {{x:number, y:number}|undefined} The crossing; the point itself when it is the centre.
+ */
+const boxCrossing = function (cPt, minX, minY, maxX, maxY) {
+  const midX = (minX + maxX) / 2;
+  const midY = (minY + maxY) / 2;
+  // edge case when finding midpoint intersection: m = 0/0 = NaN
+  if (cPt.x === midX && cPt.y === midY) {
+    return { x: cPt.x, y: cPt.y };
+  }
+  const m = (midY - cPt.y) / (midX - cPt.x);
+  const inX = (x) => minX <= x && x <= maxX;
+  const inY = (y) => minY <= y && y <= maxY;
+  const candidates = [
+    cPt.x <= midX && { x: minX, y: m * (minX - cPt.x) + cPt.y }, // "left" side
+    cPt.x >= midX && { x: maxX, y: m * (maxX - cPt.x) + cPt.y }, // "right" side
+    cPt.y <= midY && { x: (minY - cPt.y) / m + cPt.x, y: minY }, // "top" side
+    cPt.y >= midY && { x: (maxY - cPt.y) / m + cPt.x, y: maxY }, // "bottom" side
+  ];
+  return candidates.filter((c) => c && inX(c.x) && inY(c.y)).at(-1);
+};
+
+/**
  * For 'nearest' origin modes: finds where the line from the control point to the token's centre crosses the token's
  * bounding box, then returns the candidate origin point closest to that crossing. Pixels.
  *
@@ -1168,65 +1214,19 @@ export const getConeLocations = function (area, cone, oPt, oSize) {
  * @returns {{x:number, y:number}} The chosen origin point.
  */
 export const getNearestOriginPt = function (cPt, minX, minY, maxX, maxY, possiblePts) {
-  let intersectPt;
-  let dist;
-  let minDist = 99999;
-  let nearestPt;
-
-  const midX = (minX + maxX) / 2;
-  const midY = (minY + maxY) / 2;
-  const m = (midY - cPt.y) / (midX - cPt.x);
-  if (cPt.x <= midX) {
-    // check "left" side
-    const minXy = m * (minX - cPt.x) + cPt.y;
-    if (minY <= minXy && minXy <= maxY) {
-      intersectPt = { x: minX, y: minXy };
-    }
-  }
-
-  if (cPt.x >= midX) {
-    // check "right" side
-    const maxXy = m * (maxX - cPt.x) + cPt.y;
-    if (minY <= maxXy && maxXy <= maxY) {
-      intersectPt = { x: maxX, y: maxXy };
-    }
-  }
-
-  if (cPt.y <= midY) {
-    // check "top" side
-    const minYx = (minY - cPt.y) / m + cPt.x;
-    if (minX <= minYx && minYx <= maxX) {
-      intersectPt = { x: minYx, y: minY };
-    }
-  }
-
-  if (cPt.y >= midY) {
-    // check "bottom" side
-    const maxYx = (maxY - cPt.y) / m + cPt.x;
-    if (minX <= maxYx && maxYx <= maxX) {
-      intersectPt = { x: maxYx, y: maxY };
-    }
-  }
-
-  // edge case when finding midpoint intersection: m = 0/0 = NaN
-  if (cPt.x === midX && cPt.y === midY) {
-    intersectPt = { x: cPt.x, y: cPt.y };
-  }
+  //no edge crossing found (floating-point edge case): use the control point
+  const intersectPt = boxCrossing(cPt, minX, minY, maxX, maxY) || { x: cPt.x, y: cPt.y };
 
   //Now, find the nearest "possiblePt" to this intersection pt
-
-  if (!intersectPt) {
-    intersectPt = { x: cPt.x, y: cPt.y }; //no edge crossing found (floating-point edge case): use the control point
-  }
-
-  for (let i = 0; i < possiblePts.length; i++) {
-    dist = distBetweenPts(intersectPt, possiblePts[i]);
+  let minDist = 99999;
+  let nearestPt;
+  possiblePts.forEach((possible, i) => {
+    const dist = distBetweenPts(intersectPt, possible);
     if (dist < minDist || i === 0) {
-      nearestPt = possiblePts[i];
+      nearestPt = possible;
       minDist = dist;
     }
-  }
-
+  });
   return nearestPt;
 };
 

@@ -401,23 +401,64 @@ const spreadRoundCorners = function (cells, reached, origin, segments, step) {
  * @returns {{xVals:number[], yVals:number[]}|undefined} Pixel centres of the covered cells.
  */
 export const getPathLocations = function (link, oTok, originPtPx, controlPtPx, ctx) {
-  const { offsetX, offsetY, gridIncrement: pageGridIncrement, scale: pageScaleNumber, wallParams } = ctx;
-  let locationsArr; //return value - array of pts (x & y)
-  let coneDirection = 0; //angle (in degrees) between originPt & controlPt
-  let rad = 0; //radius of effect in pixels
-
-  //find center coords of each token
-  const oHeight = oTok.get('height');
-  const oWidth = oTok.get('width');
-
   const page = getObj('page', link.pageID);
-  const pageGridCenters = [];
+  if (!page) {
+    return undefined;
+  }
+  const { offsetX, offsetY, gridIncrement: pageGridIncrement, scale: pageScaleNumber, wallParams } = ctx;
+  const pageGridCenters = gridCentres(page, pageGridIncrement);
+  const area = { pageGridCenters, pageGridIncrement, pageScaleNumber, offsetX, offsetY };
+  const { aoeType, minGridArea } = link;
+
+  switch (aoeType) {
+    case '5econe':
+    case 'PFcone':
+    case 'cone': {
+      //use pt in pixels for cones (higher resolution needed)
+      const coneDirection = getAngle2ControlToken(originPtPx, controlPtPx);
+      const rad = link.radius === 'variable' ? distBetweenPts(originPtPx, controlPtPx) : link.radius;
+      const cone = { aoeType, minGridArea, coneDirection, coneWidth: link.coneWidth, rad };
+      return getConeLocations(area, cone, originPtPx, { width: oTok.get('width'), height: oTok.get('height') });
+    }
+    case 'square': {
+      let rad = link.radius;
+      if (link.radius === 'variable' && !link.aoeFloat) {
+        rad = Math.max(Math.abs(originPtPx.x - controlPtPx.x), Math.abs(originPtPx.y - controlPtPx.y));
+      }
+      return getSquareLocations(pageGridCenters, minGridArea, originPtPx, rad, pageGridIncrement, offsetX, offsetY);
+    }
+    case 'wall':
+      //wallParams were worked out by the caller, radius included
+      return getWallLocations(pageGridCenters, minGridArea, wallParams, pageGridIncrement);
+    case 'PFcircle':
+    case 'circle': {
+      let rad = link.radius;
+      if (link.radius === 'variable' && !link.aoeFloat) {
+        rad = distBetweenPts(originPtPx, controlPtPx);
+      }
+      const circle = { aoeType, minGridArea, rad, forceIntersection: link.forceIntersection };
+      return getCircleLocations(area, circle, originPtPx);
+    }
+    default:
+      // 'line' is the default
+      return lineLocations(link, originPtPx, controlPtPx, pageGridIncrement);
+  }
+};
+
+/**
+ * Every grid-cell centre on a page and a page's width and height beyond it on each side, in pixels.
+ *
+ * @param {object} page - Roll20 page.
+ * @param {number} pageGridIncrement - Page snapping_increment.
+ * @returns {pt[]} The centres, column by column.
+ */
+const gridCentres = function (page, pageGridIncrement) {
   const pageWidth = page.get('width');
   const pageHeight = page.get('height');
-
+  const centres = [];
   for (let i = 0 - pageWidth; i < 2 * pageWidth * (1 / pageGridIncrement); i++) {
     for (let j = 0 - pageHeight; j < 2 * pageHeight * (1 / pageGridIncrement); j++) {
-      pageGridCenters.push(
+      centres.push(
         new pt(
           35 * pageGridIncrement + i * 70 * pageGridIncrement,
           35 * pageGridIncrement + j * 70 * pageGridIncrement,
@@ -425,82 +466,27 @@ export const getPathLocations = function (link, oTok, originPtPx, controlPtPx, c
       );
     }
   }
-  const area = { pageGridCenters, pageGridIncrement, pageScaleNumber, offsetX, offsetY };
-  if (page) {
-    const originPtU = convertPtPixels2Units(originPtPx, pageGridIncrement);
-    let controlPtU = convertPtPixels2Units(controlPtPx, pageGridIncrement);
+  return centres;
+};
 
-    //add error handling.  TBD
-    //etc..
-
-    switch (link.aoeType) {
-      case '5econe':
-      //Fall through
-      case 'PFcone':
-      //Fall through
-      case 'cone':
-        //use pt in pixels for cones (higher resolution needed)
-        coneDirection = getAngle2ControlToken(originPtPx, controlPtPx);
-        if (link.radius === 'variable') {
-          rad = distBetweenPts(originPtPx, controlPtPx);
-        } else {
-          rad = link.radius;
-        }
-        locationsArr = getConeLocations(
-          area,
-          { aoeType: link.aoeType, minGridArea: link.minGridArea, coneDirection, coneWidth: link.coneWidth, rad },
-          originPtPx,
-          { width: oWidth, height: oHeight },
-        );
-        break;
-      case 'square':
-        rad = link.radius;
-        if (link.radius === 'variable' && !link.aoeFloat) {
-          rad = Math.max(Math.abs(originPtPx.x - controlPtPx.x), Math.abs(originPtPx.y - controlPtPx.y));
-        }
-        locationsArr = getSquareLocations(
-          pageGridCenters,
-          link.minGridArea,
-          originPtPx,
-          rad,
-          pageGridIncrement,
-          offsetX,
-          offsetY,
-        );
-        break;
-      case 'wall':
-        //walls are a bit different. We passed wallParams into this function, which includes radius, so we don't have to calculate again.
-        locationsArr = getWallLocations(pageGridCenters, link.minGridArea, wallParams, pageGridIncrement);
-        break;
-      case 'PFcircle':
-      //Fall through
-      case 'circle':
-        rad = link.radius;
-        if (link.radius === 'variable' && !link.aoeFloat) {
-          rad = distBetweenPts(originPtPx, controlPtPx);
-        }
-        locationsArr = getCircleLocations(
-          area,
-          { aoeType: link.aoeType, minGridArea: link.minGridArea, rad, forceIntersection: link.forceIntersection },
-          originPtPx,
-        );
-        break;
-      case 'line':
-      // falls through: 'line' is the default
-      default:
-        if (link.radius !== 'variable') {
-          //if pre-defined radius, recalculate the controlPt (originPt remains the same)
-          const direction = getAngle2ControlToken(originPtPx, controlPtPx);
-
-          controlPtPx = getNewControlPt(originPtPx, link.radius, direction);
-          controlPtU = convertPtPixels2Units(controlPtPx, pageGridIncrement);
-        }
-        locationsArr = getLineLocations(originPtU.x, originPtU.y, controlPtU.x, controlPtU.y, pageGridIncrement);
-        break;
-    }
-
-    return locationsArr;
+/**
+ * The cells a line covers. With a fixed length the control point is first moved to that length along the same
+ * bearing (the origin stays where it is).
+ *
+ * @param {object} link - The AoE link (radius).
+ * @param {pt} originPtPx - Origin point.
+ * @param {pt} controlPtPx - Control point.
+ * @param {number} pageGridIncrement - Page snapping_increment.
+ * @returns {{xVals:number[], yVals:number[]}} Pixel centres of the covered cells.
+ */
+const lineLocations = function (link, originPtPx, controlPtPx, pageGridIncrement) {
+  const originPtU = convertPtPixels2Units(originPtPx, pageGridIncrement);
+  let endPx = controlPtPx;
+  if (link.radius !== 'variable') {
+    endPx = getNewControlPt(originPtPx, link.radius, getAngle2ControlToken(originPtPx, controlPtPx));
   }
+  const controlPtU = convertPtPixels2Units(endPx, pageGridIncrement);
+  return getLineLocations(originPtU.x, originPtU.y, controlPtU.x, controlPtU.y, pageGridIncrement);
 };
 
 /**
