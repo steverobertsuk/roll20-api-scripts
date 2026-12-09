@@ -5,7 +5,7 @@
  * Name: SmartAoE
  * Script: SmartAoE.js
  * Version: 1.1.0
- * Built: 2026-12-09T15:46:52.169Z
+ * Built: 2026-12-09T16:39:14.368Z
  */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 const SmartAoEMod = (() => {
@@ -10915,77 +10915,125 @@ const SmartAoEMod = (() => {
     'font-size:0.92em',
   ].join(';');
 
-  // How a button sits in a line of text, and how it fills a cell of a button grid or the settings column: the whole
-  // width of the cell and two lines high, its label centred, so every button in a grid or column is the same size
-  // whatever its label or language. A long label wraps inside the button; it never widens it. Roll20 drops display:flex
-  // from chat, so the button is a one-cell table (which it keeps) with the label in a middle-aligned cell.
-  const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
-  const BUTTON_BLOCK_LAYOUT = [
-    'display:table',
-    'table-layout:fixed',
-    'box-sizing:border-box',
-    'width:100%',
-    'height:2.6em',
-    'margin:0',
-    'line-height:1.15',
-    'text-align:center',
-    'white-space:normal',
-    'overflow-wrap:anywhere',
-  ].join(';');
-  const BUTTON_LABEL_CELL = 'display:table-cell;vertical-align:middle;text-align:center';
-  const BUTTON_CELL_STYLE = 'padding:2px;vertical-align:middle';
-  // Width of the settings column of buttons.
-  const SETTING_BUTTON_WIDTH = '42%';
+  // Aligned buttons (house rule, 2026-12-09; Blood and Honor's method, commit 0fb6754b): every button in a grid or a
+  // column of rows has the same width and height and lines up with its neighbours. The table cell draws the button
+  // (so all cells of a row share one height, and Roll20's rewriting of handout links cannot spoil it); widths are
+  // fixed, so labels wrap instead of widening a button and are never cut short; and the height comes from the longest
+  // label, worked out once for the whole card, so a wrapped label does not leave the other buttons shorter.
+
+  // Usable width of a chat card's body, and a character's width at the buttons' font size, used to guess how many
+  // lines a label needs.
+  const CHAT_BODY_PX = 250;
+  const CHAR_PX = 6.5;
+  const BUTTON_LINE_EM = 1.35;
+  const BUTTON_CELL_PAD_EM = 0.45;
+
+  // The width of the button column in rows of a label and a button.
+  const VALUE_BUTTON_PX = 120;
+
+  // Rows and grids use the same spacing, so their buttons share a right-hand edge.
+  const BUTTON_TABLE_STYLE = 'width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0';
 
   /**
-   * Turns a button from buildButton or buildSecondaryButton into one that fills its cell (BUTTON_BLOCK_LAYOUT). Roll20
-   * rewrites links to handouts and keeps none of their layout, so for those the face is a box around the link.
+   * Describes a button for buildButtonGrid and buildButtonRows.
    *
-   * @param {string} button Button HTML.
-   * @returns {string} HTML.
+   * @param {string} label Button label (escaped when drawn).
+   * @param {string} command Chat command or link the button runs (escaped when drawn).
+   * @param {{primary?: boolean, title?: string, hrefHtml?: string}} [options] Main colour, a tooltip, and a trusted
+   *   href that replaces the command (for an ability call written with HTML entities).
+   * @returns {{label: string, command: string, primary: boolean, title: string, hrefHtml: string}} Button.
    */
-  function blockButton(button) {
-    //split '<a {before}style="{style}"{after}>{label}</a>' with plain searches (our own buttons, so the shape is known)
-    const styleAt = button.indexOf('style="');
-    const styleEnd = button.indexOf('"', styleAt + 7);
-    const tagEnd = button.indexOf('>', styleEnd);
-    if (!button.startsWith('<a ') || !button.endsWith('</a>') || styleAt < 0 || styleEnd < 0 || tagEnd < 0) {
-      return button;
-    }
-    const before = button.slice(3, styleAt);
-    const style = button.slice(styleAt + 7, styleEnd);
-    const after = button.slice(styleEnd + 1, tagEnd);
-    const label = button.slice(tagEnd + 1, -4);
-    const face = style.replace(BUTTON_INLINE_LAYOUT, BUTTON_BLOCK_LAYOUT);
-    if (/journal\.roll20\.net/.test(before + after)) {
-      const colour = /(?:^|;)color:([^;]+)/.exec(style)?.[1] ?? COLOR_TEXT;
-      return `<div style="${face}"><span style="${BUTTON_LABEL_CELL}"><a ${before}${after.trim()} style="color:${colour};text-decoration:none">${label}</a></span></div>`;
-    }
-    return `<a ${before}style="${face}"${after}><span style="${BUTTON_LABEL_CELL}">${label}</span></a>`;
+  function button(label, command, options = {}) {
+    return {
+      label: String(label),
+      command,
+      primary: Boolean(options.primary),
+      title: options.title || '',
+      hrefHtml: options.hrefHtml || '',
+    };
   }
 
-  const BUTTON_STYLE = [
-    `background:${COLOR_BUTTON_BG}`,
-    `color:${COLOR_BUTTON_TEXT}`,
-    // Same width of border as the secondary button, so both are the same height.
-    `border:1px solid ${COLOR_BUTTON_BG}`,
-    'padding:2px 7px',
-    'border-radius:3px',
-    'text-decoration:none',
-    'font-size:0.9em',
-    BUTTON_INLINE_LAYOUT,
-  ].join(';');
+  /**
+   * Guesses how many lines the longest label needs in a button of a given width.
+   *
+   * @param {Array<object|null|undefined>} buttons Buttons from button(); empty items are skipped.
+   * @param {number} widthPx Button width in pixels.
+   * @returns {number} Lines, at least 1.
+   */
+  function buttonLines(buttons, widthPx) {
+    const perLine = Math.max(3, Math.floor((widthPx - 10) / CHAR_PX));
+    const lengths = buttons.filter(Boolean).map((b) => b.label.length);
+    return Math.max(1, ...lengths.map((n) => Math.ceil(n / perLine)));
+  }
 
-  const BUTTON_SECONDARY_STYLE = [
-    `background:${COLOR_BUTTON_ALT_BG}`,
-    `color:${COLOR_TEXT}`,
-    `border:1px solid ${COLOR_BUTTON_ALT_BORDER}`,
-    'padding:2px 7px',
-    'border-radius:3px',
-    'text-decoration:none',
-    'font-size:0.9em',
-    BUTTON_INLINE_LAYOUT,
-  ].join(';');
+  /**
+   * The height, in lines, for every button of a card: the most any of its grids needs, so the whole card's buttons
+   * are one height.
+   *
+   * @param {Array<{buttons: Array<object|null|undefined>, columns?: number, widthPx?: number}>} grids The card's grids
+   *   (by columns) and columns of rows (by button width).
+   * @returns {number} Lines, at least 1.
+   */
+  function cardButtonLines(grids) {
+    return Math.max(1, ...grids.map((g) => buttonLines(g.buttons, g.widthPx ?? CHAT_BODY_PX / g.columns)));
+  }
+
+  /**
+   * The height, in lines, for the buttons of label/button rows: the longest value, and the longest label too, because
+   * a label that wraps makes its row taller and would stretch that row's button past the others (seen live).
+   *
+   * @param {Array<[string, object]>} rows Label text and a button from button().
+   * @returns {number} Lines, at least 1.
+   */
+  function rowsButtonLines(rows) {
+    const labels = rows.map(([label]) => button(label, ''));
+    return Math.max(
+      buttonLines(
+        rows.map(([, b]) => b),
+        VALUE_BUTTON_PX,
+      ),
+      buttonLines(labels, CHAT_BODY_PX - VALUE_BUTTON_PX),
+    );
+  }
+
+  /**
+   * Draws one button as a table cell.
+   *
+   * @param {object} b Button from button().
+   * @param {{lines: number, width?: string, colspan?: number}} layout Height in lines, width and span.
+   * @returns {string} HTML table cell.
+   */
+  function buttonCell(b, { lines, width = '', colspan = 1 }) {
+    const height = (lines * BUTTON_LINE_EM * 0.9 + BUTTON_CELL_PAD_EM).toFixed(2);
+    const cell = [
+      `background:${b.primary ? COLOR_BUTTON_BG : COLOR_BUTTON_ALT_BG}`,
+      `border:1px solid ${b.primary ? COLOR_BUTTON_BG : COLOR_BUTTON_ALT_BORDER}`,
+      'border-radius:3px',
+      'padding:0',
+      'text-align:center',
+      'vertical-align:middle',
+      `height:${height}em`,
+      width ? `width:${width}` : '',
+    ]
+      .filter(Boolean)
+      .join(';');
+    const anchor = [
+      `color:${b.primary ? COLOR_BUTTON_TEXT : COLOR_TEXT}`,
+      'background:transparent',
+      'border:none',
+      'display:block',
+      'padding:1px 4px',
+      'text-decoration:none',
+      'font-size:0.9em',
+      `line-height:${BUTTON_LINE_EM}`,
+      'white-space:normal',
+      'overflow-wrap:anywhere',
+    ].join(';');
+    const span = colspan > 1 ? ` colspan="${colspan}"` : '';
+    const title = b.title ? ` title="${escapeHtml(b.title)}"` : '';
+    const href = b.hrefHtml || escapeHtml(b.command);
+    return `<td${span} style="${cell}"><a href="${href}"${title} style="${anchor}">${escapeHtml(b.label)}</a></td>`;
+  }
 
   // Matches the section headings of the Help and Command Deck handouts.
   const SECTION_LABEL_STYLE = [
@@ -11033,56 +11081,60 @@ const SmartAoEMod = (() => {
   }
 
   /**
-   * Builds a primary action button.
+   * Describes a primary (accent) button for buildButtonGrid or buildButtonRows.
    *
    * @param {string} label Button label.
-   * @param {string} command Chat command the button runs.
-   * @returns {string} HTML anchor.
+   * @param {string} command Chat command or link the button runs.
+   * @param {object} [options] As button().
+   * @returns {object} Button.
    */
-  function buildButton(label, command) {
-    return `<a href="${escapeHtml(command)}" style="${BUTTON_STYLE}">${escapeHtml(label)}</a>`;
+  function buildButton(label, command, options = {}) {
+    return button(label, command, { ...options, primary: true });
   }
 
   /**
-   * Builds a secondary action button.
+   * Describes a secondary (dark) button for buildButtonGrid or buildButtonRows.
    *
    * @param {string} label Button label.
-   * @param {string} command Chat command the button runs.
-   * @returns {string} HTML anchor.
+   * @param {string} command Chat command or link the button runs.
+   * @param {object} [options] As button().
+   * @returns {object} Button.
    */
-  function buildSecondaryButton(label, command) {
-    return `<a href="${escapeHtml(command)}" style="${BUTTON_SECONDARY_STYLE}">${escapeHtml(label)}</a>`;
+  function buildSecondaryButton(label, command, options = {}) {
+    return button(label, command, { ...options, primary: false });
   }
 
   /**
-   * Lays buttons out in equal columns, each button filling its cell, so a set
-   * of buttons lines up instead of wrapping wherever the labels happen to end.
-   * A button left over on the last row takes the whole row.
+   * Lays buttons out in equal columns, every button the same size. A single button left over on the last row takes
+   * the whole row; other short rows keep the column widths.
    *
-   * @param {string[]} buttons Button HTML from buildButton or buildSecondaryButton; empty items are skipped.
+   * @param {Array<object|null|undefined|string>} buttons Buttons from button(); empty items are skipped.
    * @param {number} [columns=2] Buttons per row.
+   * @param {number} [lines] Height in lines (from cardButtonLines, so a whole card shares one height); worked out
+   *   from these labels when left out.
    * @returns {string} HTML table, or an empty string when there are no buttons.
    */
-  function buildButtonGrid(buttons, columns = 2) {
+  function buildButtonGrid(buttons, columns = 2, lines = 0) {
     const list = buttons.filter(Boolean);
     if (list.length === 0) {
       return '';
     }
-    const width = Math.floor(100 / columns);
+    const height = lines || buttonLines(list, CHAT_BODY_PX / columns);
+    const width = `${(100 / columns).toFixed(2)}%`;
     const rows = [];
     for (let i = 0; i < list.length; i += columns) {
       const row = list.slice(i, i + columns);
-      const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
-      rows.push(
-        `<tr>${row
-          .map(
-            (button) =>
-              `<td${span} style="width:${span ? 100 : width}%;${BUTTON_CELL_STYLE}">${blockButton(button)}</td>`,
-          )
-          .join('')}</tr>`,
-      );
+      if (row.length === 1 && columns > 1) {
+        rows.push(`<tr>${buttonCell(row[0], { lines: height, colspan: columns })}</tr>`);
+        continue;
+      }
+      const cells = row.map((b) => buttonCell(b, { lines: height, width }));
+      while (cells.length < columns) {
+        cells.push(`<td style="width:${width}"></td>`);
+      }
+      rows.push(`<tr>${cells.join('')}</tr>`);
     }
-    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+    return `<table style="${BUTTON_TABLE_STYLE}">${rows.join('')}</table>`;
   }
 
   /**
@@ -11106,24 +11158,26 @@ const SmartAoEMod = (() => {
   }
 
   /**
-   * Builds label/button rows, such as the settings card, as one table: every button sits in the same fixed-width
-   * column with the same right edge and the same minimum height, and a long value wraps inside its button.
+   * Builds rows of a label and a button, such as the settings card, as one table: every button sits in the same
+   * fixed-width column at the right-hand edge with one height, and a long value wraps inside its button.
    *
-   * @param {Array<[string, string]>} rows Label text (escaped) and button HTML from buildButton or buildSecondaryButton.
+   * @param {Array<[string, object]>} rows Label text (escaped) and a button from button().
+   * @param {number} [lines] Height in lines (from cardButtonLines); worked out from these labels when left out.
    * @returns {string} HTML table, or an empty string when there are no rows.
    */
-  function buildButtonRows(rows) {
+  function buildButtonRows(rows, lines = 0) {
     if (rows.length === 0) {
       return '';
     }
+    const layout = { lines: lines || rowsButtonLines(rows), width: `${VALUE_BUTTON_PX}px` };
     const body = rows
       .map(
-        ([label, button]) =>
-          `<tr><td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;padding:2px 6px 2px 0">${escapeHtml(label)}</td>` +
-          `<td style="width:${SETTING_BUTTON_WIDTH};${BUTTON_CELL_STYLE}">${blockButton(button)}</td></tr>`,
+        ([label, b]) =>
+          `<tr><td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;padding-right:4px">${escapeHtml(label)}</td>` +
+          `${buttonCell(b, layout)}</tr>`,
       )
       .join('');
-    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${body}</table>`;
+    return `<table style="${BUTTON_TABLE_STYLE}">${body}</table>`;
   }
 
   /**
@@ -17797,7 +17851,7 @@ const SmartAoEMod = (() => {
   /**
    * A button that opens the Help handout, or runs `help` when the handout is missing.
    *
-   * @returns {string} HTML anchor.
+   * @returns {object} Button.
    */
   const helpButton = function () {
     const handout = findObjs({ _type: 'handout', name: HANDOUT_HELP_NAME })[0];
@@ -17814,32 +17868,29 @@ const SmartAoEMod = (() => {
   const sendMainMenu = function (msg) {
     const { whisperString } = getCaller(msg, '/w gm');
     const gm = fromGM(msg);
-    const parts = [
-      `<div>${chatText(tr('menu.body'))}</div>`,
-      buildButtonGrid(
-        [
-          buildButton(tr('buttons.spells'), `${COMMAND} spells`),
-          buildSecondaryButton(tr('buttons.generator'), `${COMMAND} shapes`),
-          helpButton(),
-          gm ? buildSecondaryButton(tr('buttons.settings'), `${COMMAND} set`) : '',
-        ],
-        2,
-      ),
+    const main = [
+      buildButton(tr('buttons.spells'), `${COMMAND} spells`),
+      buildSecondaryButton(tr('buttons.generator'), `${COMMAND} shapes`),
+      helpButton(),
+      gm ? buildSecondaryButton(tr('buttons.settings'), `${COMMAND} set`) : null,
     ];
+    const tools = gm
+      ? [
+          buildSecondaryButton(tr('buttons.macro'), `${COMMAND} spells macro`),
+          buildSecondaryButton(
+            tr('buttons.clearCache'),
+            `!smartclearcache ?{${queryText(tr('menu.clearConfirm'))}|NO}`,
+          ),
+        ]
+      : [];
+    //one height for every button of the card
+    const lines = cardButtonLines([
+      { buttons: main, columns: 2 },
+      { buttons: tools, columns: 2 },
+    ]);
+    const parts = [`<div>${chatText(tr('menu.body'))}</div>`, buildButtonGrid(main, 2, lines)];
     if (gm) {
-      parts.push(
-        buildSectionLabel(tr('menu.tools')),
-        buildButtonGrid(
-          [
-            buildSecondaryButton(tr('buttons.macro'), `${COMMAND} spells macro`),
-            buildSecondaryButton(
-              tr('buttons.clearCache'),
-              `!smartclearcache ?{${queryText(tr('menu.clearConfirm'))}|NO}`,
-            ),
-          ],
-          2,
-        ),
-      );
+      parts.push(buildSectionLabel(tr('menu.tools')), buildButtonGrid(tools, 2, lines));
     }
     sayCard(whisperString, tr('titles.menu'), parts);
   };
@@ -17873,10 +17924,10 @@ const SmartAoEMod = (() => {
       }
       return [label, control];
     });
-    sayCard(whisperString, tr('titles.settings'), [
-      buildButtonRows(rows),
-      buildButtonGrid([buildButton(tr('buttons.menu'), `${COMMAND} menu`), helpButton()], 2),
-    ]);
+    const footer = [buildButton(tr('buttons.menu'), `${COMMAND} menu`), helpButton()];
+    //one height for every button of the card, counting the setting names (a wrapped name makes its row taller)
+    const lines = Math.max(rowsButtonLines(rows), cardButtonLines([{ buttons: footer, columns: 2 }]));
+    sayCard(whisperString, tr('titles.settings'), [buildButtonRows(rows, lines), buildButtonGrid(footer, 2, lines)]);
   };
 
   /**
@@ -17912,11 +17963,12 @@ const SmartAoEMod = (() => {
    *
    * @param {object} spell - Template.
    * @param {string} rules - '2014' or '2024'.
-   * @returns {string} HTML anchor.
+   * @returns {object} Button.
    */
   const spellButton = function (spell, rules) {
-    const html = buildSecondaryButton(`${spell.name}${spell.lasting ? ' ⟳' : ''}`, `${COMMAND} spell ${spell.key}`);
-    return html.replace('<a ', `<a title="${escapeHtml(spellShapeText(spell, rules, getConfig().language))}" `);
+    return buildSecondaryButton(`${spell.name}${spell.lasting ? ' ⟳' : ''}`, `${COMMAND} spell ${spell.key}`, {
+      title: spellShapeText(spell, rules, getConfig().language),
+    });
   };
 
   /**
@@ -17937,22 +17989,22 @@ const SmartAoEMod = (() => {
     else spells = spellsForRules(chosen);
     const shownRules = SPELL_RULES_OPTIONS.includes(chosen) ? chosen : rules;
     const listName = chosen === 'tce' ? tr('spells.books.tce') : tr(`spells.lists.${chosen}`);
+    const spellButtons = spells.map((s) => spellButton(s, shownRules));
+    const listButtons = [
+      buildSecondaryButton(tr('buttons.rules2024'), `${COMMAND} spells 2024`),
+      buildSecondaryButton(tr('buttons.rules2014'), `${COMMAND} spells 2014`),
+      buildSecondaryButton(tr('spells.books.tce'), `${COMMAND} spells tce`),
+      buildSecondaryButton(tr('buttons.allBooks'), `${COMMAND} spells all`),
+    ];
+    const lines = cardButtonLines([
+      { buttons: spellButtons, columns: 2 },
+      { buttons: listButtons, columns: 4 },
+    ]);
     sayCard(whisperString, tr('titles.spells'), [
       `<div>${chatText(tr('spells.intro'))}</div>`,
       buildNote(tr('spells.listFor', { list: listName })),
-      buildButtonGrid(
-        spells.map((s) => spellButton(s, shownRules)),
-        2,
-      ),
-      buildButtonGrid(
-        [
-          buildSecondaryButton(tr('buttons.rules2024'), `${COMMAND} spells 2024`),
-          buildSecondaryButton(tr('buttons.rules2014'), `${COMMAND} spells 2014`),
-          buildSecondaryButton(tr('spells.books.tce'), `${COMMAND} spells tce`),
-          buildSecondaryButton(tr('buttons.allBooks'), `${COMMAND} spells all`),
-        ],
-        4,
-      ),
+      buildButtonGrid(spellButtons, 2, lines),
+      buildButtonGrid(listButtons, 4, lines),
     ]);
   };
 
@@ -18087,14 +18139,11 @@ const SmartAoEMod = (() => {
    *
    * @param {string} label - Button text.
    * @param {string} ability - Ability name.
-   * @returns {string} HTML anchor.
+   * @returns {object} Button.
    */
   const shapeButton = function (label, ability) {
     //"!" then a line break then %{…}: Roll20 runs the ability when the button is clicked (as the macro's [x](~…) did)
-    return buildSecondaryButton(label, 'SHAPE').replace(
-      'href="SHAPE"',
-      `href="!&#13;&#37;{${SHAPES_CHARACTER}|${escapeHtml(ability)}}"`,
-    );
+    return buildSecondaryButton(label, '', { hrefHtml: `!&#13;&#37;{${SHAPES_CHARACTER}|${escapeHtml(ability)}}` });
   };
 
   /**
@@ -18106,13 +18155,21 @@ const SmartAoEMod = (() => {
    */
   const sendShapesMenu = function (msg) {
     const { whisperString } = getCaller(msg, '/w gm');
-    const parts = [`<div>${chatText(tr('shapesMenu.body'))}</div>`];
-    for (const group of SHAPE_GROUPS) {
-      parts.push(buildSectionLabel(tr(`shapesMenu.${group.label}`)));
-      for (const shape of group.shapes) {
+    const groups = SHAPE_GROUPS.map((group) => ({
+      label: group.label,
+      shapes: group.shapes.map((shape) => {
         const buttons = shape.sizes.map((size) => shapeButton(`${size} ft`, `${size}ft-${shape.suffix}`));
         if (shape.variable) buttons.push(shapeButton(tr('shapesMenu.variable'), `Variable-${shape.variable}`));
-        parts.push(buildNote(tr(`shapesMenu.${shape.label}`)), buildButtonGrid(buttons, 4));
+        return { label: shape.label, buttons };
+      }),
+    }));
+    //one height for every button of the card
+    const lines = cardButtonLines(groups.flatMap((g) => g.shapes.map((s) => ({ buttons: s.buttons, columns: 4 }))));
+    const parts = [`<div>${chatText(tr('shapesMenu.body'))}</div>`];
+    for (const group of groups) {
+      parts.push(buildSectionLabel(tr(`shapesMenu.${group.label}`)));
+      for (const shape of group.shapes) {
+        parts.push(buildNote(tr(`shapesMenu.${shape.label}`)), buildButtonGrid(shape.buttons, 4, lines));
       }
     }
     sayCard(whisperString, tr('buttons.generator'), parts);
@@ -18455,8 +18512,9 @@ const SmartAoEMod = (() => {
     const { rowBackground, fontColor } = nextRowColors(cardParameters);
 
     //P/F badge: green "P" for a pass, red "F" for a fail; a button for !smartapply unless damage was auto-applied.
-    //It fills its column, so every row's button has the same width and edges whatever the translated word.
-    const result = `<td style="text-align:center"><a style="display:block;box-sizing:border-box;text-align:center;font-weight:bold;color:#ffffff;background:${success ? '#3FB315' : '#b50e0c'};border:1px solid #4f6276;padding:2px;cursor:pointer"${applyDamLink}>${escapeHtml(tr(success ? 'card.pass' : 'card.fail'))}</a></td>`;
+    //The cell draws the button (house method), so every row's button fills the column with the same width and edges
+    //whatever the translated word.
+    const result = `<td style="text-align:center;vertical-align:middle;background:${success ? '#3FB315' : '#b50e0c'};border:1px solid #4f6276;padding:0"><a style="display:block;text-align:center;font-weight:bold;color:#ffffff;background:transparent;border:none;padding:2px;text-decoration:none;cursor:pointer"${applyDamLink}>${escapeHtml(tr(success ? 'card.pass' : 'card.fail'))}</a></td>`;
 
     //ping-pull for tokens on gm layer will only be visible to gm. Otherwise, all players see ping-pull
     const pingCmd = layer === 'gmlayer' ? '!smartpinggm' : '!smartpingall';

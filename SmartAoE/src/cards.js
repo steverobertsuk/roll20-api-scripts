@@ -248,8 +248,9 @@ export const buildSaveRow = function (target, row, aoeLink, whisperString) {
   const { rowBackground, fontColor } = nextRowColors(cardParameters);
 
   //P/F badge: green "P" for a pass, red "F" for a fail; a button for !smartapply unless damage was auto-applied.
-  //It fills its column, so every row's button has the same width and edges whatever the translated word.
-  const result = `<td style="text-align:center"><a style="display:block;box-sizing:border-box;text-align:center;font-weight:bold;color:#ffffff;background:${success ? '#3FB315' : '#b50e0c'};border:1px solid #4f6276;padding:2px;cursor:pointer"${applyDamLink}>${escapeHtml(tr(success ? 'card.pass' : 'card.fail'))}</a></td>`;
+  //The cell draws the button (house method), so every row's button fills the column with the same width and edges
+  //whatever the translated word.
+  const result = `<td style="text-align:center;vertical-align:middle;background:${success ? '#3FB315' : '#b50e0c'};border:1px solid #4f6276;padding:0"><a style="display:block;text-align:center;font-weight:bold;color:#ffffff;background:transparent;border:none;padding:2px;text-decoration:none;cursor:pointer"${applyDamLink}>${escapeHtml(tr(success ? 'card.pass' : 'card.fail'))}</a></td>`;
 
   //ping-pull for tokens on gm layer will only be visible to gm. Otherwise, all players see ping-pull
   const pingCmd = layer === 'gmlayer' ? '!smartpinggm' : '!smartpingall';

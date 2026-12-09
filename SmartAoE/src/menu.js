@@ -9,6 +9,8 @@ import {
   buildLine,
   buildNote,
   buildButtonRows,
+  cardButtonLines,
+  rowsButtonLines,
   buildSecondaryButton,
   buildSectionLabel,
   chatText,
@@ -69,7 +71,7 @@ const commandWords = (msg) => msg.content.trim().split(/\s+/).slice(1);
 /**
  * A button that opens the Help handout, or runs `help` when the handout is missing.
  *
- * @returns {string} HTML anchor.
+ * @returns {object} Button.
  */
 export const helpButton = function () {
   const handout = findObjs({ _type: 'handout', name: HANDOUT_HELP_NAME })[0];
@@ -86,32 +88,26 @@ export const helpButton = function () {
 export const sendMainMenu = function (msg) {
   const { whisperString } = getCaller(msg, '/w gm');
   const gm = fromGM(msg);
-  const parts = [
-    `<div>${chatText(tr('menu.body'))}</div>`,
-    buildButtonGrid(
-      [
-        buildButton(tr('buttons.spells'), `${COMMAND} spells`),
-        buildSecondaryButton(tr('buttons.generator'), `${COMMAND} shapes`),
-        helpButton(),
-        gm ? buildSecondaryButton(tr('buttons.settings'), `${COMMAND} set`) : '',
-      ],
-      2,
-    ),
+  const main = [
+    buildButton(tr('buttons.spells'), `${COMMAND} spells`),
+    buildSecondaryButton(tr('buttons.generator'), `${COMMAND} shapes`),
+    helpButton(),
+    gm ? buildSecondaryButton(tr('buttons.settings'), `${COMMAND} set`) : null,
   ];
+  const tools = gm
+    ? [
+        buildSecondaryButton(tr('buttons.macro'), `${COMMAND} spells macro`),
+        buildSecondaryButton(tr('buttons.clearCache'), `!smartclearcache ?{${queryText(tr('menu.clearConfirm'))}|NO}`),
+      ]
+    : [];
+  //one height for every button of the card
+  const lines = cardButtonLines([
+    { buttons: main, columns: 2 },
+    { buttons: tools, columns: 2 },
+  ]);
+  const parts = [`<div>${chatText(tr('menu.body'))}</div>`, buildButtonGrid(main, 2, lines)];
   if (gm) {
-    parts.push(
-      buildSectionLabel(tr('menu.tools')),
-      buildButtonGrid(
-        [
-          buildSecondaryButton(tr('buttons.macro'), `${COMMAND} spells macro`),
-          buildSecondaryButton(
-            tr('buttons.clearCache'),
-            `!smartclearcache ?{${queryText(tr('menu.clearConfirm'))}|NO}`,
-          ),
-        ],
-        2,
-      ),
-    );
+    parts.push(buildSectionLabel(tr('menu.tools')), buildButtonGrid(tools, 2, lines));
   }
   sayCard(whisperString, tr('titles.menu'), parts);
 };
@@ -145,10 +141,10 @@ export const sendSettingsMenu = function (msg) {
     }
     return [label, control];
   });
-  sayCard(whisperString, tr('titles.settings'), [
-    buildButtonRows(rows),
-    buildButtonGrid([buildButton(tr('buttons.menu'), `${COMMAND} menu`), helpButton()], 2),
-  ]);
+  const footer = [buildButton(tr('buttons.menu'), `${COMMAND} menu`), helpButton()];
+  //one height for every button of the card, counting the setting names (a wrapped name makes its row taller)
+  const lines = Math.max(rowsButtonLines(rows), cardButtonLines([{ buttons: footer, columns: 2 }]));
+  sayCard(whisperString, tr('titles.settings'), [buildButtonRows(rows, lines), buildButtonGrid(footer, 2, lines)]);
 };
 
 /**
@@ -184,11 +180,12 @@ export const handleSetCommand = function (msg) {
  *
  * @param {object} spell - Template.
  * @param {string} rules - '2014' or '2024'.
- * @returns {string} HTML anchor.
+ * @returns {object} Button.
  */
 const spellButton = function (spell, rules) {
-  const html = buildSecondaryButton(`${spell.name}${spell.lasting ? ' ⟳' : ''}`, `${COMMAND} spell ${spell.key}`);
-  return html.replace('<a ', `<a title="${escapeHtml(spellShapeText(spell, rules, getConfig().language))}" `);
+  return buildSecondaryButton(`${spell.name}${spell.lasting ? ' ⟳' : ''}`, `${COMMAND} spell ${spell.key}`, {
+    title: spellShapeText(spell, rules, getConfig().language),
+  });
 };
 
 /**
@@ -209,22 +206,22 @@ export const sendSpellsMenu = function (msg, list) {
   else spells = spellsForRules(chosen);
   const shownRules = SPELL_RULES_OPTIONS.includes(chosen) ? chosen : rules;
   const listName = chosen === 'tce' ? tr('spells.books.tce') : tr(`spells.lists.${chosen}`);
+  const spellButtons = spells.map((s) => spellButton(s, shownRules));
+  const listButtons = [
+    buildSecondaryButton(tr('buttons.rules2024'), `${COMMAND} spells 2024`),
+    buildSecondaryButton(tr('buttons.rules2014'), `${COMMAND} spells 2014`),
+    buildSecondaryButton(tr('spells.books.tce'), `${COMMAND} spells tce`),
+    buildSecondaryButton(tr('buttons.allBooks'), `${COMMAND} spells all`),
+  ];
+  const lines = cardButtonLines([
+    { buttons: spellButtons, columns: 2 },
+    { buttons: listButtons, columns: 4 },
+  ]);
   sayCard(whisperString, tr('titles.spells'), [
     `<div>${chatText(tr('spells.intro'))}</div>`,
     buildNote(tr('spells.listFor', { list: listName })),
-    buildButtonGrid(
-      spells.map((s) => spellButton(s, shownRules)),
-      2,
-    ),
-    buildButtonGrid(
-      [
-        buildSecondaryButton(tr('buttons.rules2024'), `${COMMAND} spells 2024`),
-        buildSecondaryButton(tr('buttons.rules2014'), `${COMMAND} spells 2014`),
-        buildSecondaryButton(tr('spells.books.tce'), `${COMMAND} spells tce`),
-        buildSecondaryButton(tr('buttons.allBooks'), `${COMMAND} spells all`),
-      ],
-      4,
-    ),
+    buildButtonGrid(spellButtons, 2, lines),
+    buildButtonGrid(listButtons, 4, lines),
   ]);
 };
 
@@ -359,14 +356,11 @@ const SHAPE_GROUPS = [
  *
  * @param {string} label - Button text.
  * @param {string} ability - Ability name.
- * @returns {string} HTML anchor.
+ * @returns {object} Button.
  */
 const shapeButton = function (label, ability) {
   //"!" then a line break then %{…}: Roll20 runs the ability when the button is clicked (as the macro's [x](~…) did)
-  return buildSecondaryButton(label, 'SHAPE').replace(
-    'href="SHAPE"',
-    `href="!&#13;&#37;{${SHAPES_CHARACTER}|${escapeHtml(ability)}}"`,
-  );
+  return buildSecondaryButton(label, '', { hrefHtml: `!&#13;&#37;{${SHAPES_CHARACTER}|${escapeHtml(ability)}}` });
 };
 
 /**
@@ -378,13 +372,21 @@ const shapeButton = function (label, ability) {
  */
 export const sendShapesMenu = function (msg) {
   const { whisperString } = getCaller(msg, '/w gm');
-  const parts = [`<div>${chatText(tr('shapesMenu.body'))}</div>`];
-  for (const group of SHAPE_GROUPS) {
-    parts.push(buildSectionLabel(tr(`shapesMenu.${group.label}`)));
-    for (const shape of group.shapes) {
+  const groups = SHAPE_GROUPS.map((group) => ({
+    label: group.label,
+    shapes: group.shapes.map((shape) => {
       const buttons = shape.sizes.map((size) => shapeButton(`${size} ft`, `${size}ft-${shape.suffix}`));
       if (shape.variable) buttons.push(shapeButton(tr('shapesMenu.variable'), `Variable-${shape.variable}`));
-      parts.push(buildNote(tr(`shapesMenu.${shape.label}`)), buildButtonGrid(buttons, 4));
+      return { label: shape.label, buttons };
+    }),
+  }));
+  //one height for every button of the card
+  const lines = cardButtonLines(groups.flatMap((g) => g.shapes.map((s) => ({ buttons: s.buttons, columns: 4 }))));
+  const parts = [`<div>${chatText(tr('shapesMenu.body'))}</div>`];
+  for (const group of groups) {
+    parts.push(buildSectionLabel(tr(`shapesMenu.${group.label}`)));
+    for (const shape of group.shapes) {
+      parts.push(buildNote(tr(`shapesMenu.${shape.label}`)), buildButtonGrid(shape.buttons, 4, lines));
     }
   }
   sayCard(whisperString, tr('buttons.generator'), parts);

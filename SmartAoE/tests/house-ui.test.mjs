@@ -186,25 +186,32 @@ test('menu, spells menu and shapes menu', async () => {
   }
 });
 
-test('buttons line up: grids and the settings column use one fixed width and height', async () => {
+test('buttons line up: the cell draws each button, one fixed width and one height per card', async () => {
   const { api } = await game();
-  const n = api.chat.length;
-  await api.command('!smartaoe set');
-  await api.command('!smartaoe menu');
-  await api.command('!smartaoe spells');
-  await api.command('!smartaoe shapes');
-  const html = since(api, n);
-  // command buttons carry the layout themselves; a link to a handout (Help) sits in a box that does
-  const buttons = [...html.matchAll(/<a ((?![^>]*journal\.roll20\.net)[^>]*)>/g)].map((m) => /style="([^"]*)"/.exec(m[1])[1]);
-  const helpBoxes = [...html.matchAll(/<div style="([^"]*)"><span[^>]*><a href="http:\/\/journal\.roll20\.net/g)].map((m) => m[1]);
-  assert.ok(buttons.length > 60);
-  assert.ok(helpBoxes.length >= 2, 'the Help buttons');
-  const block = (s) => /display:table;/.test(s) && /width:100%/.test(s) && /height:2\.6em/.test(s);
-  assert.deepEqual([...buttons, ...helpBoxes].filter((s) => !block(s)), [], 'every button fills its cell, one height');
-  assert.doesNotMatch(html, /display:flex/, 'Roll20 drops flex from chat');
-  assert.doesNotMatch(html, /white-space:nowrap/, 'no button keeps a long value on one line');
-  // the settings rows are one table, so every button has the same column width and right edge
-  assert.equal([...html.matchAll(/<td style="width:42%;padding:2px/g)].length, 3);
+  for (const command of ['!smartaoe set', '!smartaoe menu', '!smartaoe spells', '!smartaoe spells all', '!smartaoe shapes']) {
+    const n = api.chat.length;
+    await api.command(command);
+    const html = since(api, n);
+    // every link sits alone in a cell that draws the button: background, border and a height
+    const cells = [...html.matchAll(/<td( colspan="\d+")? style="([^"]*)"><a [^>]*style="([^"]*)"[^>]*>[^<]*<\/a><\/td>/g)];
+    const links = [...html.matchAll(/<a /g)].length;
+    assert.ok(cells.length > 1, command);
+    assert.equal(cells.length, links, `${command}: every button is drawn by its cell`);
+    const heights = new Set(cells.map((c) => /height:([\d.]+em)/.exec(c[2])?.[1]));
+    assert.equal(heights.size, 1, `${command}: one height for every button of the card (${[...heights]})`);
+    for (const [, span, cell, anchor] of cells) {
+      assert.match(cell, /background:/, command);
+      assert.match(cell, /border:1px solid/, command);
+      assert.ok(span || /width:/.test(cell), `${command}: a fixed width or a whole row`);
+      assert.match(anchor, /display:block/, command);
+      assert.match(anchor, /white-space:normal/, `${command}: long labels wrap`);
+    }
+    assert.doesNotMatch(html, /text-overflow|ellipsis|…<\/a>/, `${command}: no label is cut short`);
+    if (command === '!smartaoe set') {
+      // the settings rows: every value button in one 120 px column
+      assert.equal([...html.matchAll(/width:120px"><a /g)].length, 3);
+    }
+  }
 });
 
 test('!smartaoe spells macro makes the AoESpells macro, then updates it', async () => {
