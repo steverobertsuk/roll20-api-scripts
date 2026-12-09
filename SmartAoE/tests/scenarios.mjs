@@ -214,6 +214,13 @@ Object.assign(SCENARIOS, {
     ['move', 'control', 595, 385],
     `!smarttrigger $control`,
   ]),
+  'two AoEs on one caster count their own overlap': flow([
+    `${AOE} --aoeType|cone, 60 --radius|20ft --title|First --minTokArea|0.6 --noSave|1 --damageFormula1|[[1d4]] ${END} @caster`,
+    ['move', 'control', 525, 455],
+    `${AOE} --aoeType|cone, 60 --radius|20ft --title|Second --minTokArea|0.6 --noSave|1 --damageFormula1|[[1d4]] ${END} @caster`,
+    ['move', 'control', 525, 455],
+    `!smarttrigger @caster`,
+  ]),
   'healing no save': flow([
     `${AOE} --aoeType|circle, float --radius|20ft --title|Mass Cure --damageFormula1|-[[3d8+3]] --autoApply|1 --affectsCaster|1 --hideNames|1 ${END} @caster`,
     ['move', 'control', 455, 315],

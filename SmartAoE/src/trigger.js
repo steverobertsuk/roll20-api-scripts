@@ -1,3 +1,5 @@
+// ————— !smarttrigger —————
+
 import { baseDamageFormula } from './cards.js';
 import { findTriggerToken } from './commands.js';
 import { resetCardCounters, scriptName } from './constants.js';
@@ -11,6 +13,197 @@ import { processMessagesMaster, sendErrorMessage } from './results.js';
 import { playJukeboxTrack } from './utils.js';
 
 /**
+ * Whispers a short notice to the caller without archiving it.
+ *
+ * @param {string} whisperString - Whisper prefix for the caller.
+ * @param {string} text - The notice.
+ */
+const whisperNotice = (whisperString, text) =>
+  sendChat(scriptName, `${whisperString} ${text}`, null, { noarchive: true });
+
+/**
+ * Reads `!smarttrigger [controlTokenID] [targetTokenID]`: the AoE's token (selected, or by id) and, for a single
+ * target trigger, the target token. Whispers the reason when one cannot be found.
+ *
+ * @param {object} msg - Roll20 chat message.
+ * @param {string} whisperString - Whisper prefix for the caller.
+ * @returns {{tok: object, targetTok: (object|undefined)}|undefined} The tokens, or undefined.
+ */
+const readTriggerTokens = function (msg, whisperString) {
+  const args = msg.content.split(/\s+/);
+  let tok;
+  let targetTok;
+  if (args.length === 1) {
+    //no ids passed - standard trigger that affects all toks in range
+    tok = findTriggerToken(msg.selected);
+  } else {
+    tok = getObj('graphic', args[1]);
+    if (args[2]) {
+      //target id passed, this is a trigger for a single target (e.g. effect that happens on the targets turn rather than one a caster's turn)
+      targetTok = getObj('graphic', args[2]);
+      if (!targetTok) {
+        whisperNotice(whisperString, `Unable to find a target token with id = ${args[2]}`);
+        return undefined;
+      }
+    }
+    //"!smarttrigger <controlTokenID>" with no target triggers everything in range (it used to crash)
+  }
+  if (!tok) {
+    whisperNotice(whisperString, 'Select an AoE control token (or its caster) to trigger, or pass its token id.');
+    return undefined;
+  }
+  return { tok, targetTok };
+};
+
+/**
+ * Lists the tokens an AoE may hit: the single target, or every token on the page's objects or GM layer that
+ * represents a character. Each comes with its centre, size, area and corners.
+ *
+ * @param {string} pageID - Page id.
+ * @param {object|undefined} targetTok - The single target, if any.
+ * @returns {object[]} The candidate tokens.
+ */
+const candidateTokens = function (pageID, targetTok) {
+  const toks = targetTok
+    ? [targetTok]
+    : findObjs({ _pageid: pageID, _type: 'graphic' }).filter(
+        (t) => t.get('represents') !== '' && (t.get('layer') === 'objects' || t.get('layer') === 'gmlayer'),
+      );
+  return toks.map((t) => ({
+    tok: t,
+    center: new pt(t.get('left'), t.get('top')),
+    width: t.get('width'),
+    height: t.get('height'),
+    area: t.get('width') * t.get('height'),
+    corners: getCellCoords(t.get('left'), t.get('top'), t.get('width'), t.get('height')),
+  }));
+};
+
+/**
+ * Picks the candidates this AoE may hit: not its control token, not ignored by --ignore (legacy attribute objects,
+ * else the sheet item on Beacon sheets), not the caster unless --affectsCaster, and overlapping the AoE's bounding
+ * box. Each gets its own overlap total, so two AoEs triggered together no longer add to each other's.
+ *
+ * @param {object[]} candidates - From candidateTokens.
+ * @param {object} link - The AoE link.
+ * @returns {Promise<object[]>} Copies of the candidates, with overlapArea 0.
+ */
+const tokensInRange = async function (candidates, link) {
+  const toks = [];
+  const ignoreVal = link.ignoreVal.toString();
+  for (const obj of candidates) {
+    const represents = obj.tok.get('represents');
+    if (!represents || obj.tok.get('name') === link.controlTokName) continue;
+    const ignoreValue = link.ignoreAttr !== '' ? await readCharacterValue(represents, link.ignoreAttr) : undefined;
+    if (!ignoreValue || ignoreValue.raw !== ignoreVal) toks.push({ ...obj, overlapArea: 0 });
+  }
+  return toks.filter(
+    (obj) =>
+      (link.affectsCaster || obj.tok.get('_id') !== link.originTokID) &&
+      rectanglesOverlap(obj.corners[0], obj.corners[2], link.boundingBox[0], link.boundingBox[2]),
+  );
+};
+
+/**
+ * Adds up how much of each token every grid square of the AoE covers, spawning the AoE's FX on each square (a
+ * single target trigger spawns it on the target instead, and a beam fires once along a line).
+ *
+ * @param {object} link - The AoE link (its paths are sorted by distance to the origin).
+ * @param {object[]} toks - Tokens in range (their overlapArea is added to).
+ * @param {object} ctx - pageID, gridIncrement and targetTok.
+ */
+const measureOverlap = function (link, toks, ctx) {
+  const originPt = link.originPts[link.originIndex];
+  link.pathIDs = sortPathsByDistanceToOrigin(link.pathIDs, originPt);
+  const controlTok = getObj('graphic', link.controlTokID);
+  const controlPt = new pt(controlTok.get('left'), controlTok.get('top'));
+
+  //beam is a special fx, only fired once
+  if (/beam/i.exec(link.fxType) && link.aoeType === 'line') {
+    spawnFxBetweenPoints(originPt, controlPt, link.fxType, ctx.pageID);
+  } else if (ctx.targetTok && link.fxType !== '') {
+    //if a singeTarget trigger, only spawn fx at target location
+    spawnFx(ctx.targetTok.get('left'), ctx.targetTok.get('top'), link.fxType, ctx.pageID);
+  }
+
+  link.pathIDs.forEach((pathID) => {
+    const square = getObj('path', pathID);
+    //only the grid squares count, not the AoE's outline
+    if (!square || square.get('width') > 70 * ctx.gridIncrement) return;
+    if (link.fxType !== '' && !ctx.targetTok) {
+      spawnFx(square.get('left'), square.get('top'), link.fxType, ctx.pageID);
+    }
+    const squareRect = getCellCoords(square.get('left'), square.get('top'), square.get('width'));
+    toks.forEach((obj) => {
+      obj.overlapArea += calcRectangleOverlapArea(squareRect, obj.corners);
+    });
+  });
+};
+
+/**
+ * The damage rolls for an AoE: formula 1 always, formula 2 when it is a roll or a number other than 0. Each may be
+ * a roll or a plain number, independently (formula 2 used to be dropped unless both were rolls).
+ *
+ * @param {object} link - The AoE link.
+ * @returns {{formula: string}[]} The rolls to send.
+ */
+const damageRollsFor = function (link) {
+  const damageRolls = [{ formula: link.rollDamage1 ? link.damageFormula1 : baseDamageFormula(link.damageBase1) }];
+  if (link.rollDamage2) {
+    damageRolls.push({ formula: link.damageFormula2 });
+  } else if (Number.isFinite(link.damageBase2) && link.damageBase2 !== 0) {
+    damageRolls.push({ formula: baseDamageFormula(link.damageBase2) });
+  }
+  return damageRolls;
+};
+
+/**
+ * Rolls the save for every token the AoE covers by at least --minTokArea, sorted so GM-layer tokens come last (so
+ * a hidden target's number gives nothing away when --hideNames is used).
+ *
+ * @param {object[]} toks - Tokens in range with their overlap totals.
+ * @param {object} link - The AoE link.
+ * @returns {Promise<object[]>} One roll entry per token hit.
+ */
+const rollTargets = async function (toks, link) {
+  const tokenRolls = [];
+  for (const obj of toks) {
+    const id = obj.tok.get('_id');
+    if (obj.overlapArea >= link.minTokArea * obj.area && !tokenRolls.some((e) => e.id === id)) {
+      const roll = await processTokenRolls(obj.tok, link);
+      if (roll) tokenRolls.push(roll); //null when the token's character no longer exists
+    }
+  }
+  return tokenRolls.length > 0 ? sortTokenRollsByLayer(tokenRolls) : tokenRolls;
+};
+
+/**
+ * Resolves one AoE: finds the tokens it hits, spawns its FX, rolls damage and saves, and posts its own results card
+ * (rolls and targets used to pile up across the AoEs of one trigger).
+ *
+ * @param {object} link - The AoE link.
+ * @param {object[]} candidates - From candidateTokens.
+ * @param {object} ctx - pageID, gridIncrement, targetTok and whisperString.
+ * @returns {Promise<boolean>} False when the AoE has no squares yet, so was not triggered.
+ */
+const triggerLink = async function (link, candidates, ctx) {
+  //an AoE whose control token hasn't moved yet has no squares (or bounding box) to test against
+  if (!link.boundingBox || link.boundingBox.length === 0) {
+    whisperNotice(ctx.whisperString, "Move the AoE's control token to draw the area before triggering it.");
+    return false;
+  }
+  const toks = await tokensInRange(candidates, link);
+  measureOverlap(link, toks, ctx);
+  const damageRolls = damageRollsFor(link);
+  const tokenRolls = await rollTargets(toks, link);
+
+  Promise.all(damageRolls.map((o) => new Promise((resolve) => sendChat('', `${o.formula}`, resolve))))
+    .then(async (messages) => processMessagesMaster(messages, damageRolls, tokenRolls, link))
+    .catch((err) => sendErrorMessage(err));
+  return true;
+};
+
+/**
  * Handles `!smarttrigger [controlTokenID] [targetTokenID]`. Resolves the AoE linked to the selected (or given) token:
  * finds character tokens covered by it (respecting ignore attributes, affectsCaster and minTokArea), spawns FX,
  * plays the trigger sound, rolls damage and saves, and continues in processMessagesMaster. With a target ID only that
@@ -20,248 +213,42 @@ import { playJukeboxTrack } from './utils.js';
  * @returns {Promise<void>}
  */
 export const handleTriggerCommand = async function (msg) {
-  let pageGridIncrement;
-  let tok;
-  let pageID;
-  let controlTok = {}; //hoist to top so we can set from within a callback function
-  let aoeLinks;
-
   const { whisperString } = getCaller(msg);
-
-  const args = msg.content.split(/\s+/);
-  let singleTarget = false;
-  let targetID;
-  let targetTok;
-
-  if (args.length === 1) {
-    //no ids passed - standard trigger that affects all toks in range
-    tok = findTriggerToken(msg.selected);
-  } else {
-    tok = getObj('graphic', args[1]);
-    if (args[2]) {
-      //target id passed, this is a trigger for a single target (e.g. effect that happens on the targets turn rather than one a caster's turn)
-      targetID = args[2];
-      targetTok = getObj('graphic', targetID);
-      if (!targetTok) {
-        sendChat(scriptName, `${whisperString} Unable to find a target token with id = ${targetID}`, null, {
-          noarchive: true,
-        });
-        return;
-      }
-      singleTarget = true;
-    }
-    //"!smarttrigger <controlTokenID>" with no target triggers everything in range (it used to crash)
-  }
-
-  if (!tok) {
-    sendChat(
-      scriptName,
-      `${whisperString} Select an AoE control token (or its caster) to trigger, or pass its token id.`,
-      null,
-      {
-        noarchive: true,
-      },
-    );
+  const found = readTriggerTokens(msg, whisperString);
+  if (!found) {
     return;
   }
+  const { tok, targetTok } = found;
 
   resetCardCounters();
-
-  pageID = tok.get('pageid');
-  const thePage = getObj('page', pageID);
-  pageGridIncrement = thePage.get('snapping_increment');
+  const pageID = tok.get('pageid');
+  const gridIncrement = getObj('page', pageID).get('snapping_increment');
 
   //find links associated with the aoeControlToken
-  aoeLinks = getAoELinks(tok.get('id'));
+  const aoeLinks = getAoELinks(tok.get('id'));
   if (!aoeLinks) {
-    sendChat(
-      scriptName,
-      `${whisperString} That token is not part of a SmartAoE. Select an AoE control token (or its caster).`,
-      null,
-      {
-        noarchive: true,
-      },
-    );
+    whisperNotice(whisperString, 'That token is not part of a SmartAoE. Select an AoE control token (or its caster).');
+    return;
+  }
+  if (aoeLinks.indices.length === 0) {
     return;
   }
 
-  let validToks = [];
-  if (singleTarget) {
-    validToks.push(getObj('graphic', targetID));
-  } else {
-    //get an array of all tokens representing characters on the page
-    validToks = findObjs({
-      _pageid: pageID,
-      _type: 'graphic',
-    });
-
-    validToks = validToks.filter((t) => {
-      return t.get('represents') !== '' && (t.get('layer') === 'objects' || t.get('layer') === 'gmlayer');
-    });
+  const candidates = candidateTokens(pageID, targetTok);
+  const trackName = aoeLinks.links[0].triggerSound;
+  if (trackName !== '') {
+    playJukeboxTrack(trackName, whisperString);
   }
-
-  //add some key location & size params to validToks for later evaluation
-  validToks = validToks.map((t) => {
-    return {
-      tok: t,
-      center: new pt(t.get('left'), t.get('top')),
-      width: t.get('width'),
-      height: t.get('height'),
-      area: t.get('width') * t.get('height'),
-      corners: getCellCoords(t.get('left'), t.get('top'), t.get('width'), t.get('height')),
-      overlapArea: 0,
-    };
-  });
-
-  let instant = false;
-  let isOriginTok = false;
-  if (aoeLinks.indices.length > 0) {
-    const trackName = aoeLinks.links[0].triggerSound;
-    if (trackName !== '') {
-      playJukeboxTrack(trackName, whisperString);
-    }
-    //for each link associated with selected token (could be originTok or controlTok)
-    for (let a = 0; a < aoeLinks.indices.length; a++) {
-      //rolls and targets belong to this AoE only: each link posts its own card (they used to pile up across links)
-      let tokenRolls = [];
-      const damageRolls = [];
-      //an AoE whose control token hasn't moved yet has no squares (or bounding box) to test against
-      if (!aoeLinks.links[a].boundingBox || aoeLinks.links[a].boundingBox.length === 0) {
-        sendChat(
-          scriptName,
-          `${whisperString} Move the AoE's control token to draw the area before triggering it.`,
-          null,
-          {
-            noarchive: true,
-          },
-        );
-        continue;
-      }
-
-      //first, filter for "ignore" attributes (legacy attribute objects, else the sheet item on Beacon sheets)
-      let thisValidToks = [];
-      for (const obj of validToks) {
-        const represents = obj.tok.get('represents');
-        const name = obj.tok.get('name');
-        if (!represents || name === aoeLinks.links[a].controlTokName) continue;
-        const ignoreAttr = aoeLinks.links[a].ignoreAttr;
-        const ignoreVal = aoeLinks.links[a].ignoreVal.toString();
-        const ignoreValue = ignoreAttr !== '' ? await readCharacterValue(represents, ignoreAttr) : undefined;
-        if (!ignoreValue || ignoreValue.raw !== ignoreVal) thisValidToks.push(obj);
-      }
-
-      //Next, omit origin token and any tokens that don't have at least one corner in the AoE bounding box (or at least one corner of AoE bounding box is within the token bounding box)
-      if (aoeLinks.links[a].affectsCaster) {
-        thisValidToks = thisValidToks.filter((obj) => {
-          return rectanglesOverlap(
-            obj.corners[0],
-            obj.corners[2],
-            aoeLinks.links[a].boundingBox[0],
-            aoeLinks.links[a].boundingBox[2],
-          );
-        });
-      } else {
-        thisValidToks = thisValidToks.filter((obj) => {
-          return (
-            obj.tok.get('_id') !== aoeLinks.links[a].originTokID &&
-            rectanglesOverlap(
-              obj.corners[0],
-              obj.corners[2],
-              aoeLinks.links[a].boundingBox[0],
-              aoeLinks.links[a].boundingBox[2],
-            )
-          );
-        });
-      }
-
-      //sort the linked paths by distance to originPt
-      const tempOriginPt = aoeLinks.links[a].originPts[aoeLinks.links[a].originIndex];
-      aoeLinks.links[a].pathIDs = sortPathsByDistanceToOrigin(aoeLinks.links[a].pathIDs, tempOriginPt);
-
-      controlTok = getObj('graphic', aoeLinks.links[a].controlTokID);
-      const tempControlPt = new pt(controlTok.get('left'), controlTok.get('top'));
-
-      //beam is a special fx, only fired once
-      if (aoeLinks.links[a].fxType.match(/beam/i) && aoeLinks.links[a].aoeType === 'line') {
-        spawnFxBetweenPoints(tempOriginPt, tempControlPt, aoeLinks.links[a].fxType, pageID);
-      } else if (singleTarget && aoeLinks.links[a].fxType !== '') {
-        //if a singeTarget trigger, only spawn fx at target location
-        spawnFx(targetTok.get('left'), targetTok.get('top'), aoeLinks.links[a].fxType, pageID);
-      }
-
-      //do stuff for every affected square of the linked AoE
-      for (let p = 0; p < aoeLinks.links[a].pathIDs.length; p++) {
-        const tempPath = getObj('path', aoeLinks.links[a].pathIDs[p]);
-        if (tempPath) {
-          if (tempPath.get('width') <= 70 * pageGridIncrement) {
-            //possibly spawn FX
-            if (aoeLinks.links[a].fxType !== '' && singleTarget === false) {
-              spawnFx(tempPath.get('left'), tempPath.get('top'), aoeLinks.links[a].fxType, pageID);
-            }
-            //check for tokens within affected grid square, add area overlapping with AoE
-            for (let t = 0; t < thisValidToks.length; t++) {
-              const pathRect = getCellCoords(tempPath.get('left'), tempPath.get('top'), tempPath.get('width'));
-              const overlapArea = calcRectangleOverlapArea(pathRect, thisValidToks[t].corners);
-              thisValidToks[t].overlapArea += overlapArea;
-            }
-          }
-        }
-      }
-
-      //define rolls for damage formulas 1 & 2. Each may be a roll or a plain number, independently
-      //(previously formula 2 was dropped unless both formulas were rolls)
-      const thisLink = aoeLinks.links[a];
-      damageRolls.push({
-        formula: thisLink.rollDamage1 ? thisLink.damageFormula1 : baseDamageFormula(thisLink.damageBase1),
-      });
-      if (thisLink.rollDamage2) {
-        damageRolls.push({ formula: thisLink.damageFormula2 });
-      } else if (Number.isFinite(thisLink.damageBase2) && thisLink.damageBase2 !== 0) {
-        damageRolls.push({ formula: baseDamageFormula(thisLink.damageBase2) });
-      }
-
-      let foundIndex = -1;
-      for (let t = 0; t < thisValidToks.length; t++) {
-        if (thisValidToks[t].overlapArea >= aoeLinks.links[a].minTokArea * thisValidToks[t].area) {
-          //only add unique tokenids to the array of "hit" tokens
-          foundIndex = tokenRolls.findIndex((e) => e.id === thisValidToks[t].tok.get('_id'));
-          if (foundIndex === -1) {
-            const roll = await processTokenRolls(thisValidToks[t].tok, aoeLinks.links[a]);
-            if (roll) tokenRolls.push(roll); //null when the token's character no longer exists
-          }
-        }
-      }
-
-      //sort tokenRolls by layer (descending -> "objects", "gmlayer") to put targets on gmlayer last in order
-      //(in case hideNames is used, don't want a "skipped" token number spoiling anything)
-      if (tokenRolls.length > 0) {
-        tokenRolls = sortTokenRollsByLayer(tokenRolls);
-      }
-
-      Promise.all(
-        damageRolls.map(
-          (o) =>
-            new Promise((resolve) => {
-              sendChat('', `${o.formula}`, resolve);
-            }),
-        ),
-      )
-        .then(async (messages) => processMessagesMaster(messages, damageRolls, tokenRolls, aoeLinks.links[a]))
-        .catch((err) => sendErrorMessage(err));
-
-      //finally, check for instantaneous AoE and set flag for deletion
-      if (aoeLinks.links[a].instant) {
-        instant = true;
-      }
-      if (tok.get('id') === aoeLinks.links[a].originTokID) {
-        isOriginTok = true;
-      }
-    } //end aoeLink loop
+  const ctx = { pageID, gridIncrement, targetTok, whisperString };
+  //for each link associated with selected token (could be originTok or controlTok)
+  const triggered = [];
+  for (const link of aoeLinks.links) {
+    if (await triggerLink(link, candidates, ctx)) triggered.push(link);
   }
 
   //if the AoE settings are set to instant, remove the AoE after triggering
-  if (instant) {
-    if (isOriginTok) {
+  if (triggered.some((link) => link.instant)) {
+    if (triggered.some((link) => tok.get('id') === link.originTokID)) {
       deleteAoELinksAndControlToks(tok);
     } else {
       tok.remove();
