@@ -4,8 +4,8 @@
  * ------------------------------------------------
  * Name: Condition Tracker
  * Script: ConditionTracker.js
- * Version: 1.3.0
- * Built: 2026-12-06T22:05:47.241Z
+ * Version: 1.3.1
+ * Built: 2026-12-09T00:24:36.308Z
  */
 const ConditionTrackerMod = (() => {
   'use strict';
@@ -255,8 +255,8 @@ const ConditionTrackerMod = (() => {
   const SUPPORTED_LOCALE_LIST = SUPPORTED_LOCALES.map((code) => LOCALE_LABELS[code]).join(' / ');
 
   const SCRIPT_NAME = 'Condition Tracker';
-  const SCRIPT_VERSION = '1.3.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-06T22:05:47.241Z';
+  const SCRIPT_VERSION = '1.3.1';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T00:24:36.308Z';
 
   const COLOR_BG_SOFT_BLACK = '#0A0A12';
   const COLOR_TEXT_ARCANE_SILVER = '#E6DFFF';
@@ -950,28 +950,28 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Beskrywing',
         rows: [
           [
-            '!toestand-spoorsnyer --prompt',
+            '!condition-tracker --prompt',
             'Stap-vir-stap towenaar — kies toestand, tokens en duur interaktief. Ook beskikbaar as die ConditionTrackerWizard-makro.',
           ],
           [
-            '!toestand-spoorsnyer --multi-teiken',
+            '!condition-tracker --multi-target',
             'Pas een toestand gelyktydig op verskeie tokens toe. Ook beskikbaar as die ConditionTrackerMultiTarget-makro.',
           ],
           [
-            '!toestand-spoorsnyer --verslag-token',
+            '!condition-tracker --report-token',
             "Kies eers een of meer tekens, voer dan hierdie opdrag uit om 'n GM-fluistering te kry wat elke toestand op en deur elke geselekteerde teken lys. Ook beskikbaar as die ConditionTrackerReportToken-makro.",
+          ],
+          [
+            '!condition-tracker --saved',
+            "Kies eers 'n token en voer dan hierdie opdrag uit om gestoorde langtermyn-effekte (vloeke, siektes, verborge nadele, ens.) vir daardie token te bekyk en te bestuur. Ook beskikbaar as die ConditionTrackerSaved-makro.",
+          ],
+          [
+            '!condition-tracker --classify show',
+            "Kies eers een of meer tekens en voer dan hierdie opdrag uit om 'n diagnostiese fluistering te sien wat elke teken se akteurklassifikasie, opsporingsbron en rede wys. Gebruik --classify pc|npc|ignored om te oorskryf, of --classify auto om outomatiese opsporing te herstel. Ook beskikbaar as die ConditionTrackerClassify-makro.",
           ],
           [
             '!condition-tracker --menu',
             'Maak die hoofbestuurskieslys oop met knoppies om toestande toe te pas, te hersien of te verwyder.',
-          ],
-          [
-            '!condition-tracker --classify wys',
-            "Kies eers een of meer tekens en voer dan hierdie opdrag uit om 'n diagnostiese fluistering te sien wat elke teken se akteurklassifikasie, opsporingsbron en rede wys. Gebruik --classify pc|npc|geïgnoreer om te ignoreer, of --classify outomaties om outomatiese opsporing te herstel. Ook beskikbaar as die ConditionTrackerClassify-makro.",
-          ],
-          [
-            '!toestand-spoorsnyer --menu',
-            'Maak die hoofbestuurkieslys oop met knoppies om voorwaardes toe te pas, te hersien of te verwyder.',
           ],
         ],
       },
@@ -983,39 +983,39 @@ const ConditionTrackerMod = (() => {
         colEvent: 'Algemene gebeurtenis',
         rows: [
           [
-            '!condition-tracker --prompt --condition Gegryp',
+            '!condition-tracker --prompt --condition Grappled',
             "Gryp of gryp 'n teiken en laat die towenaar vra vir bron, teiken en duur.",
           ],
           [
-            '!toestand-spoorsnyer --prompt --condition geneig',
-            "Klop 'n teken wat geneig is met die toestand wat reeds gekies is.",
+            '!condition-tracker --prompt --condition Prone',
+            "Slaan 'n teken plat met die toestand wat reeds gekies is.",
           ],
           [
-            '!toestand-spoorsnyer --prompt --condition Vergiftig',
+            '!condition-tracker --prompt --condition Poisoned',
             'Kies vooraf vergiftig vir gifeffekte, gevare of giftige aanvalle.',
           ],
           [
-            '!condition-tracker --prompt --condition verstom',
+            '!condition-tracker --prompt --condition Stunned',
             'Kies vooraf verstom vir stuns, skok-effekte en harde beheer-effekte.',
           ],
           [
-            '!condition-tracker --prompt --condition Verblind',
+            '!condition-tracker --prompt --condition Blinded',
             'Kies vooraf verblind vir flits-, donkerte-, rook- of siggestremde effekte.',
           ],
           [
-            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Gegryp --duration 1 rondte',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
             'Pas direk toe met presiese teken-/karaktername (hoofletter-onsensitief).',
           ],
           [
-            '!condition-tracker --source gala --target baas --condition Geneë --duration 1 rondte',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
             "Direkte toepassing deur unieke gedeeltelike name; as veelvuldige tokens ooreenstem, vra die mod vir 'n meer spesifieke naam of token-ID.",
           ],
           [
-            '!condition-tracker --preset hulp',
+            '!condition-tracker --preset help',
             "Hulpaksie: kies die helper (byvoorbeeld 'n bekende), dan die wese wat aangeval word. Die volgende aanval daarteen het voordeel totdat dit gebruik word of totdat die helper se volgende beurt begin. Voeg --source by met 'n tekennaam of ID om die helper vooraf te kies.",
           ],
           [
-            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker enige --reason Faerie Fire --duration 10 rondtes',
+            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
             'Voordeel vir elke aanvaller teen een teiken, gemerk met die rede.',
           ],
         ],
@@ -1025,10 +1025,13 @@ const ConditionTrackerMod = (() => {
         colFlag: 'Vlag',
         colDesc: 'Beskrywing',
         rows: [
-          ['-- prompt', 'Interaktiewe stap-vir-stap towenaar-koppelvlak'],
-          ['-- multi-teiken', "Pas 'n toestand op verskeie teikentoken gelyktydig toe"],
-          ['-- spyskaart', 'Wys hoofkieslys (voeg remove by vir verwyderingskieslys)'],
-          ['--bron X --teiken Y --toestand Z', "Pas 'n toestand direk toe sonder die towenaar"],
+          ['--prompt', 'Interaktiewe stap-vir-stap towenaar-koppelvlak'],
+          ['--multi-target', "Pas 'n toestand op verskeie teikentoken gelyktydig toe"],
+          ['--menu', 'Wys hoofkieslys (voeg remove by vir verwyderingskieslys)'],
+          [
+            '--source X --target Y --condition Z',
+            "Pas 'n toestand direk toe sonder die towenaar (X/Y kan 'n token-ID, tokennaam of gekoppelde karakternaam wees; passing is hoofletter-onsensitief met ondersteuning vir unieke gedeeltelike name)",
+          ],
           ['--duration &lt;waarde&gt;', "Duur vir 'n direkte toepassing (bv. 2 rounds)"],
           ['--other &lt;teks&gt;', 'Aangepaste teks vir Towerspreuk / Vermoë / Ander effektipes'],
           ['--remove &lt;toestand-ID&gt;', "Verwyder 'n spesifieke toestand met sy unieke ID"],
@@ -1037,20 +1040,39 @@ const ConditionTrackerMod = (() => {
             'Pas konfigurasie-instellings aan (sien Konfigurasie-afdeling hieronder)',
           ],
           [
-            '--prompt --subjectPromptBypass waar|onwaar',
+            '--prompt --subjectPromptBypass true|false',
             'Oorskryf subjectPromptBypass slegs vir hierdie opdrag (ondersteun ook --subject-prompt-bypass)',
           ],
-          ['-- skoonmaak', 'Versoen toestand — verwyder weesagtige toestande en beurtorde-rye'],
+          ['--cleanup', 'Versoen toestand — verwyder weesagtige toestande en beurtorde-rye'],
           [
-            '--herbestel-voorwaardes',
+            '--reorder-conditions',
             'Verskuif toestandrye handmatig agter hul aangewese tokens in die beurtorde',
           ],
-          ['--herinstalleer-makro', 'Herskep of dateer GM-makros op'],
-          ['--herinstalleer-uitdeelstuk', 'Herskep of dateer die gelokaliseerde hulp-handout op'],
+          ['--reinstall-macro', 'Herskep of dateer GM-makros op'],
+          ['--reinstall-handout', 'Herskep of dateer die gelokaliseerde hulp-handout op'],
           [
-            '--verslag-token',
+            '--report-token',
             "Fluister 'n GM-enigste toestandverslag vir elke geselekteerde teken (toestande wat daarop toegepas word en daardeur)",
           ],
+          [
+            '--saved',
+            "Bekyk gestoorde langtermyn-effekte vir die geselekteerde token (kies eers 'n token)",
+          ],
+          [
+            '--saved add',
+            "Voeg 'n gestoorde effek (vloek, siekte, ens.) by die geselekteerde token",
+          ],
+          ['--saved edit &lt;id&gt;', "Wysig 'n bestaande gestoorde effek volgens ID"],
+          ['--saved remove &lt;id&gt;', "Verwyder 'n gestoorde effek volgens ID"],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            "Kopieer 'n gestoorde effek na die Turn Tracker (public/masked) of merk dit as slegs-GM aktief",
+          ],
+          [
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            "Sluimer 'n gestoorde effek-herinnering vir die huidige beurt, N rondtes of hierdie geveg",
+          ],
+          ['--saved snooze-clear &lt;id&gt;', "Vee 'n aktiewe sluimer op 'n gestoorde effek uit"],
           [
             '--lang &lt;lokaal&gt;',
             "Gee hierdie opdrag se boodskappe in 'n bykomende lokaal uit (tweetalige modus)",
@@ -1069,37 +1091,15 @@ const ConditionTrackerMod = (() => {
           ],
           ['--help', "Wys 'n kort hulpkaart in die klets"],
           [
-            '--saved sluimer &lt;id&gt; --scope draai|rondtes|geveg --rounds &lt;n&gt;',
-            "Sluimer 'n gestoorde effek-herinnering vir die huidige beurt, N rondtes of hierdie geveg",
-          ],
-          ['--saved sluimer-vee &lt;id&gt;', "Vee 'n aktiewe sluimer op 'n gestoorde effek uit"],
-          [
-            '--lang &lt;locale&gt;',
-            "Voer hierdie opdrag se boodskappe in 'n bykomende plek uit (tweetalige modus)",
-          ],
-          [
-            '--classify pc|npc|geïgnoreer',
-            'Ignoreer die tipe akteur vir geselekteerde tekens - kies eers tekens. Verstek omvang is karakter (skryf ct_mod_actor_type kenmerk); voeg --scope token by om eerder in skriptoestand te stoor',
-          ],
-          [
-            '--classify outomaties',
-            'Verwyder die akteur-tipe ignorering en herstel outomatiese opsporing vir geselekteerde tokens',
-          ],
-          [
-            '--classify wys',
-            "Fluister 'n klassifikasie-diagnose vir elke geselekteerde teken - wys die bespeurde tipe, opsporingsbron en rede",
-          ],
-          ['--help', "Wys 'n kort hulpkaart in klets"],
-          [
-            '--preset hulp',
+            '--preset help',
             'Begin die hulpvoorinstelling: kies die helper en die wese wat aangeval word (voeg --source by om die helper vooraf te kies)',
           ],
           [
-            '--attacker enige',
+            '--attacker any',
             'Slegs voordeel / nadeel: dit is van toepassing op wie ook al die teiken aanval, --source is die wese wat dit toestaan, en die ry sit onder die teiken',
           ],
           [
-            '--once waar|onwaar',
+            '--once true|false',
             "Slegs voordeel / nadeel: opgebruik deur die volgende aanval; die GM kry 'n Merk as Gebruik-knoppie",
           ],
           [
@@ -1129,9 +1129,12 @@ const ConditionTrackerMod = (() => {
           ['🎯 Vermoë', "Volg 'n benoemde klas- of rasvermoë — jy sal gevra word vir die naam"],
           [
             '🍀 Voordeel',
-            "Teken voordeel op van een token na 'n ander; gegroepeer met die bron in inisiatief",
+            "Teken aan dat een wese voordeel teen 'n ander het (gegroepeer met daardie wese in inisiatief), of dat enige aanvaller voordeel teen 'n teiken het (gegroepeer met die teiken). Opsionele redeetiket en eenmalige opsporing.",
           ],
-          ['⬇️ Nadeel', 'Teken opgelegde nadeel op; gegroepeer met die bron in inisiatief'],
+          [
+            '⬇️ Nadeel',
+            "Teken aan dat een wese nadeel teen 'n ander het, of dat enige aanvaller nadeel teen 'n teiken het (byvoorbeeld Dodge). Dieselfde opsies as Voordeel.",
+          ],
           ['📝 Ander', "Vryvorm aangepaste etiket — jy sal gevra word vir 'n beskrywing"],
         ],
       },
@@ -1171,14 +1174,14 @@ const ConditionTrackerMod = (() => {
         visibility: {
           heading: 'Sigbaarheidmodusse',
           rows: [
-            ['publiek', 'Volledige effek-etiket is sigbaar in die Turn Tracker en publieke klets.'],
+            ['public', 'Volledige effek-etiket is sigbaar in die Turn Tracker en publieke klets.'],
             [
-              'gemasker',
+              'masked',
               "'n Vae publieke etiket word aan spelers gewys; volledige besonderhede is slegs vir GM.",
             ],
             [
               'gm',
-              'Geen Draai Tracker-ry nie. Volledige besonderhede word in staat gestoor en aan die GM gefluister wanneer die geaffekteerde token die toppunt van inisiatief bereik.',
+              'Geen Turn Tracker-ry nie. Volledige besonderhede word in staat gestoor en aan die GM gefluister wanneer die geaffekteerde token die toppunt van inisiatief bereik.',
             ],
           ],
         },
@@ -1187,30 +1190,30 @@ const ConditionTrackerMod = (() => {
           intro:
             "Alle --gestoorde opdragte is slegs GM. Kies 'n teken voordat jy --gestoorde of --gestoorde byvoeging uitvoer.",
           rows: [
+            ['!condition-tracker --saved', 'Bekyk gestoorde effekte vir die geselekteerde teken.'],
             [
-              '!toestand-spoorsnyer --gestoor',
-              'Bekyk gestoorde effekte vir die geselekteerde teken.',
+              '!condition-tracker --saved add',
+              "Begin die towenaar om 'n gestoorde effek by te voeg.",
             ],
             [
-              '!condition-tracker --gestoorde byvoeging',
-              'Begin die towenaar byvoeg-gestoor-effek.',
-            ],
-            [
-              '!condition-tracker --saved edit <id>',
+              '!condition-tracker --saved edit &lt;id&gt;',
               "Wysig etikette of sigbaarheid vir 'n bestaande gestoorde effek.",
             ],
-            ['!condition-tracker --saved remove <id>', "Verwyder 'n gestoorde effek permanent."],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved remove &lt;id&gt;',
+              "Verwyder 'n gestoorde effek permanent.",
+            ],
+            [
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               "Kopieer 'n gestoorde effek na die Turn Tracker (publiek of gemaskerde) of bevestig dit is slegs GM-nagespoor.",
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
               "Sluimer 'n GM-herinnering vir hierdie beurt, N rondtes of hierdie geveg.",
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
-              "Maak 'n aktiewe sluimer skoon sodat onthounotas onmiddellik hervat word.",
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
+              "Maak 'n aktiewe sluimer skoon sodat herinnerings onmiddellik hervat.",
             ],
           ],
         },
@@ -1229,13 +1232,13 @@ const ConditionTrackerMod = (() => {
           colCheck: 'Kontrole',
           colResult: 'Resultaat',
           rows: [
-            ['1', 'Token-toestand-oorskrywing (--classify --scope token)', 'pc / npc / geïgnoreer'],
+            ['1', 'Token-toestand-oorskrywing (--classify --scope token)', 'pc / npc / ignored'],
             [
               '2',
               'Karakter ct_mod_actor_type-kenmerk (--classify --scope character)',
-              'pc / npc / geïgnoreer',
+              'pc / npc / ignored',
             ],
-            ['3', 'Ongekoppelde token — geen karakterblad', 'geïgnoreer'],
+            ['3', 'Ongekoppelde token — geen karakterblad', 'ignored'],
             ['4', 'Spelstelsel-adapter (npc / is_npc kenmerk)', 'pc / npc'],
             [
               '5',
@@ -1250,14 +1253,14 @@ const ConditionTrackerMod = (() => {
           colType: 'Tipe',
           colMeaning: 'Betekenis',
           rows: [
-            ['rekenaar', 'Spelerkarakter — altyd ingesluit as SC in die towenaar en opsporing'],
+            ['pc', 'Spelerkarakter — altyd ingesluit as SC in die towenaar en opsporing'],
             ['npc', 'Nie-spelerkarakter — altyd ingesluit as NPC'],
             [
-              'geïgnoreer',
+              'ignored',
               'Nooit gewys of opgespoor nie — uitgesluit van die towenaar se token-kieser',
             ],
             [
-              'onbekend',
+              'unknown',
               'Slegs outomatiese opsporing; kon nie tipe bepaal nie (as NPC in die towenaar behandel)',
             ],
           ],
@@ -1267,28 +1270,28 @@ const ConditionTrackerMod = (() => {
           intro: 'Kies een of meer tokens voordat jy --classify-opdragte uitvoer.',
           rows: [
             [
-              '!toestand-spoorsnyer --klassifiseer rekenaar',
+              '!condition-tracker --classify pc',
               "Merk gekose tokens as SC's (standaard omvang: karakter).",
             ],
-            ['!condition-tracker --klassifiseer npc', "Merk gekose tokens as NPC's."],
+            ['!condition-tracker --classify npc', "Merk gekose tokens as NPC's."],
             [
-              '!condition-tracker --klassifiseer geïgnoreer',
+              '!condition-tracker --classify ignored',
               'Sluit gekose tokens uit van alle nasporing.',
             ],
             [
-              '!toestand-spoorsnyer --klassifiseer outomaties',
+              '!condition-tracker --classify auto',
               'Verwyder oorskrywing — herstel outomatiese opsporing.',
             ],
             [
-              '!toestand-spoorsnyer --klassifiseer vertoning',
+              '!condition-tracker --classify show',
               'Wys klassifikasie-diagnose (tipe, bron, rede) vir elke gekose token.',
             ],
             [
-              '!condition-tracker --klassifiseer rekenaar --scope token',
+              '!condition-tracker --classify pc --scope token',
               'Token-oorskrywing gestoor in skripstatus — nuttig vir ongekoppelde tokens.',
             ],
             [
-              '!condition-tracker --klassifiseer rekenaar --scope karakter',
+              '!condition-tracker --classify pc --scope character',
               'Karakter-oorskrywing geskryf na ct_mod_actor_type-kenmerk — geld vir alle tokens met dieselfde karakterblad.',
             ],
           ],
@@ -1303,29 +1306,34 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Beskrywing',
         rows: [
           [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            "Stel die aktiewe spelstelsel. Dit verander die toestandlys en stel merkers terug na stelselstandaarde. Sien die afdeling Spelstelsels vir alle geldige ID's.",
+          ],
+          [
             'useMarkers',
             'true / false',
             "Pas Roll20-statusmerkers op tokens toe wanneer 'n toestand bygevoeg word",
           ],
           [
             'useIcons',
-            'waar / onwaar',
+            'true / false',
             'Wys kort ikonskodes (bv. [G]) in plaas van emoji in Beurtopvolger-rye',
           ],
           [
             'subjectPromptBypass',
-            'waar / onwaar',
-            'Slaan die opsionele onderwerp-tokenstap oor vir Towerspreuk / Vermoë / Ander effekte',
+            'true / false',
+            'Slaan die opsionele onderwerp-tokenstap oor vir Towerspreuk / Vermoë / Voordeel / Nadeel / Ander effekte',
           ],
           [
             'suppressPublicChat',
-            'waar / onwaar',
+            'true / false',
             'Onderdruk alle openbare kletsboodskappe (toepassing en verwydering). GM-fluisterings word nie beïnvloed nie.',
           ],
           [
             'enablePostApplyMacroButtons',
-            'waar / onwaar',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            "Wys Skep makro-knoppies in die bevestigingsfluistering ná toepassing. Wanneer geaktiveer, verskyn twee knoppies ná elke suksesvolle toepassing: een om 'n makro te skep wat dieselfde teikens herhaal, en een wat op die tans geselekteerde token toegepas word.",
           ],
           [
             'healthBar',
@@ -1335,7 +1343,7 @@ const ConditionTrackerMod = (() => {
           [
             'language',
             'en-US / fr / de / es / pt-BR / ko',
-            'Uitvoertaal vir kletsberoepe en die hulp-handout',
+            'Uitvoertaal vir kletsboodskappe en die hulp-handout',
           ],
           [
             'marker',
@@ -1343,17 +1351,12 @@ const ConditionTrackerMod = (() => {
             "Oorskryf die statusmerker wat gebruik word vir 'n spesifieke toestand (bv. marker Grappled=grab)",
           ],
           [
-            'merker',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            "Ignoreer die statusmerker wat vir 'n spesifieke toestand gebruik word (bv. merker Grappled=grab)",
-          ],
-          [
-            'merker-kies',
+            'marker-pick',
             '&lt;Condition&gt;',
             "Maak 'n visuele merkerkieser oop vir die gegewe toestand. Wys alle veldtogtokenmerkers as klikbare ikoonknoppies - klik 'n knoppie om daardie merker vir die toestand te stel.",
           ],
           [
-            'merker-duidelik',
+            'marker-clear',
             '&lt;Condition&gt;',
             'Vee die gekonfigureerde statusmerker vir die gegewe toestand uit, herstel die stelselstandaard of laat dit ongesteld.',
           ],
@@ -2009,7 +2012,7 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Descripció',
         rows: [
           [
-            '!seguidor de condicions --indicatiu',
+            '!condition-tracker --prompt',
             'Assistent pas a pas — tria la condició, els testimonis i la durada de manera interactiva. També disponible com a macro ConditionTrackerWizard.',
           ],
           [
@@ -2021,16 +2024,16 @@ const ConditionTrackerMod = (() => {
             'Seleccioneu primer un o més fitxes i, a continuació, executeu aquesta ordre per obtenir un xiuxiueig de GM que enumera totes les condicions aplicades a cada testimoni seleccionat. També disponible com a macro ConditionTrackerReportToken.',
           ],
           [
+            '!condition-tracker --saved',
+            "Seleccioneu primer un testimoni i executeu aquesta ordre per veure i gestionar els efectes desats de llarga durada (maleïments, malalties, desavantatges ocults, etc.) d'aquest testimoni. També disponible com a macro ConditionTrackerSaved.",
+          ],
+          [
+            '!condition-tracker --classify show',
+            "Seleccioneu primer un o més testimonis i, a continuació, executeu aquesta ordre per veure un xiuxiueig de diagnòstic que mostra la classificació d'actor, la font de detecció i el motiu de cada testimoni. Utilitzeu --classify pc|npc|ignored per anul·lar o --classify auto per restaurar la detecció automàtica. També disponible com a macro ConditionTrackerClassify.",
+          ],
+          [
             '!condition-tracker --menu',
             'Obre el menú principal de gestió amb botons per aplicar, revisar o eliminar condicions.',
-          ],
-          [
-            '!condition-tracker --classify mostra',
-            "Seleccioneu primer un o més fitxes i, a continuació, executeu aquesta ordre per veure un xiuxiueig de diagnòstic que mostra la classificació d'actor, la font de detecció i el motiu de cada testimoni. Utilitzeu --classify pc|npc|ignorat per anul·lar o --classify automàtic per restaurar la detecció automàtica. També disponible com a macro ConditionTrackerClassify.",
-          ],
-          [
-            '!condition-tracker --menu',
-            'Obriu el menú de gestió principal amb botons per aplicar, revisar o eliminar condicions.',
           ],
         ],
       },
@@ -2043,34 +2046,34 @@ const ConditionTrackerMod = (() => {
         rows: [
           [
             '!condition-tracker --prompt --condition Grappled',
-            "Agafeu o agafeu un objectiu i deixeu que l'assistent demani la font, l'objectiu i la durada.",
+            "Agafeu o immobilitzeu un objectiu i deixeu que l'assistent demani la font, l'objectiu i la durada.",
           ],
           [
-            '!condition-tracker --prompt --condition Propens',
-            'Toqueu un token propens amb la condició ja seleccionada.',
+            '!condition-tracker --prompt --condition Prone',
+            'Tireu a terra un testimoni amb la condició ja seleccionada.',
           ],
           [
-            '!condition-tracker --prompt --condition Enverinat',
+            '!condition-tracker --prompt --condition Poisoned',
             'Preseleccioneu Enverinat per a efectes de verí, perills o atacs tòxics.',
           ],
           [
-            '!condition-tracker --prompt --condition Sorpresa',
-            'Preseleccioneu Stunned per a aturdir, efectes de xoc i efectes de control dur.',
+            '!condition-tracker --prompt --condition Stunned',
+            'Preseleccioneu Aturdit per a aturdiments, efectes de xoc i efectes de control dur.',
           ],
           [
-            '!condition-tracker --prompt --condition Cec',
+            '!condition-tracker --prompt --condition Blinded',
             'Preseleccioneu Cec per a efectes de flaix, foscor, fum o alteracions de la visió.',
           ],
           [
-            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 ronda',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
             'Aplicació directa utilitzant noms exactes de testimoni/caràcter (no distingeix entre majúscules i minúscules).',
           ],
           [
-            '!condition-tracker --source gala --target cap --condition Prone --duration 1 ronda',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
             'Aplicació directa amb noms parcials únics; si coincideixen múltiples fitxes, el mod demana un nom o identificador més específic.',
           ],
           [
-            '!condition-tracker --preset ajuda',
+            '!condition-tracker --preset help',
             "Acció d'ajuda: escolliu l'ajudant (per exemple, un familiar) i després la criatura atacada. El següent atac contra ell té avantatge fins que s'utilitzi o fins que comenci el següent torn de l'ajudant. Afegiu --source amb un nom o identificador de testimoni per preseleccionar l'ajudant.",
           ],
           [
@@ -2084,16 +2087,16 @@ const ConditionTrackerMod = (() => {
         colFlag: 'Opció',
         colDesc: 'Descripció',
         rows: [
-          ['--demanada', "Interfície de l'assistent pas a pas"],
-          ['--multi-objectiu', 'Aplica una condició a diversos testimonis destinataris alhora'],
-          ['--menú', "Mostra el menú principal (afegeix remove per al menú d'eliminació)"],
+          ['--prompt', "Interfície de l'assistent pas a pas"],
+          ['--multi-target', 'Aplica una condició a diversos testimonis destinataris alhora'],
+          ['--menu', "Mostra el menú principal (afegeix remove per al menú d'eliminació)"],
           [
-            '--source X --target Y --condició Z',
-            "Aplica una condició directament sense l'assistent",
+            '--source X --target Y --condition Z',
+            "Aplica una condició directament sense l'assistent (X/Y poden ser un identificador de testimoni, un nom de testimoni o el nom d'un personatge vinculat; la coincidència no distingeix majúscules i admet noms parcials únics)",
           ],
           ['--duration &lt;valor&gt;', 'Durada per a una aplicació directa (p. ex. 2 rounds)'],
           [
-            '--altre <text>',
+            '--other &lt;text&gt;',
             "Text personalitzat per als tipus d'efecte Encanteri / Habilitat / Altres",
           ],
           [
@@ -2105,23 +2108,42 @@ const ConditionTrackerMod = (() => {
             'Ajusta els paràmetres de configuració (vegeu la secció Configuració)',
           ],
           [
-            '--prompt --subjectPromptBypass cert|fals',
+            '--prompt --subjectPromptBypass true|false',
             'Substitueix subjectPromptBypass per a aquesta ordre únicament (també admet --subject-prompt-bypass)',
           ],
           [
-            '--neteja',
+            '--cleanup',
             "Reconcilia l'estat — elimina les condicions i files del registre de torns òrfenes",
           ],
           [
-            '--condicions-de-reordenar',
+            '--reorder-conditions',
             "Reposiciona manualment les files de condicions darrere dels seus tokens assignats a l'ordre de torns",
           ],
           ['--reinstall-macro', 'Torna a crear o actualitza les macros del MJ'],
           ['--reinstall-handout', "Torna a crear o actualitza el fullet d'ajuda localitzat"],
           [
-            '--informe-token',
+            '--report-token',
             'Xiuxiueja un informe de condicions només per a GM per a cada testimoni seleccionat (condicions aplicades a i per aquest)',
           ],
+          [
+            '--saved',
+            'Mostra els efectes desats de llarga durada del testimoni seleccionat (seleccioneu primer un testimoni)',
+          ],
+          [
+            '--saved add',
+            'Afegeix un efecte desat (maleïment, malaltia, etc.) al testimoni seleccionat',
+          ],
+          ['--saved edit &lt;id&gt;', 'Edita un efecte desat existent pel seu identificador'],
+          ['--saved remove &lt;id&gt;', 'Elimina un efecte desat pel seu identificador'],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            'Copia un efecte desat al Seguidor de torns (public/masked) o el marca com a actiu només per al GM',
+          ],
+          [
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            "Posposa un recordatori d'efecte desat per al torn actual, N rondes o aquest combat",
+          ],
+          ['--saved snooze-clear &lt;id&gt;', "Esborra una repetició activa d'un efecte desat"],
           [
             '--lang &lt;locale&gt;',
             "Mostra els missatges d'aquesta ordre en una configuració regional addicional (mode bilingüe)",
@@ -2140,37 +2162,15 @@ const ConditionTrackerMod = (() => {
           ],
           ['--help', "Mostra una targeta d'ajuda breu al xat"],
           [
-            '--saved posposar &lt;id&gt; --scope gir|rons|combat --rounds &lt;n&gt;',
-            "Posposa un recordatori d'efecte desat per al torn actual, N rondes o aquest combat",
-          ],
-          ['--saved snooze-clear &lt;id&gt;', "Esborra una repetició activa d'un efecte desat"],
-          [
-            '--lang &lt;locale&gt;',
-            "Emet els missatges d'aquesta ordre en una configuració regional addicional (mode bilingüe)",
-          ],
-          [
-            '--classify pc|npc|ignorat',
-            "Substituïu el tipus d'actor per a les fitxes seleccionades: seleccioneu primer les fitxes. L'àmbit per defecte és caràcter (escriu l'atribut ct_mod_actor_type); afegiu el testimoni --scope per emmagatzemar-lo en estat d'script",
-          ],
-          [
-            '--classify automàtic',
-            "Elimineu la substitució del tipus d'actor i restableixi la detecció automàtica dels fitxes seleccionats",
-          ],
-          [
-            'Mostra --classify',
-            'Xiuxiueja un diagnòstic de classificació per a cada testimoni seleccionat: mostra el tipus detectat, la font de detecció i el motiu',
-          ],
-          ['--help', "Mostra una targeta d'ajuda breu al xat"],
-          [
-            '--preset ajuda',
+            '--preset help',
             "Inicieu la configuració predeterminada d'ajuda: trieu l'ajudant i la criatura atacada (afegiu --source per preseleccionar l'ajudant)",
           ],
           [
-            '--attacker qualsevol',
+            '--attacker any',
             "Avantatge / Desavantatge només: s'aplica a qui ataca l'objectiu, --source és la criatura que ho concedeix i la fila se situa sota l'objectiu.",
           ],
           [
-            '--once cert|fals',
+            '--once true|false',
             'Avantatge / Desavantatge només: utilitzat pel següent atac; el GM obté un botó Marca com a utilitzat',
           ],
           [
@@ -2200,11 +2200,11 @@ const ConditionTrackerMod = (() => {
           ['🎯 Habilitat', "Segueix una habilitat de classe o raça amb nom — se't demanarà el nom"],
           [
             '🍀 Avantatge',
-            "Registra un avantatge atorgat d'un testimoni a un altre; agrupat amb l'origen a la iniciativa",
+            "Registra que una criatura té avantatge contra una altra (agrupada amb aquesta criatura a la iniciativa), o que qualsevol atacant té avantatge contra un objectiu (agrupat amb l'objectiu). Etiqueta de motiu opcional i seguiment d'un sol ús.",
           ],
           [
             '⬇️ Desavantatge',
-            "Registra un desavantatge imposat; agrupat amb l'origen a la iniciativa",
+            'Registra que una criatura té desavantatge contra una altra, o que qualsevol atacant té desavantatge contra un objectiu (per exemple, Esquivar). Les mateixes opcions que Avantatge.',
           ],
           ['📝 Altres', "Etiqueta personalitzada de forma lliure — se't demanarà una descripció"],
         ],
@@ -2246,11 +2246,11 @@ const ConditionTrackerMod = (() => {
           heading: 'Modes de visibilitat',
           rows: [
             [
-              'públic',
-              "L'etiqueta d'efecte complet és visible al Seguidor de girs i al xat públic.",
+              'public',
+              "L'etiqueta completa de l'efecte és visible al Seguidor de torns i al xat públic.",
             ],
             [
-              'emmascarat',
+              'masked',
               'Es mostra als jugadors una vaga etiqueta pública; Els detalls complets són només per a GM.',
             ],
             [
@@ -2265,28 +2265,28 @@ const ConditionTrackerMod = (() => {
             "Totes les ordres --desades només són GM. Seleccioneu un testimoni abans d'executar --saved o --saved add.",
           rows: [
             [
-              '!condition-tracker --desat',
+              '!condition-tracker --saved',
               'Visualitza els efectes desats per al testimoni seleccionat.',
             ],
+            ['!condition-tracker --saved add', "Inicia l'assistent per afegir un efecte desat."],
             [
-              '!condition-tracker --afegit guardat',
-              "Inicieu l'assistent per afegir efectes desats.",
-            ],
-            [
-              '!condition-tracker --saved edit <id>',
+              '!condition-tracker --saved edit &lt;id&gt;',
               "Editeu les etiquetes o la visibilitat d'un efecte desat existent.",
             ],
-            ['!condition-tracker --saved remove <id>', 'Elimina permanentment un efecte desat.'],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved remove &lt;id&gt;',
+              'Elimina permanentment un efecte desat.',
+            ],
+            [
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               'Copieu un efecte desat al Seguidor de torns (públic o emmascarat) o confirmeu que només es fa un seguiment de GM.',
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
               'Posposa un recordatori de GM per a aquest torn, N rondes o aquest combat.',
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
               'Esborra una repetició activa perquè els recordatoris es reprenguin immediatament.',
             ],
           ],
@@ -2306,13 +2306,13 @@ const ConditionTrackerMod = (() => {
           colCheck: 'Comprovació',
           colResult: 'Resultat',
           rows: [
-            ['1', "Substitució d'estat del token (--classify --scope token)", 'pc / npc / ignorat'],
+            ['1', "Substitució d'estat del token (--classify --scope token)", 'pc / npc / ignored'],
             [
               '2',
               'Atribut ct_mod_actor_type del personatge (--classify --scope character)',
-              'pc / npc / ignorat',
+              'pc / npc / ignored',
             ],
-            ['3', 'Token no vinculat — cap full de personatge', 'ignorat'],
+            ['3', 'Token no vinculat — cap full de personatge', 'ignored'],
             ['4', 'Adaptador del sistema de joc (atribut npc / is_npc)', 'pc / npc'],
             [
               '5',
@@ -2329,9 +2329,9 @@ const ConditionTrackerMod = (() => {
           rows: [
             ['pc', "Personatge jugador — sempre inclòs com a PJ a l'assistent i la detecció"],
             ['npc', 'Personatge no jugador — sempre inclòs com a PNJ'],
-            ['ignorat', "Mai mostrat ni rastreat — exclòs del selector de tokens de l'assistent"],
+            ['ignored', "Mai mostrat ni rastreat — exclòs del selector de tokens de l'assistent"],
             [
-              'desconegut',
+              'unknown',
               "Només detecció automàtica; no s'ha pogut determinar el tipus (tractat com PNJ a l'assistent)",
             ],
           ],
@@ -2341,28 +2341,28 @@ const ConditionTrackerMod = (() => {
           intro: "Selecciona un o més tokens abans d'executar les ordres --classify.",
           rows: [
             [
-              "!condition-tracker --classifica l'ordinador",
+              '!condition-tracker --classify pc',
               'Marcar els tokens seleccionats com a PJs (àmbit de personatge per defecte).',
             ],
             ['!condition-tracker --classify npc', 'Marcar els tokens seleccionats com a PNJs.'],
             [
-              '!condition-tracker --classificar ignorat',
+              '!condition-tracker --classify ignored',
               'Excloure els tokens seleccionats de tot seguiment.',
             ],
             [
-              '!condition-tracker --classifica automàticament',
+              '!condition-tracker --classify auto',
               'Eliminar la substitució — restaurar la detecció automàtica.',
             ],
             [
-              "!condition-tracker --classifica l'espectacle",
+              '!condition-tracker --classify show',
               'Mostrar el diagnòstic de classificació (tipus, font, motiu) per a cada token seleccionat.',
             ],
             [
-              '!indicador de condicions --classify ordinador --scope testimoni',
+              '!condition-tracker --classify pc --scope token',
               "Substitució al nivell del token a l'estat de l'script — útil per a tokens no vinculats.",
             ],
             [
-              '!condition-tracker --classify pc --scope caràcter',
+              '!condition-tracker --classify pc --scope character',
               "Substitució al nivell del personatge a l'atribut ct_mod_actor_type — s'aplica a tots els tokens amb el mateix full de personatge.",
             ],
           ],
@@ -2377,29 +2377,34 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Descripció',
         rows: [
           [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            'Defineix el sistema de joc actiu. Canvia la llista de condicions i restableix els marcadors als valors per defecte del sistema. Consulteu la secció Sistemes de joc per veure tots els identificadors vàlids.',
+          ],
+          [
             'useMarkers',
             'true / false',
             "Aplica marcadors d'estat de Roll20 als testimonis quan s'afegeix una condició",
           ],
           [
             'useIcons',
-            'vertader/fals',
+            'true / false',
             "Mostra codis d'icona curts (p. ex. [G]) en lloc d'emojis a les files del registre de torns",
           ],
           [
             'subjectPromptBypass',
-            'vertader/fals',
-            'Omet el pas del testimoni subjecte opcional per als efectes Encanteri / Habilitat / Altres',
+            'true / false',
+            'Omet el pas opcional del testimoni subjecte per als efectes Encanteri / Habilitat / Avantatge / Desavantatge / Altres',
           ],
           [
             'suppressPublicChat',
-            'vertader/fals',
+            'true / false',
             "Suprimeix tots els anuncis públics de xat (missatges d'aplicació i eliminació). Els xiuxiuejos del DJ no es veuen afectats.",
           ],
           [
             'enablePostApplyMacroButtons',
-            'vertader/fals',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            "Mostra botons Crea macro al xiuxiueig de confirmació d'aplicació. Quan està activat, després de cada aplicació correcta apareixen dos botons: un per crear una macro que repeteix els mateixos objectius i un altre que s'aplica al testimoni seleccionat actualment.",
           ],
           [
             'healthBar',
@@ -2417,17 +2422,12 @@ const ConditionTrackerMod = (() => {
             "Substitueix el marcador d'estat usat per a una condició específica (p. ex. marker Grappled=grab)",
           ],
           [
-            'marcador',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            "Substituïu el marcador d'estat utilitzat per a una condició específica (p. ex., marcador Grappled=agafar)",
-          ],
-          [
-            'escollida de marcadors',
+            'marker-pick',
             '&lt;Condition&gt;',
             "Obriu un selector de marcadors visuals per a la condició donada. Mostra tots els marcadors de testimoni de campanya com a botons d'icona que es poden fer clic: feu clic a un botó per establir aquest marcador per a la condició.",
           ],
           [
-            'marcador-clar',
+            'marker-clear',
             '&lt;Condition&gt;',
             "Netegeu el marcador d'estat configurat per a la condició donada, restaurant el valor predeterminat del sistema o deixant-lo sense configurar.",
           ],
@@ -3055,23 +3055,26 @@ const ConditionTrackerMod = (() => {
         colDesc: '描述',
         rows: [
           [
-            '!條件追蹤器--提示',
+            '!condition-tracker --prompt',
             '逐步精靈 — 互動式選擇狀態、Token 與持續時間。也可使用 ConditionTrackerWizard 巨集。',
           ],
           [
-            '!條件追蹤器－多目標',
+            '!condition-tracker --multi-target',
             '同時將一個狀態套用到多個 Token。也可使用 ConditionTrackerMultiTarget 巨集。',
           ],
           [
-            '!條件追蹤器--報告令牌',
-            '首先选择一个或多个令牌，然后运行此命令以获取 GM 耳语，列出每个选定令牌所应用的每个条件。也可當 ConditionTrackerReportToken 巨集。',
+            '!condition-tracker --report-token',
+            '請先選取一個或多個 Token，然後執行此指令，即可收到 GM 私訊，列出每個選取 Token 所施加與所受的所有狀態。也可使用 ConditionTrackerReportToken 巨集。',
+          ],
+          [
+            '!condition-tracker --saved',
+            '請先選取一個 Token，然後執行此指令，即可檢視並管理該 Token 已儲存的長期效果（詛咒、疾病、隱藏的減益等）。也可使用 ConditionTrackerSaved 巨集。',
+          ],
+          [
+            '!condition-tracker --classify show',
+            '請先選取一個或多個 Token，然後執行此指令，即可收到診斷私訊，顯示每個 Token 的角色分類、偵測來源與原因。使用 --classify pc|npc|ignored 覆寫，或使用 --classify auto 恢復自動偵測。也可使用 ConditionTrackerClassify 巨集。',
           ],
           ['!condition-tracker --menu', '開啟主要管理選單，可套用、檢視或移除狀態。'],
-          [
-            '!條件追蹤器 --classify 顯示',
-            '首先選擇一個或多個令牌，然後執行此命令以查看診斷耳語，其中顯示每個令牌的參與者分類、偵測來源和原因。使用 --classify pc|npc|ignored 覆蓋，或 --classify auto 恢復自動偵測。也可當 ConditionTrackerClassify 巨集。',
-          ],
-          ['!條件追蹤器 --menu', '開啟主管理選單，其中包含套用、檢視或刪除條件的按鈕。'],
         ],
       },
       examples: {
@@ -3082,33 +3085,36 @@ const ConditionTrackerMod = (() => {
         colEvent: '常見事件',
         rows: [
           [
-            '!條件追蹤器 --prompt --condition 已抓住',
-            '抓住或抓住目標，然後讓嚮導提示輸入來源、目標和持續時間。',
+            '!condition-tracker --prompt --condition Grappled',
+            '擒抱或抓住目標，並讓精靈提示輸入來源、目標與持續時間。',
           ],
-          ['!狀況追蹤器 --prompt --condition 俯臥', '在已選擇的條件下敲擊一個易於攻擊的令牌。'],
-          ['!狀況追蹤器 --prompt --condition 中毒', '為中毒效果、危險或有毒攻擊預先選擇「中毒」。'],
+          ['!condition-tracker --prompt --condition Prone', '預先選好狀態，將 Token 擊倒在地。'],
           [
-            '!條件追蹤器 --prompt --condition 驚呆了',
-            '預選眩暈可達到眩暈、衝擊效果和硬體控制效果。',
-          ],
-          [
-            '!條件追蹤器 --prompt --condition 盲態',
-            '預選「致盲」以獲得閃光、黑暗、煙霧或視力障礙效果。',
+            '!condition-tracker --prompt --condition Poisoned',
+            '為中毒效果、危險或有毒攻擊預先選擇「中毒」。',
           ],
           [
-            '!狀況追蹤器 --source "加拉哈德爵士" --target "哥布林 Boss" --condition 被擒抱 --duration 1 輪',
-            '使用精確的令牌/字元名稱直接套用（不區分大小寫）。',
+            '!condition-tracker --prompt --condition Stunned',
+            '預先選取「震懾」，適用於昏眩、電擊效果與強力控制效果。',
           ],
           [
-            '!狀況追蹤器 --source gala --target boss --condition 俯臥 --duration 1 輪',
-            '使用唯一的部分名稱直接申請；如果多個令牌匹配，mod 會要求更具體的名稱或令牌 ID。',
+            '!condition-tracker --prompt --condition Blinded',
+            '預先選取「目盲」，適用於閃光、黑暗、煙霧或妨礙視線的效果。',
           ],
           [
-            '!條件追蹤器 --preset 幫助',
-            '幫助行動：選擇幫助者（例如魔寵），然後選擇被攻擊的生物。對其進行的下一次攻擊具有優勢，直到使用或直到幫助者的下一個回合開始。新增帶有令牌名稱或 ID 的 --source 以預先選擇助手。',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
+            '使用完整的 Token／角色名稱直接套用（不區分大小寫）。',
           ],
           [
-            '!條件追蹤器 --source 精靈 --target 食人魔 --condition 優點 --attacker 任何 --reason 精靈輪之火 --duration',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
+            '使用唯一的部分名稱直接套用；若有多個 Token 符合，模組會要求提供更具體的名稱或 Token ID。',
+          ],
+          [
+            '!condition-tracker --preset help',
+            '協助行動：選擇協助者（例如魔寵），再選擇被攻擊的生物。對其發動的下一次攻擊具有優勢，直到用掉或協助者的下一回合開始為止。加上 --source 並指定 Token 名稱或 ID，即可預先選定協助者。',
+          ],
+          [
+            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
             '每個攻擊者針對一個目標的優勢，並標有原因。',
           ],
         ],
@@ -3118,54 +3124,66 @@ const ConditionTrackerMod = (() => {
         colFlag: '參數',
         colDesc: '描述',
         rows: [
-          [' - 迅速的', '互動式逐步精靈介面'],
-          ['--多目標', '一次將狀態套用到多個目標 Token'],
-          [' - 選單', '顯示主選單（加入 remove 可開啟移除選單）'],
-          ['--來源X --目標Y --條件Z', '不使用精靈直接套用狀態'],
-          ['--持續時間<值>', '直接套用時的持續時間（例如 2 rounds）'],
-          ['--其他<文字>', 'Spell / Ability / Other 效果類型的自訂文字'],
-          ['--remove <條件 ID>', '依唯一 ID 移除特定狀態'],
-          ['--config <選項> <值>', '調整設定（見下方設定章節）'],
+          ['--prompt', '互動式逐步精靈介面'],
+          ['--multi-target', '一次將狀態套用到多個目標 Token'],
+          ['--menu', '顯示主選單（加入 remove 可開啟移除選單）'],
           [
-            '--prompt --subjectPromptBypass true | false',
+            '--source X --target Y --condition Z',
+            '不使用精靈直接套用狀態（X/Y 可為 Token ID、Token 名稱或已連結的角色名稱；比對不區分大小寫，並支援唯一的部分名稱）',
+          ],
+          ['--duration &lt;value&gt;', '直接套用時的持續時間（例如 2 rounds）'],
+          ['--other &lt;text&gt;', 'Spell / Ability / Other 效果類型的自訂文字'],
+          ['--remove &lt;condition-id&gt;', '依唯一 ID 移除特定狀態'],
+          ['--config &lt;option&gt; &lt;value&gt;', '調整設定（見下方設定章節）'],
+          [
+            '--prompt --subjectPromptBypass true|false',
             '僅對此指令覆寫 subjectPromptBypass（也支援 --subject-prompt-bypass）',
           ],
-          [' - 清理', '校正狀態 — 移除孤立狀態與回合追蹤列'],
-          ['--重新排序條件', '手動將狀態列重新排列到輪序中其對應代幣之後'],
-          ['--重新安裝巨集', '重新建立或更新 GM 巨集'],
-          ['--重新安裝講義', '重新建立或更新本地化說明講義'],
-          ['--報表令牌', '為每個選定的代幣產生僅 GM 的條件報告（應用於其並由其應用的條件）'],
-          ['--已儲存', '查看所選令牌保存的長期效果（首先選擇令牌）'],
-          ['--儲存新增', '將已儲存的效果（詛咒、疾病等）新增至所選標記'],
-          ['--saved edit <id>', '按 id 編輯現有已儲存效果'],
-          ['--saved remove <id>', '透過 id 刪除已儲存的效果'],
+          ['--cleanup', '校正狀態 — 移除孤立狀態與回合追蹤列'],
+          ['--reorder-conditions', '手動將狀態列重新排列到先攻追蹤器中其所屬 Token 之後'],
+          ['--reinstall-macro', '重新建立或更新 GM 巨集'],
+          ['--reinstall-handout', '重新建立或更新本地化說明講義'],
           [
-            '--saved promote <id> --visibility public|masked|gm',
-            '將保存的效果複製到回合追蹤器（公共/屏蔽）中或將其標記為僅限 GM 激活',
+            '--report-token',
+            '為每個選取的 Token 私訊給 GM 一份僅 GM 可見的狀態報告（該 Token 所施加與所受的狀態）',
+          ],
+          ['--saved', '檢視所選 Token 已儲存的長期效果（請先選取 Token）'],
+          ['--saved add', '為所選 Token 新增已儲存的效果（詛咒、疾病等）'],
+          ['--saved edit &lt;id&gt;', '按 id 編輯現有已儲存效果'],
+          ['--saved remove &lt;id&gt;', '透過 id 刪除已儲存的效果'],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            '將已儲存的效果複製到回合追蹤器（public/masked），或標記為僅 GM 可見的作用中效果',
           ],
           [
-            '--saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
             '暫停當前回合、N 回合或本次戰鬥的已儲存效果提醒',
           ],
-          ['--saved snooze-clear <id>', '清除已儲存效果的活動暫停'],
-          ['--saved', 'View saved long-term effects for the selected token (select token first)'],
-          ['--saved add', 'Add a saved effect (curse, disease, etc.) to the selected token'],
-          ['--saved edit <id>', 'Edit an existing saved effect by id'],
-          ['--saved remove <id>', 'Remove a saved effect by id'],
+          ['--saved snooze-clear &lt;id&gt;', '清除已儲存效果的活動暫停'],
+          ['--lang &lt;locale&gt;', '以額外的語系輸出此指令的訊息（雙語模式）'],
           [
-            '--saved promote <id> --visibility public|masked|gm',
-            'Copy a saved effect into the Turn Tracker (public/masked) or mark it as GM-only active',
+            '--classify pc|npc|ignored',
+            '覆寫所選 Token 的角色類型——請先選取 Token。預設範圍為角色（寫入 ct_mod_actor_type 屬性）；加上 --scope token 則改為儲存在腳本狀態中',
           ],
+          ['--classify auto', '移除角色類型覆寫，並恢復所選 Token 的自動偵測'],
           [
-            '--preset 幫助',
+            '--classify show',
+            '為每個選取的 Token 私訊一份分類診斷——顯示偵測到的類型、偵測來源與原因',
+          ],
+          ['--help', '在聊天中顯示簡短的說明卡'],
+          [
+            '--preset help',
             '啟動幫助預設：選擇幫助者和被攻擊的生物（新增 --source 來預先選擇幫助者）',
           ],
           [
-            '--attacker 任意',
-            '僅優點/缺點：它適用於攻擊目標的任何人，--source 是授予它的生物，並且該行位於目標下方',
+            '--attacker any',
+            '僅限優勢／劣勢：適用於攻擊目標的任何人，--source 為給予此效果的生物，且該列會顯示在目標之下',
           ],
-          ['--once 真|假', '僅優勢/劣勢：被下一次攻擊耗盡； GM 獲得“標記為已使用”按鈕'],
-          ['--reason &lt;text&gt;', '僅優點/缺點：行中顯示的原因標籤（例如幫助）'],
+          [
+            '--once true|false',
+            '僅限優勢／劣勢：下一次攻擊後即用完；GM 會獲得「標記為已使用」按鈕',
+          ],
+          ['--reason &lt;text&gt;', '僅限優勢／劣勢：顯示在該列中的原因標籤（例如 Help）'],
           ['--used &lt;condition-id&gt;', '刪除一次性效果並宣布已使用'],
         ],
       },
@@ -3181,8 +3199,14 @@ const ConditionTrackerMod = (() => {
         rows: [
           ['🔮 咒語', '追蹤具名法術效果 — 會提示輸入法術名稱'],
           ['🎯能力', '追蹤具名職業或種族能力 — 會提示輸入能力名稱'],
-          ['🍀 優勢', '記錄一個 Token 對另一個 Token 的優勢；在先攻中與來源分組'],
-          ['⬇️缺點', '記錄劣勢；在先攻中與來源分組'],
+          [
+            '🍀 優勢',
+            '記錄某個生物對另一個生物具有優勢（在先攻中與該生物歸為一組），或任何攻擊者對某個目標具有優勢（與該目標歸為一組）。可選填原因標籤並追蹤一次性使用。',
+          ],
+          [
+            '⬇️ 劣勢',
+            '記錄某個生物對另一個生物具有劣勢，或任何攻擊者對某個目標具有劣勢（例如 Dodge）。選項與優勢相同。',
+          ],
           ['📝其他', '自由格式自訂標籤 — 會提示輸入描述'],
         ],
       },
@@ -3194,9 +3218,9 @@ const ConditionTrackerMod = (() => {
         rows: [
           ['直至移除', '永久 — 必須透過選單或 --remove 手動移除'],
           ['目標下一回合結束', '目標 Token 的下一個回合結束時到期'],
-          ['源的下一輪結束', '來源 Token 的下一個回合結束時到期'],
+          ['來源下一回合結束', '來源 Token 的下一個回合結束時到期'],
           ['1 / 2 / 3 / 10 輪', '固定倒數；每次錨定 Token 回合結束遞減一次'],
-          ['源的下一輪開始', '來源標記的下一回合開始後立即過期（幫助、閃避和類似效果）'],
+          ['來源下一回合開始', '來源 Token 的下一個回合一開始即到期（協助、閃避及類似效果）'],
         ],
       },
       savedEffects: {
@@ -3206,11 +3230,11 @@ const ConditionTrackerMod = (() => {
         visibility: {
           heading: '可見性模式',
           rows: [
-            ['民眾', '完整效果標籤在回合追蹤器和公共聊天中可見。'],
-            ['蒙面的', '向玩家顯示模糊的公共標籤；完整詳細資訊僅供 GM 參考。'],
+            ['public', '完整效果標籤在回合追蹤器和公共聊天中可見。'],
+            ['masked', '向玩家顯示模糊的公共標籤；完整詳細資訊僅供 GM 參考。'],
             [
-              '通用汽車',
-              '無轉彎追蹤器行。完整的詳細資訊儲存在狀態中，並在受影響的代幣達到計劃頂部時向 GM 低聲傳達。',
+              'gm',
+              '沒有回合追蹤器列。完整詳細資訊儲存在狀態中，並在受影響的 Token 輪到先攻最前面時私訊給 GM。',
             ],
           ],
         },
@@ -3218,19 +3242,22 @@ const ConditionTrackerMod = (() => {
           heading: '保存的效果命令',
           intro: '所有 --saved 指令僅適用於 GM。在執行 --saved 或 --saved add 之前選擇一個令牌。',
           rows: [
-            ['!條件追蹤器--已儲存', '查看所選標記的已儲存效果。'],
-            ['!condition-tracker --saved 添加', '啟動新增保存效果精靈。'],
-            ['!condition-tracker --saved edit <id>', '編輯現有已儲存效果的標籤或可見性。'],
-            ['!condition-tracker --saved remove <id>', '永久刪除已儲存的效果。'],
+            ['!condition-tracker --saved', '檢視所選 Token 已儲存的效果。'],
+            ['!condition-tracker --saved add', '啟動新增保存效果精靈。'],
+            ['!condition-tracker --saved edit &lt;id&gt;', '編輯現有已儲存效果的標籤或可見性。'],
+            ['!condition-tracker --saved remove &lt;id&gt;', '永久刪除已儲存的效果。'],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               '將保存的效果複製到回合追蹤器（公共或屏蔽）中，或確認它是僅 GM 追蹤的。',
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
               '暫停本回合、N 輪或本次戰鬥的 GM 提醒。',
             ],
-            ['!condition-tracker --saved snooze-clear <id>', '清除活動的暫停，以便立即恢復提醒。'],
+            [
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
+              '清除活動的暫停，以便立即恢復提醒。',
+            ],
           ],
         },
         reminders: {
@@ -3248,20 +3275,20 @@ const ConditionTrackerMod = (() => {
           colCheck: '檢查',
           colResult: '結果',
           rows: [
-            ['1', 'Token 狀態覆寫（--classify --scope token）', 'pc / npc / 被忽略'],
+            ['1', 'Token 狀態覆寫（--classify --scope token）', 'pc / npc / ignored'],
             [
               '2',
               '角色 ct_mod_actor_type 屬性（--classify --scope character）',
-              'pc / npc / 被忽略',
+              'pc / npc / ignored',
             ],
-            ['3', '未連結 Token — 無角色卡', '被忽略'],
-            ['4', '遊戲系統適配器（npc / is_npc 屬性）', '個人電腦/NPC'],
+            ['3', '未連結 Token — 無角色卡', 'ignored'],
+            ['4', '遊戲系統適配器（npc / is_npc 屬性）', 'pc / npc'],
             [
               '5',
               '通用 NPC 屬性掃描（npc, is_npc, npcflag, sheet_type, character_type）',
-              '個人電腦/NPC',
+              'pc / npc',
             ],
-            ['6', '角色 controlledby 備援', '個人電腦/NPC'],
+            ['6', '角色 controlledby 備援', 'pc / npc'],
           ],
         },
         types: {
@@ -3269,30 +3296,30 @@ const ConditionTrackerMod = (() => {
           colType: '類型',
           colMeaning: '含義',
           rows: [
-            ['個人電腦', '玩家角色 — 在精靈和偵測中始終作為 PC 包含'],
-            ['NPC', '非玩家角色 — 始終作為 NPC 包含'],
-            ['被忽略', '從不顯示或追蹤 — 從精靈 Token 選擇器中排除'],
-            ['未知', '僅自動偵測；無法確定類型（在精靈中視為 NPC 處理）'],
+            ['pc', '玩家角色 — 在精靈和偵測中始終作為 PC 包含'],
+            ['npc', '非玩家角色 — 始終作為 NPC 包含'],
+            ['ignored', '從不顯示或追蹤 — 從精靈 Token 選擇器中排除'],
+            ['unknown', '僅自動偵測；無法確定類型（在精靈中視為 NPC 處理）'],
           ],
         },
         commands: {
           heading: '分類指令',
           intro: '執行 --classify 指令前，請先選取一個或多個 Token。',
           rows: [
-            ['!condition-tracker --將電腦分類', '將選取的 Token 標記為 PC（預設範圍：角色）。'],
-            ['!condition-tracker --對 npc 進行分類', '將選取的 Token 標記為 NPC。'],
-            ['!condition-tracker --classify 被忽略', '從所有追蹤中排除選取的 Token。'],
-            ['!condition-tracker --將汽車分類', '移除覆寫 — 恢復自動偵測。'],
+            ['!condition-tracker --classify pc', '將選取的 Token 標記為 PC（預設範圍：角色）。'],
+            ['!condition-tracker --classify npc', '將選取的 Token 標記為 NPC。'],
+            ['!condition-tracker --classify ignored', '從所有追蹤中排除選取的 Token。'],
+            ['!condition-tracker --classify auto', '移除覆寫 — 恢復自動偵測。'],
             [
-              '!condition-tracker --分類顯示',
+              '!condition-tracker --classify show',
               '顯示每個選取 Token 的分類診斷（類型、來源、原因）。',
             ],
             [
-              '!條件追蹤器 --classify pc --scope 令牌',
+              '!condition-tracker --classify pc --scope token',
               'Token 層級的覆寫儲存在腳本狀態中 — 適用於未連結的 Token。',
             ],
             [
-              '!condition-tracker --classify pc --scope 字符',
+              '!condition-tracker --classify pc --scope character',
               '角色層級的覆寫寫入 ct_mod_actor_type 屬性 — 適用於使用相同角色卡的所有 Token。',
             ],
           ],
@@ -3306,22 +3333,27 @@ const ConditionTrackerMod = (() => {
         colValues: '值',
         colDesc: '描述',
         rows: [
+          [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            '設定目前使用的遊戲系統。這會變更狀態清單，並將標記重設為系統預設值。所有有效的 ID 請參閱「遊戲系統」章節。',
+          ],
           ['useMarkers', 'true / false', '新增狀態時將 Roll20 狀態標記套用到 Token'],
-          ['useIcons', '真/假', '在回合追蹤列中顯示短圖示代碼（例如 [G]）而非 emoji'],
+          ['useIcons', 'true / false', '在回合追蹤列中顯示短圖示代碼（例如 [G]）而非 emoji'],
           [
             'subjectPromptBypass',
-            '真/假',
-            '略過 Spell / Ability / Other 效果的可選主體 Token 步驟',
+            'true / false',
+            '略過 Spell / Ability / Advantage / Disadvantage / Other 效果中可選的主體 Token 步驟',
           ],
           [
             'suppressPublicChat',
-            '真/假',
+            'true / false',
             '隱藏所有公開聊天公告（施加與移除訊息）。GM 的私訊不受影響。',
           ],
           [
             'enablePostApplyMacroButtons',
-            '真/假',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            '在套用確認私訊中顯示「建立巨集」按鈕。啟用後，每次成功套用之後會出現兩個按鈕：一個用來建立重播相同目標的巨集，另一個則套用到目前選取的 Token。',
           ],
           [
             'healthBar',
@@ -3335,17 +3367,12 @@ const ConditionTrackerMod = (() => {
             '覆寫特定狀態使用的狀態標記（例如 marker Grappled=grab）',
           ],
           [
-            '標記',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            '覆蓋用於特定條件的狀態標記（例如標記 Grappled=grab）',
-          ],
-          [
-            '標記選取',
+            'marker-pick',
             '&lt;Condition&gt;',
             '開啟給定條件的視覺標記選擇器。將所有行銷活動令牌標記顯示為可點選的圖示按鈕 - 點擊按鈕即可設定條件的標記。',
           ],
           [
-            '標記清除',
+            'marker-clear',
             '&lt;Condition&gt;',
             '清除給定條件的已配置狀態標記，恢復系統預設值或保留其未設定狀態。',
           ],
@@ -4002,8 +4029,8 @@ const ConditionTrackerMod = (() => {
             'Nejprve vyberte jeden nebo více tokenů a poté spusťte tento příkaz, abyste získali GM šepot se seznamem všech podmínek aplikovaných na a každým vybraným tokenem. Dostupné také jako makro ConditionTrackerReportToken.',
           ],
           [
-            '!condition-tracker --menu',
-            'Otevřít hlavní nabídku správy s tlačítky pro uplatnění, prohlížení nebo odebrání stavů.',
+            '!condition-tracker --saved',
+            'Nejprve vyberte token a poté spusťte tento příkaz, abyste zobrazili a spravovali uložené dlouhodobé efekty (kletby, nemoci, skryté postihy atd.) tohoto tokenu. Dostupné také jako makro ConditionTrackerSaved.',
           ],
           [
             '!condition-tracker --classify show',
@@ -4011,7 +4038,7 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '!condition-tracker --menu',
-            'Otevřete hlavní nabídku správy s tlačítky pro použití, kontrolu nebo odstranění podmínek.',
+            'Otevřít hlavní nabídku správy s tlačítky pro uplatnění, prohlížení nebo odebrání stavů.',
           ],
         ],
       },
@@ -4023,35 +4050,35 @@ const ConditionTrackerMod = (() => {
         colEvent: 'Společná událost',
         rows: [
           [
-            '!condition-tracker --prompt --condition Uvíznutý',
-            'Uchopte nebo uchopte cíl a nechte průvodce požádat o zdroj, cíl a dobu trvání.',
+            '!condition-tracker --prompt --condition Grappled',
+            'Uchopte cíl a nechte průvodce vyzvat k zadání zdroje, cíle a doby trvání.',
           ],
           [
-            '!condition-tracker --prompt --condition Náklonnost',
-            'Zaklepejte na token náchylný s již vybranou podmínkou.',
+            '!condition-tracker --prompt --condition Prone',
+            'Povalte token na zem s již vybraným stavem.',
           ],
           [
-            '!condition-tracker --prompt --condition Otráven',
+            '!condition-tracker --prompt --condition Poisoned',
             'Předvolte Poisoned pro jedovaté účinky, nebezpečí nebo toxické útoky.',
           ],
           [
-            '!condition-tracker --prompt --condition Ohromený',
+            '!condition-tracker --prompt --condition Stunned',
             'Předvolba Stunned pro omráčení, šokové efekty a efekty tvrdého ovládání.',
           ],
           [
-            '!condition-tracker --prompt --condition Zaslepeno',
+            '!condition-tracker --prompt --condition Blinded',
             'Předvolte Blinded pro blesk, tmu, kouř nebo efekty zhoršující zrak.',
           ],
           [
-            '!condition-tracker --source "Sir Galahad" --target "Šéf goblinů" --condition Uchopený --duration 1 kolo',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
             'Přímé použití pomocí přesných názvů tokenů/znaků (nerozlišují se malá a velká písmena).',
           ],
           [
-            '!condition-tracker --source gala --target šéf --condition na břiše --duration 1 kolo',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
             'Přímé použití pomocí jedinečných dílčích názvů; pokud se shoduje více tokenů, mod se zeptá na konkrétnější název nebo ID tokenu.',
           ],
           [
-            '!condition-tracker --preset pomoc',
+            '!condition-tracker --preset help',
             'Pomocná akce: vyberte pomocníka (například známého) a poté tvora, na kterého útočíte. Další útok proti němu má výhodu, dokud není použit nebo dokud nezačne další tah pomocníka. Chcete-li předem vybrat pomocníka, přidejte --source s názvem tokenu nebo ID.',
           ],
           [
@@ -4065,23 +4092,29 @@ const ConditionTrackerMod = (() => {
         colFlag: 'Přepínač',
         colDesc: 'Popis',
         rows: [
-          ['--pohotovost', 'Interaktivní průvodce krok za krokem'],
-          ['--multi-cíl', 'Uplatnit stav na více cílových žetonů najednou'],
+          ['--prompt', 'Interaktivní průvodce krok za krokem'],
+          ['--multi-target', 'Uplatnit stav na více cílových žetonů najednou'],
           ['--menu', 'Zobrazit hlavní nabídku (přidat remove pro nabídku odebrání)'],
-          ['--zdroj X --cíl Y --podmínka Z', 'Uplatnit stav přímo bez průvodce'],
+          [
+            '--source X --target Y --condition Z',
+            'Uplatnit stav přímo bez průvodce (X/Y může být ID tokenu, název tokenu nebo název propojené postavy; shoda nerozlišuje velká a malá písmena a podporuje jedinečné dílčí názvy)',
+          ],
           ['--duration &lt;hodnota&gt;', 'Trvání pro přímé uplatnění (např. 2 rounds)'],
-          ['--other <text>', 'Vlastní text pro typy efektů Kouzlo / Schopnost / Jiné'],
+          ['--other &lt;text&gt;', 'Vlastní text pro typy efektů Kouzlo / Schopnost / Jiné'],
           ['--remove &lt;ID stavu&gt;', 'Odebrat konkrétní stav podle jeho jedinečného ID'],
           [
             '--config &lt;možnost&gt; &lt;hodnota&gt;',
             'Upravit nastavení konfigurace (viz sekce Konfigurace níže)',
           ],
           [
-            '--prompt --subjectPromptBypass pravda|nepravda',
+            '--prompt --subjectPromptBypass true|false',
             'Přepsat subjectPromptBypass pouze pro tento příkaz (podporuje také --subject-prompt-bypass)',
           ],
-          ['-- úklid', 'Sladit stav — odebrat osiřelé stavy a řádky sledování tahů'],
-          ['--změna-podmínky', 'Ručně přemístit řádky podmínek za přiřazené tokeny v pořadí kol'],
+          ['--cleanup', 'Sladit stav — odebrat osiřelé stavy a řádky sledování tahů'],
+          [
+            '--reorder-conditions',
+            'Ručně přemístit řádky podmínek za přiřazené tokeny v pořadí kol',
+          ],
           ['--reinstall-macro', 'Znovu vytvořit nebo aktualizovat makra GM'],
           [
             '--reinstall-handout',
@@ -4091,6 +4124,22 @@ const ConditionTrackerMod = (() => {
             '--report-token',
             'Zašeptat zprávu o stavu pouze GM pro každý vybraný token (podmínky aplikované na token a jím použité)',
           ],
+          [
+            '--saved',
+            'Zobrazit uložené dlouhodobé efekty vybraného tokenu (nejprve vyberte token)',
+          ],
+          ['--saved add', 'Přidat uložený efekt (kletbu, nemoc atd.) k vybranému tokenu'],
+          ['--saved edit &lt;id&gt;', 'Upravit existující uložený efekt podle ID'],
+          ['--saved remove &lt;id&gt;', 'Odebrat uložený efekt podle ID'],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            'Zkopírovat uložený efekt do Turn Tracker (public/masked) nebo ho označit jako aktivní pouze pro GM',
+          ],
+          [
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            'Odložte připomínku uloženého efektu pro aktuální kolo, N kol nebo tento boj',
+          ],
+          ['--saved snooze-clear &lt;id&gt;', 'Vymažte aktivní odložení uloženého efektu'],
           [
             '--lang &lt;jazyk&gt;',
             'Výstup zpráv tohoto příkazu v dalším jazyce (dvojjazyčný režim)',
@@ -4109,33 +4158,11 @@ const ConditionTrackerMod = (() => {
           ],
           ['--help', 'Zobrazit stručnou nápovědní kartu v chatu'],
           [
-            '--saved odložit &lt;id&gt; --scope turn|koly|boj --rounds &lt;n&gt;',
-            'Odložte připomínku uloženého efektu pro aktuální kolo, N kol nebo tento boj',
-          ],
-          ['--saved odložit-vymazat &lt;id&gt;', 'Vymažte aktivní odložení uloženého efektu'],
-          [
-            '--lang &lt;locale&gt;',
-            'Vysílat zprávy tohoto příkazu v dalším národním prostředí (dvojjazyčný režim)',
-          ],
-          [
-            '--classify pc|npc|ignorováno',
-            'Přepsat typ aktéra pro vybrané tokeny — nejprve vyberte token(y). Výchozí rozsah je znak (zapíše atribut ct_mod_actor_type); místo toho přidejte token --scope k uložení ve stavu skriptu',
-          ],
-          [
-            '--classify auto',
-            'Odstraňte přepsání typu aktéra a obnovte automatickou detekci pro vybrané tokeny',
-          ],
-          [
-            '--classify show',
-            'Zašeptat diagnostiku klasifikace pro každý vybraný token – zobrazí detekovaný typ, zdroj detekce a důvod',
-          ],
-          ['--help', 'Ukažte stručnou kartu nápovědy v chatu'],
-          [
-            '--preset pomoc',
+            '--preset help',
             'Spusťte předvolbu nápovědy: vyberte pomocníka a tvora, na kterého útočíte (přidejte --source pro předvýběr pomocníka)',
           ],
           [
-            '--attacker libovolný',
+            '--attacker any',
             'Pouze výhoda/nevýhoda: vztahuje se na toho, kdo útočí na cíl, --source je bytost, která to uděluje, a řada sedí pod cílem',
           ],
           [
@@ -4169,9 +4196,12 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '🍀 Výhoda',
-            'Zaznamenat výhodu udělenou od jednoho žetonu druhému; seskupeno se zdrojem v iniciativě',
+            'Zaznamenat, že jedno stvoření má výhodu proti jinému (seskupeno s tímto stvořením v iniciativě), nebo že jakýkoli útočník má výhodu proti cíli (seskupeno s cílem). Volitelný popisek důvodu a sledování jednorázového použití.',
           ],
-          ['⬇️ Nevýhoda', 'Zaznamenat uloženou nevýhodu; seskupeno se zdrojem v iniciativě'],
+          [
+            '⬇️ Nevýhoda',
+            'Zaznamenat, že jedno stvoření má nevýhodu proti jinému, nebo že jakýkoli útočník má nevýhodu proti cíli (například Dodge). Stejné možnosti jako u Výhody.',
+          ],
           ['📝 Jiné', 'Volný vlastní popisek — budete vyzváni k zadání popisu'],
         ],
       },
@@ -4205,14 +4235,14 @@ const ConditionTrackerMod = (() => {
         visibility: {
           heading: 'Režimy viditelnosti',
           rows: [
-            ['veřejnost', 'Štítek plného efektu je viditelný v Turn Tracker a veřejném chatu.'],
+            ['public', 'Štítek plného efektu je viditelný v Turn Tracker a veřejném chatu.'],
             [
-              'maskovaný',
+              'masked',
               'Hráčům se zobrazuje vágní veřejný štítek; úplné podrobnosti jsou pouze GM.',
             ],
             [
               'gm',
-              'Žádný řádek Tracker. Úplné podrobnosti jsou uloženy ve stavu a šeptány GM, když postižený token dosáhne vrcholu iniciativy.',
+              'Žádný řádek v Turn Trackeru. Úplné podrobnosti jsou uloženy ve stavu a šeptány GM, když postižený token dosáhne vrcholu iniciativy.',
             ],
           ],
         },
@@ -4221,23 +4251,23 @@ const ConditionTrackerMod = (() => {
           intro:
             'Všechny --uložené příkazy jsou pouze GM. Před spuštěním --saved nebo --saved add vyberte token.',
           rows: [
-            ['!condition-tracker --uloženo', 'Zobrazit uložené efekty pro vybraný token.'],
-            ['!condition-tracker --saved přidat', 'Spusťte průvodce přidáním uloženého efektu.'],
+            ['!condition-tracker --saved', 'Zobrazit uložené efekty pro vybraný token.'],
+            ['!condition-tracker --saved add', 'Spusťte průvodce přidáním uloženého efektu.'],
             [
-              '!condition-tracker --saved edit <id>',
+              '!condition-tracker --saved edit &lt;id&gt;',
               'Upravit štítky nebo viditelnost pro existující uložený efekt.',
             ],
-            ['!condition-tracker --saved remove <id>', 'Trvale odstranit uložený efekt.'],
+            ['!condition-tracker --saved remove &lt;id&gt;', 'Trvale odstranit uložený efekt.'],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               'Zkopírujte uložený efekt do Turn Tracker (veřejný nebo maskovaný) nebo potvrďte, že je sledován pouze GM.',
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
               'Odložte připomenutí GM pro toto kolo, N kol nebo tento boj.',
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
               'Vymažte aktivní odložení, aby se připomenutí okamžitě obnovila.',
             ],
           ],
@@ -4257,13 +4287,13 @@ const ConditionTrackerMod = (() => {
           colCheck: 'Kontrola',
           colResult: 'Výsledek',
           rows: [
-            ['1', 'Přepsání stavu tokenu (--classify --scope token)', 'pc / npc / ignorováno'],
+            ['1', 'Přepsání stavu tokenu (--classify --scope token)', 'pc / npc / ignored'],
             [
               '2',
               'Atribut ct_mod_actor_type postavy (--classify --scope character)',
-              'pc / npc / ignorováno',
+              'pc / npc / ignored',
             ],
-            ['3', 'Nepropojený token — žádný list postavy', 'ignoroval'],
+            ['3', 'Nepropojený token — žádný list postavy', 'ignored'],
             ['4', 'Adaptér herního systému (atribut npc / is_npc)', 'pc / npc'],
             [
               '5',
@@ -4280,9 +4310,9 @@ const ConditionTrackerMod = (() => {
           rows: [
             ['pc', 'Hráčova postava — vždy zahrnuta jako HP v průvodci a detekci'],
             ['npc', 'Neherní postava — vždy zahrnuta jako NPC'],
-            ['ignoroval', 'Nikdy nezobrazena ani sledována — vyloučena z výběru tokenů průvodce'],
+            ['ignored', 'Nikdy nezobrazena ani sledována — vyloučena z výběru tokenů průvodce'],
             [
-              'neznámý',
+              'unknown',
               'Pouze automatická detekce; typ nelze určit (v průvodci zacházeno jako s NPC)',
             ],
           ],
@@ -4292,20 +4322,20 @@ const ConditionTrackerMod = (() => {
           intro: 'Před spuštěním příkazů --classify vyberte jeden nebo více tokenů.',
           rows: [
             [
-              '!condition-tracker --klasifikovat pc',
+              '!condition-tracker --classify pc',
               'Označit vybrané tokeny jako HP (výchozí rozsah: postava).',
             ],
             ['!condition-tracker --classify npc', 'Označit vybrané tokeny jako NPC.'],
             [
-              '!condition-tracker --classify ignorováno',
+              '!condition-tracker --classify ignored',
               'Vyloučit vybrané tokeny ze všeho sledování.',
             ],
             [
-              '!condition-tracker --klasifikace auto',
+              '!condition-tracker --classify auto',
               'Odebrat přepsání — obnovit automatickou detekci.',
             ],
             [
-              '!condition-tracker --klasifikovat show',
+              '!condition-tracker --classify show',
               'Zobrazit diagnostiku klasifikace (typ, zdroj, důvod) pro každý vybraný token.',
             ],
             [
@@ -4313,7 +4343,7 @@ const ConditionTrackerMod = (() => {
               'Přepsání na úrovni tokenu ve stavu skriptu — užitečné pro nepropojené tokeny.',
             ],
             [
-              '!condition-tracker --classify pc --scope znak',
+              '!condition-tracker --classify pc --scope character',
               'Přepsání na úrovni postavy do atributu ct_mod_actor_type — platí pro všechny tokeny používající stejný list postavy.',
             ],
           ],
@@ -4328,29 +4358,34 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Popis',
         rows: [
           [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            'Nastavit aktivní herní systém. Změní seznam stavů a obnoví značky na výchozí hodnoty systému. Všechna platná ID najdete v sekci Herní systémy.',
+          ],
+          [
             'useMarkers',
             'true / false',
             'Uplatnit stavové značky Roll20 na žetony při přidání stavu',
           ],
           [
             'useIcons',
-            'pravda / nepravda',
+            'true / false',
             'Zobrazovat krátké kódy ikon (např. [G]) místo emoji v řádcích sledovače tahů',
           ],
           [
             'subjectPromptBypass',
-            'pravda / nepravda',
-            'Přeskočit volitelný krok výběru subjektu pro efekty Kouzlo / Schopnost / Jiné',
+            'true / false',
+            'Přeskočit volitelný krok výběru subjektu pro efekty Kouzlo / Schopnost / Výhoda / Nevýhoda / Jiné',
           ],
           [
             'suppressPublicChat',
-            'pravda / nepravda',
+            'true / false',
             'Potlač všechna veřejná oznámení v chatu (zprávy o přidání a odebrání). Šepoty GM nejsou ovlivněny.',
           ],
           [
             'enablePostApplyMacroButtons',
-            'pravda / nepravda',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            'Zobrazovat tlačítka Vytvořit makro v šepotu s potvrzením uplatnění. Když je zapnuto, po každém úspěšném uplatnění se zobrazí dvě tlačítka: jedno vytvoří makro, které zopakuje stejné cíle, a druhé uplatní stav na aktuálně vybraný token.',
           ],
           [
             'healthBar',
@@ -4366,11 +4401,6 @@ const ConditionTrackerMod = (() => {
             'marker',
             '&lt;Stav&gt;=&lt;název značky&gt;',
             'Přepsat stavovou značku použitou pro konkrétní stav (např. marker Grappled=grab)',
-          ],
-          [
-            'značka',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            'Přepsat stavovou značku použitou pro konkrétní stav (např. značka Grappled=grab)',
           ],
           [
             'marker-pick',
@@ -5033,12 +5063,12 @@ const ConditionTrackerMod = (() => {
             'Anvend én tilstand på flere tokens samtidig. Også tilgængelig som makroen ConditionTrackerMultiTarget.',
           ],
           [
-            '!condition-tracker --rapport-token',
+            '!condition-tracker --report-token',
             'Vælg først et eller flere tokens, og kør derefter denne kommando for at få en GM-hvisker med en liste over alle betingelser, der er anvendt på og af hvert valgt token. Også tilgængelig som ConditionTrackerReportToken-makroen.',
           ],
           [
-            '!condition-tracker --menu',
-            'Åbn hovedmenuen med knapper til at anvende, gennemse eller fjerne tilstande.',
+            '!condition-tracker --saved',
+            'Vælg først et token, og kør derefter denne kommando for at se og administrere gemte langtidseffekter (forbandelser, sygdomme, skjulte svækkelser osv.) for det token. Også tilgængelig som ConditionTrackerSaved-makroen.',
           ],
           [
             '!condition-tracker --classify show',
@@ -5046,7 +5076,7 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '!condition-tracker --menu',
-            'Åbn hovedmenuen til administration med knapper for at anvende, gennemgå eller fjerne betingelser.',
+            'Åbn hovedmenuen med knapper til at anvende, gennemse eller fjerne tilstande.',
           ],
         ],
       },
@@ -5058,39 +5088,39 @@ const ConditionTrackerMod = (() => {
         colEvent: 'Fælles begivenhed',
         rows: [
           [
-            '!condition-tracker --prompt --condition Gribet',
+            '!condition-tracker --prompt --condition Grappled',
             'Grib eller tag fat i et mål, og lad guiden bede om kilde, mål og varighed.',
           ],
           [
-            '!condition-tracker --prompt --condition Tilbøjelig',
-            'Slå en token tilbøjelig med tilstanden allerede valgt.',
+            '!condition-tracker --prompt --condition Prone',
+            'Slå en token omkuld med tilstanden allerede valgt.',
           ],
           [
-            '!condition-tracker --prompt --condition Forgiftet',
+            '!condition-tracker --prompt --condition Poisoned',
             'Forvælg Forgiftet for giftvirkninger, farer eller giftige angreb.',
           ],
           [
-            '!condition-tracker --prompt --condition bedøvet',
+            '!condition-tracker --prompt --condition Stunned',
             'Forvælg Bedøvet for bedøvelse, stødeffekter og hårde kontroleffekter.',
           ],
           [
-            '!condition-tracker --prompt --condition Blændet',
+            '!condition-tracker --prompt --condition Blinded',
             'Forvælg Blind for blitz, mørke, røg eller synsforstyrrende effekter.',
           ],
           [
-            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Gribt --duration 1 runde',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
             'Anvend direkte med nøjagtige token-/tegnnavne (der skelnes mellem store og små bogstaver).',
           ],
           [
-            '!condition-tracker --source galla --target boss --condition Tilbøjelig --duration 1 runde',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
             "Anvend direkte med unikke delnavne; hvis flere tokens matcher, beder mod'et om et mere specifikt navn eller token-id.",
           ],
           [
-            '!condition-tracker --preset hjælp',
+            '!condition-tracker --preset help',
             'Hjælpehandling: vælg hjælperen (for eksempel en bekendt), og derefter væsenet, der bliver angrebet. Det næste angreb mod det har fordel, indtil det bruges eller indtil hjælperens næste tur starter. Tilføj --source med et tokennavn eller id for at forhåndsvælge hjælperen.',
           ],
           [
-            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker enhver --reason Faerie Fire --duration 10 runder',
+            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
             'Fordel for hver angriber mod ét mål, mærket med årsagen.',
           ],
         ],
@@ -5100,10 +5130,13 @@ const ConditionTrackerMod = (() => {
         colFlag: 'Flag',
         colDesc: 'Beskrivelse',
         rows: [
-          ['--hurtig', 'Interaktiv trin-for-trin-guide'],
-          ['--multimål', 'Anvend en tilstand på flere måltoken på én gang'],
+          ['--prompt', 'Interaktiv trin-for-trin-guide'],
+          ['--multi-target', 'Anvend en tilstand på flere måltoken på én gang'],
           ['--menu', 'Vis hovedmenu (tilføj remove for fjernelsesmenu)'],
-          ['--kilde X --mål Y --betingelse Z', 'Anvend en tilstand direkte uden guiden'],
+          [
+            '--source X --target Y --condition Z',
+            'Anvend en tilstand direkte uden guiden (X/Y kan være token-id, tokennavn eller tilknyttet karakternavn; matchning skelner ikke mellem store og små bogstaver og understøtter entydige delnavne)',
+          ],
           ['--duration &lt;værdi&gt;', 'Varighed for direkte anvendelse (f.eks. 2 rounds)'],
           [
             '--other &lt;tekst&gt;',
@@ -5115,20 +5148,33 @@ const ConditionTrackerMod = (() => {
             'Juster konfigurationsindstillinger (se afsnittet Konfiguration nedenfor)',
           ],
           [
-            '--prompt --subjectPromptBypass sand|falsk',
+            '--prompt --subjectPromptBypass true|false',
             'Tilsidesæt subjectPromptBypass kun for denne kommando (understøtter også --subject-prompt-bypass)',
           ],
-          ['-- oprydning', 'Afstem tilstand — fjern forladte tilstande og tursporing-rækker'],
+          ['--cleanup', 'Afstem tilstand — fjern forladte tilstande og tursporing-rækker'],
           [
-            '--genbestillingsbetingelser',
+            '--reorder-conditions',
             'Flyt betingelsesrækker manuelt bag de tilknyttede tokens i turordenen',
           ],
-          ['--geninstaller-makro', 'Genopret eller opdater GM-makroerne'],
-          ['--geninstaller-handout', 'Genopret eller opdater det lokaliserede hjælpe-handout'],
+          ['--reinstall-macro', 'Genopret eller opdater GM-makroerne'],
+          ['--reinstall-handout', 'Genopret eller opdater det lokaliserede hjælpe-handout'],
           [
-            '--rapport-token',
+            '--report-token',
             'Hvisk en GM-kun tilstandsrapport for hvert valgt token (betingelser anvendt på og af det)',
           ],
+          ['--saved', 'Se gemte langtidseffekter for det valgte token (vælg først et token)'],
+          ['--saved add', 'Tilføj en gemt effekt (forbandelse, sygdom osv.) til det valgte token'],
+          ['--saved edit &lt;id&gt;', 'Rediger en eksisterende gemt effekt via id'],
+          ['--saved remove &lt;id&gt;', 'Fjern en gemt effekt via id'],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            'Kopier en gemt effekt til Turn Tracker (public/masked) eller markér den som aktiv kun for GM',
+          ],
+          [
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            'Udsæt en påmindelse om gemt effekt for den aktuelle tur, N runder eller denne kamp',
+          ],
+          ['--saved snooze-clear &lt;id&gt;', 'Ryd en aktiv snooze på en gemt effekt'],
           [
             '--lang &lt;locale&gt;',
             'Udsend denne kommandos meddelelser på en yderligere locale (tosproget tilstand)',
@@ -5147,37 +5193,15 @@ const ConditionTrackerMod = (() => {
           ],
           ['--help', 'Vis et kort hjælpekort i chatten'],
           [
-            '--saved snooze &lt;id&gt; --scope tur|runder|kamp --rounds &lt;n&gt;',
-            'Udsæt en påmindelse om gemt effekt for det aktuelle sving, N runder eller denne kamp',
-          ],
-          ['--saved snooze-clear &lt;id&gt;', 'Ryd en aktiv snooze på en gemt effekt'],
-          [
-            '--lang &lt;locale&gt;',
-            'Udskriv denne kommandos meddelelser i en ekstra lokalitet (tosproget tilstand)',
-          ],
-          [
-            '--classify pc|npc|ignoreret',
-            'Tilsidesæt skuespillertypen for valgte tokens – vælg først token(s). Standardomfang er karakter (skriver attributten ct_mod_actor_type); tilføj --scope token til at gemme i scripttilstand i stedet',
-          ],
-          [
-            '--classify automatisk',
-            'Fjern tilsidesættelsen af ​​skuespiller-typen, og gendan automatisk detektion for udvalgte tokens',
-          ],
-          [
-            '--classify show',
-            'Hvisk en klassifikationsdiagnostik for hvert valgt token — viser den detekterede type, detektionskilden og årsagen',
-          ],
-          ['--help', 'Vis et kort hjælpekort i chatten'],
-          [
-            '--preset hjælp',
+            '--preset help',
             'Start hjælpeindstillingen: vælg hjælperen og det væsen, der bliver angrebet (tilføj --source for at forhåndsvælge hjælperen)',
           ],
           [
-            '--attacker enhver',
+            '--attacker any',
             'Kun fordel/ulempe: det gælder for den, der angriber målet, --source er det væsen, der giver det, og rækken sidder under målet',
           ],
           [
-            '--once sand|falsk',
+            '--once true|false',
             'Kun fordel/ulempe: brugt op af næste angreb; GM får en Marker som brugt-knap',
           ],
           [
@@ -5207,9 +5231,12 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '🍀 Fordel',
-            'Registrer fordel givet fra ét token til et andet; grupperet med kilden i initiativet',
+            'Registrer, at ét væsen har fordel mod et andet (grupperet med det væsen i initiativet), eller at enhver angriber har fordel mod et mål (grupperet med målet). Valgfri årsagsetiket og sporing af engangsbrug.',
           ],
-          ['⬇️ Ulempe', 'Registrer pålagt ulempe; grupperet med kilden i initiativet'],
+          [
+            '⬇️ Ulempe',
+            'Registrer, at ét væsen har ulempe mod et andet, eller at enhver angriber har ulempe mod et mål (for eksempel Dodge). Samme muligheder som Fordel.',
+          ],
           ['📝 Andet', 'Friform brugerdefineret etiket — du vil blive bedt om en beskrivelse'],
         ],
       },
@@ -5243,11 +5270,8 @@ const ConditionTrackerMod = (() => {
         visibility: {
           heading: 'Synlighedstilstande',
           rows: [
-            ['offentlig', 'Etiketten med fuld effekt er synlig i Turn Tracker og offentlig chat.'],
-            [
-              'maskeret',
-              'En vag offentlig etiket vises til spillere; alle detaljer er kun for GM.',
-            ],
+            ['public', 'Etiketten med fuld effekt er synlig i Turn Tracker og offentlig chat.'],
+            ['masked', 'En vag offentlig etiket vises til spillere; alle detaljer er kun for GM.'],
             [
               'gm',
               'Ingen Turn Tracker række. Alle detaljer gemmes i tilstanden og hviskes til GM, når det berørte token når toppen af ​​initiativet.',
@@ -5259,23 +5283,23 @@ const ConditionTrackerMod = (() => {
           intro:
             'Alle --gemte kommandoer er kun GM. Vælg et token før du kører --gemt eller --gemt tilføjelse.',
           rows: [
-            ['!condition-tracker --gemt', 'Se gemte effekter for det valgte token.'],
-            ['!condition-tracker --gemte tilføjelse', 'Start guiden Tilføj-gemt-effekt.'],
+            ['!condition-tracker --saved', 'Se gemte effekter for det valgte token.'],
+            ['!condition-tracker --saved add', 'Start guiden Tilføj-gemt-effekt.'],
             [
-              '!condition-tracker --saved edit <id>',
+              '!condition-tracker --saved edit &lt;id&gt;',
               'Rediger etiketter eller synlighed for en eksisterende gemt effekt.',
             ],
-            ['!condition-tracker --saved remove <id>', 'Fjern en gemt effekt permanent.'],
+            ['!condition-tracker --saved remove &lt;id&gt;', 'Fjern en gemt effekt permanent.'],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               'Kopier en gemt effekt til Turn Tracker (offentlig eller maskeret), eller bekræft, at den kun er GM-sporet.',
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
               'Udsæt en GM-påmindelse for denne tur, N runder eller denne kamp.',
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
               'Ryd en aktiv snooze, så påmindelser genoptages med det samme.',
             ],
           ],
@@ -5298,14 +5322,14 @@ const ConditionTrackerMod = (() => {
             [
               '1',
               'Token-tilstandstilsidesættelse (--classify --scope token)',
-              'pc / npc / ignoreret',
+              'pc / npc / ignored',
             ],
             [
               '2',
               'Karakter ct_mod_actor_type-attribut (--classify --scope character)',
-              'pc / npc / ignoreret',
+              'pc / npc / ignored',
             ],
-            ['3', 'Ikke-tilknyttet token — intet karakterark', 'ignoreret'],
+            ['3', 'Ikke-tilknyttet token — intet karakterark', 'ignored'],
             ['4', 'Spilsystemsadapter (npc / is_npc attribut)', 'pc / npc'],
             [
               '5',
@@ -5322,9 +5346,9 @@ const ConditionTrackerMod = (() => {
           rows: [
             ['pc', 'Spillerkarakter — altid inkluderet som SK i guiden og registreringen'],
             ['npc', 'Ikke-spillerkarakter — altid inkluderet som NPC'],
-            ['ignoreret', 'Vises eller spores aldrig — udelukket fra guidens tokenvælger'],
+            ['ignored', 'Vises eller spores aldrig — udelukket fra guidens tokenvælger'],
             [
-              'ukendt',
+              'unknown',
               'Kun automatisk registrering; type kunne ikke bestemmes (behandles som NPC i guiden)',
             ],
           ],
@@ -5334,28 +5358,28 @@ const ConditionTrackerMod = (() => {
           intro: 'Vælg et eller flere tokens, inden du kører --classify-kommandoer.',
           rows: [
             [
-              '!condition-tracker --klassificere pc',
+              '!condition-tracker --classify pc',
               "Markere valgte tokens som SK'er (standardomfang: karakter).",
             ],
-            ['!condition-tracker --klassificer npc', "Markere valgte tokens som NPC'er."],
+            ['!condition-tracker --classify npc', "Markere valgte tokens som NPC'er."],
             [
-              '!condition-tracker --classify ignoreret',
+              '!condition-tracker --classify ignored',
               'Udelukkelse af valgte tokens fra al sporing.',
             ],
             [
-              '!condition-tracker --klassificere auto',
+              '!condition-tracker --classify auto',
               'Fjern tilsidesættelse — gendan automatisk registrering.',
             ],
             [
-              '!condition-tracker --klassificere show',
+              '!condition-tracker --classify show',
               'Vis klassificeringsdiagnostik (type, kilde, årsag) for hvert valgt token.',
             ],
             [
-              '!condition-tracker --klassificer pc --scope token',
+              '!condition-tracker --classify pc --scope token',
               'Token-tilsidesættelse gemt i scriptstatus — nyttigt for ikke-tilknyttede tokens.',
             ],
             [
-              '!condition-tracker --klassificer pc --scope karakter',
+              '!condition-tracker --classify pc --scope character',
               'Karakter-tilsidesættelse skrevet til ct_mod_actor_type-attribut — gælder for alle tokens med samme karakterark.',
             ],
           ],
@@ -5370,29 +5394,34 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Beskrivelse',
         rows: [
           [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            "Indstil det aktive spilsystem. Det ændrer tilstandslisten og nulstiller markørerne til systemets standarder. Se afsnittet Spilsystemer for alle gyldige id'er.",
+          ],
+          [
             'useMarkers',
             'true / false',
             'Anvend Roll20-statusmarkører på tokens, når en tilstand tilføjes',
           ],
           [
             'useIcons',
-            'sandt / falsk',
+            'true / false',
             'Vis korte ikonkoder (f.eks. [G]) i stedet for emoji i tursporing-rækker',
           ],
           [
             'subjectPromptBypass',
-            'sandt / falsk',
-            'Spring det valgfrie subjekttrin over for Besværgelse / Evne / Andre effekter',
+            'true / false',
+            'Spring det valgfrie subjekttrin over for Besværgelse / Evne / Fordel / Ulempe / Andre effekter',
           ],
           [
             'suppressPublicChat',
-            'sandt / falsk',
+            'true / false',
             'Undertryk alle offentlige chatbeskeder (anvend og fjern beskeder). GM-hvisker påvirkes ikke.',
           ],
           [
             'enablePostApplyMacroButtons',
-            'sandt / falsk',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            'Vis knapper til oprettelse af makro i bekræftelseshviskningen efter anvendelse. Når det er aktiveret, vises to knapper efter hver vellykket anvendelse: én der opretter en makro, som gentager de samme mål, og én der anvender på det aktuelt valgte token.',
           ],
           [
             'healthBar',
@@ -5410,17 +5439,12 @@ const ConditionTrackerMod = (() => {
             'Tilsidesæt statusmarkøren for en bestemt tilstand (f.eks. marker Grappled=grab)',
           ],
           [
-            'markør',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            'Tilsidesæt den statusmarkør, der bruges til en specifik tilstand (f.eks. markør Gribt=greb)',
-          ],
-          [
-            'markør-pluk',
+            'marker-pick',
             '&lt;Condition&gt;',
             'Åbn en visuel markørvælger for den givne tilstand. Viser alle kampagnetoken-markører som klikbare ikonknapper - klik på en knap for at indstille denne markør for betingelsen.',
           ],
           [
-            'markør-klar',
+            'marker-clear',
             '&lt;Condition&gt;',
             'Ryd den konfigurerede statusmarkør for den givne tilstand, gendan systemets standard eller lad den være deaktiveret.',
           ],
@@ -6073,28 +6097,28 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Beschrijving',
         rows: [
           [
-            '!conditietracker --prompt',
+            '!condition-tracker --prompt',
             'Stap-voor-stap wizard — kies conditie, tokens en duur interactief. Ook beschikbaar als de ConditionTrackerWizard-macro.',
           ],
           [
-            '!condition-tracker --meerdere doelen',
+            '!condition-tracker --multi-target',
             'Pas één conditie tegelijkertijd toe op meerdere tokens. Ook beschikbaar als de ConditionTrackerMultiTarget-macro.',
           ],
           [
-            '!conditietracker --report-token',
-            'Selecteer eerst een of meer tokens en voer vervolgens deze opdracht uit om een ​​GM-gefluister te krijgen met een lijst van alle voorwaarden die op en door elk geselecteerd token worden toegepast. Ook beschikbaar als de macro ConditionTrackerReportToken.',
+            '!condition-tracker --report-token',
+            'Selecteer eerst een of meer tokens en voer dan dit commando uit voor een GM-fluisterbericht met alle condities die op en door elk geselecteerd token zijn toegepast. Ook beschikbaar als de ConditionTrackerReportToken-macro.',
+          ],
+          [
+            '!condition-tracker --saved',
+            'Selecteer eerst een token en voer dan dit commando uit om opgeslagen langetermijneffecten (vloeken, ziektes, verborgen nadelen enz.) van dat token te bekijken en te beheren. Ook beschikbaar als de ConditionTrackerSaved-macro.',
+          ],
+          [
+            '!condition-tracker --classify show',
+            'Selecteer eerst een of meer tokens en voer dan dit commando uit voor een diagnostisch fluisterbericht met de actorclassificatie, detectiebron en reden van elk token. Gebruik --classify pc|npc|ignored om te overschrijven, of --classify auto om de automatische detectie te herstellen. Ook beschikbaar als de ConditionTrackerClassify-macro.',
           ],
           [
             '!condition-tracker --menu',
             'Open het hoofdbeheermenu met knoppen om condities toe te passen, te bekijken of te verwijderen.',
-          ],
-          [
-            '!condition-tracker --classify weergeven',
-            'Selecteer eerst een of meer tokens en voer vervolgens deze opdracht uit om een ​​diagnostisch gefluister te zien waarin de actorclassificatie, detectiebron en reden van elk token wordt weergegeven. Gebruik --classify pc|npc|genegeerd om te overschrijven, of --classify auto om de automatische detectie te herstellen. Ook beschikbaar als de ConditionTrackerClassify-macro.',
-          ],
-          [
-            '!conditietracker --menu',
-            'Open het hoofdbeheermenu met knoppen om voorwaarden toe te passen, te bekijken of te verwijderen.',
           ],
         ],
       },
@@ -6106,39 +6130,39 @@ const ConditionTrackerMod = (() => {
         colEvent: 'Gemeenschappelijk evenement',
         rows: [
           [
-            '!condition-tracker --prompt --condition Vastgegrepen',
-            'Grijp of grijp een doel en laat de wizard vragen naar bron, doel en duur.',
+            '!condition-tracker --prompt --condition Grappled',
+            'Grijp een doel vast en laat de wizard vragen naar bron, doel en duur.',
           ],
           [
-            '!condition-tracker --prompt --condition Gevoelig',
-            'Klop een token gevoelig met de voorwaarde al geselecteerd.',
+            '!condition-tracker --prompt --condition Prone',
+            'Gooi een token tegen de grond, met de conditie al geselecteerd.',
           ],
           [
-            '!condition-tracker --prompt --condition Vergiftigd',
+            '!condition-tracker --prompt --condition Poisoned',
             'Selecteer Vergiftigd voor gifeffecten, gevaren of giftige aanvallen.',
           ],
           [
-            '!condition-tracker --prompt --condition Verbijsterd',
-            'Selecteer Stunned vooraf voor verdovingen, schokeffecten en harde controle-effecten.',
+            '!condition-tracker --prompt --condition Stunned',
+            'Selecteer Verbijsterd vooraf voor verdovingen, schokeffecten en harde controle-effecten.',
           ],
           [
-            '!condition-tracker --prompt --condition Geblindeerd',
-            'Selecteer Verblind voor flits-, duisternis-, rook- of zichtbeperkende effecten.',
+            '!condition-tracker --prompt --condition Blinded',
+            'Selecteer Blind vooraf voor flitsen, duisternis, rook of andere zichtbeperkende effecten.',
           ],
           [
-            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Vastgegrepen --duration 1 ronde',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
             'Direct toepassen met exacte token-/tekennamen (niet hoofdlettergevoelig).',
           ],
           [
-            '!condition-tracker --source gala --target baas --condition Buiklig --duration 1 ronde',
-            'Direct toepassen met unieke deelnamen; als meerdere tokens overeenkomen, vraagt ​​de mod om een ​​specifiekere naam of token-ID.',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
+            'Direct toepassen met unieke gedeeltelijke namen; als meerdere tokens overeenkomen, vraagt de mod om een specifiekere naam of token-ID.',
           ],
           [
-            '!condition-tracker --preset hulp',
+            '!condition-tracker --preset help',
             'Hulpactie: kies de helper (bijvoorbeeld een bekende) en vervolgens het wezen dat wordt aangevallen. De volgende aanval ertegen heeft voordeel totdat deze wordt gebruikt of totdat de volgende beurt van de helper begint. Voeg --source toe met een tokennaam of ID om de helper vooraf te selecteren.',
           ],
           [
-            '!condition-tracker --source Tovenaar --target Boeman --condition Voordeel --attacker willekeurig --reason Faerie Fire --duration 10 ronden',
+            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
             'Voordeel voor elke aanvaller tegen één doelwit, gelabeld met de reden.',
           ],
         ],
@@ -6148,10 +6172,13 @@ const ConditionTrackerMod = (() => {
         colFlag: 'Vlag',
         colDesc: 'Beschrijving',
         rows: [
-          ['--snel', 'Interactieve stap-voor-stap wizard-interface'],
-          ['--meerdere doelen', 'Pas een conditie tegelijkertijd toe op meerdere doeltokens'],
+          ['--prompt', 'Interactieve stap-voor-stap wizard-interface'],
+          ['--multi-target', 'Pas een conditie tegelijkertijd toe op meerdere doeltokens'],
           ['--menu', 'Toon hoofdmenu (voeg remove toe voor verwijdermenu)'],
-          ['--bron X --doel Y --voorwaarde Z', 'Pas een conditie direct toe zonder de wizard'],
+          [
+            '--source X --target Y --condition Z',
+            'Pas een conditie direct toe zonder de wizard (X/Y kan een token-ID, tokennaam of naam van het gekoppelde karakter zijn; zoeken is niet hoofdlettergevoelig en ondersteunt unieke gedeeltelijke namen)',
+          ],
           ['--duration &lt;waarde&gt;', 'Duur voor directe toepassing (bijv. 2 rounds)'],
           [
             '--other &lt;tekst&gt;',
@@ -6163,72 +6190,69 @@ const ConditionTrackerMod = (() => {
             'Pas configuratie-instellingen aan (zie het Configuratie-gedeelte hieronder)',
           ],
           [
-            '--prompt --subjectPromptBypass waar|onwaar',
+            '--prompt --subjectPromptBypass true|false',
             'Overschrijf subjectPromptBypass alleen voor deze opdracht (ondersteunt ook --subject-prompt-bypass)',
           ],
-          ['--opruimen', 'Herstel staat — verwijder verweesde condities en beurtenvolgorde-rijen'],
+          ['--cleanup', 'Status afstemmen — verwijder verweesde condities en Turn Tracker-rijen'],
           [
-            '--herbestelvoorwaarden',
-            'Conditierijen handmatig herpositioneren achter hun toegewezen tokens in de beurtvolgorde',
+            '--reorder-conditions',
+            'Verplaats conditierijen handmatig naar achter hun toegewezen tokens in de Turn Tracker',
           ],
           ['--reinstall-macro', "Maak GM-macro's opnieuw aan of werk ze bij"],
           [
-            '--herinstalleer-hand-out',
+            '--reinstall-handout',
             'Maak de gelokaliseerde help-handout opnieuw aan of werk deze bij',
           ],
           [
-            '--rapport-token',
-            'Fluister een GM-only conditierapport voor elk geselecteerd token (voorwaarden toegepast op en door het token)',
+            '--report-token',
+            'Fluister een GM-only conditierapport voor elk geselecteerd token (condities die erop en erdoor zijn toegepast)',
           ],
+          [
+            '--saved',
+            'Bekijk opgeslagen langetermijneffecten van het geselecteerde token (selecteer eerst een token)',
+          ],
+          [
+            '--saved add',
+            'Voeg een opgeslagen effect (vloek, ziekte enz.) toe aan het geselecteerde token',
+          ],
+          ['--saved edit &lt;id&gt;', 'Bewerk een bestaand opgeslagen effect via id'],
+          ['--saved remove &lt;id&gt;', 'Verwijder een opgeslagen effect via id'],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            'Kopieer een opgeslagen effect naar de Turn Tracker (public/masked) of markeer het als alleen voor de GM actief',
+          ],
+          [
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            'Stel een herinnering van een opgeslagen effect uit (snooze) voor de huidige beurt, N rondes of dit gevecht',
+          ],
+          ['--saved snooze-clear &lt;id&gt;', 'Wis een actieve snooze voor een opgeslagen effect'],
           [
             '--lang &lt;locale&gt;',
             'Geef de berichten van deze opdracht uit in een aanvullende locale (tweetalige modus)',
           ],
           [
             '--classify pc|npc|ignored',
-            'Het acteurtype voor geselecteerde tokens overschrijven — selecteer eerst de tokens. Standaardbereik is karakter (schrijft ct_mod_actor_type-attribuut); voeg --scope token toe om op te slaan in scriptstatus',
+            'Overschrijf het actortype voor geselecteerde tokens — selecteer eerst token(s). Standaardbereik is karakter (schrijft het attribuut ct_mod_actor_type); voeg --scope token toe om het in plaats daarvan in de scriptstatus op te slaan',
           ],
           [
             '--classify auto',
-            'De acteurtype-overschrijving verwijderen en automatische detectie voor geselecteerde tokens herstellen',
-          ],
-          [
-            '--classify show',
-            'Een classificatiediagnostiek fluisteren voor elk geselecteerd token — toont het gedetecteerde type, detectiebron en reden',
-          ],
-          ['--help', 'Toon een beknopte helpkaart in de chat'],
-          [
-            '--saved snoozen &lt;id&gt; --scope draaien|ronden|vechten --rounds &lt;n&gt;',
-            'Sluimer een herinnering met een opgeslagen effect voor de huidige beurt, N rondes of dit gevecht',
-          ],
-          ['--saved snooze-clear &lt;id&gt;', 'Wis een actieve snooze voor een opgeslagen effect'],
-          [
-            '--lang &lt;locale&gt;',
-            'Voer de berichten van dit commando uit in een extra landinstelling (tweetalige modus)',
-          ],
-          [
-            '--classify pc|npc|genegeerd',
-            'Overschrijf het actortype voor geselecteerde tokens: selecteer eerst token(s). Standaardbereik is karakter (schrijft het attribuut ct_mod_actor_type); voeg in plaats daarvan het token --scope toe om op te slaan in de scriptstatus',
-          ],
-          [
-            '--classify automatisch',
             'Verwijder de overschrijving van het acteurtype en herstel de automatische detectie voor geselecteerde tokens',
           ],
           [
-            '--classify weergeven',
+            '--classify show',
             'Fluister een classificatiediagnose voor elk geselecteerd token: toont het gedetecteerde type, de detectiebron en de reden',
           ],
           ['--help', 'Toon een korte hulpkaart in de chat'],
           [
-            '--preset hulp',
+            '--preset help',
             'Start de Help-voorinstelling: kies de helper en het wezen dat wordt aangevallen (voeg --source toe om de helper vooraf te selecteren)',
           ],
           [
-            '--attacker elk',
+            '--attacker any',
             'Alleen voordeel / nadeel: het is van toepassing op degene die het doelwit aanvalt, --source is het wezen dat het verleent, en de rij bevindt zich onder het doelwit',
           ],
           [
-            '--once waar|onwaar',
+            '--once true|false',
             'Alleen voordeel / nadeel: opgebruikt door de volgende aanval; de GM krijgt een knop Markeren als gebruikt',
           ],
           [
@@ -6258,9 +6282,12 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '🍀 Voordeel',
-            'Registreer voordeel van het ene token naar het andere; gegroepeerd bij de bron in initiatief',
+            'Registreer dat een wezen voordeel heeft tegen een ander wezen (gegroepeerd bij dat wezen in het initiatief), of dat elke aanvaller voordeel heeft tegen een doelwit (gegroepeerd bij het doelwit). Optioneel redenlabel en bijhouden van eenmalig gebruik.',
           ],
-          ['⬇️ Nadeel', 'Registreer opgelegd nadeel; gegroepeerd bij de bron in initiatief'],
+          [
+            '⬇️ Nadeel',
+            'Registreer dat een wezen nadeel heeft tegen een ander wezen, of dat elke aanvaller nadeel heeft tegen een doelwit (bijvoorbeeld Ontwijken). Dezelfde opties als Voordeel.',
+          ],
           ['📝 Overig', 'Vrij aangepast label — je wordt gevraagd naar een beschrijving'],
         ],
       },
@@ -6285,11 +6312,11 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '1 / 2 / 3 / 10 rondes',
-            'Vaste aftelling; één vermindering per beurteindigng van het ankertoken',
+            'Vaste aftelling; één vermindering per beurteinde van het ankertoken',
           ],
           [
             'Begin van de volgende beurt van de bron',
-            'Verloopt zodra de volgende beurt van het bronfiche begint (Help, Ontwijken en soortgelijke effecten)',
+            'Verloopt zodra de volgende beurt van het brontoken begint (Help, Ontwijken en soortgelijke effecten)',
           ],
         ],
       },
@@ -6301,11 +6328,11 @@ const ConditionTrackerMod = (() => {
           heading: 'Zichtbaarheidsmodi',
           rows: [
             [
-              'publiek',
+              'public',
               'Label met volledig effect is zichtbaar in de Turn Tracker en de openbare chat.',
             ],
             [
-              'gemaskerd',
+              'masked',
               'Spelers krijgen een vaag openbaar label te zien; volledige details zijn alleen voor GM.',
             ],
             [
@@ -6320,31 +6347,31 @@ const ConditionTrackerMod = (() => {
             "Alle --saved commando's zijn alleen voor GM. Selecteer een token voordat u --saved of --saved add uitvoert.",
           rows: [
             [
-              '!conditie-tracker --opgeslagen',
+              '!condition-tracker --saved',
               'Bekijk opgeslagen effecten voor het geselecteerde token.',
             ],
             [
-              '!condition-tracker --opgeslagen toevoeging',
+              '!condition-tracker --saved add',
               'Start de wizard voor het toevoegen van opgeslagen effecten.',
             ],
             [
-              '!condition-tracker --saved edit <id>',
+              '!condition-tracker --saved edit &lt;id&gt;',
               'Bewerk labels of zichtbaarheid voor een bestaand opgeslagen effect.',
             ],
             [
-              '!condition-tracker --saved remove <id>',
+              '!condition-tracker --saved remove &lt;id&gt;',
               'Verwijder een opgeslagen effect definitief.',
             ],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               'Kopieer een opgeslagen effect naar de Turn Tracker (openbaar of gemaskeerd) of bevestig dat het alleen door GM wordt gevolgd.',
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
               'Sluimer een GM-herinnering voor deze beurt, N rondes of dit gevecht.',
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
               'Wis een actieve snooze zodat herinneringen onmiddellijk worden hervat.',
             ],
           ],
@@ -6364,13 +6391,13 @@ const ConditionTrackerMod = (() => {
           colCheck: 'Controle',
           colResult: 'Resultaat',
           rows: [
-            ['1', 'Token-statusoverschrijving (--classify --scope token)', 'pc / npc / genegeerd'],
+            ['1', 'Token-statusoverschrijving (--classify --scope token)', 'pc / npc / ignored'],
             [
               '2',
               'Karakter ct_mod_actor_type-attribuut (--classify --scope character)',
-              'pc / npc / genegeerd',
+              'pc / npc / ignored',
             ],
-            ['3', 'Niet-gekoppeld token — geen karakterblad', 'genegeerd'],
+            ['3', 'Niet-gekoppeld token — geen karakterblad', 'ignored'],
             ['4', 'Spelsysteemadapter (npc / is_npc attribuut)', 'pc / npc'],
             [
               '5',
@@ -6388,11 +6415,11 @@ const ConditionTrackerMod = (() => {
             ['pc', 'Spelerkarakter — altijd opgenomen als SC in de wizard en detectie'],
             ['npc', 'Niet-spelerkarakter — altijd opgenomen als NPC'],
             [
-              'genegeerd',
+              'ignored',
               'Nooit weergegeven of bijgehouden — uitgesloten van de token-kiezer van de wizard',
             ],
             [
-              'onbekend',
+              'unknown',
               'Alleen automatisch gedetecteerd; type kon niet worden bepaald (als NPC behandeld in de wizard)',
             ],
           ],
@@ -6402,28 +6429,28 @@ const ConditionTrackerMod = (() => {
           intro: 'Selecteer één of meer tokens voordat je --classify-opdrachten uitvoert.',
           rows: [
             [
-              '!condition-tracker --classificeer pc',
+              '!condition-tracker --classify pc',
               "Geselecteerde tokens als SC's markeren (standaard bereik: karakter).",
             ],
-            ['!condition-tracker --classificeer npc', "Geselecteerde tokens als NPC's markeren."],
+            ['!condition-tracker --classify npc', "Geselecteerde tokens als NPC's markeren."],
             [
-              '!condition-tracker --classify genegeerd',
+              '!condition-tracker --classify ignored',
               'Geselecteerde tokens uitsluiten van alle tracking.',
             ],
             [
-              '!condition-tracker --classificeer auto',
+              '!condition-tracker --classify auto',
               'Overschrijving verwijderen — automatische detectie herstellen.',
             ],
             [
-              '!condition-tracker --classificeer show',
+              '!condition-tracker --classify show',
               'Classificatiediagnostiek (type, bron, reden) weergeven voor elk geselecteerd token.',
             ],
             [
-              '!condition-tracker --classify pc --scope-token',
+              '!condition-tracker --classify pc --scope token',
               'Tokenoverschrijving opgeslagen in scriptstatus — nuttig voor niet-gekoppelde tokens.',
             ],
             [
-              '!condition-tracker --classify pc --scope karakter',
+              '!condition-tracker --classify pc --scope character',
               'Karakteroverschrijving geschreven naar ct_mod_actor_type-attribuut — geldt voor alle tokens met hetzelfde karakterblad.',
             ],
           ],
@@ -6438,29 +6465,34 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Beschrijving',
         rows: [
           [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            "Stel het actieve spelsysteem in. Dit wijzigt de conditielijst en zet markeringen terug naar de standaard van het systeem. Zie de sectie Spelsystemen voor alle geldige id's.",
+          ],
+          [
             'useMarkers',
             'true / false',
             'Pas Roll20-statusmarkeringen toe op tokens wanneer een conditie wordt toegevoegd',
           ],
           [
             'useIcons',
-            'waar / onwaar',
-            'Toon korte pictogramcodes (bijv. [G]) in plaats van emoji in beurtopvolger-rijen',
+            'true / false',
+            'Toon korte pictogramcodes (bijv. [G]) in plaats van emoji in Turn Tracker-rijen',
           ],
           [
             'subjectPromptBypass',
-            'waar / onwaar',
-            'Sla de optionele onderwerptokenstap over voor Spreuk / Vaardigheid / Overige effecten',
+            'true / false',
+            'Sla de optionele onderwerptokenstap over voor Spreuk / Vaardigheid / Voordeel / Nadeel / Overige effecten',
           ],
           [
             'suppressPublicChat',
-            'waar / onwaar',
+            'true / false',
             'Onderdruk alle openbare chatberichten (toepassen en verwijderen berichten). GM-fluisteringen worden niet beïnvloed.',
           ],
           [
             'enablePostApplyMacroButtons',
-            'waar / onwaar',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            'Toon knoppen Macro maken in het bevestigingsfluisterbericht na het toepassen. Als dit is ingeschakeld, verschijnen na elke geslaagde toepassing twee knoppen: één om een macro te maken die dezelfde doelen opnieuw afspeelt, en één die wordt toegepast op het momenteel geselecteerde token.',
           ],
           [
             'healthBar',
@@ -6478,19 +6510,14 @@ const ConditionTrackerMod = (() => {
             'Overschrijf de statusmarkering voor een specifieke conditie (bijv. marker Grappled=grab)',
           ],
           [
-            'markering',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            'Overschrijf de statusmarkering die voor een specifieke aandoening wordt gebruikt (bijvoorbeeld markering Grappled=grab)',
-          ],
-          [
-            'marker-keuze',
+            'marker-pick',
             '&lt;Condition&gt;',
             'Open een visuele markerkiezer voor de gegeven voorwaarde. Geeft alle campagnetokenmarkeringen weer als klikbare pictogramknoppen. Klik op een knop om die markering voor de voorwaarde in te stellen.',
           ],
           [
-            'marker-duidelijk',
+            'marker-clear',
             '&lt;Condition&gt;',
-            'Wis de geconfigureerde statusmarkering voor de gegeven toestand, herstel de systeemstandaard of laat deze uitgeschakeld.',
+            'Wis de ingestelde statusmarkering voor de opgegeven conditie; de systeemstandaard wordt hersteld of de markering blijft leeg.',
           ],
         ],
       },
@@ -8179,7 +8206,7 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Kuvaus',
         rows: [
           [
-            '!condition-tracker -- prompt',
+            '!condition-tracker --prompt',
             'Vaiheittainen ohjattu toiminto — valitse tila, tokenit ja kesto vuorovaikutteisesti. Saatavilla myös ConditionTrackerWizard-makrona.',
           ],
           [
@@ -8188,15 +8215,15 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '!condition-tracker --report-token',
-            'Valitse ensin yksi tai useampi merkki ja suorita sitten tämä komento saadaksesi GM-kuiskauksen, joka luettelee kaikki ehdot, joita kullekin valitulle tunnukselle sovelletaan. Saatavilla myös ConditionTrackerReportToken-makrona.',
+            'Valitse ensin yksi tai useampi token ja suorita sitten tämä komento saadaksesi GM-kuiskauksen, joka luettelee kaikki valittuihin tokeneihin kohdistuvat ja niiden asettamat tilat. Saatavilla myös ConditionTrackerReportToken-makrona.',
           ],
           [
-            '!condition-tracker --menu',
-            'Avaa päähallinnointi valikko, jossa on painikkeet tilojen soveltamiseen, tarkasteluun tai poistamiseen.',
+            '!condition-tracker --saved',
+            'Valitse ensin token ja suorita sitten tämä komento nähdäksesi ja hallitaksesi kyseisen tokenin tallennettuja pitkäaikaisia tehosteita (kirouksia, sairauksia, piilotettuja heikennyksiä jne.). Saatavilla myös ConditionTrackerSaved-makrona.',
           ],
           [
             '!condition-tracker --classify show',
-            'Valitse ensin yksi tai useampi tunniste ja suorita sitten tämä komento nähdäksesi diagnostisen kuiskauksen, joka näyttää kunkin tunnuksen toimittajien luokituksen, tunnistuslähteen ja syyn. Käytä --classify pc|npc|ohitattu ohittaaksesi tai --classify automaattinen palauttaaksesi automaattisen tunnistuksen. Saatavilla myös ConditionTrackerClassify-makrona.',
+            'Valitse ensin yksi tai useampi token ja suorita sitten tämä komento nähdäksesi diagnostiikkakuiskauksen, joka näyttää kunkin tokenin toimijaluokituksen, tunnistuslähteen ja syyn. Käytä --classify pc|npc|ignored ohittaaksesi tai --classify auto palauttaaksesi automaattisen tunnistuksen. Saatavilla myös ConditionTrackerClassify-makrona.',
           ],
           [
             '!condition-tracker --menu',
@@ -8212,35 +8239,35 @@ const ConditionTrackerMod = (() => {
         colEvent: 'Yhteinen Tapahtuma',
         rows: [
           [
-            '!condition-tracker --prompt --condition Painisko',
-            'Tartu tai tartu kohteeseen ja anna ohjatun toiminnon kysyä lähdettä, kohdetta ja kestoa.',
+            '!condition-tracker --prompt --condition Grappled',
+            'Tartu kohteeseen ja anna ohjatun toiminnon kysyä lähde, kohde ja kesto.',
           ],
           [
-            '!condition-tracker --prompt --condition Alhainen',
-            'Koputa merkkiin, jonka ehto on jo valittuna.',
+            '!condition-tracker --prompt --condition Prone',
+            'Kaada token maahan, kun tila on jo valittuna.',
           ],
           [
-            '!condition-tracker --prompt --condition Myrkytetty',
+            '!condition-tracker --prompt --condition Poisoned',
             'Esivalitse Myrkytys myrkyllisten vaikutusten, vaarojen tai myrkyllisten hyökkäysten varalta.',
           ],
           [
-            '!condition-tracker --prompt --condition järkyttynyt',
+            '!condition-tracker --prompt --condition Stunned',
             'Esivalitse Tainnutus tainnutusta, shokkitehosteita ja kovia ohjaustehosteita varten.',
           ],
           [
-            '!condition-tracker --prompt --condition Sokea',
-            'Esivalitse sokea salama, pimeys, savu tai näköä heikentävät tehosteet.',
+            '!condition-tracker --prompt --condition Blinded',
+            'Esivalitse Sokaistunut salamaa, pimeyttä, savua tai näkökykyä heikentäviä tehosteita varten.',
           ],
           [
-            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Painisko --duration 1 kierros',
-            'Käytä suoraan käyttämällä tarkkoja tunnuksen/merkkien nimiä (kirjainkoolla ei ole merkitystä).',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
+            'Suora soveltaminen tarkkoja token-/hahmonimiä käyttäen (kirjainkoolla ei ole merkitystä).',
           ],
           [
-            '!condition-tracker --source gaala --target pomo --condition Makaa --duration 1 kierros',
-            'Käytä suoraan käyttämällä ainutlaatuisia osittaisia ​​nimiä; Jos useat tunnukset täsmäävät, modi pyytää tarkempaa nimeä tai tunnuksen.',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
+            'Suora soveltaminen yksilöllisiä osittaisia nimiä käyttäen; jos useampi token täsmää, modi pyytää tarkempaa nimeä tai token-tunnusta.',
           ],
           [
-            '!condition-tracker --preset ohje',
+            '!condition-tracker --preset help',
             'Aputoiminto: valitse auttaja (esimerkiksi tuttu) ja sitten olento, jota vastaan ​​hyökätään. Seuraavalla hyökkäyksellä sitä vastaan ​​on etu, kunnes se käytetään tai kunnes auttajan seuraava vuoro alkaa. Lisää --source tunnuksella tai tunnisteella, jotta voit valita apuohjelman etukäteen.',
           ],
           [
@@ -8254,29 +8281,54 @@ const ConditionTrackerMod = (() => {
         colFlag: 'Lippu',
         colDesc: 'Kuvaus',
         rows: [
-          ['--kehottaa', 'Vuorovaikutteinen vaiheittainen ohjaustoiminto'],
-          ['-- moni kohde', 'Sovella tila useisiin kohde-tokeneihin kerralla'],
-          ['--valikko', 'Näytä päävalikko (lisää remove poistovalikkoa varten)'],
-          ['--lähde X --kohde Y --ehto Z', 'Sovella tila suoraan ilman ohjaustoimintoa'],
+          ['--prompt', 'Vuorovaikutteinen vaiheittainen ohjaustoiminto'],
+          ['--multi-target', 'Sovella tila useisiin kohde-tokeneihin kerralla'],
+          ['--menu', 'Näytä päävalikko (lisää remove poistovalikkoa varten)'],
+          [
+            '--source X --target Y --condition Z',
+            'Sovella tila suoraan ilman ohjaustoimintoa (X/Y voi olla token-tunnus, tokenin nimi tai linkitetyn hahmon nimi; kirjainkoolla ei ole merkitystä ja yksilölliset osittaiset nimet toimivat)',
+          ],
           ['--duration &lt;arvo&gt;', 'Kesto suoraa soveltamista varten (esim. 2 rounds)'],
           ['--other &lt;teksti&gt;', 'Mukautettu teksti Loitsu / Kyky / Muu -vaikutustyypeille'],
-          ['--poista <ehtotunnus>', 'Poista tietty tila sen yksilöllisellä tunnuksella'],
-          ['--config <optio> <arvo>', 'Muuta asetuksia (katso alla oleva Asetukset-osio)'],
+          ['--remove &lt;condition-id&gt;', 'Poista tietty tila sen yksilöllisellä tunnuksella'],
           [
-            '--prompt --subjectPromptBypass tosi|epätosi',
+            '--config &lt;option&gt; &lt;value&gt;',
+            'Muuta asetuksia (katso alla oleva Asetukset-osio)',
+          ],
+          [
+            '--prompt --subjectPromptBypass true|false',
             'Ohita subjectPromptBypass vain tätä komentoa varten (tukee myös --subject-prompt-bypass)',
           ],
-          ['--siivous', 'Täsmäytä tila — poista orpot tilat ja Turn Tracker -rivit'],
+          ['--cleanup', 'Täsmäytä tila — poista orpot tilat ja Turn Tracker -rivit'],
           [
-            '--reorder-ehdot',
-            'Siirrä ehtoriviä manuaalisesti niille määrättyjen pelinappuloiden taakse vuorojärjestyksessä',
+            '--reorder-conditions',
+            'Siirrä ehtorivit manuaalisesti niille määrättyjen tokenien taakse Turn Trackerissa',
           ],
           ['--reinstall-macro', 'Luo GM-makrot uudelleen tai päivitä ne'],
-          ['--reinstall-moniste', 'Luo lokalisoitu ohje-handout uudelleen tai päivitä se'],
+          ['--reinstall-handout', 'Luo lokalisoitu ohje-handout uudelleen tai päivitä se'],
           [
-            '--raportti-tunnus',
-            'Kuiskaa vain GM:n kuntoraportti jokaiselle valitulle tunnukselle (sitä koskevat ehdot)',
+            '--report-token',
+            'Kuiskaa vain GM:lle näkyvä tilaraportti jokaiselle valitulle tokenille (siihen kohdistuvat ja sen asettamat tilat)',
           ],
+          [
+            '--saved',
+            'Näytä valitun tokenin tallennetut pitkäaikaiset tehosteet (valitse ensin token)',
+          ],
+          ['--saved add', 'Lisää tallennettu tehoste (kirous, sairaus jne.) valitulle tokenille'],
+          [
+            '--saved edit &lt;id&gt;',
+            'Muokkaa olemassa olevaa tallennettua tehostetta id:n perusteella',
+          ],
+          ['--saved remove &lt;id&gt;', 'Poista tallennettu tehoste id:n perusteella'],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            'Kopioi tallennettu tehoste Turn Trackeriin (public/masked) tai merkitse se vain GM:lle aktiiviseksi',
+          ],
+          [
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            'Torkkuta tallennetun tehosteen muistutus nykyiselle vuorolle, N kierrokselle tai tälle taistelulle',
+          ],
+          ['--saved snooze-clear &lt;id&gt;', 'Tyhjennä tallennetun tehosteen aktiivinen torkku'],
           [
             '--lang &lt;locale&gt;',
             'Tulosta tämän komennon viestit lisälocalella (kaksikielinen tila)',
@@ -8295,43 +8347,18 @@ const ConditionTrackerMod = (() => {
           ],
           ['--help', 'Näytä lyhyt ohjekortti chatissa'],
           [
-            '--saved torkku &lt;id&gt; --scope käänny|kierrokset|taistele --rounds &lt;n&gt;',
-            'Torkkuta tallennetun tehosteen muistutus nykyiselle vuorolle, N kierrokselle tai tälle taistelulle',
-          ],
-          [
-            '--saved torkku-tyhjennä &lt;id&gt;',
-            'Tyhjennä tallennetun tehosteen aktiivinen torkku',
-          ],
-          [
-            '--lang &lt;locale&gt;',
-            'Tulosta tämän komennon viestit lisäkielellä (kaksikielinen tila)',
-          ],
-          [
-            '--classify pc|npc|ohitattu',
-            'Ohita valittujen merkkien näyttelijätyyppi – valitse tunnukset ensin. Oletuslaajuus on merkki (kirjoittaa attribuutin ct_mod_actor_type); lisää sen sijaan --scope-tunnus tallentaaksesi komentosarjan tilaan',
-          ],
-          [
-            '--classify auto',
-            'Poista näyttelijätyypin ohitus ja palauta valittujen tokenien automaattinen tunnistus',
-          ],
-          [
-            '--classify esitys',
-            'Kuiskaa luokitusdiagnostiikka jokaiselle valitulle tunnukselle – näyttää havaitun tyypin, tunnistuslähteen ja syyn',
-          ],
-          ['--help', 'Näytä lyhyt ohjekortti chatissa'],
-          [
-            '--preset apua',
+            '--preset help',
             'Aloita ohjeen esiasetus: valitse auttaja ja olento, jonka kimppuun hyökätään (lisää --source esivalitaksesi auttaja)',
           ],
           [
-            '--attacker mikä tahansa',
-            'Etu / vain haitta: se koskee kaikkia, jotka hyökkäävät kohteeseen, --source on olento, joka myöntää sen, ja rivi on kohteen alla',
+            '--attacker any',
+            'Vain Etu / Haitta: koskee kaikkia, jotka hyökkäävät kohdetta vastaan, --source on tehosteen myöntävä olento, ja rivi sijoittuu kohteen alle',
           ],
           [
-            '--once tosi|epätosi',
-            'Etu / vain haitta: käytetty seuraavaan hyökkäykseen; GM saa Merkitse käytetyksi -painikkeen',
+            '--once true|false',
+            'Vain Etu / Haitta: kuluu seuraavassa hyökkäyksessä; GM saa Merkitse käytetyksi -painikkeen',
           ],
-          ['--reason &lt;text&gt;', 'Etu / Vain haitta: rivillä näkyvä syymerkki (esim. Ohje)'],
+          ['--reason &lt;text&gt;', 'Vain Etu / Haitta: rivillä näkyvä syytunniste (esim. Ohje)'],
           [
             '--used &lt;condition-id&gt;',
             'Poista kertakäyttöinen tehoste ja ilmoita se käytetyksi',
@@ -8352,9 +8379,12 @@ const ConditionTrackerMod = (() => {
           ['🎯 Kyky', 'Seuraa nimettyä luokka- tai rotukyvykkyyttä — sinulta pyydetään kyvyn nimi'],
           [
             '🍀 Etu',
-            'Kirjaa etulyöntiasema, joka annetaan tokenilta toiselle; ryhmitellään lähteen kanssa aloitejärjestyksessä',
+            'Kirjaa, että yhdellä olennolla on etu toista vastaan (ryhmitellään aloitejärjestyksessä kyseisen olennon kanssa), tai että kenellä tahansa hyökkääjällä on etu kohdetta vastaan (ryhmitellään kohteen kanssa). Valinnainen syytunniste ja kertakäyttöisyyden seuranta.',
           ],
-          ['⬇️ Haitta', 'Kirjaa asetettu haitta; ryhmitellään lähteen kanssa aloitejärjestyksessä'],
+          [
+            '⬇️ Haitta',
+            'Kirjaa, että yhdellä olennolla on haitta toista vastaan, tai että kenellä tahansa hyökkääjällä on haitta kohdetta vastaan (esimerkiksi Dodge). Samat asetukset kuin Edulla.',
+          ],
           ['📝 Muu', 'Vapaamuotoinen mukautettu tunniste — sinulta pyydetään kuvaus'],
         ],
       },
@@ -8367,7 +8397,7 @@ const ConditionTrackerMod = (() => {
         rows: [
           [
             'Kunnes poistetaan',
-            'Pysyvä — on poistettava manuaalisesti valikon tai --remove-komennon kautta',
+            'Pysyvä — on poistettava manuaalisesti valikon tai komennon --remove kautta',
           ],
           [
             'Kohteen seuraavan vuoron lopussa',
@@ -8394,9 +8424,9 @@ const ConditionTrackerMod = (() => {
         visibility: {
           heading: 'Näkyvyystilat',
           rows: [
-            ['julkinen', 'Täysi tehostemerkki näkyy Turn Trackerissa ja julkisessa chatissa.'],
+            ['public', 'Täysi tehostemerkki näkyy Turn Trackerissa ja julkisessa chatissa.'],
             [
-              'naamioitunut',
+              'masked',
               'Pelaajille näytetään epämääräinen julkinen etiketti; täydelliset tiedot ovat GM-vain.',
             ],
             [
@@ -8410,29 +8440,29 @@ const ConditionTrackerMod = (() => {
           intro:
             'Kaikki --tallennetut komennot ovat GM-vain. Valitse tunnus ennen kuin suoritat --saved tai --saved add.',
           rows: [
+            ['!condition-tracker --saved', 'Näytä valitun tunnuksen tallennettuja tehosteita.'],
             [
-              '!condition-tracker --tallennettu',
-              'Näytä valitun tunnuksen tallennettuja tehosteita.',
+              '!condition-tracker --saved add',
+              'Käynnistä tallennetun tehosteen lisäämisen ohjattu toiminto.',
             ],
             [
-              '!condition-tracker --tallennettu lisäys',
-              'Käynnistä ohjattu lisätty-tallennettu tehoste.',
-            ],
-            [
-              '!condition-tracker --saved edit <id>',
+              '!condition-tracker --saved edit &lt;id&gt;',
               'Muokkaa olemassa olevan tallennetun tehosteen tunnisteita tai näkyvyyttä.',
             ],
-            ['!condition-tracker --saved remove <id>', 'Poista tallennettu tehoste pysyvästi.'],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved remove &lt;id&gt;',
+              'Poista tallennettu tehoste pysyvästi.',
+            ],
+            [
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               'Kopioi tallennettu tehoste Turn Trackeriin (julkinen tai peitetty) tai vahvista, että se on vain GM-seuraama.',
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
               'Torkku GM-muistutus tätä vuoroa, N kierrosta tai tätä taistelua varten.',
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
               'Tyhjennä aktiivinen torkku, jotta muistutukset jatkuvat välittömästi.',
             ],
           ],
@@ -8452,13 +8482,13 @@ const ConditionTrackerMod = (() => {
           colCheck: 'Tarkistus',
           colResult: 'Tulos',
           rows: [
-            ['1', 'Tunnuksen tilaohitus (--classify --scope token)', 'pc / npc / ohitettu'],
+            ['1', 'Tunnuksen tilaohitus (--classify --scope token)', 'pc / npc / ignored'],
             [
               '2',
               'Hahmon ct_mod_actor_type-attribuutti (--classify --scope character)',
-              'pc / npc / ohitettu',
+              'pc / npc / ignored',
             ],
-            ['3', 'Linkittämätön tunnus — ei hahmoarkkia', 'huomiotta'],
+            ['3', 'Linkittämätön tunnus — ei hahmoarkkia', 'ignored'],
             ['4', 'Pelisysteemin sovitin (npc / is_npc -attribuutti)', 'pc / npc'],
             [
               '5',
@@ -8476,11 +8506,11 @@ const ConditionTrackerMod = (() => {
             ['pc', 'Pelaajahahmo — aina mukana PP:nä ohjurissa ja tunnistuksessa'],
             ['npc', 'Ei-pelaajahahmo — aina mukana NPC:nä'],
             [
-              'huomiotta',
+              'ignored',
               'Ei koskaan näytetä tai seurata — suljettu pois ohjurin tunnusvalitsimesta',
             ],
             [
-              'tuntematon',
+              'unknown',
               'Vain automaattinen tunnistus; tyyppiä ei voitu määrittää (käsitellään NPC:nä ohjurissa)',
             ],
           ],
@@ -8495,7 +8525,7 @@ const ConditionTrackerMod = (() => {
             ],
             ['!condition-tracker --classify npc', 'Merkitse valitut tunnukset NPC:ksi.'],
             [
-              '!condition-tracker --classify ohitettu',
+              '!condition-tracker --classify ignored',
               'Sulje valitut tunnukset pois kaikesta seurannasta.',
             ],
             [
@@ -8507,11 +8537,11 @@ const ConditionTrackerMod = (() => {
               'Näytä luokitteludiagnostiikka (tyyppi, lähde, syy) jokaiselle valitulle tunnukselle.',
             ],
             [
-              '!condition-tracker --classify PC --scope tunnus',
+              '!condition-tracker --classify pc --scope token',
               'Tunnustason ohitus komentosarjan tilassa — hyödyllinen linkittämättömille tunnuksille.',
             ],
             [
-              '!condition-tracker --classify pc --scope-merkki',
+              '!condition-tracker --classify pc --scope character',
               'Hahmotason ohitus kirjoitetaan ct_mod_actor_type-attribuuttiin — koskee kaikkia tunnuksia, jotka käyttävät samaa hahmoarkkia.',
             ],
           ],
@@ -8525,26 +8555,31 @@ const ConditionTrackerMod = (() => {
         colValues: 'Arvot',
         colDesc: 'Kuvaus',
         rows: [
+          [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            'Aseta aktiivinen pelisysteemi. Tämä muuttaa tilaluetteloa ja palauttaa merkit järjestelmän oletuksiin. Kaikki kelvolliset tunnukset ovat Pelisysteemit-osiossa.',
+          ],
           ['useMarkers', 'true / false', 'Lisää Roll20-tilamarkerit tokeneihin, kun tila lisätään'],
           [
             'useIcons',
-            'tosi / epätosi',
+            'true / false',
             'Näytä lyhyet kuvakekoodit (esim. [G]) emojien sijaan Turn Tracker -riveillä',
           ],
           [
             'subjectPromptBypass',
-            'tosi / epätosi',
-            'Ohita valinnainen kohde-tokenin vaihe Loitsu / Kyky / Muu -vaikutuksille',
+            'true / false',
+            'Ohita valinnainen kohde-tokenin vaihe Loitsu / Kyky / Etu / Haitta / Muu -vaikutuksille',
           ],
           [
             'suppressPublicChat',
-            'tosi / epätosi',
+            'true / false',
             'Estä kaikki julkiset chat-ilmoitukset (lisäys- ja poistoviestit). GM-kuiskaukset eivät vaikutu.',
           ],
           [
             'enablePostApplyMacroButtons',
-            'tosi / epätosi',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            'Näytä Luo makro -painikkeet käyttövahvistuksen kuiskauksessa. Kun asetus on käytössä, jokaisen onnistuneen käytön jälkeen näkyy kaksi painiketta: toinen luo makron, joka toistaa samat kohteet, ja toinen kohdistuu tällä hetkellä valittuun tokeniin.',
           ],
           [
             'healthBar',
@@ -8562,19 +8597,14 @@ const ConditionTrackerMod = (() => {
             'Korvaa tietyn tilan tilamerkki (esim. marker Grappled=grab)',
           ],
           [
-            'merkki',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            'Ohita tietyn ehdon tilamerkki (esim. marker Grappled=grab)',
-          ],
-          [
-            'merkki-poimi',
+            'marker-pick',
             '&lt;Condition&gt;',
             'Avaa visuaalinen merkkivalitsin tietylle ehdolle. Näyttää kaikki kampanjan tunnusmerkit napsautettavina kuvakepainikkeina – napsauta painiketta asettaaksesi kyseisen merkin ehtoon.',
           ],
           [
-            'merkintä selvä',
+            'marker-clear',
             '&lt;Condition&gt;',
-            'Tyhjennä määritetyn tilamerkintä tietylle tilalle, palauta järjestelmän oletusarvo tai jätä se määrittämättä.',
+            'Tyhjennä annetun tilan määritetty tilamerkki, palauta järjestelmän oletus tai jätä se määrittämättä.',
           ],
         ],
       },
@@ -9243,11 +9273,11 @@ const ConditionTrackerMod = (() => {
             "Sélectionnez d'abord un ou plusieurs jetons, puis exécutez cette commande pour obtenir un murmure GM répertoriant toutes les conditions appliquées à et par chaque jeton sélectionné. Également disponible sous forme de macro ConditionTrackerReportToken.",
           ],
           [
-            '!condition-tracker --menu',
-            'Ouvrir le menu principal pour appliquer, consulter ou supprimer des conditions.',
+            '!condition-tracker --saved',
+            "Sélectionnez d'abord un jeton, puis exécutez cette commande pour afficher et gérer les effets enregistrés de longue durée (malédictions, maladies, handicaps cachés, etc.) de ce jeton. Disponible aussi via la macro ConditionTrackerSaved.",
           ],
           [
-            '!condition-tracker --classify afficher',
+            '!condition-tracker --classify show',
             'Sélectionnez d’abord un ou plusieurs jetons, puis exécutez cette commande pour afficher un message de diagnostic indiquant la classification d’acteur, la source de détection et la raison de chaque jeton. Utilisez --classify pc|npc|ignored pour remplacer, ou --classify auto pour restaurer la détection automatique. Également disponible en tant que macro ConditionTrackerClassify.',
           ],
           [
@@ -9264,23 +9294,23 @@ const ConditionTrackerMod = (() => {
         colEvent: 'Événement commun',
         rows: [
           [
-            '!condition-tracker --prompt --condition Grappiné',
+            '!condition-tracker --prompt --condition Grappled',
             "Attrapez ou saisissez une cible et laissez l'assistant vous demander la source, la cible et la durée.",
           ],
           [
-            '!condition-tracker --prompt --condition Couché',
+            '!condition-tracker --prompt --condition Prone',
             'Frappez un jeton à terre avec la condition déjà sélectionnée.',
           ],
           [
-            '!condition-tracker --prompt --condition Empoisonné',
+            '!condition-tracker --prompt --condition Poisoned',
             'Présélectionnez Empoisonné pour les effets de poison, les dangers ou les attaques toxiques.',
           ],
           [
-            '!condition-tracker --prompt --condition Étourdi',
+            '!condition-tracker --prompt --condition Stunned',
             'Présélectionnez Étourdi pour les étourdissements, les effets de choc et les effets de contrôle strict.',
           ],
           [
-            '!condition-tracker --prompt --condition Aveuglé',
+            '!condition-tracker --prompt --condition Blinded',
             "Présélectionnez Aveuglé pour les effets de flash, d'obscurité, de fumée ou de déficience visuelle.",
           ],
           [
@@ -9288,15 +9318,15 @@ const ConditionTrackerMod = (() => {
             'Application directe en utilisant les noms exacts de jetons/caractères (insensible à la casse).',
           ],
           [
-            '!condition-tracker --source gala --target boss --condition Couché --duration 1 tour',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
             'Application directe en utilisant des noms partiels uniques ; si plusieurs jetons correspondent, le mod demande un nom ou un identifiant de jeton plus spécifique.',
           ],
           [
-            '!condition-tracker --preset aide',
+            '!condition-tracker --preset help',
             "Action d'aide : choisissez l'assistant (par exemple un familier), puis la créature attaquée. La prochaine attaque contre lui a un avantage jusqu'à ce qu'elle soit utilisée ou jusqu'au début du prochain tour de l'assistant. Ajoutez --source avec un nom ou un identifiant de jeton pour présélectionner l'assistant.",
           ],
           [
-            "!condition-tracker --source Sorcier --target Ogre --condition Avantage --attacker n'importe quel --reason Feu féerique --duration 10 tours",
+            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
             'Avantage pour chaque attaquant contre une cible, étiqueté avec la raison.',
           ],
         ],
@@ -9306,12 +9336,12 @@ const ConditionTrackerMod = (() => {
         colFlag: 'Option',
         colDesc: 'Description',
         rows: [
-          ['--rapide', 'Interface de l’assistant pas à pas'],
-          ['--multi-cible', 'Appliquer une condition à plusieurs jetons cibles'],
+          ['--prompt', 'Interface de l’assistant pas à pas'],
+          ['--multi-target', 'Appliquer une condition à plusieurs jetons cibles'],
           ['--menu', 'Afficher le menu principal (ajouter remove pour le menu de suppression)'],
           [
-            '--source X --cible Y --condition Z',
-            'Appliquer une condition directement sans l’assistant',
+            '--source X --target Y --condition Z',
+            "Appliquer directement une condition sans l'assistant (X/Y peut être un identifiant de jeton, un nom de jeton ou le nom d'un personnage lié ; la recherche est insensible à la casse et accepte les noms partiels uniques)",
           ],
           ['--duration &lt;valeur&gt;', 'Durée pour une application directe (ex. 2 rounds)'],
           ['--other &lt;texte&gt;', 'Texte personnalisé pour les types Sort / Capacité / Autre'],
@@ -9319,79 +9349,79 @@ const ConditionTrackerMod = (() => {
             '--remove &lt;id-condition&gt;',
             'Supprimer une condition spécifique par son identifiant unique',
           ],
-          ['--config &lt;option&gt; &lt;valeur&gt;', 'Modifier les paramètres de configuration'],
           [
-            '--prompt --subjectPromptBypass vrai|faux',
+            '--config &lt;option&gt; &lt;value&gt;',
+            'Modifier les paramètres de configuration (voir la section Configuration ci-dessous)',
+          ],
+          [
+            '--prompt --subjectPromptBypass true|false',
             'Remplacer subjectPromptBypass pour cette commande uniquement (prend aussi en charge --subject-prompt-bypass)',
           ],
-          ['--nettoyage', 'Nettoyer l’état — supprimer les conditions et lignes orphelines'],
           [
-            '--conditions de réapprovisionnement',
-            'Repositionner manuellement les lignes de condition après leurs jetons assignés dans l’ordre d’initiative',
+            '--cleanup',
+            "Réconcilier l'état — supprimer les conditions orphelines et les lignes orphelines du Turn Tracker",
           ],
-          ['--réinstaller-macro', 'Recréer ou mettre à jour les macros MJ'],
-          ['--réinstaller-document', 'Recréer ou mettre à jour le livret d’aide localisé'],
           [
-            '--jeton de rapport',
+            '--reorder-conditions',
+            'Repositionner manuellement les lignes de condition après leurs jetons assignés dans le Turn Tracker',
+          ],
+          ['--reinstall-macro', 'Recréer ou mettre à jour les macros MJ'],
+          ['--reinstall-handout', 'Recréer ou mettre à jour le livret d’aide localisé'],
+          [
+            '--report-token',
             'Chuchotez un rapport de condition réservé au GM pour chaque jeton sélectionné (conditions appliquées à et par celui-ci)',
           ],
+          [
+            '--saved',
+            "Afficher les effets enregistrés de longue durée du jeton sélectionné (sélectionnez d'abord le jeton)",
+          ],
+          [
+            '--saved add',
+            'Ajouter un effet enregistré (malédiction, maladie, etc.) au jeton sélectionné',
+          ],
+          ['--saved edit &lt;id&gt;', 'Modifier un effet enregistré existant par son identifiant'],
+          ['--saved remove &lt;id&gt;', 'Supprimer un effet enregistré par son identifiant'],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            'Copier un effet enregistré dans le Turn Tracker (public/masked) ou le marquer comme actif réservé au MJ',
+          ],
+          [
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            "Reporter un rappel d'effet enregistré pour le tour en cours, N rounds ou ce combat",
+          ],
+          ['--saved snooze-clear &lt;id&gt;', 'Annuler un report actif sur un effet enregistré'],
           [
             '--lang &lt;locale&gt;',
             'Afficher les messages de cette commande dans une locale supplémentaire (mode bilingue)',
           ],
           [
             '--classify pc|npc|ignored',
-            'Remplacer le type d’acteur pour les tokens sélectionnés — sélectionner d’abord les tokens. La portée par défaut est le personnage (écrit l’attribut ct_mod_actor_type) ; ajouter --scope token pour stocker dans l’état du script',
+            "Remplacer le type d'acteur des jetons sélectionnés — sélectionnez d'abord le ou les jetons. La portée par défaut est le personnage (écrit l'attribut ct_mod_actor_type) ; ajoutez --scope token pour le stocker plutôt dans l'état du script",
           ],
           [
             '--classify auto',
-            'Supprimer la substitution du type d’acteur et restaurer la détection automatique pour les tokens sélectionnés',
-          ],
-          [
-            '--classify show',
-            'Chuchoter un diagnostic de classification pour chaque token sélectionné — montre le type détecté, la source de détection et la raison',
-          ],
-          ['--help', 'Afficher une carte d’aide rapide dans le chat'],
-          [
-            '--saved répétition &lt;id&gt; --scope tour|tours|combat --rounds &lt;n&gt;',
-            "Répéter un rappel d'effet enregistré pour le tour en cours, N rounds ou ce combat",
-          ],
-          [
-            '--saved répétition-effacement &lt;id&gt;',
-            'Effacer une répétition active sur un effet enregistré',
-          ],
-          [
-            '--lang &lt;locale&gt;',
-            'Afficher les messages de cette commande dans une locale supplémentaire (mode bilingue)',
-          ],
-          [
-            '--classify pc|npc|ignoré',
-            "Remplacez le type d'acteur pour les jetons sélectionnés : sélectionnez d'abord le(s) jeton(s). La portée par défaut est le caractère (écrit l'attribut ct_mod_actor_type) ; ajoutez plutôt le jeton --scope à stocker dans l'état de script",
-          ],
-          [
-            '--classify automatique',
             "Supprimez le remplacement du type d'acteur et restaurez la détection automatique pour les jetons sélectionnés",
           ],
           [
-            '--classify spectacle',
+            '--classify show',
             'Chuchotez un diagnostic de classification pour chaque jeton sélectionné : affiche le type détecté, la source de détection et la raison.',
           ],
           ['--help', "Afficher une brève carte d'aide dans le chat"],
           [
-            'Aide --preset',
+            '--preset help',
             "Démarrez le préréglage Aide : choisissez l'assistant et la créature attaquée (ajoutez --source pour présélectionner l'assistant)",
           ],
           [
-            "--attacker n'importe lequel",
-            "Avantage / Inconvénient uniquement : il s'applique à celui qui attaque la cible, --source est la créature qui l'accorde et la ligne se trouve sous la cible.",
+            '--attacker any',
+            "Avantage / Désavantage uniquement : s'applique à quiconque attaque la cible, --source est la créature qui l'accorde et la ligne se place sous la cible",
           ],
           [
-            '--once vrai|faux',
-            'Avantage / Inconvénient uniquement : épuisé par la prochaine attaque ; le MJ obtient un bouton Marquer comme utilisé',
+            '--once true|false',
+            'Avantage / Désavantage uniquement : consommé par la prochaine attaque ; le MJ obtient un bouton Marquer comme utilisé',
           ],
           [
             '--reason &lt;text&gt;',
-            "Avantage/Inconvénient uniquement : le libellé du motif s'affiche dans la ligne (par exemple, Aide)",
+            'Avantage / Désavantage uniquement : libellé du motif affiché dans la ligne (par ex. Aide)',
           ],
           [
             '--used &lt;condition-id&gt;',
@@ -9416,11 +9446,11 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '🍀 Avantage',
-            'Enregistrer un avantage accordé d’un jeton à un autre ; groupé avec la source dans l’initiative',
+            "Enregistrer qu'une créature a l'avantage contre une autre (groupé avec cette créature dans l'initiative), ou que n'importe quel attaquant a l'avantage contre une cible (groupé avec la cible). Libellé de motif facultatif et suivi à usage unique.",
           ],
           [
             '⬇️ Désavantage',
-            'Enregistrer un désavantage imposé ; groupé avec la source dans l’initiative',
+            "Enregistrer qu'une créature a le désavantage contre une autre, ou que n'importe quel attaquant a le désavantage contre une cible (par exemple Esquive). Mêmes options que l'Avantage.",
           ],
           [
             '📝 Autre',
@@ -9462,11 +9492,11 @@ const ConditionTrackerMod = (() => {
           heading: 'Modes de visibilité',
           rows: [
             [
-              'publique',
+              'public',
               'L’étiquette d’effet complet est visible dans Turn Tracker et dans le chat public.',
             ],
             [
-              'masqué',
+              'masked',
               'Une vague étiquette publique est montrée aux joueurs ; tous les détails sont réservés au GM.',
             ],
             [
@@ -9481,32 +9511,29 @@ const ConditionTrackerMod = (() => {
             "Toutes les commandes --saved sont réservées à GM. Sélectionnez un jeton avant d'exécuter --saved ou --saved add.",
           rows: [
             [
-              '!condition-tracker --sauvé',
+              '!condition-tracker --saved',
               'Afficher les effets enregistrés pour le jeton sélectionné.',
             ],
+            ['!condition-tracker --saved add', "Lancez l'assistant d'ajout d'effet enregistré."],
             [
-              '!condition-tracker --ajout enregistré',
-              "Lancez l'assistant d'ajout d'effet enregistré.",
-            ],
-            [
-              '!condition-tracker --saved edit <id>',
+              '!condition-tracker --saved edit &lt;id&gt;',
               "Modifiez les étiquettes ou la visibilité d'un effet enregistré existant.",
             ],
             [
-              '!condition-tracker --saved remove <id>',
+              '!condition-tracker --saved remove &lt;id&gt;',
               'Supprimer définitivement un effet enregistré.',
             ],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               "Copiez un effet enregistré dans le Turn Tracker (public ou masqué) ou confirmez qu'il est suivi uniquement par GM.",
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
-              'Répétez un rappel de MJ pour ce tour, N rounds ou ce combat.',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+              'Reporter un rappel du MJ pour ce tour, N rounds ou ce combat.',
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
-              'Supprimez une répétition active pour que les rappels reprennent immédiatement.',
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
+              'Annuler un report actif pour que les rappels reprennent immédiatement.',
             ],
           ],
         },
@@ -9525,20 +9552,20 @@ const ConditionTrackerMod = (() => {
           colCheck: 'Vérification',
           colResult: 'Résultat',
           rows: [
-            ['1', "Substitution d'état du token (--classify --scope token)", 'pc / npc / ignoré'],
+            ['1', "Substitution d'état du token (--classify --scope token)", 'pc / npc / ignored'],
             [
               '2',
               'Attribut ct_mod_actor_type du personnage (--classify --scope character)',
-              'pc / npc / ignoré',
+              'pc / npc / ignored',
             ],
-            ['3', 'Token non lié — aucune fiche de personnage', 'ignoré'],
-            ['4', 'Adaptateur de système de jeu (attribut npc / is_npc)', 'PC / PNJ'],
+            ['3', 'Token non lié — aucune fiche de personnage', 'ignored'],
+            ['4', 'Adaptateur de système de jeu (attribut npc / is_npc)', 'pc / npc'],
             [
               '5',
               "Scan d'attributs NPC génériques (npc, is_npc, npcflag, sheet_type, character_type)",
-              'PC / PNJ',
+              'pc / npc',
             ],
-            ['6', 'Repli controlledby du personnage', 'PC / PNJ'],
+            ['6', 'Repli controlledby du personnage', 'pc / npc'],
           ],
         },
         types: {
@@ -9546,14 +9573,11 @@ const ConditionTrackerMod = (() => {
           colType: 'Taper',
           colMeaning: 'Signification',
           rows: [
+            ['pc', "Personnage joueur — toujours inclus comme PJ dans l'assistant et la détection"],
+            ['npc', 'Personnage non joueur — toujours inclus comme PNJ'],
+            ['ignored', "Jamais affiché ni suivi — exclu du sélecteur de tokens de l'assistant"],
             [
-              'ordinateur',
-              "Personnage joueur — toujours inclus comme PJ dans l'assistant et la détection",
-            ],
-            ['PNJ', 'Personnage non joueur — toujours inclus comme PNJ'],
-            ['ignoré', "Jamais affiché ni suivi — exclu du sélecteur de tokens de l'assistant"],
-            [
-              'inconnu',
+              'unknown',
               "Détection automatique uniquement ; type indéterminé (traité comme PNJ dans l'assistant)",
             ],
           ],
@@ -9563,28 +9587,28 @@ const ConditionTrackerMod = (() => {
           intro: "Sélectionne un ou plusieurs tokens avant d'exécuter les commandes --classify.",
           rows: [
             [
-              '!condition-tracker --classify pièce',
+              '!condition-tracker --classify pc',
               'Marquer les tokens sélectionnés comme PJ (portée personnage par défaut).',
             ],
             ['!condition-tracker --classify npc', 'Marquer les tokens sélectionnés comme PNJ.'],
             [
-              '!condition-tracker --classify ignoré',
+              '!condition-tracker --classify ignored',
               'Exclure les tokens sélectionnés de tout suivi.',
             ],
             [
-              '!condition-tracker --classifier automatiquement',
+              '!condition-tracker --classify auto',
               'Supprimer la substitution — restaurer la détection automatique.',
             ],
             [
-              '!condition-tracker --classify afficher',
+              '!condition-tracker --classify show',
               'Afficher le diagnostic de classification (type, source, raison) pour chaque token sélectionné.',
             ],
             [
-              '!condition-tracker --classify pc --scope jeton',
+              '!condition-tracker --classify pc --scope token',
               "Substitution au niveau du token dans l'état du script — utile pour les tokens non liés.",
             ],
             [
-              '!condition-tracker --classify pc --scope caractère',
+              '!condition-tracker --classify pc --scope character',
               "Substitution au niveau du personnage dans l'attribut ct_mod_actor_type — s'applique à tous les tokens partageant la même fiche.",
             ],
           ],
@@ -9599,29 +9623,34 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Description',
         rows: [
           [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            'Définir le système de jeu actif. Cela modifie la liste des conditions et rétablit les marqueurs par défaut du système. Voir la section Systèmes de jeu pour tous les identifiants valides.',
+          ],
+          [
             'useMarkers',
             'true / false',
             'Appliquer des marqueurs de statut Roll20 aux jetons lors de l’ajout d’une condition',
           ],
           [
             'useIcons',
-            'vrai / faux',
+            'true / false',
             'Afficher des codes d’icônes courts (ex. [G]) dans les lignes du suivi d’initiative',
           ],
           [
             'subjectPromptBypass',
-            'vrai / faux',
-            'Ignorer l’étape sujet optionnelle pour les effets Sort / Capacité / Autre',
+            'true / false',
+            "Ignorer l'étape facultative du jeton sujet pour les effets Sort / Capacité / Avantage / Désavantage / Autre",
           ],
           [
             'suppressPublicChat',
-            'vrai / faux',
+            'true / false',
             'Supprimer toutes les annonces publiques de chat (messages d’application et de suppression). Les chuchotements du MJ ne sont pas affectés.',
           ],
           [
             'enablePostApplyMacroButtons',
-            'vrai / faux',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            "Afficher des boutons Créer une macro dans le murmure de confirmation d'application. Lorsque cette option est activée, deux boutons apparaissent après chaque application réussie : l'un crée une macro qui rejoue les mêmes cibles, l'autre s'applique au jeton actuellement sélectionné.",
           ],
           [
             'healthBar',
@@ -9639,17 +9668,12 @@ const ConditionTrackerMod = (() => {
             'Remplacer le marqueur utilisé pour une condition spécifique (ex. marker Grappled=grab)',
           ],
           [
-            'marqueur',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            "Remplacer le marqueur d'état utilisé pour une condition spécifique (par exemple, marqueur Grappled=grab)",
-          ],
-          [
-            'sélection de marqueurs',
+            'marker-pick',
             '&lt;Condition&gt;',
             "Ouvrez un sélecteur de marqueur visuel pour la condition donnée. Affiche tous les marqueurs de jetons de campagne sous forme de boutons d'icônes cliquables : cliquez sur un bouton pour définir ce marqueur pour la condition.",
           ],
           [
-            'marqueur-clair',
+            'marker-clear',
             '&lt;Condition&gt;',
             "Effacez le marqueur d'état configuré pour la condition donnée, en restaurant les paramètres par défaut du système ou en le laissant non défini.",
           ],
@@ -10321,11 +10345,11 @@ const ConditionTrackerMod = (() => {
             'Wählen Sie zuerst einen oder mehrere Token aus und führen Sie dann diesen Befehl aus, um eine GM-Flüstermeldung zu erhalten, in der alle Bedingungen aufgeführt sind, die auf und von jedem ausgewählten Token angewendet werden. Auch als ConditionTrackerReportToken-Makro verfügbar.',
           ],
           [
-            '!condition-tracker --menu',
-            'Hauptmenü öffnen, um Zustände anzuwenden, anzusehen oder zu entfernen.',
+            '!condition-tracker --saved',
+            'Wählen Sie zuerst ein Token aus und führen Sie dann diesen Befehl aus, um gespeicherte Langzeiteffekte (Flüche, Krankheiten, versteckte Debuffs usw.) für dieses Token anzuzeigen und zu verwalten. Auch als ConditionTrackerSaved-Makro verfügbar.',
           ],
           [
-            '!condition-tracker --classify anzeigen',
+            '!condition-tracker --classify show',
             'Wählen Sie zunächst ein oder mehrere Token aus und führen Sie dann diesen Befehl aus, um eine Diagnosemeldung anzuzeigen, die die Akteurklassifizierung, die Erkennungsquelle und den Grund jedes Tokens anzeigt. Verwenden Sie --classify pc|npc|ignored zum Überschreiben oder --classify auto, um die automatische Erkennung wiederherzustellen. Auch als ConditionTrackerClassify-Makro verfügbar.',
           ],
           [
@@ -10342,39 +10366,39 @@ const ConditionTrackerMod = (() => {
         colEvent: 'Gemeinsames Ereignis',
         rows: [
           [
-            '!condition-tracker --prompt --condition Gekämpft',
+            '!condition-tracker --prompt --condition Grappled',
             'Greifen oder ergreifen Sie ein Ziel und lassen Sie den Assistenten nach Quelle, Ziel und Dauer fragen.',
           ],
           [
             '!condition-tracker --prompt --condition Prone',
-            'Klopfe einen Token in den Boden, wobei die Bedingung bereits ausgewählt ist.',
+            'Ein Token umwerfen, wobei der Zustand bereits ausgewählt ist.',
           ],
           [
-            '!condition-tracker --prompt --condition Vergiftet',
+            '!condition-tracker --prompt --condition Poisoned',
             'Wählen Sie „Vergiftet“ vorab für Gifteffekte, Gefahren oder toxische Angriffe aus.',
           ],
           [
-            '!condition-tracker --prompt --condition Betäubt',
+            '!condition-tracker --prompt --condition Stunned',
             'Wählen Sie „Betäubt“ vorab für Betäubungen, Schockeffekte und harte Kontrolleffekte aus.',
           ],
           [
-            '!condition-tracker --prompt --condition Geblendet',
-            'Wählen Sie „Blinded“ für Blitz, Dunkelheit, Rauch oder sehbehindernde Effekte.',
+            '!condition-tracker --prompt --condition Blinded',
+            'Wählen Sie „Geblendet“ vorab für Blitz, Dunkelheit, Rauch oder sehbehindernde Effekte aus.',
           ],
           [
-            '!condition-tracker --source „Sir Galahad“ --target „Goblin-Boss“ --condition Gekämpft --duration 1 Runde',
-            'Direkte Anwendung unter Verwendung exakter Token-/Zeichennamen (ohne Berücksichtigung der Groß- und Kleinschreibung).',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
+            'Direkte Anwendung mit exakten Token-/Charakternamen (Groß- und Kleinschreibung wird nicht beachtet).',
           ],
           [
-            '!condition-tracker --source Gala --target Boss --condition Liegend --duration 1 Runde',
-            'Direkte Anwendung mit eindeutigen Teilnamen; Wenn mehrere Token übereinstimmen, fragt der Mod nach einem spezifischeren Namen oder einer spezifischeren Token-ID.',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
+            'Direkte Anwendung mit eindeutigen Teilnamen; passen mehrere Token, fragt der Mod nach einem genaueren Namen oder einer Token-ID.',
           ],
           [
-            '!condition-tracker --preset Hilfe',
+            '!condition-tracker --preset help',
             'Hilfsaktion: Wählen Sie den Helfer (z. B. einen Vertrauten) und dann die Kreatur aus, die angegriffen wird. Der nächste Angriff gegen ihn hat einen Vorteil, bis er verwendet wird oder bis der nächste Zug des Helfers beginnt. Fügen Sie --source mit einem Tokennamen oder einer Token-ID hinzu, um den Helfer vorab auszuwählen.',
           ],
           [
-            '!condition-tracker --source Zauberer --target Oger --condition Vorteil --attacker beliebig --reason Feenfeuer --duration 10 Runden',
+            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
             'Vorteil für jeden Angreifer gegenüber einem Ziel, gekennzeichnet mit dem Grund.',
           ],
         ],
@@ -10386,26 +10410,57 @@ const ConditionTrackerMod = (() => {
         rows: [
           ['--prompt', 'Schritt-für-Schritt-Assistent-Oberfläche'],
           ['--multi-target', 'Zustand auf mehrere Ziel-Tokens anwenden'],
-          ['--Speisekarte', 'Hauptmenü anzeigen (remove für Entfernungsmenü hinzufügen)'],
-          ['--source X --target Y --condition Z', 'Zustand direkt ohne Assistenten anwenden'],
+          ['--menu', 'Hauptmenü anzeigen (add remove für das Entfernungsmenü)'],
+          [
+            '--source X --target Y --condition Z',
+            'Einen Zustand direkt ohne Assistenten anwenden (X/Y können Token-ID, Token-Name oder verknüpfter Charaktername sein; Groß- und Kleinschreibung wird nicht beachtet, eindeutige Teilnamen werden unterstützt)',
+          ],
           ['--duration &lt;Wert&gt;', 'Dauer für direkte Anwendung (z. B. 2 rounds)'],
           ['--other &lt;Text&gt;', 'Benutzerdefinierter Text für Zauber / Fähigkeit / Sonstiges'],
           ['--remove &lt;Zustands-ID&gt;', 'Bestimmten Zustand per eindeutiger ID entfernen'],
-          ['--config &lt;Option&gt; &lt;Wert&gt;', 'Konfigurationseinstellungen anpassen'],
           [
-            '--prompt --subjectPromptBypass wahr|falsch',
+            '--config &lt;option&gt; &lt;value&gt;',
+            'Konfigurationseinstellungen anpassen (siehe Abschnitt Konfiguration unten)',
+          ],
+          [
+            '--prompt --subjectPromptBypass true|false',
             'subjectPromptBypass nur für diesen Befehl überschreiben (unterstützt auch --subject-prompt-bypass)',
           ],
-          ['--cleanup', 'Status bereinigen — verwaiste Zustände und Zeilen entfernen'],
+          ['--cleanup', 'Status bereinigen — verwaiste Zustände und Turn-Tracker-Zeilen entfernen'],
           [
             '--reorder-conditions',
-            'Bedingungszeilen manuell hinter ihre zugewiesenen Tokens in der Rundenreihenfolge verschieben',
+            'Bedingungszeilen manuell hinter ihre zugewiesenen Tokens im Turn Tracker verschieben',
           ],
           ['--reinstall-macro', 'GM-Makros neu erstellen oder aktualisieren'],
           ['--reinstall-handout', 'Lokalisiertes Hilfe-Handout neu erstellen oder aktualisieren'],
           [
             '--report-token',
             'Flüstern Sie einen Nur-GM-Zustandsbericht für jeden ausgewählten Token (auf ihn angewendete und von ihm angewendete Bedingungen)',
+          ],
+          [
+            '--saved',
+            'Gespeicherte Langzeiteffekte für das ausgewählte Token anzeigen (zuerst Token auswählen)',
+          ],
+          [
+            '--saved add',
+            'Einen gespeicherten Effekt (Fluch, Krankheit usw.) zum ausgewählten Token hinzufügen',
+          ],
+          [
+            '--saved edit &lt;id&gt;',
+            'Einen vorhandenen gespeicherten Effekt anhand seiner ID bearbeiten',
+          ],
+          ['--saved remove &lt;id&gt;', 'Einen gespeicherten Effekt anhand seiner ID entfernen'],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            'Einen gespeicherten Effekt in den Turn Tracker kopieren (public/masked) oder als nur für den GM aktiv markieren',
+          ],
+          [
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            'Eine Erinnerung an einen gespeicherten Effekt für den aktuellen Zug, N Runden oder diesen Kampf zurückstellen',
+          ],
+          [
+            '--saved snooze-clear &lt;id&gt;',
+            'Eine aktive Zurückstellung eines gespeicherten Effekts aufheben',
           ],
           [
             '--lang &lt;Locale&gt;',
@@ -10425,40 +10480,15 @@ const ConditionTrackerMod = (() => {
           ],
           ['--help', 'Kurze Hilfekarte im Chat anzeigen'],
           [
-            '--saved Schlummern &lt;id&gt; --scope drehen|runden|kämpfen --rounds &lt;n&gt;',
-            'Schalten Sie eine gespeicherte Effekterinnerung für die aktuelle Runde, N Runden oder diesen Kampf ein',
-          ],
-          [
-            '--saved Schlummerfunktion &lt;id&gt;',
-            'Löschen Sie eine aktive Schlummerfunktion für einen gespeicherten Effekt',
-          ],
-          [
-            '--lang &lt;locale&gt;',
-            'Geben Sie die Nachrichten dieses Befehls in einem zusätzlichen Gebietsschema aus (zweisprachiger Modus).',
-          ],
-          [
-            '--classify pc|npc|ignoriert',
-            'Überschreiben Sie den Akteurtyp für ausgewählte Token – wählen Sie zuerst Token aus. Der Standardbereich ist Zeichen (schreibt das Attribut ct_mod_actor_type); Fügen Sie stattdessen das Token --scope hinzu, um es im Skriptstatus zu speichern',
-          ],
-          [
-            '--classify automatisch',
-            'Entfernen Sie die Überschreibung des Akteurtyps und stellen Sie die automatische Erkennung für ausgewählte Token wieder her',
-          ],
-          [
-            '--classify anzeigen',
-            'Flüstern Sie eine Klassifizierungsdiagnose für jedes ausgewählte Token – zeigt den erkannten Typ, die Erkennungsquelle und den Grund an',
-          ],
-          ['--help', 'Zeigen Sie im Chat eine kurze Hilfekarte an'],
-          [
-            '--preset Hilfe',
+            '--preset help',
             'Starten Sie die Voreinstellung „Hilfe“: Wählen Sie den Helfer und die angegriffene Kreatur aus (fügen Sie --source hinzu, um den Helfer vorab auszuwählen).',
           ],
           [
-            '--attacker beliebig',
+            '--attacker any',
             'Nur Vorteil/Nachteil: Es gilt für denjenigen, der das Ziel angreift, --source ist die Kreatur, die es gewährt, und die Reihe befindet sich unter dem Ziel',
           ],
           [
-            '--once wahr|falsch',
+            '--once true|false',
             'Nur Vorteil/Nachteil: beim nächsten Angriff aufgebraucht; Der Spielleiter erhält die Schaltfläche „Als verwendet markieren“.',
           ],
           [
@@ -10488,9 +10518,12 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '🍀 Vorteil',
-            'Vorteil von einem Token auf einen anderen aufzeichnen; in der Initiative mit der Quelle gruppiert',
+            'Festhalten, dass eine Kreatur gegenüber einer anderen Vorteil hat (in der Initiative mit dieser Kreatur gruppiert) oder dass jeder Angreifer gegenüber einem Ziel Vorteil hat (mit dem Ziel gruppiert). Optionale Begründung und Einmal-Verfolgung.',
           ],
-          ['⬇️ Nachteil', 'Nachteil aufzeichnen; in der Initiative mit der Quelle gruppiert'],
+          [
+            '⬇️ Nachteil',
+            'Festhalten, dass eine Kreatur gegenüber einer anderen Nachteil hat oder dass jeder Angreifer gegenüber einem Ziel Nachteil hat (zum Beispiel Ausweichen). Dieselben Optionen wie bei Vorteil.',
+          ],
           [
             '📝 Sonstiges',
             'Freies benutzerdefiniertes Etikett — du wirst nach einer Beschreibung gefragt',
@@ -10531,15 +10564,15 @@ const ConditionTrackerMod = (() => {
           heading: 'Sichtbarkeitsmodi',
           rows: [
             [
-              'öffentlich',
+              'public',
               'Die vollständige Effektbezeichnung ist im Turn Tracker und im öffentlichen Chat sichtbar.',
             ],
             [
-              'maskiert',
+              'masked',
               'Den Spielern wird ein vages öffentliches Label angezeigt; Alle Details sind nur für GM verfügbar.',
             ],
             [
-              'GM',
+              'gm',
               'Keine Turn-Tracker-Reihe. Alle Details werden im Status gespeichert und an den GM geflüstert, wenn der betroffene Spielstein die Spitze der Initiative erreicht.',
             ],
           ],
@@ -10554,27 +10587,27 @@ const ConditionTrackerMod = (() => {
               'Gespeicherte Effekte für das ausgewählte Token anzeigen.',
             ],
             [
-              '!condition-tracker --saved hinzufügen',
+              '!condition-tracker --saved add',
               'Starten Sie den Assistenten zum Hinzufügen gespeicherter Effekte.',
             ],
             [
-              '!condition-tracker --saved edit <id>',
+              '!condition-tracker --saved edit &lt;id&gt;',
               'Bearbeiten Sie Beschriftungen oder Sichtbarkeit für einen vorhandenen gespeicherten Effekt.',
             ],
             [
-              '!condition-tracker --saved remove <id>',
+              '!condition-tracker --saved remove &lt;id&gt;',
               'Einen gespeicherten Effekt dauerhaft entfernen.',
             ],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               'Kopieren Sie einen gespeicherten Effekt in den Turn Tracker (öffentlich oder maskiert) oder bestätigen Sie, dass er nur von GM verfolgt wird.',
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
               'Schalten Sie eine GM-Erinnerung für diesen Zug, N Runden oder diesen Kampf aus.',
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
               'Löschen Sie eine aktive Schlummerfunktion, damit die Erinnerungen sofort fortgesetzt werden.',
             ],
           ],
@@ -10594,24 +10627,20 @@ const ConditionTrackerMod = (() => {
           colCheck: 'Prüfung',
           colResult: 'Ergebnis',
           rows: [
-            [
-              '1',
-              'Token-Zustandsüberschreibung (--classify --scope token)',
-              'PC / NPC / ignoriert',
-            ],
+            ['1', 'Token-Zustandsüberschreibung (--classify --scope token)', 'pc / npc / ignored'],
             [
               '2',
               'Charakter ct_mod_actor_type-Attribut (--classify --scope character)',
-              'PC / NPC / ignoriert',
+              'pc / npc / ignored',
             ],
-            ['3', 'Nicht verknüpftes Token — kein Charakterbogen', 'ignoriert'],
-            ['4', 'Spielsystem-Adapter (npc / is_npc Attribut)', 'PC / NPC'],
+            ['3', 'Nicht verknüpftes Token — kein Charakterbogen', 'ignored'],
+            ['4', 'Spielsystem-Adapter (npc / is_npc Attribut)', 'pc / npc'],
             [
               '5',
               'Generische NSC-Attributsuche (npc, is_npc, npcflag, sheet_type, character_type)',
-              'PC / NPC',
+              'pc / npc',
             ],
-            ['6', 'Charakter controlledby-Fallback', 'PC / NPC'],
+            ['6', 'Charakter controlledby-Fallback', 'pc / npc'],
           ],
         },
         types: {
@@ -10619,14 +10648,14 @@ const ConditionTrackerMod = (() => {
           colType: 'Typ',
           colMeaning: 'Bedeutung',
           rows: [
-            ['Stk', 'Spielercharakter — immer als SC im Assistenten und bei der Erkennung'],
-            ['NPC', 'Nicht-Spieler-Charakter — immer als NSC'],
+            ['pc', 'Spielercharakter — immer als SC im Assistenten und bei der Erkennung'],
+            ['npc', 'Nicht-Spieler-Charakter — immer als NSC'],
             [
-              'ignoriert',
+              'ignored',
               'Wird nie angezeigt oder verfolgt — aus dem Token-Picker des Assistenten ausgeschlossen',
             ],
             [
-              'unbekannt',
+              'unknown',
               'Nur automatisch erkannt; Typ konnte nicht bestimmt werden (als NSC im Assistenten behandelt)',
             ],
           ],
@@ -10636,12 +10665,12 @@ const ConditionTrackerMod = (() => {
           intro: 'Wähle ein oder mehrere Tokens aus, bevor du --classify-Befehle verwendest.',
           rows: [
             [
-              '!condition-tracker --classify Stk',
+              '!condition-tracker --classify pc',
               'Ausgewählte Tokens als SCs markieren (Standardbereich: Charakter).',
             ],
             ['!condition-tracker --classify npc', 'Ausgewählte Tokens als NSCs markieren.'],
             [
-              '!condition-tracker --classify ignoriert',
+              '!condition-tracker --classify ignored',
               'Ausgewählte Tokens von der gesamten Verfolgung ausschließen.',
             ],
             [
@@ -10649,15 +10678,15 @@ const ConditionTrackerMod = (() => {
               'Überschreibung entfernen — automatische Erkennung wiederherstellen.',
             ],
             [
-              '!condition-tracker --classify anzeigen',
+              '!condition-tracker --classify show',
               'Klassifizierungsdiagnose (Typ, Quelle, Grund) für jedes ausgewählte Token anzeigen.',
             ],
             [
-              '!condition-tracker --classify PC --scope Token',
+              '!condition-tracker --classify pc --scope token',
               'Token-Ebenen-Überschreibung im Skriptstatus — nützlich für nicht verknüpfte Tokens.',
             ],
             [
-              '!condition-tracker --classify pc --scope Zeichen',
+              '!condition-tracker --classify pc --scope character',
               'Charakter-Ebenen-Überschreibung in das ct_mod_actor_type-Attribut — gilt für alle Tokens mit demselben Charakterbogen.',
             ],
           ],
@@ -10672,29 +10701,34 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Beschreibung',
         rows: [
           [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            'Das aktive Spielsystem festlegen. Dadurch ändert sich die Zustandsliste und die Marker werden auf die Systemstandards zurückgesetzt. Alle gültigen IDs stehen im Abschnitt „Spielsysteme“.',
+          ],
+          [
             'useMarkers',
             'true / false',
             'Roll20-Statusmarker auf Tokens anwenden, wenn ein Zustand hinzugefügt wird',
           ],
           [
             'useIcons',
-            'wahr / falsch',
+            'true / false',
             'Kurze Symbolcodes (z. B. [G]) statt Emojis in Rundentracker-Zeilen anzeigen',
           ],
           [
             'subjectPromptBypass',
-            'wahr / falsch',
-            'Den optionalen Subjektschritt für Zauber / Fähigkeit / Sonstiges überspringen',
+            'true / false',
+            'Den optionalen Subjekt-Token-Schritt für Zauber / Fähigkeit / Vorteil / Nachteil / Sonstiges überspringen',
           ],
           [
             'suppressPublicChat',
-            'wahr / falsch',
+            'true / false',
             'Alle öffentlichen Chat-Ankündigungen (Hinzufügen und Entfernen) unterdrücken. GM-Flüstermeldungen sind nicht betroffen.',
           ],
           [
             'enablePostApplyMacroButtons',
-            'wahr / falsch',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            'Schaltflächen „Makro erstellen“ in der Bestätigungsflüsterung nach dem Anwenden anzeigen. Wenn aktiviert, erscheinen nach jeder erfolgreichen Anwendung zwei Schaltflächen: eine erstellt ein Makro, das dieselben Ziele wiederholt, die andere wendet auf das aktuell ausgewählte Token an.',
           ],
           [
             'healthBar',
@@ -10712,17 +10746,12 @@ const ConditionTrackerMod = (() => {
             'Den Marker für einen bestimmten Zustand überschreiben (z. B. marker Grappled=grab)',
           ],
           [
-            'Marker',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            'Überschreiben Sie die Statusmarkierung, die für eine bestimmte Bedingung verwendet wird (z. B. Markierung Grappled=grab)',
-          ],
-          [
-            'Marker-Pick',
+            'marker-pick',
             '&lt;Condition&gt;',
             'Öffnen Sie eine visuelle Markierungsauswahl für die angegebene Bedingung. Zeigt alle Kampagnen-Token-Markierungen als anklickbare Symbolschaltflächen an. Klicken Sie auf eine Schaltfläche, um diese Markierung für die Bedingung festzulegen.',
           ],
           [
-            'markierungsfrei',
+            'marker-clear',
             '&lt;Condition&gt;',
             'Löschen Sie die konfigurierte Statusmarkierung für die gegebene Bedingung, stellen Sie den Systemstandard wieder her oder lassen Sie ihn nicht gesetzt.',
           ],
@@ -11382,24 +11411,24 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Περιγραφή',
         rows: [
           [
-            '!condition-tracker --προτροπή',
+            '!condition-tracker --prompt',
             'Οδηγός βήμα-βήμα — επιλέξτε κατάσταση, tokens και διάρκεια διαδραστικά. Διατίθεται επίσης ως macro ConditionTrackerWizard.',
           ],
           [
-            '!condition-tracker --πολλαπλών στόχων',
+            '!condition-tracker --multi-target',
             'Εφαρμογή μιας κατάστασης σε πολλά tokens ταυτόχρονα. Διατίθεται επίσης ως macro ConditionTrackerMultiTarget.',
           ],
           [
             '!condition-tracker --report-token',
-            'Επιλέξτε πρώτα ένα ή περισσότερα διακριτικά και, στη συνέχεια, εκτελέστε αυτήν την εντολή για να λάβετε ένα GM whisper που αναφέρει κάθε συνθήκη που εφαρμόζεται και από κάθε επιλεγμένο διακριτικό. Διατίθεται επίσης ως μακροεντολή ConditionTrackerReportToken.',
+            'Επιλέξτε πρώτα ένα ή περισσότερα tokens και μετά εκτελέστε αυτήν την εντολή για να λάβετε έναν ψίθυρο προς τον GM με όλες τις καταστάσεις που εφαρμόζονται σε κάθε επιλεγμένο token και από αυτό. Διατίθεται επίσης ως macro ConditionTrackerReportToken.',
           ],
           [
-            '!condition-tracker --menu',
-            'Άνοιγμα του κύριου μενού διαχείρισης με κουμπιά για εφαρμογή, εξέταση ή αφαίρεση καταστάσεων.',
+            '!condition-tracker --saved',
+            'Επιλέξτε πρώτα ένα token και μετά εκτελέστε αυτήν την εντολή για να δείτε και να διαχειριστείτε τα αποθηκευμένα μακροχρόνια εφέ (κατάρες, ασθένειες, κρυφά μειονεκτήματα κ.λπ.) για αυτό το token. Διατίθεται επίσης ως macro ConditionTrackerSaved.',
           ],
           [
-            '!condition-tracker --classify εμφάνιση',
-            'Επιλέξτε πρώτα ένα ή περισσότερα διακριτικά και, στη συνέχεια, εκτελέστε αυτήν την εντολή για να δείτε έναν διαγνωστικό ψίθυρο που δείχνει την ταξινόμηση ηθοποιών, την πηγή ανίχνευσης και τον λόγο κάθε διακριτικού. Χρησιμοποιήστε --classify pc|npc|αγνοήθηκε για παράκαμψη ή --classify αυτόματη για επαναφορά του αυτόματου εντοπισμού. Διατίθεται επίσης ως μακροεντολή ConditionTrackerClassify.',
+            '!condition-tracker --classify show',
+            'Επιλέξτε πρώτα ένα ή περισσότερα tokens και μετά εκτελέστε αυτήν την εντολή για να δείτε έναν διαγνωστικό ψίθυρο με την ταξινόμηση ηθοποιού, την πηγή ανίχνευσης και τον λόγο για κάθε token. Χρησιμοποιήστε --classify pc|npc|ignored για παράκαμψη ή --classify auto για επαναφορά του αυτόματου εντοπισμού. Διατίθεται επίσης ως macro ConditionTrackerClassify.',
           ],
           [
             '!condition-tracker --menu',
@@ -11416,18 +11445,18 @@ const ConditionTrackerMod = (() => {
         rows: [
           [
             '!condition-tracker --prompt --condition Grappled',
-            'Αντιμετωπίστε ή πιάστε έναν στόχο και αφήστε τον οδηγό να ζητήσει την πηγή, τον στόχο και τη διάρκεια.',
+            'Πιάστε έναν στόχο και αφήστε τον οδηγό να ζητήσει την πηγή, τον στόχο και τη διάρκεια.',
           ],
           [
-            '!condition-tracker --prompt --condition Επιρρεπής',
-            'Κτυπήστε ένα διακριτικό επιρρεπές με την κατάσταση που έχει ήδη επιλεγεί.',
+            '!condition-tracker --prompt --condition Prone',
+            'Ρίξτε ένα token στο έδαφος με την κατάσταση ήδη επιλεγμένη.',
           ],
           [
             '!condition-tracker --prompt --condition Poisoned',
             'Προεπιλέξτε Poisoned για δηλητηριώδη αποτελέσματα, κινδύνους ή τοξικές επιθέσεις.',
           ],
           [
-            '!condition-tracker --prompt --condition Έκπληκτος',
+            '!condition-tracker --prompt --condition Stunned',
             'Προεπιλογή Stunned για αναισθητοποίηση, εφέ σοκ και εφέ σκληρού ελέγχου.',
           ],
           [
@@ -11435,15 +11464,15 @@ const ConditionTrackerMod = (() => {
             'Προεπιλογή Blinded για εφέ φλας, σκοταδιού, καπνού ή μείωσης της όρασης.',
           ],
           [
-            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 γύρος',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
             'Απευθείας εφαρμογή χρησιμοποιώντας ακριβή ονόματα διακριτικών/χαρακτήρων (χωρίς διάκριση πεζών-κεφαλαίων).',
           ],
           [
-            '!condition-tracker --source γκαλά --target boss --condition Prone --duration 1 γύρος',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
             'Απευθείας εφαρμογή χρησιμοποιώντας μοναδικά επιμέρους ονόματα. εάν ταιριάζουν πολλά διακριτικά, το mod ζητά ένα πιο συγκεκριμένο όνομα ή αναγνωριστικό διακριτικού.',
           ],
           [
-            '!condition-tracker --preset βοήθεια',
+            '!condition-tracker --preset help',
             'Ενέργεια βοήθειας: επιλέξτε τον βοηθό (για παράδειγμα έναν οικείο) και μετά το πλάσμα που δέχεται επίθεση. Η επόμενη επίθεση εναντίον του έχει πλεονέκτημα μέχρι να χρησιμοποιηθεί ή μέχρι να ξεκινήσει η επόμενη στροφή του βοηθού. Προσθέστε --source με διακριτικό όνομα ή αναγνωριστικό για να προεπιλέξετε τον βοηθό.',
           ],
           [
@@ -11457,37 +11486,68 @@ const ConditionTrackerMod = (() => {
         colFlag: 'Σημαία',
         colDesc: 'Περιγραφή',
         rows: [
-          ['--ταχύς', 'Διαδραστικός οδηγός βήμα-βήμα'],
-          ['--πολλαπλών στόχων', 'Εφαρμογή κατάστασης σε πολλά tokens-στόχους ταυτόχρονα'],
-          ['--μενού', 'Εμφάνιση κύριου μενού (προσθέστε remove για μενού αφαίρεσης)'],
-          ['--πηγή X --στόχος Υ --συνθήκη Ζ', 'Εφαρμογή κατάστασης απευθείας χωρίς τον οδηγό'],
+          ['--prompt', 'Διαδραστικός οδηγός βήμα-βήμα'],
+          ['--multi-target', 'Εφαρμογή κατάστασης σε πολλά tokens-στόχους ταυτόχρονα'],
+          ['--menu', 'Εμφάνιση κύριου μενού (προσθέστε remove για μενού αφαίρεσης)'],
+          [
+            '--source X --target Y --condition Z',
+            'Εφαρμογή κατάστασης απευθείας χωρίς τον οδηγό (τα X/Y μπορούν να είναι id token, όνομα token ή όνομα συνδεδεμένου χαρακτήρα· χωρίς διάκριση πεζών-κεφαλαίων, με υποστήριξη μοναδικών μερικών ονομάτων)',
+          ],
           ['--duration &lt;τιμή&gt;', 'Διάρκεια για απευθείας εφαρμογή (π.χ. 2 rounds)'],
           [
             '--other &lt;κείμενο&gt;',
             'Προσαρμοσμένο κείμενο για τύπους εφέ Ξόρκι / Ικανότητα / Άλλο',
           ],
-          ['--αφαίρεση <condition-id>', 'Αφαίρεση συγκεκριμένης κατάστασης με το μοναδικό της ID'],
-          ['--config <επιλογή> <τιμή>', 'Προσαρμογή ρυθμίσεων (βλ. ενότητα Ρυθμίσεων παρακάτω)'],
+          [
+            '--remove &lt;condition-id&gt;',
+            'Αφαίρεση συγκεκριμένης κατάστασης με το μοναδικό της ID',
+          ],
+          [
+            '--config &lt;option&gt; &lt;value&gt;',
+            'Προσαρμογή ρυθμίσεων (βλ. ενότητα Ρυθμίσεων παρακάτω)',
+          ],
           [
             '--prompt --subjectPromptBypass true|false',
             'Παράκαμψη subjectPromptBypass μόνο για αυτήν την εντολή (υποστηρίζεται επίσης --subject-prompt-bypass)',
           ],
           [
-            '-- καθάρισμα',
+            '--cleanup',
             'Εναρμόνιση κατάστασης — αφαίρεση ορφανών καταστάσεων και σειρών Turn Tracker',
           ],
           [
-            '--επαναπαραγγελία-προϋποθέσεις',
-            'Χειροκίνητη επανατοποθέτηση γραμμών συνθηκών μετά τα εκχωρημένα τεκμήρια στη σειρά στροφών',
+            '--reorder-conditions',
+            'Χειροκίνητη επανατοποθέτηση των γραμμών συνθηκών μετά τα εκχωρημένα tokens στο Turn Tracker',
           ],
-          ['--Επανεγκατάσταση-μακροεντολή', 'Εκ νέου δημιουργία ή ενημέρωση των GM macros'],
+          ['--reinstall-macro', 'Εκ νέου δημιουργία ή ενημέρωση των GM macros'],
           [
-            '--Επανεγκατάσταση-φυλλάδιο',
+            '--reinstall-handout',
             'Εκ νέου δημιουργία ή ενημέρωση του τοπικοποιημένου handout βοήθειας',
           ],
           [
-            '---αναφορά',
+            '--report-token',
             'Ψιθυρίστε μια αναφορά κατάστασης μόνο για GM για κάθε επιλεγμένο διακριτικό (συνθήκες που εφαρμόζονται σε αυτό και από αυτό)',
+          ],
+          [
+            '--saved',
+            'Προβολή των αποθηκευμένων μακροχρόνιων εφέ για το επιλεγμένο token (επιλέξτε πρώτα το token)',
+          ],
+          [
+            '--saved add',
+            'Προσθήκη αποθηκευμένου εφέ (κατάρα, ασθένεια κ.λπ.) στο επιλεγμένο token',
+          ],
+          ['--saved edit &lt;id&gt;', 'Επεξεργασία υπάρχοντος αποθηκευμένου εφέ με βάση το id'],
+          ['--saved remove &lt;id&gt;', 'Αφαίρεση αποθηκευμένου εφέ με βάση το id'],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            'Αντιγραφή αποθηκευμένου εφέ στο Turn Tracker (public/masked) ή σήμανσή του ως ενεργού μόνο για GM',
+          ],
+          [
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            'Αναβολή μιας υπενθύμισης αποθηκευμένου εφέ για την τρέχουσα στροφή, N γύρους ή αυτήν τη μάχη',
+          ],
+          [
+            '--saved snooze-clear &lt;id&gt;',
+            'Διαγράψτε μια ενεργή αναβολή σε ένα αποθηκευμένο εφέ',
           ],
           [
             '--lang &lt;locale&gt;',
@@ -11507,41 +11567,16 @@ const ConditionTrackerMod = (() => {
           ],
           ['--help', 'Εμφάνιση σύντομης κάρτας βοήθειας στο chat'],
           [
-            '--saved αναβολή &lt;id&gt; --scope στροφή|γύροι|μάχη --rounds &lt;n&gt;',
-            'Αναβολή μιας υπενθύμισης αποθηκευμένου εφέ για την τρέχουσα στροφή, N γύρους ή αυτήν τη μάχη',
-          ],
-          [
-            '--saved snooze-clear &lt;id&gt;',
-            'Διαγράψτε μια ενεργή αναβολή σε ένα αποθηκευμένο εφέ',
-          ],
-          [
-            '--lang &lt;locale&gt;',
-            'Εξαγωγή των μηνυμάτων αυτής της εντολής σε μια πρόσθετη τοπική ρύθμιση (δίγλωσση λειτουργία)',
-          ],
-          [
-            '--classify pc|npc|αγνοήθηκε',
-            'Παράκαμψη του τύπου ηθοποιού για επιλεγμένα διακριτικά — επιλέξτε πρώτα τα διακριτικά. Το προεπιλεγμένο εύρος είναι ο χαρακτήρας (γράφει το χαρακτηριστικό ct_mod_actor_type). προσθέστε το διακριτικό --scope για αποθήκευση σε κατάσταση σεναρίου',
-          ],
-          [
-            '--classify αυτόματο',
-            'Καταργήστε την παράκαμψη τύπου ηθοποιού και επαναφέρετε τον αυτόματο εντοπισμό για επιλεγμένα διακριτικά',
-          ],
-          [
-            '--classify εμφάνιση',
-            'Ψιθυρίστε ένα διαγνωστικό ταξινόμησης για κάθε επιλεγμένο διακριτικό — δείχνει τον τύπο, την πηγή ανίχνευσης και τον λόγο που εντοπίστηκε',
-          ],
-          ['--help', 'Εμφάνιση μιας σύντομης κάρτας βοήθειας στη συνομιλία'],
-          [
-            '--preset βοήθεια',
+            '--preset help',
             'Ξεκινήστε την προεπιλογή Βοήθειας: επιλέξτε τον βοηθό και το πλάσμα που δέχεται επίθεση (προσθέστε --source για να προεπιλέξετε τον βοηθό)',
           ],
           [
-            '--attacker οποιαδήποτε',
+            '--attacker any',
             'Πλεονέκτημα / Μειονέκτημα μόνο: ισχύει για όποιον επιτίθεται στον στόχο, --source είναι το πλάσμα που το δίνει και η σειρά κάθεται κάτω από τον στόχο',
           ],
           [
             '--once true|false',
-            'Πλεονέκτημα / Μόνο μειονέκτημα: εξαντλήθηκε από την επόμενη επίθεση. η GM παίρνει ένα κουμπί Mark as Used',
+            'Μόνο Πλεονέκτημα / Μειονέκτημα: καταναλώνεται από την επόμενη επίθεση· ο GM λαμβάνει κουμπί «Σήμανση ως χρησιμοποιημένου»',
           ],
           [
             '--reason &lt;text&gt;',
@@ -11570,11 +11605,11 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '🍀 Πλεονέκτημα',
-            'Καταγραφή πλεονεκτήματος που δόθηκε από ένα token σε άλλο· ομαδοποιείται με την πηγή στην πρωτοβουλία',
+            'Καταγραφή ότι ένα πλάσμα έχει πλεονέκτημα έναντι ενός άλλου (ομαδοποιείται με αυτό το πλάσμα στην πρωτοβουλία) ή ότι οποιοσδήποτε επιτιθέμενος έχει πλεονέκτημα έναντι ενός στόχου (ομαδοποιείται με τον στόχο). Προαιρετική ετικέτα λόγου και παρακολούθηση μίας χρήσης.',
           ],
           [
             '⬇️ Μειονέκτημα',
-            'Καταγραφή επιβληθέντος μειονεκτήματος· ομαδοποιείται με την πηγή στην πρωτοβουλία',
+            'Καταγραφή ότι ένα πλάσμα έχει μειονέκτημα έναντι ενός άλλου ή ότι οποιοσδήποτε επιτιθέμενος έχει μειονέκτημα έναντι ενός στόχου (π.χ. Dodge). Ίδιες επιλογές με το Πλεονέκτημα.',
           ],
           ['📝 Άλλο', 'Ελεύθερη προσαρμοσμένη ετικέτα — θα σας ζητηθεί περιγραφή'],
         ],
@@ -11613,16 +11648,16 @@ const ConditionTrackerMod = (() => {
           heading: 'Λειτουργίες ορατότητας',
           rows: [
             [
-              'κοινό',
+              'public',
               'Η ετικέτα πλήρους εφέ είναι ορατή στο Turn Tracker και στη δημόσια συνομιλία.',
             ],
             [
-              'μεταμφιεσμένος',
+              'masked',
               'Μια ασαφής δημόσια ετικέτα εμφανίζεται στους παίκτες. Οι πλήρεις λεπτομέρειες είναι μόνο για GM.',
             ],
             [
               'gm',
-              'No Turn Tracker σειρά. Οι πλήρεις λεπτομέρειες αποθηκεύονται σε κατάσταση και ψιθυρίζονται στον GM όταν το επηρεαζόμενο διακριτικό φτάσει στην κορυφή της πρωτοβουλίας.',
+              'Καμία γραμμή στο Turn Tracker. Οι πλήρεις λεπτομέρειες αποθηκεύονται στην κατάσταση και ψιθυρίζονται στον GM όταν το επηρεαζόμενο token φτάσει στην κορυφή της πρωτοβουλίας.',
             ],
           ],
         },
@@ -11632,28 +11667,28 @@ const ConditionTrackerMod = (() => {
             'Όλες οι ---αποθηκευμένες εντολές είναι μόνο GM. Επιλέξτε ένα διακριτικό πριν εκτελέσετε --saved ή --saved add.',
           rows: [
             [
-              '!condition-tracker --σώθηκε',
+              '!condition-tracker --saved',
               'Προβολή αποθηκευμένων εφέ για το επιλεγμένο διακριτικό.',
             ],
+            ['!condition-tracker --saved add', 'Εκκίνηση του οδηγού προσθήκης αποθηκευμένου εφέ.'],
             [
-              '!condition-tracker --αποθηκεύτηκε προσθήκη',
-              'Εκκινήστε τον οδηγό προσθήκης-αποθηκευμένου εφέ.',
-            ],
-            [
-              '!condition-tracker --saved edit <id>',
+              '!condition-tracker --saved edit &lt;id&gt;',
               'Επεξεργαστείτε ετικέτες ή ορατότητα για ένα υπάρχον αποθηκευμένο εφέ.',
             ],
-            ['!condition-tracker --saved remove <id>', 'Καταργήστε οριστικά ένα αποθηκευμένο εφέ.'],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved remove &lt;id&gt;',
+              'Καταργήστε οριστικά ένα αποθηκευμένο εφέ.',
+            ],
+            [
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               'Αντιγράψτε ένα αποθηκευμένο εφέ στο Turn Tracker (δημόσιο ή με μάσκα) ή επιβεβαιώστε ότι παρακολουθείται μόνο για GM.',
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
               'Αναβολή υπενθύμισης GM για αυτήν τη στροφή, N γύρους ή αυτήν τη μάχη.',
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
               'Διαγράψτε μια ενεργή αναβολή, ώστε οι υπενθυμίσεις να συνεχιστούν αμέσως.',
             ],
           ],
@@ -11673,13 +11708,13 @@ const ConditionTrackerMod = (() => {
           colCheck: 'Έλεγχος',
           colResult: 'Αποτέλεσμα',
           rows: [
-            ['1', 'Παράκαμψη κατάστασης token (--classify --scope token)', 'pc / npc / αγνοήθηκε'],
+            ['1', 'Παράκαμψη κατάστασης token (--classify --scope token)', 'pc / npc / ignored'],
             [
               '2',
               'Ιδιότητα ct_mod_actor_type χαρακτήρα (--classify --scope character)',
-              'pc / npc / αγνοήθηκε',
+              'pc / npc / ignored',
             ],
-            ['3', 'Μη συνδεδεμένο token — χωρίς φύλλο χαρακτήρα', 'αγνόησε'],
+            ['3', 'Μη συνδεδεμένο token — χωρίς φύλλο χαρακτήρα', 'ignored'],
             ['4', 'Προσαρμογέας συστήματος παιχνιδιού (ιδιότητα npc / is_npc)', 'pc / npc'],
             [
               '5',
@@ -11700,11 +11735,11 @@ const ConditionTrackerMod = (() => {
             ],
             ['npc', 'Μη παίκτης χαρακτήρας — πάντα συμπεριλαμβάνεται ως ΜΠΧ'],
             [
-              'αγνόησε',
+              'ignored',
               'Ποτέ δεν εμφανίζεται ή παρακολουθείται — αποκλείεται από τον επιλογέα token του οδηγού',
             ],
             [
-              'άγνωστος',
+              'unknown',
               'Μόνο αυτόματη ανίχνευση· δεν ήταν δυνατός ο προσδιορισμός τύπου (αντιμετωπίζεται ως ΜΠΧ στον οδηγό)',
             ],
           ],
@@ -11714,28 +11749,28 @@ const ConditionTrackerMod = (() => {
           intro: 'Επίλεξε ένα ή περισσότερα tokens πριν εκτελέσεις εντολές --classify.',
           rows: [
             [
-              '!condition-tracker --ταξινόμηση pc',
+              '!condition-tracker --classify pc',
               'Σήμανση επιλεγμένων tokens ως ΠΧ (προεπιλεγμένο εύρος: χαρακτήρας).',
             ],
-            ['!condition-tracker --ταξινόμηση npc', 'Σήμανση επιλεγμένων tokens ως ΜΠΧ.'],
+            ['!condition-tracker --classify npc', 'Σήμανση επιλεγμένων tokens ως ΜΠΧ.'],
             [
-              '!condition-tracker --ταξινόμηση αγνοήθηκε',
+              '!condition-tracker --classify ignored',
               'Αποκλεισμός επιλεγμένων tokens από όλη την παρακολούθηση.',
             ],
             [
-              '!condition-tracker --ταξινόμηση auto',
+              '!condition-tracker --classify auto',
               'Αφαίρεση παράκαμψης — επαναφορά αυτόματης ανίχνευσης.',
             ],
             [
-              '!condition-tracker --ταξινόμηση εμφάνιση',
+              '!condition-tracker --classify show',
               'Εμφάνιση διαγνωστικού ταξινόμησης (τύπος, πηγή, αιτία) για κάθε επιλεγμένο token.',
             ],
             [
-              '!condition-tracker --ταξινόμηση pc --scope token',
+              '!condition-tracker --classify pc --scope token',
               'Παράκαμψη επιπέδου token στην κατάσταση script — χρήσιμο για μη συνδεδεμένα tokens.',
             ],
             [
-              '!condition-tracker --ταξινόμηση pc --χαρακτήρα πεδίου',
+              '!condition-tracker --classify pc --scope character',
               'Παράκαμψη επιπέδου χαρακτήρα στην ιδιότητα ct_mod_actor_type — ισχύει για όλα τα tokens με το ίδιο φύλλο χαρακτήρα.',
             ],
           ],
@@ -11750,34 +11785,39 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Περιγραφή',
         rows: [
           [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            'Ορισμός του ενεργού συστήματος παιχνιδιού. Αυτό αλλάζει τη λίστα καταστάσεων και επαναφέρει τους δείκτες στις προεπιλογές του συστήματος. Δείτε την ενότητα Συστήματα παιχνιδιού για όλα τα έγκυρα id.',
+          ],
+          [
             'useMarkers',
             'true / false',
             'Εφαρμογή δεικτών κατάστασης Roll20 σε tokens όταν προστίθεται κατάσταση',
           ],
           [
             'useIcons',
-            'αληθινό / ψευδές',
+            'true / false',
             'Εμφάνιση σύντομων κωδικών εικονιδίων (π.χ. [G]) αντί emoji στις σειρές Turn Tracker',
           ],
           [
             'subjectPromptBypass',
-            'αληθινό / ψευδές',
-            'Παράλειψη του προαιρετικού βήματος υποκειμένου για εφέ Ξόρκι / Ικανότητα / Άλλο',
+            'true / false',
+            'Παράλειψη του προαιρετικού βήματος token-υποκειμένου για εφέ Ξόρκι / Ικανότητα / Πλεονέκτημα / Μειονέκτημα / Άλλο',
           ],
           [
             'suppressPublicChat',
-            'αληθινό / ψευδές',
+            'true / false',
             'Απόκρυψη όλων των δημόσιων ανακοινώσεων στο chat (μηνύματα εφαρμογής και αφαίρεσης). Τα ψιθύρια του GM δεν επηρεάζονται.',
           ],
           [
             'enablePostApplyMacroButtons',
-            'αληθινό / ψευδές',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            'Εμφάνιση κουμπιών Δημιουργία macro στον ψίθυρο επιβεβαίωσης εφαρμογής. Όταν ενεργοποιηθεί, μετά από κάθε επιτυχή εφαρμογή εμφανίζονται δύο κουμπιά: ένα που δημιουργεί macro που επαναλαμβάνει τους ίδιους στόχους και ένα που εφαρμόζεται στο τρέχον επιλεγμένο token.',
           ],
           [
             'healthBar',
             'bar1_value / bar2_value / bar3_value',
-            'Μπάρα token προς παρακολούθηση· όταν πέσει στο 0 ο DM ειδοποιείται να εκκαθαρίσει καταστάσεις',
+            'Μπάρα token προς παρακολούθηση· όταν πέσει στο 0, ο GM ειδοποιείται να εκκαθαρίσει τις καταστάσεις',
           ],
           [
             'language',
@@ -11790,17 +11830,12 @@ const ConditionTrackerMod = (() => {
             'Αντικατάσταση του δείκτη κατάστασης για συγκεκριμένη κατάσταση (π.χ. marker Grappled=grab)',
           ],
           [
-            'σημάδι',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            'Παράκαμψη του δείκτη κατάστασης που χρησιμοποιείται για μια συγκεκριμένη συνθήκη (π.χ. δείκτης Grappled=grab)',
-          ],
-          [
-            'μαρκαδόρος-επιλογή',
+            'marker-pick',
             '&lt;Condition&gt;',
             'Ανοίξτε έναν οπτικό επιλογέα δείκτη για τη δεδομένη συνθήκη. Εμφανίζει όλους τους δείκτες διακριτικών καμπάνιας ως κουμπιά εικονιδίων με δυνατότητα κλικ — κάντε κλικ σε ένα κουμπί για να ορίσετε αυτόν τον δείκτη για την κατάσταση.',
           ],
           [
-            'σαφής δείκτης',
+            'marker-clear',
             '&lt;Condition&gt;',
             'Διαγράψτε τον διαμορφωμένο δείκτη κατάστασης για τη δεδομένη συνθήκη, επαναφέροντας την προεπιλογή του συστήματος ή αφήνοντάς τον ακαθόριστο.',
           ],
@@ -12434,17 +12469,23 @@ const ConditionTrackerMod = (() => {
         rows: [
           [
             '!condition-tracker --prompt',
-            'אשף שלב אחר שלב לבחירת מצב, אסימונים ומשך באופן אינטראקטיבי.',
+            'אשף שלב אחר שלב — בחירה אינטראקטיבית של תנאי, אסימונים ומשך. זמין גם כמאקרו ConditionTrackerWizard.',
           ],
-          ['!condition-tracker --multi-target', 'החלת מצב אחד על כמה אסימונים בו־זמנית.'],
+          [
+            '!condition-tracker --multi-target',
+            'החלת תנאי אחד על כמה אסימונים בו־זמנית. זמין גם כמאקרו ConditionTrackerMultiTarget.',
+          ],
           [
             '!condition-tracker --report-token',
             'בחר תחילה אסימון אחד או יותר, ולאחר מכן הפעל את הפקודה הזו כדי לקבל לחישה של GM המפרטת כל תנאי שהוחל על ועל ידי כל אסימון שנבחר. זמין גם כמאקרו ConditionTrackerReportToken.',
           ],
-          ['!condition-tracker --menu', 'פתיחת תפריט הניהול הראשי להחלה, בדיקה או הסרה של מצבים.'],
           [
-            'מופע --classify של !condition-tracker',
-            'בחר תחילה אסימון אחד או יותר, ולאחר מכן הפעל פקודה זו כדי לראות לחישה אבחנתית המציגה את סיווג השחקן, מקור הזיהוי והסיבה של כל אסימון. השתמש ב---classify pc|npc|מתעלם ממנו כדי לעקוף, או ב---classify אוטומטי כדי לשחזר את הזיהוי האוטומטי. זמין גם כמאקרו ConditionTrackerClassify.',
+            '!condition-tracker --saved',
+            "בחר תחילה אסימון, ולאחר מכן הפעל פקודה זו כדי להציג ולנהל אפקטים שמורים ארוכי טווח (קללות, מחלות, חולשות נסתרות וכו') של אותו אסימון. זמין גם כמאקרו ConditionTrackerSaved.",
+          ],
+          [
+            '!condition-tracker --classify show',
+            'בחר תחילה אסימון אחד או יותר, ולאחר מכן הפעל פקודה זו כדי לקבל לחישה אבחנתית המציגה את סיווג השחקן, מקור הזיהוי והסיבה של כל אסימון. השתמש ב---classify pc|npc|ignored כדי לעקוף, או ב---classify auto כדי לשחזר את הזיהוי האוטומטי. זמין גם כמאקרו ConditionTrackerClassify.',
           ],
           [
             '!condition-tracker --menu',
@@ -12460,36 +12501,36 @@ const ConditionTrackerMod = (() => {
         colEvent: 'אירוע משותף',
         rows: [
           [
-            '!condition-tracker --prompt --condition נאבק',
+            '!condition-tracker --prompt --condition Grappled',
             'התמודד או תפוס מטרה ואפשר לאשף לבקש מקור, יעד ומשך זמן.',
           ],
-          ['!condition-tracker --prompt --condition נוטה', 'דפוק אסימון נוטה כשהמצב כבר נבחר.'],
+          ['!condition-tracker --prompt --condition Prone', 'הפל אסימון ארצה כשהתנאי כבר נבחר.'],
           [
-            '!condition-tracker --prompt --condition מורעל',
+            '!condition-tracker --prompt --condition Poisoned',
             'בחר מראש מורעל עבור השפעות רעל, סכנות או התקפות רעילות.',
           ],
           [
-            '!condition-tracker --prompt --condition המום',
+            '!condition-tracker --prompt --condition Stunned',
             'בחר מראש בהלם עבור הלם, אפקטי הלם ואפקטים של שליטה קשה.',
           ],
           [
-            '!condition-tracker --prompt --condition עיוור',
+            '!condition-tracker --prompt --condition Blinded',
             'בחירה מראש ב-Blinded עבור הבזק, חושך, עשן או אפקטים פוגעניים בראייה.',
           ],
           [
-            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition נאבק --duration סיבוב אחד',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
             'החלה ישירה באמצעות שמות אסימון/תווים מדויקים (לא תלוי רישיות).',
           ],
           [
-            '!condition-tracker --source חגיגי --target בוס --condition נוטה --duration סיבוב אחד',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
             'החלה ישירה באמצעות שמות חלקיים ייחודיים; אם מספר אסימונים תואמים, המוד מבקש שם או מזהה אסימון ספציפי יותר.',
           ],
           [
-            'עזרה של !condition-tracker --preset',
+            '!condition-tracker --preset help',
             'פעולת עזרה: בחר את העוזר (לדוגמה מוכר), ואז את היצור המותקף. להתקפה הבאה נגדו יש יתרון עד לשימוש או עד שהתור הבא של העוזר יתחיל. הוסף את --source עם שם אסימון או מזהה כדי לבחור מראש את העוזר.',
           ],
           [
-            '!condition-tracker --source אשף --target אוגר --condition יתרון --attacker כל --reason Feerie Fire --duration 10 סיבובים',
+            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
             'יתרון לכל תוקף מול מטרה אחת, מסומן עם הסיבה.',
           ],
         ],
@@ -12499,56 +12540,71 @@ const ConditionTrackerMod = (() => {
         colFlag: 'דגל',
         colDesc: 'תיאור',
         rows: [
-          ['--לְעוֹרֵר', 'ממשק אשף אינטראקטיבי'],
-          ['-- רב יעדים', 'החלת מצב על כמה יעדים'],
-          ['--תַפרִיט', 'הצגת התפריט הראשי'],
-          ['--מקור X --יעד Y --תנאי Z', 'החלת מצב ישירות ללא אשף'],
-          ['--duration <value>', 'משך להחלה ישירה'],
-          ['--אחר <טקסט>', 'טקסט מותאם לאפקטים מותאמים'],
-          ['--הסר את <condition-id>', 'הסרת מצב לפי מזהה'],
-          ['--config <אופציה> <ערך>', 'עדכון הגדרות'],
-          ['--prompt --subjectPromptBypass נכון|לא נכון', 'עקיפת שלב הנושא לפקודה זו בלבד'],
-          ['--ניקוי', 'ניקוי רשומות ושורות יתומות'],
-          ['-- תנאי הזמנה מחדש', 'מיקום מחדש ידני של שורות תנאי אחרי הטוקנים המוקצים בסדר התורות'],
-          ['---reinstall-macro', 'יצירה או עדכון של מאקרואים ל־GM'],
-          ['--התקן מחדש נדב', 'יצירה או עדכון של דף העזרה המקומי'],
+          ['--prompt', 'ממשק אשף אינטראקטיבי'],
+          ['--multi-target', 'החלת מצב על כמה יעדים'],
+          ['--menu', 'הצגת התפריט הראשי (הוסף remove לתפריט ההסרה)'],
           [
-            '--דוח-אסימון',
+            '--source X --target Y --condition Z',
+            'החלת תנאי ישירות ללא אשף (X/Y יכולים להיות מזהה אסימון, שם אסימון או שם דמות מקושרת; ההתאמה אינה תלוית רישיות ותומכת בשמות חלקיים ייחודיים)',
+          ],
+          ['--duration &lt;value&gt;', 'משך להחלה ישירה (למשל 2 rounds)'],
+          ['--other &lt;text&gt;', 'טקסט מותאם לסוגי האפקט לחש / יכולת / אחר'],
+          ['--remove &lt;condition-id&gt;', 'הסרת מצב לפי מזהה'],
+          [
+            '--config &lt;option&gt; &lt;value&gt;',
+            'התאמת הגדרות התצורה (ראה את פרק התצורה בהמשך)',
+          ],
+          [
+            '--prompt --subjectPromptBypass true|false',
+            'עקיפת subjectPromptBypass לפקודה זו בלבד (תומך גם ב---subject-prompt-bypass)',
+          ],
+          ['--cleanup', 'התאמת המצב — הסרת תנאים יתומים ושורות יתומות של Turn Tracker'],
+          [
+            '--reorder-conditions',
+            'מיקום מחדש ידני של שורות תנאי אחרי הטוקנים המוקצים בסדר התורות',
+          ],
+          ['--reinstall-macro', 'יצירה או עדכון של מאקרואים ל־GM'],
+          ['--reinstall-handout', 'יצירה או עדכון של דף העזרה המקומי'],
+          [
+            '--report-token',
             'לחשו דוח מצב של GM בלבד עבור כל אסימון שנבחר (תנאים שהוחלו עליו ועל ידו)',
           ],
-          ['-- נשמר', 'הצג אפקטים ארוכי טווח שמורים עבור האסימון שנבחר (בחר אסימון תחילה)'],
-          ['--הוספה נשמרת', "הוסף אפקט שמור (קללה, מחלה וכו') לאסימון שנבחר"],
-          ['--saved edit <id>', 'ערוך אפקט שמור קיים לפי מזהה'],
-          ['--saved remove <id>', 'הסר אפקט שמור לפי מזהה'],
+          ['--saved', 'הצג אפקטים ארוכי טווח שמורים עבור האסימון שנבחר (בחר אסימון תחילה)'],
+          ['--saved add', "הוסף אפקט שמור (קללה, מחלה וכו') לאסימון שנבחר"],
+          ['--saved edit &lt;id&gt;', 'ערוך אפקט שמור קיים לפי מזהה'],
+          ['--saved remove &lt;id&gt;', 'הסר אפקט שמור לפי מזהה'],
           [
-            '--saved promote <id> --visibility public|masked|gm',
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
             'העתק אפקט שמור ל-Turn Tracker (ציבורי/מסוכה) או סמן אותו כפעיל ל-GM בלבד',
           ],
           [
-            '--saved snooze <id> --scope turn|rounds|combat --rounds <n>',
-            'נודניק תזכורת עם אפקט שמורה לפנייה הנוכחית, N סיבובים או הקרב הזה',
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            'דחיית תזכורת של אפקט שמור לתור הנוכחי, ל-N סיבובים או לקרב הזה',
           ],
-          ['--saved snooze-clear <id>', 'נקה נודניק פעיל על אפקט שמור'],
-          ['--saved', 'View saved long-term effects for the selected token (select token first)'],
-          ['--saved add', 'Add a saved effect (curse, disease, etc.) to the selected token'],
-          ['--saved edit <id>', 'Edit an existing saved effect by id'],
-          ['--saved remove <id>', 'Remove a saved effect by id'],
+          ['--saved snooze-clear &lt;id&gt;', 'נקה נודניק פעיל על אפקט שמור'],
+          ['--lang &lt;locale&gt;', 'הצגת הודעות הפקודה הזו גם בשפה נוספת (מצב דו-לשוני)'],
           [
-            '--saved promote <id> --visibility public|masked|gm',
-            'Copy a saved effect into the Turn Tracker (public/masked) or mark it as GM-only active',
+            '--classify pc|npc|ignored',
+            'עקיפת סוג השחקן של האסימונים שנבחרו — בחר תחילה את האסימון או האסימונים. ברירת המחדל היא ברמת הדמות (כותב את התכונה ct_mod_actor_type); הוסף --scope token כדי לשמור במקום זאת במצב הסקריפט',
           ],
           [
-            '--preset עזרה',
+            '--classify auto',
+            'הסרת העקיפה של סוג השחקן ושחזור הזיהוי האוטומטי עבור האסימונים שנבחרו',
+          ],
+          [
+            '--classify show',
+            'לחישת אבחון סיווג עבור כל אסימון שנבחר — מציג את הסוג שזוהה, מקור הזיהוי והסיבה',
+          ],
+          ['--help', "הצגת כרטיס עזרה קצר בצ'אט"],
+          [
+            '--preset help',
             'התחל את הגדרת העזרה מראש: בחר את העוזר ואת היצור המותקף (הוסף את --source כדי לבחור מראש את העוזר)',
           ],
           [
-            '--attacker כל',
+            '--attacker any',
             'יתרון / חסרון בלבד: זה חל על מי שתוקף את המטרה, --source הוא היצור שמעניק זאת, והשורה יושבת מתחת למטרה',
           ],
-          [
-            '--once נכון|לא נכון',
-            'יתרון / חסרון בלבד: נוצל להתקפה הבאה; ה-GM מקבל כפתור סמן כמשומש',
-          ],
+          ['--once true|false', 'יתרון / חסרון בלבד: נוצל להתקפה הבאה; ה-GM מקבל כפתור סמן כמשומש'],
           ['--reason &lt;text&gt;', 'יתרון / חסרון בלבד: תווית הסיבה מוצגת בשורה (למשל עזרה)'],
           ['--used &lt;condition-id&gt;', 'הסר אפקט חד פעמי והכריז עליו כשימוש'],
         ],
@@ -12563,11 +12619,17 @@ const ConditionTrackerMod = (() => {
         colType: 'סוג',
         colNotes: 'הערות',
         rows: [
-          ['🔮 לחש', 'מעקב אחר אפקט לחש בשם'],
-          ['🎯 יכולת', 'מעקב אחר יכולת מקצוע או גזע בשם'],
-          ['🍀 יתרון', 'רישום יתרון מאסימון אחד לאחר'],
-          ['⬇️ חיסרון', 'רישום חיסרון שהוטל'],
-          ['📝 אחר', 'תווית מותאמת חופשית'],
+          ['🔮 לחש', 'מעקב אחר אפקט לחש בשם — תתבקש להזין את שם הלחש'],
+          ['🎯 יכולת', 'מעקב אחר יכולת מקצוע או גזע בשם — תתבקש להזין את שם היכולת'],
+          [
+            '🍀 יתרון',
+            'רישום כך שליצור אחד יש יתרון מול אחר (מקובץ עם אותו יצור ביוזמה), או שלכל תוקף יש יתרון מול מטרה (מקובץ עם המטרה). תווית סיבה אופציונלית ומעקב לשימוש חד־פעמי.',
+          ],
+          [
+            '⬇️ חיסרון',
+            'רישום כך שליצור אחד יש חיסרון מול אחר, או שלכל תוקף יש חיסרון מול מטרה (למשל התחמקות). אותן אפשרויות כמו ביתרון.',
+          ],
+          ['📝 אחר', 'תווית מותאמת חופשית — תתבקש להזין תיאור'],
         ],
       },
       durationOptions: {
@@ -12576,10 +12638,10 @@ const ConditionTrackerMod = (() => {
         colOption: 'אפשרות',
         colBehaviour: 'התנהגות',
         rows: [
-          ['עד להסרה', 'קבוע עד להסרה ידנית'],
+          ['עד להסרה', 'קבוע — יש להסיר ידנית דרך התפריט או באמצעות --remove'],
           ['סוף התור הבא של היעד', 'פג בסוף התור הבא של אסימון היעד'],
           ['סוף התור הבא של המקור', 'פג בסוף התור הבא של אסימון המקור'],
-          ['1 / 2 / 3 / 10 סיבובים', 'ספירה קבועה לאחור'],
+          ['1 / 2 / 3 / 10 סיבובים', 'ספירה לאחור קבועה; הפחתה אחת בסוף כל תור של אסימון העוגן'],
           [
             'תחילת התור הבא של המקור',
             "יפוג ברגע שהתור הבא של אסימון המקור מתחיל (עזרה, דודג' ואפקטים דומים)",
@@ -12593,11 +12655,11 @@ const ConditionTrackerMod = (() => {
         visibility: {
           heading: 'מצבי נראות',
           rows: [
-            ['פּוּמְבֵּי', "תווית האפקט המלא גלויה ב-Turn Tracker ובצ'אט הציבורי."],
-            ['מוּסוֶה', 'תווית ציבורית מעורפלת מוצגת לשחקנים; הפרטים המלאים הם GM בלבד.'],
+            ['public', "תווית האפקט המלא גלויה ב-Turn Tracker ובצ'אט הציבורי."],
+            ['masked', 'תווית ציבורית מעורפלת מוצגת לשחקנים; הפרטים המלאים הם GM בלבד.'],
             [
               'gm',
-              'אין שורה של מעקב אחר סיבובים. הפרטים המלאים מאוחסנים במצב ונלחשים ל-GM כאשר האסימון המושפע מגיע לראש היוזמה.',
+              'אין שורה ב-Turn Tracker. הפרטים המלאים מאוחסנים במצב ונלחשים ל-GM כאשר האסימון המושפע מגיע לראש היוזמה.',
             ],
           ],
         },
@@ -12605,20 +12667,23 @@ const ConditionTrackerMod = (() => {
           heading: 'פקודות אפקטים שמורות',
           intro: 'כל הפקודות שנשמרו הן ל-GM בלבד. בחר אסימון לפני הפעלת הוספה --שמורה או --שמורה.',
           rows: [
-            ['!condition-tracker --שמר', 'הצג אפקטים שמורים עבור האסימון שנבחר.'],
-            ['!condition-tracker --שמר הוספה', 'הפעל את אשף ההוספה-שמור-אפקט.'],
-            ['!condition-tracker --saved edit <id>', 'ערוך תוויות או נראות עבור אפקט שמור קיים.'],
-            ['!condition-tracker --saved remove <id>', 'הסר לצמיתות אפקט שמור.'],
+            ['!condition-tracker --saved', 'הצג אפקטים שמורים עבור האסימון שנבחר.'],
+            ['!condition-tracker --saved add', 'הפעל את אשף ההוספה-שמור-אפקט.'],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved edit &lt;id&gt;',
+              'ערוך תוויות או נראות עבור אפקט שמור קיים.',
+            ],
+            ['!condition-tracker --saved remove &lt;id&gt;', 'הסר לצמיתות אפקט שמור.'],
+            [
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               'העתק אפקט שמור ל-Turn Tracker (ציבורי או רעולי פנים) או אשר שהוא במעקב GM בלבד.',
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
               'נודניק תזכורת GM עבור התור הזה, N סיבובים או הקרב הזה.',
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
               'נקה נודניק פעיל כדי שהתזכורות יתחדשו מיד.',
             ],
           ],
@@ -12638,13 +12703,13 @@ const ConditionTrackerMod = (() => {
           colCheck: 'בדיקה',
           colResult: 'תוצאה',
           rows: [
-            ['1', 'עקיפת מצב אסימון (--classify --scope token)', 'pc / npc / התעלמו'],
+            ['1', 'עקיפת מצב אסימון (--classify --scope token)', 'pc / npc / ignored'],
             [
               '2',
               'תכונת ct_mod_actor_type של דמות (--classify --scope character)',
-              'pc / npc / התעלמו',
+              'pc / npc / ignored',
             ],
-            ['3', 'אסימון לא מקושר — אין גיליון דמות', 'התעלמו'],
+            ['3', 'אסימון לא מקושר — אין גיליון דמות', 'ignored'],
             ['4', 'מתאם מערכת המשחק (תכונת npc / is_npc)', 'pc / npc'],
             [
               '5',
@@ -12659,10 +12724,10 @@ const ConditionTrackerMod = (() => {
           colType: 'סוג',
           colMeaning: 'משמעות',
           rows: [
-            ['PC', 'דמות שחקן — תמיד נכללת כ-PC באשף ובזיהוי'],
+            ['pc', 'דמות שחקן — תמיד נכללת כ-PC באשף ובזיהוי'],
             ['npc', 'דמות שאינה שחקן — תמיד נכללת כ-NPC'],
-            ['התעלמו', 'לעולם אינה מוצגת או עוקבת — מוחרגת מבוחר האסימונים של האשף'],
-            ['לֹא יְדוּעַ', 'זיהוי אוטומטי בלבד; לא ניתן לקבוע את הסוג (מטופל כ-NPC באשף)'],
+            ['ignored', 'לעולם אינה מוצגת או עוקבת — מוחרגת מבוחר האסימונים של האשף'],
+            ['unknown', 'זיהוי אוטומטי בלבד; לא ניתן לקבוע את הסוג (מטופל כ-NPC באשף)'],
           ],
         },
         commands: {
@@ -12670,22 +12735,22 @@ const ConditionTrackerMod = (() => {
           intro: 'בחר אסימון אחד או יותר לפני הפעלת פקודות --classify.',
           rows: [
             [
-              '!condition-tracker --סיווג מחשב',
+              '!condition-tracker --classify pc',
               'סמן אסימונים נבחרים כ-PC (תחום דמות כברירת מחדל).',
             ],
-            ['!condition-tracker --סיווג npc', 'סמן אסימונים נבחרים כ-NPC.'],
-            ['התעלמו מ-!condition-tracker --classify', 'הוצא אסימונים נבחרים מכל מעקב.'],
-            ['!condition-tracker --סיווג אוטומטי', 'הסר עקיפה — שחזר זיהוי אוטומטי.'],
+            ['!condition-tracker --classify npc', 'סמן אסימונים נבחרים כ-NPC.'],
+            ['!condition-tracker --classify ignored', 'הוצא אסימונים נבחרים מכל מעקב.'],
+            ['!condition-tracker --classify auto', 'הסר עקיפה — שחזר זיהוי אוטומטי.'],
             [
-              '!condition-tracker --סיווג מופע',
+              '!condition-tracker --classify show',
               'הצג אבחון סיווג (סוג, מקור, סיבה) עבור כל אסימון נבחר.',
             ],
             [
-              '!condition-tracker --סיווג pc --scope token',
+              '!condition-tracker --classify pc --scope token',
               'עקיפה ברמת האסימון השמורה בסטטוס הסקריפט — שימושית לאסימונים לא מקושרים.',
             ],
             [
-              '!condition-tracker --סיווג pc --תו היקף',
+              '!condition-tracker --classify pc --scope character',
               'עקיפה ברמת הדמות הכתובה לתכונת ct_mod_actor_type — חלה על כל האסימונים עם אותו גיליון דמות.',
             ],
           ],
@@ -12699,20 +12764,37 @@ const ConditionTrackerMod = (() => {
         colValues: 'ערכים',
         colDesc: 'תיאור',
         rows: [
-          ['useMarkers', 'true / false', 'החלת סמני סטטוס של Roll20 על אסימונים'],
-          ['useIcons', 'נכון/שקר', 'הצגת קודי אייקון קצרים במקום אימוג׳י'],
-          ['subjectPromptBypass', 'נכון/שקר', 'דילוג על שלב הנושא האופציונלי'],
+          [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            'הגדרת מערכת המשחק הפעילה. פעולה זו משנה את רשימת התנאים ומאפסת את הסמנים לברירות המחדל של המערכת. ראה את פרק מערכות המשחק לכל המזהים התקפים.',
+          ],
+          ['useMarkers', 'true / false', 'החלת סמני סטטוס של Roll20 על אסימונים כאשר מתווסף תנאי'],
+          [
+            'useIcons',
+            'true / false',
+            "הצגת קודי אייקון קצרים (למשל [G]) במקום אימוג'י בשורות ה-Turn Tracker",
+          ],
+          [
+            'subjectPromptBypass',
+            'true / false',
+            'דילוג על שלב אסימון הנושא האופציונלי באפקטים של לחש / יכולת / יתרון / חיסרון / אחר',
+          ],
           [
             'suppressPublicChat',
-            'נכון/שקר',
+            'true / false',
             "דכא את כל הודעות הצ'אט הציבוריות (הודעות החלה והסרה). לחישות ה-GM אינן מושפעות.",
           ],
           [
             'enablePostApplyMacroButtons',
-            'נכון/שקר',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            'הצגת כפתורי יצירת מאקרו בלחישת אישור ההחלה. כשהאפשרות פעילה, מופיעים שני כפתורים אחרי כל החלה מוצלחת: אחד ליצירת מאקרו שמחיל שוב על אותם יעדים, ואחד שמחיל על האסימון הנבחר כעת.',
           ],
-          ['healthBar', 'bar1_value / bar2_value / bar3_value', 'סרגל בריאות למעקב'],
+          [
+            'healthBar',
+            'bar1_value / bar2_value / bar3_value',
+            'סרגל האסימון למעקב; כשהוא יורד ל-0 ה-GM מתבקש לנקות תנאים',
+          ],
           ['language', 'en-US / fr / de / es / pt-BR / ko', 'שפת הודעות הצ׳אט ודף העזרה'],
           [
             'marker',
@@ -12720,17 +12802,12 @@ const ConditionTrackerMod = (() => {
             'החלפת הסמן למצב מסוים (לדוגמה marker Grappled=grab)',
           ],
           [
-            'סַמָן',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            'לעקוף את סמן הסטטוס המשמש לתנאי מסוים (למשל, סמן גרפל=תפוס)',
-          ],
-          [
-            'סמן-בחירת',
+            'marker-pick',
             '&lt;Condition&gt;',
             'פתח בורר סמנים חזותיים עבור המצב הנתון. מציג את כל סמני האסימון של מסע הפרסום כלחצני סמל הניתנים ללחיצה - לחץ על לחצן כדי להגדיר את הסמן עבור התנאי.',
           ],
           [
-            'סמן נקי',
+            'marker-clear',
             '&lt;Condition&gt;',
             'נקה את סמן המצב המוגדר עבור המצב הנתון, שחזר את ברירת המחדל של המערכת או השארת אותה לא מוגדרת.',
           ],
@@ -13397,12 +13474,12 @@ const ConditionTrackerMod = (() => {
             'Először válasszon ki egy vagy több tokent, majd futtassa ezt a parancsot, hogy megkapja a GM suttogást, amely felsorolja az egyes kiválasztott tokenekre alkalmazott összes feltételt. ConditionTrackerReportToken makróként is elérhető.',
           ],
           [
-            '!condition-tracker --menu',
-            'A fő kezelési menü megnyitása gombokkal az állapotok alkalmazásához, megtekintéséhez vagy eltávolításához.',
+            '!condition-tracker --saved',
+            'Először válasszon ki egy tokent, majd futtassa ezt a parancsot a token mentett, hosszú távú hatásainak (átkok, betegségek, rejtett hátrányok stb.) megtekintéséhez és kezeléséhez. Elérhető ConditionTrackerSaved makróként is.',
           ],
           [
             '!condition-tracker --classify show',
-            'Először válasszon ki egy vagy több tokent, majd futtassa ezt a parancsot, hogy diagnosztikai suttogást kapjon, amely megmutatja az egyes token szereplőinek besorolását, észlelési forrását és okát. A felülbíráláshoz használja a --classify pc|npc|figyelmen kívül hagyott beállítást, vagy az automatikus észlelés visszaállításához az --classify automatikus beállítást. ConditionTrackerClassify makróként is elérhető.',
+            'Először válasszon ki egy vagy több tokent, majd futtassa ezt a parancsot, hogy diagnosztikai suttogást kapjon, amely megmutatja az egyes tokenek szereplőbesorolását, az észlelési forrást és az okot. A felülbíráláshoz használja a --classify pc|npc|ignored parancsot, az automatikus észlelés visszaállításához pedig a --classify auto parancsot. Elérhető ConditionTrackerClassify makróként is.',
           ],
           [
             '!condition-tracker --menu',
@@ -13422,31 +13499,31 @@ const ConditionTrackerMod = (() => {
             'Fogjon meg vagy ragadjon meg egy célt, és hagyja, hogy a varázsló bekérje a forrást, a célt és az időtartamot.',
           ],
           [
-            '!condition-tracker --prompt --condition Hajlamos',
-            'Koppintson a már kiválasztott feltétellel hajlamos tokenre.',
+            '!condition-tracker --prompt --condition Prone',
+            'Döntsön földre egy tokent úgy, hogy az állapot már ki van választva.',
           ],
           [
-            '!condition-tracker --prompt --condition Mérgezett',
+            '!condition-tracker --prompt --condition Poisoned',
             'Válassza a Mérgezett lehetőséget mérgező hatások, veszélyek vagy mérgező támadások esetén.',
           ],
           [
-            '!condition-tracker --prompt --condition Megdöbbenve',
+            '!condition-tracker --prompt --condition Stunned',
             'A kábításhoz, sokkhatásokhoz és kemény vezérlési effektusokhoz válassza ki a Döbbent lehetőséget.',
           ],
           [
-            '!condition-tracker --prompt --condition Vak',
+            '!condition-tracker --prompt --condition Blinded',
             'Válassza a Vak lehetőséget a vaku, sötétség, füst vagy látást rontó hatások esetén.',
           ],
           [
-            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Megbirkózott --duration 1 kör',
-            'Közvetlen alkalmazás pontos token/karakternevek használatával (a kis- és nagybetűk megkülönböztetése).',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
+            'Közvetlen alkalmazás pontos token-/karakternevekkel (kis- és nagybetűk nem számítanak).',
           ],
           [
-            '!condition-tracker --source gála --target főnök --condition Hason --duration 1 forduló',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
             'Közvetlen alkalmazás egyedi résznevek használatával; ha több token egyezik, a mod konkrétabb nevet vagy token azonosítót kér.',
           ],
           [
-            '!condition-tracker --preset súgó',
+            '!condition-tracker --preset help',
             'Súgó akció: válaszd ki a segítőt (például egy ismerőst), majd a támadott lényt. A következő támadás ellene van előnyben, amíg ki nem használják, vagy amíg el nem kezdődik a segítő következő köre. Adja hozzá a --source címet egy token névvel vagy azonosítóval a segítő előre kiválasztásához.',
           ],
           [
@@ -13460,38 +13537,54 @@ const ConditionTrackerMod = (() => {
         colFlag: 'Kapcsoló',
         colDesc: 'Leírás',
         rows: [
-          ['--gyors', 'Interaktív lépésről lépésre haladó varázsló'],
-          ['--több célpont', 'Állapot alkalmazása több célpont tokenre egyszerre'],
-          ['--menü', 'Főmenü megjelenítése (add remove az eltávolítási menühöz)'],
-          ['--forrás X --cél Y --feltétel Z', 'Állapot közvetlen alkalmazása varázsló nélkül'],
+          ['--prompt', 'Interaktív lépésről lépésre haladó varázsló'],
+          ['--multi-target', 'Állapot alkalmazása több célpont tokenre egyszerre'],
+          ['--menu', 'Főmenü megjelenítése (add remove az eltávolítási menühöz)'],
+          [
+            '--source X --target Y --condition Z',
+            'Állapot közvetlen alkalmazása varázsló nélkül (az X/Y lehet token azonosító, tokennév vagy kapcsolt karakter neve; az egyeztetés nem érzékeny a kis- és nagybetűkre, és egyedi résznevekkel is működik)',
+          ],
           ['--duration &lt;érték&gt;', 'Időtartam közvetlen alkalmazáshoz (pl. 2 rounds)'],
           ['--other &lt;szöveg&gt;', 'Egyéni szöveg Varázslat / Képesség / Egyéb hatástípusokhoz'],
-          ['--remove <feltétel-azonosító>', 'Adott állapot eltávolítása az egyedi azonosítójával'],
+          ['--remove &lt;condition-id&gt;', 'Adott állapot eltávolítása az egyedi azonosítójával'],
           [
-            '--config <beállítás> <érték>',
+            '--config &lt;option&gt; &lt;value&gt;',
             'Konfigurációs beállítások módosítása (lásd lent a Beállítások részt)',
           ],
           [
-            '--prompt --subjectPromptBypass igaz|hamis',
+            '--prompt --subjectPromptBypass true|false',
             'A subjectPromptBypass felülbírálása csak erre a parancsra (a --subject-prompt-bypass is támogatott)',
           ],
+          ['--cleanup', 'Állapot egyeztetése — árva állapotok és Turn Tracker sorok eltávolítása'],
           [
-            '--takarítás',
-            'Állapot egyeztetése — árva állapotok és Turn Tracker sorok eltávolítása',
-          ],
-          [
-            '--reorder-feltételek',
+            '--reorder-conditions',
             'Feltétel sorok kézi átrendezése a hozzárendelt tokenek mögé a körsorrendben',
           ],
           ['--reinstall-macro', 'GM makrók újralétrehozása vagy frissítése'],
           ['--reinstall-handout', 'A lokalizált súgó-handout újralétrehozása vagy frissítése'],
           [
-            '--jelentés-token',
+            '--report-token',
             'Suttogjon egy csak GM állapotjelentést minden kiválasztott tokenhez (a rájuk és általa alkalmazott feltételek)',
           ],
           [
+            '--saved',
+            'A kiválasztott token mentett, hosszú távú hatásainak megtekintése (először válassza ki a tokent)',
+          ],
+          ['--saved add', 'Mentett hatás (átok, betegség stb.) hozzáadása a kiválasztott tokenhez'],
+          ['--saved edit &lt;id&gt;', 'Meglévő mentett hatás szerkesztése azonosító alapján'],
+          ['--saved remove &lt;id&gt;', 'Mentett hatás eltávolítása azonosító alapján'],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            'Mentett hatás átmásolása a Turn Trackerbe (public/masked) vagy megjelölése csak GM által látható aktívként',
+          ],
+          [
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            'Elhalaszt egy mentett hatású emlékeztetőt az aktuális körre, N körre vagy erre a harcra',
+          ],
+          ['--saved snooze-clear &lt;id&gt;', 'Mentett effektus aktív szundi törlése'],
+          [
             '--lang &lt;locale&gt;',
-            'A parancs üzeneteinek kimenete egy további locale-n (kétnyelvű mód)',
+            'A parancs üzeneteit egy további nyelvi beállításban adja ki (kétnyelvű mód)',
           ],
           [
             '--classify pc|npc|ignored',
@@ -13507,40 +13600,18 @@ const ConditionTrackerMod = (() => {
           ],
           ['--help', 'Rövid súgókártya megjelenítése a chatben'],
           [
-            '--saved szundi &lt;id&gt; --scope körbefordul|harc --rounds &lt;n&gt;',
-            'Elhalaszt egy mentett hatású emlékeztetőt az aktuális körre, N körre vagy erre a harcra',
-          ],
-          ['--saved szundi törlés &lt;id&gt;', 'Mentett effektus aktív szundi törlése'],
-          [
-            '--lang &lt;locale&gt;',
-            'A parancs üzeneteit egy további nyelvi beállításban adja ki (kétnyelvű mód)',
-          ],
-          [
-            '--classify pc|npc|figyelmen kívül hagyva',
-            'A kiválasztott tokenek színésztípusának felülbírálása – először válassza ki a token(eke)t. Az alapértelmezett hatókör a karakter (írja a ct_mod_actor_type attribútumot); adjon hozzá --scope tokent, hogy helyette szkript állapotban tárolja',
-          ],
-          [
-            '--classify auto',
-            'Távolítsa el a színész típusú felülírást, és állítsa vissza a kiválasztott tokenek automatikus észlelését',
-          ],
-          [
-            '--classify műsor',
-            'Osztályozási diagnosztika suttogása minden kiválasztott tokenhez – megmutatja az észlelt típust, az észlelési forrást és az okot',
-          ],
-          ['--help', 'Mutasson egy rövid súgókártyát a chatben'],
-          [
-            '--preset súgó',
+            '--preset help',
             'Indítsa el a Súgó előre beállított beállítását: válassza ki a segítőt és a támadott lényt (adja hozzá a --source elemet a segítő előre kiválasztásához)',
           ],
           [
-            '--attacker bármelyik',
-            'Előny / Csak hátrány: arra vonatkozik, aki megtámadja a célpontot, --source az a lény, aki megadja, és a sor a célpont alatt van',
+            '--attacker any',
+            'Csak Előny / Hátrány: arra vonatkozik, aki megtámadja a célpontot, a --source a hatást adó lény, a sor pedig a célpont alatt jelenik meg',
           ],
           [
-            '--once igaz|hamis',
-            'Előny / Csak hátrány: a következő támadásra elhasználódik; a GM kap egy Megjelölés használtként gombot',
+            '--once true|false',
+            'Csak Előny / Hátrány: a következő támadás felhasználja; a GM kap egy Megjelölés használtként gombot',
           ],
-          ['--reason &lt;text&gt;', 'Előny / Csak hátrány: a sorban látható ok címke (pl. Súgó)'],
+          ['--reason &lt;text&gt;', 'Csak Előny / Hátrány: a sorban megjelenő ok címke (pl. Súgó)'],
           [
             '--used &lt;condition-id&gt;',
             'Távolítsa el az egyszer használatos effektust, és jelentse be használtként',
@@ -13567,9 +13638,12 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '🍀 Előny',
-            'Az egyik tokenről a másikra adott előny rögzítése; az iniciativában a forrással csoportosítva',
+            'Rögzíti, hogy egy lénynek előnye van egy másikkal szemben (az iniciatívában ezzel a lénnyel csoportosítva), vagy hogy bármely támadónak előnye van egy célponttal szemben (a célponttal csoportosítva). Opcionális ok címke és egyszer használatos követés.',
           ],
-          ['⬇️ Hátrány', 'Kirótt hátrány rögzítése; az iniciativában a forrással csoportosítva'],
+          [
+            '⬇️ Hátrány',
+            'Rögzíti, hogy egy lénynek hátránya van egy másikkal szemben, vagy hogy bármely támadónak hátránya van egy célponttal szemben (például Dodge). Ugyanazok a beállítások, mint az Előnynél.',
+          ],
           ['📝 Egyéb', 'Szabad formátumú egyéni címke — leírás bekérésre kerül'],
         ],
       },
@@ -13609,12 +13683,9 @@ const ConditionTrackerMod = (() => {
         visibility: {
           heading: 'Láthatósági módok',
           rows: [
+            ['public', 'A teljes hatáscímke látható a Turn Trackerben és a nyilvános csevegésben.'],
             [
-              'nyilvános',
-              'A teljes hatáscímke látható a Turn Trackerben és a nyilvános csevegésben.',
-            ],
-            [
-              'álarcos',
+              'masked',
               'Egy homályos nyilvános címkét mutatnak a játékosoknak; a részletek csak a GM-re vonatkoznak.',
             ],
             [
@@ -13629,31 +13700,31 @@ const ConditionTrackerMod = (() => {
             'Minden --mentett parancs csak GM-re vonatkozik. Válasszon ki egy tokent a --saved vagy a --saved add futtatása előtt.',
           rows: [
             [
-              '!condition-tracker --mentve',
+              '!condition-tracker --saved',
               'A kiválasztott token mentett effektusainak megtekintése.',
             ],
             [
-              '!condition-tracker --mentve add',
+              '!condition-tracker --saved add',
               'Indítsa el a hozzáadott-mentett effektus varázslót.',
             ],
             [
-              '!condition-tracker --saved edit <id>',
+              '!condition-tracker --saved edit &lt;id&gt;',
               'Meglévő mentett effektusok címkéinek vagy láthatóságának szerkesztése.',
             ],
             [
-              '!condition-tracker --saved remove <id>',
+              '!condition-tracker --saved remove &lt;id&gt;',
               'Véglegesen távolítsa el a mentett effektust.',
             ],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               'Másoljon egy mentett effektust a Turn Trackerbe (nyilvános vagy maszkolt), vagy erősítse meg, hogy csak GM követi-e.',
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
               'Szundítson GM emlékeztetőt erre a körre, N körre vagy erre a harcra.',
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
               'Törölje az aktív elhalasztást, hogy az emlékeztetők azonnal folytatódjanak.',
             ],
           ],
@@ -13673,17 +13744,13 @@ const ConditionTrackerMod = (() => {
           colCheck: 'Ellenőrzés',
           colResult: 'Eredmény',
           rows: [
-            [
-              '1',
-              'Token állapot felülbírálás (--classify --scope token)',
-              'pc / npc / figyelmen kívül hagyva',
-            ],
+            ['1', 'Token állapot felülbírálás (--classify --scope token)', 'pc / npc / ignored'],
             [
               '2',
               'Karakter ct_mod_actor_type attribútum (--classify --scope character)',
-              'pc / npc / figyelmen kívül hagyva',
+              'pc / npc / ignored',
             ],
-            ['3', 'Nem csatolt token — nincs karakterlap', 'figyelmen kívül hagyva'],
+            ['3', 'Nem csatolt token — nincs karakterlap', 'ignored'],
             ['4', 'Játékrendszer-adapter (npc / is_npc attribútum)', 'pc / npc'],
             [
               '5',
@@ -13701,11 +13768,11 @@ const ConditionTrackerMod = (() => {
             ['pc', 'Játékos karakter — mindig JK-ként szerepel a varázslóban és az észlelésben'],
             ['npc', 'Nem-játékos karakter — mindig NJK-ként szerepel'],
             [
-              'figyelmen kívül hagyva',
+              'ignored',
               'Soha nem jelenik meg vagy követi — ki van zárva a varázsló token-választójából',
             ],
             [
-              'ismeretlen',
+              'unknown',
               'Csak automatikus észlelés; nem sikerült meghatározni a típust (NJK-ként kezelve a varázslóban)',
             ],
           ],
@@ -13720,7 +13787,7 @@ const ConditionTrackerMod = (() => {
             ],
             ['!condition-tracker --classify npc', 'Kiválasztott tokenek NJK-ként jelölése.'],
             [
-              '!condition-tracker --classify figyelmen kívül hagyva',
+              '!condition-tracker --classify ignored',
               'Kiválasztott tokenek kizárása minden követésből.',
             ],
             [
@@ -13736,7 +13803,7 @@ const ConditionTrackerMod = (() => {
               'Token szintű felülbírálás a script állapotában — hasznos nem csatolt tokenekhez.',
             ],
             [
-              '!condition-tracker --classify pc --scope karakter',
+              '!condition-tracker --classify pc --scope character',
               'Karakter szintű felülbírálás a ct_mod_actor_type attribútumba írva — érvényes az összes tokennél, amely ugyanazt a karakterlapot használja.',
             ],
           ],
@@ -13751,29 +13818,34 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Leírás',
         rows: [
           [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            'Az aktív játékrendszer beállítása. Ez módosítja az állapotlistát, és visszaállítja a jelölőket a rendszer alapértékeire. Az összes érvényes azonosítót lásd a Játékrendszerek részben.',
+          ],
+          [
             'useMarkers',
             'true / false',
             'Roll20 állapotjelölők alkalmazása tokenekre állapot hozzáadásakor',
           ],
           [
             'useIcons',
-            'igaz / hamis',
+            'true / false',
             'Rövid ikonkódok megjelenítése (pl. [G]) emoji helyett a Turn Tracker sorokban',
           ],
           [
             'subjectPromptBypass',
-            'igaz / hamis',
-            'Az opcionális alany-token lépés kihagyása Varázslat / Képesség / Egyéb hatásoknál',
+            'true / false',
+            'Az opcionális alany-token lépés kihagyása Varázslat / Képesség / Előny / Hátrány / Egyéb hatásoknál',
           ],
           [
             'suppressPublicChat',
-            'igaz / hamis',
+            'true / false',
             'Az összes nyilvános csevegési bejelentés (alkalmazás és eltávolítás) elnyomása. A GM-suttogások nem érintettek.',
           ],
           [
             'enablePostApplyMacroButtons',
-            'igaz / hamis',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            'Makrólétrehozó gombok megjelenítése az alkalmazást megerősítő suttogásban. Bekapcsolva minden sikeres alkalmazás után két gomb jelenik meg: az egyik olyan makrót hoz létre, amely ugyanazokat a célpontokat ismétli meg, a másik pedig a jelenleg kiválasztott tokenre alkalmaz.',
           ],
           [
             'healthBar',
@@ -13789,11 +13861,6 @@ const ConditionTrackerMod = (() => {
             'marker',
             '&lt;Condition&gt;=&lt;marker name&gt;',
             'Egy adott állapot állapotjelölőjének felülírása (pl. marker Grappled=grab)',
-          ],
-          [
-            'jelző',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            'Egy adott állapothoz használt állapotjelző felülbírálása (pl. Grappled=grab marker)',
           ],
           [
             'marker-pick',
@@ -14463,27 +14530,27 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Descrizione',
         rows: [
           [
-            '!condizione-tracker --prompt',
+            '!condition-tracker --prompt',
             'Procedura guidata passo dopo passo — scegli condizione, token e durata in modo interattivo. Disponibile anche come macro ConditionTrackerWizard.',
           ],
           [
-            '!contatore di condizioni --multi-target',
+            '!condition-tracker --multi-target',
             'Applica una condizione a più token contemporaneamente. Disponibile anche come macro ConditionTrackerMultiTarget.',
           ],
           [
-            '!contatore di condizioni --report-token',
+            '!condition-tracker --report-token',
             'Seleziona prima uno o più token, quindi esegui questo comando per ricevere un sussurro dal GM che elenca tutte le condizioni applicate a e da ciascun token selezionato. Disponibile anche come macro ConditionTrackerReportToken.',
           ],
           [
-            '!condition-tracker --menu',
-            'Apri il menu principale di gestione con pulsanti per applicare, rivedere o rimuovere condizioni.',
+            '!condition-tracker --saved',
+            'Seleziona prima un token, quindi esegui questo comando per visualizzare e gestire gli effetti salvati a lungo termine (maledizioni, malattie, penalità nascoste, ecc.) di quel token. Disponibile anche come macro ConditionTrackerSaved.',
           ],
           [
-            '!Condizione-tracker --classify mostra',
+            '!condition-tracker --classify show',
             "Seleziona prima uno o più token, quindi esegui questo comando per visualizzare un messaggio diagnostico che mostra la classificazione dell'attore, l'origine del rilevamento e il motivo di ciascun token. Utilizza --classify pc|npc|ignored per eseguire l'override o --classify auto per ripristinare il rilevamento automatico. Disponibile anche come macro ConditionTrackerClassify.",
           ],
           [
-            '!contatore di condizioni --menu',
+            '!condition-tracker --menu',
             'Apri il menu di gestione principale con i pulsanti per applicare, rivedere o rimuovere le condizioni.',
           ],
         ],
@@ -14496,39 +14563,39 @@ const ConditionTrackerMod = (() => {
         colEvent: 'Evento comune',
         rows: [
           [
-            '!condizionatore di condizioni --prompt --condition Afferrato',
-            'Afferra o afferra un bersaglio e lascia che la procedura guidata richieda la fonte, il bersaglio e la durata.',
+            '!condition-tracker --prompt --condition Grappled',
+            'Afferra o blocca un bersaglio e lascia che la procedura guidata richieda la fonte, il bersaglio e la durata.',
           ],
           [
-            '!condizionatore di condizioni --prompt --condition Disteso',
-            'Metti a terra un gettone con la condizione già selezionata.',
+            '!condition-tracker --prompt --condition Prone',
+            'Metti prono un token con la condizione già selezionata.',
           ],
           [
-            '!condizionatore di condizioni --prompt --condition Avvelenato',
+            '!condition-tracker --prompt --condition Poisoned',
             'Preseleziona Avvelenato per effetti velenosi, pericoli o attacchi tossici.',
           ],
           [
-            '!condition-tracker --prompt --condition Stordito',
+            '!condition-tracker --prompt --condition Stunned',
             'Preseleziona Stordito per stordimenti, effetti shock ed effetti di controllo rigido.',
           ],
           [
-            '!condizionatore di condizioni --prompt --condition Accecato',
+            '!condition-tracker --prompt --condition Blinded',
             'Preseleziona Accecato per effetti di flash, oscurità, fumo o problemi alla vista.',
           ],
           [
-            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Afferrato --duration 1 round',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
             'Applicazione diretta utilizzando nomi token/caratteri esatti (senza distinzione tra maiuscole e minuscole).',
           ],
           [
-            '!condition-tracker --source gala --target capo --condition Disteso --duration 1 round',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
             'Applicazione diretta utilizzando nomi parziali univoci; se più token corrispondono, la mod richiede un nome o un ID token più specifico.',
           ],
           [
-            '!condition-tracker --preset aiuto',
+            '!condition-tracker --preset help',
             "Azione di aiuto: scegli l'aiutante (ad esempio un famiglio), quindi la creatura attaccata. Il prossimo attacco contro di esso ha vantaggio finché non viene utilizzato o finché non inizia il turno successivo dell'aiutante. Aggiungi --source con un nome token o un ID per preselezionare l'helper.",
           ],
           [
-            '!contatore condizioni --source Mago --target Ogre --condition Vantaggio --attacker qualsiasi --reason Fuoco fatato --duration 10 round',
+            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
             'Vantaggio per ogni attaccante contro un bersaglio, etichettato con il motivo.',
           ],
         ],
@@ -14538,12 +14605,12 @@ const ConditionTrackerMod = (() => {
         colFlag: 'Bandiera',
         colDesc: 'Descrizione',
         rows: [
-          ['--richiesta', 'Interfaccia della procedura guidata passo dopo passo'],
-          ['--multi-bersaglio', 'Applica una condizione a più token bersaglio contemporaneamente'],
+          ['--prompt', 'Interfaccia della procedura guidata passo dopo passo'],
+          ['--multi-target', 'Applica una condizione a più token bersaglio contemporaneamente'],
           ['--menu', 'Mostra il menu principale (aggiungi remove per il menu di rimozione)'],
           [
-            '--source X --target Y --condizione Z',
-            'Applica una condizione direttamente senza la procedura guidata',
+            '--source X --target Y --condition Z',
+            'Applica una condizione direttamente senza la procedura guidata (X/Y può essere un ID token, un nome di token o il nome di un personaggio collegato; la ricerca non distingue maiuscole e minuscole e supporta nomi parziali univoci)',
           ],
           ['--duration &lt;valore&gt;', "Durata per un'applicazione diretta (es. 2 rounds)"],
           [
@@ -14559,26 +14626,48 @@ const ConditionTrackerMod = (() => {
             'Modifica le impostazioni di configurazione (vedi sezione Configurazione)',
           ],
           [
-            '--prompt --subjectPromptBypass vero|falso',
+            '--prompt --subjectPromptBypass true|false',
             'Sostituisci subjectPromptBypass solo per questo comando (supporta anche --subject-prompt-bypass)',
           ],
           [
-            '--ripulire',
+            '--cleanup',
             'Riconcilia lo stato — rimuovi condizioni e righe del registro dei turni orfane',
           ],
           [
-            '--condizioni-di-riordino',
+            '--reorder-conditions',
             "Riposizionare manualmente le righe di condizione dopo i token assegnati nell'ordine dei turni",
           ],
-          ['--reinstalla-macro', 'Ricrea o aggiorna le macro del GM'],
-          ['--dispensa-di-reinstallazione', 'Ricrea o aggiorna il documento di aiuto localizzato'],
+          ['--reinstall-macro', 'Ricrea o aggiorna le macro del GM'],
+          ['--reinstall-handout', 'Ricrea o aggiorna il documento di aiuto localizzato'],
           [
-            '--token-report',
+            '--report-token',
             'Sussurra un rapporto sulle condizioni riservato al GM per ciascun gettone selezionato (condizioni applicate a e da esso)',
           ],
           [
+            '--saved',
+            'Visualizza gli effetti salvati a lungo termine per il token selezionato (seleziona prima il token)',
+          ],
+          [
+            '--saved add',
+            'Aggiungi un effetto salvato (maledizione, malattia, ecc.) al token selezionato',
+          ],
+          ['--saved edit &lt;id&gt;', 'Modifica un effetto salvato esistente tramite ID'],
+          ['--saved remove &lt;id&gt;', 'Rimuovi un effetto salvato tramite ID'],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            'Copia un effetto salvato nel Turn Tracker (public/masked) oppure contrassegnalo come attivo solo per il GM',
+          ],
+          [
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            'Posticipa un promemoria di effetti salvati per il turno corrente, N round o questo combattimento',
+          ],
+          [
+            '--saved snooze-clear &lt;id&gt;',
+            'Cancella una posticipazione attiva su un effetto salvato',
+          ],
+          [
             '--lang &lt;locale&gt;',
-            'Mostra i messaggi di questo comando in una lingua aggiuntiva (modalità bilingue)',
+            'Visualizza i messaggi di questo comando in una locale aggiuntiva (modalità bilingue)',
           ],
           [
             '--classify pc|npc|ignored',
@@ -14594,40 +14683,15 @@ const ConditionTrackerMod = (() => {
           ],
           ['--help', 'Mostra una scheda di aiuto rapida nella chat'],
           [
-            '--saved posticipa &lt;id&gt; --scope gira|giri|combatti --rounds &lt;n&gt;',
-            'Posticipa un promemoria di effetti salvati per il turno corrente, N round o questo combattimento',
-          ],
-          [
-            '--saved snooze-clear &lt;id&gt;',
-            'Cancella una posticipazione attiva su un effetto salvato',
-          ],
-          [
-            '--lang &lt;locale&gt;',
-            'Visualizza i messaggi di questo comando in una locale aggiuntiva (modalità bilingue)',
-          ],
-          [
-            '--classify pc|npc|ignorato',
-            "Sostituisci il tipo di attore per i token selezionati: seleziona prima i token. L'ambito predefinito è carattere (scrive l'attributo ct_mod_actor_type); aggiungi invece il token --scope da archiviare nello stato dello script",
-          ],
-          [
-            '--classify automatico',
-            "Rimuovi l'override del tipo di attore e ripristina il rilevamento automatico per i token selezionati",
-          ],
-          [
-            '--classify mostra',
-            'Sussurra una diagnostica di classificazione per ogni token selezionato: mostra il tipo rilevato, la fonte di rilevamento e il motivo',
-          ],
-          ['--help', 'Mostra una breve scheda di aiuto in chat'],
-          [
-            '--preset aiuto',
+            '--preset help',
             "Avvia la preimpostazione dell'Aiuto: scegli l'aiutante e la creatura che viene attaccata (aggiungi --source per preselezionare l'aiutante)",
           ],
           [
-            '--attacker qualsiasi',
+            '--attacker any',
             'Solo vantaggio/svantaggio: si applica a chiunque attacchi il bersaglio, --source è la creatura che lo concede e la riga si trova sotto il bersaglio',
           ],
           [
-            '--once vero|falso',
+            '--once true|false',
             "Solo vantaggio/svantaggio: consumato dall'attacco successivo; il GM ottiene un pulsante Contrassegna come usato",
           ],
           [
@@ -14660,11 +14724,11 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '🍀 Vantaggio',
-            "Registra un vantaggio concesso da un token a un altro; raggruppato con la sorgente nell'iniziativa",
+            "Registra che una creatura ha vantaggio contro un'altra (raggruppato con quella creatura nell'iniziativa), oppure che qualsiasi attaccante ha vantaggio contro un bersaglio (raggruppato con il bersaglio). Etichetta del motivo facoltativa e tracciamento a uso singolo.",
           ],
           [
             '⬇️ Svantaggio',
-            "Registra uno svantaggio imposto; raggruppato con la sorgente nell'iniziativa",
+            "Registra che una creatura ha svantaggio contro un'altra, oppure che qualsiasi attaccante ha svantaggio contro un bersaglio (ad esempio Schivata). Stesse opzioni del Vantaggio.",
           ],
           ['📝 Altro', 'Etichetta personalizzata libera — ti verrà chiesta una descrizione'],
         ],
@@ -14706,16 +14770,16 @@ const ConditionTrackerMod = (() => {
           heading: 'Modalità di visibilità',
           rows: [
             [
-              'pubblico',
+              'public',
               "L'etichetta con effetto completo è visibile nel Turn Tracker e nella chat pubblica.",
             ],
             [
-              'mascherato',
+              'masked',
               'Ai giocatori viene mostrata una vaga etichetta pubblica; i dettagli completi sono solo GM.',
             ],
             [
-              'gr',
-              "Nessuna riga del contagiri. I dettagli completi vengono memorizzati nello stato e sussurrati al GM quando il segnalino interessato raggiunge il massimo dell'iniziativa.",
+              'gm',
+              "Nessuna riga nel Turn Tracker. I dettagli completi vengono memorizzati nello stato e sussurrati al GM quando il token interessato raggiunge la cima dell'iniziativa.",
             ],
           ],
         },
@@ -14725,31 +14789,31 @@ const ConditionTrackerMod = (() => {
             'Tutti i comandi --saved sono solo GM. Seleziona un token prima di eseguire --saved o --saved add.',
           rows: [
             [
-              '!condizione-tracker --salvato',
+              '!condition-tracker --saved',
               'Visualizza gli effetti salvati per il token selezionato.',
             ],
             [
-              '!condizionatore di condizioni --saved aggiungi',
+              '!condition-tracker --saved add',
               'Avvia la procedura guidata per aggiungere effetti salvati.',
             ],
             [
-              '!condition-tracker --saved edit <id>',
+              '!condition-tracker --saved edit &lt;id&gt;',
               'Modifica le etichette o la visibilità per un effetto salvato esistente.',
             ],
             [
-              '!condition-tracker --saved remove <id>',
+              '!condition-tracker --saved remove &lt;id&gt;',
               'Rimuovi permanentemente un effetto salvato.',
             ],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               'Copia un effetto salvato nel Contaturni (pubblico o mascherato) o conferma che sia tracciato solo dal GM.',
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
               'Posticipa un promemoria del GM per questo turno, N round o questo combattimento.',
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
               'Cancella un posticipo attivo in modo che i promemoria riprendano immediatamente.',
             ],
           ],
@@ -14769,20 +14833,20 @@ const ConditionTrackerMod = (() => {
           colCheck: 'Controllo',
           colResult: 'Risultato',
           rows: [
-            ['1', 'Sovrascrittura di stato token (--classify --scope token)', 'pc/npc/ignorato'],
+            ['1', 'Sovrascrittura di stato token (--classify --scope token)', 'pc / npc / ignored'],
             [
               '2',
               'Attributo ct_mod_actor_type del personaggio (--classify --scope character)',
-              'pc/npc/ignorato',
+              'pc / npc / ignored',
             ],
-            ['3', 'Token non collegato — nessuna scheda personaggio', 'ignorato'],
-            ['4', 'Adattatore sistema di gioco (attributo npc / is_npc)', 'pc/npc'],
+            ['3', 'Token non collegato — nessuna scheda personaggio', 'ignored'],
+            ['4', 'Adattatore sistema di gioco (attributo npc / is_npc)', 'pc / npc'],
             [
               '5',
               'Scansione attributi NPC generici (npc, is_npc, npcflag, sheet_type, character_type)',
-              'pc/npc',
+              'pc / npc',
             ],
-            ['6', 'Fallback controlledby del personaggio', 'pc/npc'],
+            ['6', 'Fallback controlledby del personaggio', 'pc / npc'],
           ],
         },
         types: {
@@ -14795,9 +14859,9 @@ const ConditionTrackerMod = (() => {
               "Personaggio giocante — sempre incluso come PG nell'assistente e nel rilevamento",
             ],
             ['npc', 'Personaggio non giocante — sempre incluso come PNG'],
-            ['ignorato', "Mai mostrato o tracciato — escluso dal selettore token dell'assistente"],
+            ['ignored', "Mai mostrato o tracciato — escluso dal selettore token dell'assistente"],
             [
-              'sconosciuto',
+              'unknown',
               "Solo rilevamento automatico; tipo non determinabile (trattato come PNG nell'assistente)",
             ],
           ],
@@ -14807,28 +14871,28 @@ const ConditionTrackerMod = (() => {
           intro: 'Seleziona uno o più token prima di eseguire i comandi --classify.',
           rows: [
             [
-              '!condition-tracker --classifica pc',
+              '!condition-tracker --classify pc',
               'Segna i token selezionati come PG (ambito personaggio per impostazione predefinita).',
             ],
-            ['!contatore di condizioni --classify npc', 'Segna i token selezionati come PNG.'],
+            ['!condition-tracker --classify npc', 'Segna i token selezionati come PNG.'],
             [
-              '!condition-tracker --classify ignorato',
+              '!condition-tracker --classify ignored',
               'Escludi i token selezionati da qualsiasi tracciamento.',
             ],
             [
-              '!condizionatore di condizioni --classify automatico',
+              '!condition-tracker --classify auto',
               'Rimuovi la sovrascrittura — ripristina il rilevamento automatico.',
             ],
             [
-              '!condition-tracker --classifica spettacolo',
+              '!condition-tracker --classify show',
               'Mostra la diagnostica di classificazione (tipo, fonte, motivo) per ogni token selezionato.',
             ],
             [
-              '!condizionatore di condizioni --classify pc --scope token',
+              '!condition-tracker --classify pc --scope token',
               'Sovrascrittura a livello token nello stato script — utile per token non collegati.',
             ],
             [
-              '!condition-tracker --classify pc --scope carattere',
+              '!condition-tracker --classify pc --scope character',
               "Sovrascrittura a livello personaggio nell'attributo ct_mod_actor_type — si applica a tutti i token con la stessa scheda personaggio.",
             ],
           ],
@@ -14843,29 +14907,34 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Descrizione',
         rows: [
           [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            "Imposta il sistema di gioco attivo. Cambia l'elenco delle condizioni e ripristina gli indicatori ai valori predefiniti del sistema. Consulta la sezione Sistemi di gioco per tutti gli ID validi.",
+          ],
+          [
             'useMarkers',
             'true / false',
             'Applica indicatori di stato Roll20 ai token quando viene aggiunta una condizione',
           ],
           [
             'useIcons',
-            'vero/falso',
+            'true / false',
             'Mostra codici icona brevi (es. [G]) invece di emoji nelle righe del Registro dei Turni',
           ],
           [
             'subjectPromptBypass',
-            'vero/falso',
-            'Salta il passaggio facoltativo del token soggetto per gli effetti Incantesimo / Abilità / Altro',
+            'true / false',
+            'Salta il passaggio facoltativo del token soggetto per gli effetti Incantesimo / Abilità / Vantaggio / Svantaggio / Altro',
           ],
           [
             'suppressPublicChat',
-            'vero/falso',
+            'true / false',
             'Sopprimi tutti gli annunci pubblici in chat (messaggi di applicazione e rimozione). I sussurri del GM non sono interessati.',
           ],
           [
             'enablePostApplyMacroButtons',
-            'vero/falso',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            "Mostra i pulsanti Crea macro nel sussurro di conferma dell'applicazione. Se attivato, dopo ogni applicazione riuscita compaiono due pulsanti: uno crea una macro che ripete gli stessi bersagli, l'altro si applica al token attualmente selezionato.",
           ],
           [
             'healthBar',
@@ -14883,17 +14952,12 @@ const ConditionTrackerMod = (() => {
             "Sostituisci l'indicatore di stato usato per una condizione specifica (es. marker Grappled=grab)",
           ],
           [
-            'marcatore',
-            '__CT_PLACE SUPPORTO_0__=__CT_PLACE SUPPORTO_1__',
-            "Sostituisci l'indicatore di stato utilizzato per una condizione specifica (ad esempio indicatore Grappled=afferra)",
-          ],
-          [
-            'scelta del marcatore',
+            'marker-pick',
             '&lt;Condition&gt;',
             "Aprire un selettore di indicatori visivi per la condizione specificata. Visualizza tutti gli indicatori dei token della campagna come pulsanti icona selezionabili: fai clic su un pulsante per impostare l'indicatore per la condizione.",
           ],
           [
-            'marcatore-clear',
+            'marker-clear',
             '&lt;Condition&gt;',
             "Cancella l'indicatore di stato configurato per una determinata condizione, ripristinando le impostazioni predefinite del sistema o lasciandolo non impostato.",
           ],
@@ -15545,28 +15609,28 @@ const ConditionTrackerMod = (() => {
         colDesc: '説明',
         rows: [
           [
-            '!condition-tracker --プロンプト',
+            '!condition-tracker --prompt',
             'ステップバイステップのウィザード — 状態、トークン、継続時間をインタラクティブに選択します。ConditionTrackerWizardマクロとしても利用できます。',
           ],
           [
-            '!condition-tracker --マルチターゲット',
+            '!condition-tracker --multi-target',
             '1つの状態を複数のトークンに同時に適用します。ConditionTrackerMultiTargetマクロとしても利用できます。',
           ],
           [
-            '!条件トラッカー --レポートトークン',
-            'まず 1 つ以上のトークンを選択し、次にこのコマンドを実行して、選択した各トークンに適用されるすべての条件をリストする GM ウィスパーを取得します。 ConditionTrackerReportToken マクロとしても使用できます。',
+            '!condition-tracker --report-token',
+            'まず1つ以上のトークンを選択してからこのコマンドを実行すると、選択した各トークンに適用されている状態と、そのトークンが適用した状態をすべて一覧にしたGMウィスパーが届きます。ConditionTrackerReportTokenマクロとしても利用できます。',
+          ],
+          [
+            '!condition-tracker --saved',
+            'まずトークンを選択してからこのコマンドを実行すると、そのトークンの保存済みの長期効果（呪い、病気、隠れたデバフなど）を確認・管理できます。ConditionTrackerSavedマクロとしても利用できます。',
+          ],
+          [
+            '!condition-tracker --classify show',
+            'まず 1 つ以上のトークンを選択し、このコマンドを実行すると、各トークンのアクター分類、検出ソース、および理由を示す診断ウィスパーが表示されます。 --classify pc|npc|ignored を使用してオーバーライドするか、--classify auto を使用して自動検出を復元します。 ConditionTrackerClassify マクロとしても使用できます。',
           ],
           [
             '!condition-tracker --menu',
             '状態の適用・確認・削除ボタンを含むメインメニューを開きます。',
-          ],
-          [
-            '!コンディショントラッカー --classify ショー',
-            'まず 1 つ以上のトークンを選択し、このコマンドを実行すると、各トークンのアクター分類、検出ソース、および理由を示す診断ウィスパーが表示されます。 --classify pc|npc|ignored を使用してオーバーライドするか、--classify auto を使用して自動検出を復元します。 ConditionTrackerClassify マクロとしても使用できます。',
-          ],
-          [
-            '!条件トラッカー --menu',
-            '条件を適用、確認、または削除するボタンのあるメイン管理メニューを開きます。',
           ],
         ],
       },
@@ -15578,40 +15642,40 @@ const ConditionTrackerMod = (() => {
         colEvent: 'コモンイベント',
         rows: [
           [
-            '!condition-tracker --prompt --condition 組み付いた',
-            'ターゲットを掴むか掴むと、ウィザードにソース、ターゲット、および継続時間の入力を求めるプロンプトが表示されます。',
+            '!condition-tracker --prompt --condition Grappled',
+            'ターゲットを組み付き状態にし、ウィザードにソース、ターゲット、継続時間の入力を求めさせます。',
           ],
           [
-            '!condition-tracker --prompt --condition 傾向あり',
-            'すでに選択されている条件でトークンをノックする傾向があります。',
+            '!condition-tracker --prompt --condition Prone',
+            '状態をあらかじめ選択した状態で、トークンを転倒させます。',
           ],
           [
-            '!condition-tracker --prompt --condition 中毒',
+            '!condition-tracker --prompt --condition Poisoned',
             '毒の効果、危険、または有毒な攻撃については、「毒」を事前に選択します。',
           ],
           [
-            '!condition-tracker --prompt --condition 唖然としました',
-            'スタン、ショック効果、およびハードコントロール効果については、「Stunned」を事前に選択します。',
+            '!condition-tracker --prompt --condition Stunned',
+            'スタン、ショック効果、強力な行動阻害効果用に「朦朧」をあらかじめ選択します。',
           ],
           [
-            '!condition-tracker --prompt --condition 盲目',
-            'フラッシュ、暗闇、煙、または視力を損なう効果を得るには、「Blinded」を事前に選択します。',
+            '!condition-tracker --prompt --condition Blinded',
+            '閃光、暗闇、煙など視界を妨げる効果用に「盲目」をあらかじめ選択します。',
           ],
           [
-            '!condition-tracker --source "ガラハッド卿" --target "ゴブリンのボス" --condition 組み付き --duration 1 ラウンド',
-            '正確なトークン/文字名 (大文字と小文字は区別されません) を使用して直接適用します。',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
+            '正確なトークン／キャラクター名（大文字と小文字は区別されません）を使用して直接適用します。',
           ],
           [
-            '!コンディショントラッカー --source ガラ --target ボス --condition プローン --duration 1 ラウンド',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
             '一意の部分名を使用して直接適用します。複数のトークンが一致する場合、MOD はより具体的な名前またはトークン ID を要求します。',
           ],
           [
-            '!条件トラッカー --preset ヘルプ',
+            '!condition-tracker --preset help',
             'ヘルプ アクション: ヘルパー (使い魔など) を選択し、次に攻撃されるクリーチャーを選択します。それに対する次の攻撃は、使用されるまで、またはヘルパーの次のターンが始まるまで有利になります。ヘルパーを事前に選択するには、トークン名または ID を指定して --source を追加します。',
           ],
           [
-            '!コンディショントラッカー --source ウィザード --target オーガ --condition アドバンテージ --attacker 任意 --reason フェアリーファイア --duration 10 ラウンド',
-            '1 つのターゲットに対するすべての攻撃者にとって有利であり、その理由がラベル付けされています。',
+            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
+            '1つのターゲットに対するすべての攻撃者が有利を得ます。理由がラベルとして表示されます。',
           ],
         ],
       },
@@ -15620,10 +15684,13 @@ const ConditionTrackerMod = (() => {
         colFlag: 'フラグ',
         colDesc: '説明',
         rows: [
-          [' - プロンプト', 'インタラクティブなステップバイステップウィザードUI'],
-          ['--マルチターゲット', '複数のターゲットトークンに状態を一括適用'],
-          [' - メニュー', 'メインメニューを表示（削除メニューにはremoveを追加）'],
-          ['--ソース X --ターゲット Y --条件 Z', 'ウィザードを使わずに直接状態を適用'],
+          ['--prompt', 'インタラクティブなステップバイステップウィザードUI'],
+          ['--multi-target', '複数のターゲットトークンに状態を一括適用'],
+          ['--menu', 'メインメニューを表示（削除メニューにはremoveを追加）'],
+          [
+            '--source X --target Y --condition Z',
+            'ウィザードを使わずに直接状態を適用（X/Yにはトークンid、トークン名、またはリンクされたキャラクター名を指定可能。大文字小文字は区別されず、一意の部分名にも対応）',
+          ],
           ['--duration &lt;値&gt;', '直接適用時の継続時間（例：2 rounds）'],
           ['--other &lt;テキスト&gt;', '呪文・能力・その他の効果タイプ用のカスタムテキスト'],
           ['--remove &lt;状態ID&gt;', '一意のIDで特定の状態を削除'],
@@ -15635,16 +15702,32 @@ const ConditionTrackerMod = (() => {
             '--prompt --subjectPromptBypass true|false',
             'このコマンドのみsubjectPromptBypassを上書き（--subject-prompt-bypassも使用可）',
           ],
-          [' - 掃除', '状態を整合する — 孤立した状態とターントラッカー行を削除'],
+          ['--cleanup', '状態を整合する — 孤立した状態とターントラッカー行を削除'],
           [
-            '--再注文条件',
+            '--reorder-conditions',
             'ターン順序において条件行を割り当てられたトークンの後ろに手動で再配置します',
           ],
-          ['--reinstall-マクロ', 'GMマクロを再作成または更新'],
+          ['--reinstall-macro', 'GMマクロを再作成または更新'],
           ['--reinstall-handout', 'ローカライズされたヘルプハンドアウトを再作成または更新'],
           [
-            '--レポートトークン',
-            '選択した各トークンの GM のみの条件レポートをウィスパーします (トークンに適用される条件、およびトークンによって適用される条件)',
+            '--report-token',
+            '選択した各トークンについて、GM限定の状態レポートをウィスパーします（そのトークンに適用された状態と、そのトークンが適用した状態）',
+          ],
+          ['--saved', '選択したトークンの保存済み長期効果を表示（先にトークンを選択）'],
+          ['--saved add', '選択したトークンに保存済み効果（呪い、病気など）を追加'],
+          ['--saved edit &lt;id&gt;', 'idで既存の保存済み効果を編集'],
+          ['--saved remove &lt;id&gt;', 'idで保存済み効果を削除'],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            '保存済み効果をターントラッカーにコピー（public/masked）、またはGM限定のアクティブとしてマーク',
+          ],
+          [
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            '現在のターン、N ラウンド、またはこの戦闘の保存された効果のリマインダーをスヌーズします',
+          ],
+          [
+            '--saved snooze-clear &lt;id&gt;',
+            '保存されたエフェクトのアクティブなスヌーズをクリアする',
           ],
           [
             '--lang &lt;ロケール&gt;',
@@ -15664,43 +15747,18 @@ const ConditionTrackerMod = (() => {
           ],
           ['--help', 'チャットに簡単なヘルプカードを表示'],
           [
-            '--saved スヌーズ &lt;id&gt; --scope ターン|ラウンド|戦闘 --rounds &lt;n&gt;',
-            '現在のターン、N ラウンド、またはこの戦闘の保存された効果のリマインダーをスヌーズします',
-          ],
-          [
-            '--saved スヌーズ解除 &lt;id&gt;',
-            '保存されたエフェクトのアクティブなスヌーズをクリアする',
-          ],
-          [
-            '--lang &lt;locale&gt;',
-            'このコマンドのメッセージを追加のロケールで出力します (バイリンガル モード)',
-          ],
-          [
-            '--classify pc|npc|無視されました',
-            '選択したトークンのアクター タイプをオーバーライドします。最初にトークンを選択します。デフォルトのスコープは文字です (ct_mod_actor_type 属性を書き込みます)。代わりにスクリプト状態に保存する --scope トークンを追加します',
-          ],
-          [
-            '--classify 自動',
-            'アクタータイプのオーバーライドを削除し、選択したトークンの自動検出を復元します',
-          ],
-          [
-            '--classify ショー',
-            '選択した各トークンの分類診断をウィスパーします - 検出されたタイプ、検出ソース、および理由を表示します',
-          ],
-          ['--help', 'チャットで簡単なヘルプ カードを表示する'],
-          [
-            '--preset ヘルプ',
+            '--preset help',
             'ヘルプ プリセットを開始します: ヘルパーと攻撃されているクリーチャーを選択します (ヘルパーを事前に選択するには --source を追加します)',
           ],
           [
-            '--attacker 任意',
-            'Advantage / Disadvantage only: it applies to whoever attacks the target, --source is the creature granting it, and the row sits under the target',
+            '--attacker any',
+            '有利 / 不利のみ：ターゲットを攻撃する誰にでも適用され、--source は効果を与えるクリーチャーで、行はターゲットの下に表示されます',
           ],
           [
             '--once true|false',
-            'メリット/デメリットのみ：次の攻撃で使い果たされる。 GM は「使用済みとしてマーク」ボタンを取得します',
+            '有利 / 不利のみ：次の攻撃で使い切られます。GMには「使用済みにする」ボタンが表示されます',
           ],
-          ['--reason &lt;text&gt;', '利点/欠点のみ: 行に理由ラベルが表示されます (例: ヘルプ)'],
+          ['--reason &lt;text&gt;', '有利 / 不利のみ：行に表示される理由ラベル（例：Help）'],
           ['--used &lt;condition-id&gt;', '使い捨て効果を削除し、使用済みとして発表します'],
         ],
       },
@@ -15718,9 +15776,12 @@ const ConditionTrackerMod = (() => {
           ['🎯 能力', '名前付きクラスまたは種族能力を追跡します — 能力名の入力を求められます'],
           [
             '🍀 有利',
-            'あるトークンから別のトークンへ付与された有利を記録します。イニシアチブではソースとグループ化されます',
+            'あるクリーチャーが別のクリーチャーに対して有利を持つこと（イニシアチブではそのクリーチャーとグループ化）、または任意の攻撃者がターゲットに対して有利を持つこと（ターゲットとグループ化）を記録します。理由ラベルと1回限りの追跡も任意で設定できます。',
           ],
-          ['⬇️ 不利', '課された不利を記録します。イニシアチブではソースとグループ化されます'],
+          [
+            '⬇️ 不利',
+            'あるクリーチャーが別のクリーチャーに対して不利を持つこと、または任意の攻撃者がターゲットに対して不利を持つこと（例：回避）を記録します。オプションは有利と同じです。',
+          ],
           ['📝 その他', '自由形式のカスタムラベル — 説明の入力を求められます'],
         ],
       },
@@ -15757,13 +15818,13 @@ const ConditionTrackerMod = (() => {
         visibility: {
           heading: '可視性モード',
           rows: [
-            ['公共', '完全な効果ラベルはターン トラッカーとパブリック チャットに表示されます。'],
+            ['public', '完全な効果ラベルはターン トラッカーとパブリック チャットに表示されます。'],
             [
-              'マスクされた',
+              'masked',
               '曖昧な公開ラベルがプレイヤーに表示されます。詳細は GM のみに公開されています。',
             ],
             [
-              'GM',
+              'gm',
               'ターントラッカー行はありません。完全な詳細は状態に保存され、影響を受けるトークンがイニシアチブの最上位に到達したときに GM にささやかれます。',
             ],
           ],
@@ -15773,23 +15834,26 @@ const ConditionTrackerMod = (() => {
           intro:
             'すべての --saved コマンドは GM 専用です。 --saved または --saved add を実行する前にトークンを選択してください。',
           rows: [
-            ['!条件トラッカー -- 保存済み', '選択したトークンの保存された効果を表示します。'],
-            ['!条件トラッカー --saved 追加', '保存済みエフェクトの追加ウィザードを起動します。'],
+            ['!condition-tracker --saved', '選択したトークンの保存された効果を表示します。'],
+            ['!condition-tracker --saved add', '保存済みエフェクトの追加ウィザードを起動します。'],
             [
-              '!condition-tracker --saved edit <id>',
+              '!condition-tracker --saved edit &lt;id&gt;',
               '既存の保存済みエフェクトのラベルまたは表示設定を編集します。',
             ],
-            ['!condition-tracker --saved remove <id>', '保存したエフェクトを永久に削除します。'],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved remove &lt;id&gt;',
+              '保存したエフェクトを永久に削除します。',
+            ],
+            [
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               '保存したエフェクトをターン トラッカー (パブリックまたはマスク) にコピーするか、それが GM のみで追跡されていることを確認します。',
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
               'このターン、N ラウンド、またはこの戦闘の GM リマインダーをスヌーズします。',
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
               'アクティブなスヌーズを解除すると、リマインダーがすぐに再開されます。',
             ],
           ],
@@ -15809,20 +15873,20 @@ const ConditionTrackerMod = (() => {
           colCheck: 'チェック',
           colResult: '結果',
           rows: [
-            ['1', 'トークン状態の上書き（--classify --scope token）', 'PC / NPC / 無視'],
+            ['1', 'トークン状態の上書き（--classify --scope token）', 'pc / npc / ignored'],
             [
               '2',
               'キャラクターの ct_mod_actor_type 属性（--classify --scope character）',
-              'PC / NPC / 無視',
+              'pc / npc / ignored',
             ],
-            ['3', '未リンクのトークン — キャラクターシートなし', '無視されました'],
-            ['4', 'ゲームシステムアダプター（npc / is_npc 属性）', 'パソコン/NPC'],
+            ['3', '未リンクのトークン — キャラクターシートなし', 'ignored'],
+            ['4', 'ゲームシステムアダプター（npc / is_npc 属性）', 'pc / npc'],
             [
               '5',
               '汎用NPC属性スキャン（npc、is_npc、npcflag、sheet_type、character_type）',
-              'パソコン/NPC',
+              'pc / npc',
             ],
-            ['6', 'キャラクターの controlledby フォールバック', 'パソコン/NPC'],
+            ['6', 'キャラクターの controlledby フォールバック', 'pc / npc'],
           ],
         },
         types: {
@@ -15830,10 +15894,10 @@ const ConditionTrackerMod = (() => {
           colType: 'タイプ',
           colMeaning: '意味',
           rows: [
-            ['パソコン', 'プレイヤーキャラクター — ウィザードと検出で常にPCとして含まれる'],
-            ['NPC', 'ノンプレイヤーキャラクター — 常にNPCとして含まれる'],
-            ['無視されました', '表示または追跡されない — ウィザードのトークンピッカーから除外'],
-            ['未知', '自動検出のみ；タイプを特定できなかった（ウィザードでNPCとして扱われる）'],
+            ['pc', 'プレイヤーキャラクター — ウィザードと検出で常にPCとして含まれる'],
+            ['npc', 'ノンプレイヤーキャラクター — 常にNPCとして含まれる'],
+            ['ignored', '表示または追跡されない — ウィザードのトークンピッカーから除外'],
+            ['unknown', '自動検出のみ；タイプを特定できなかった（ウィザードでNPCとして扱われる）'],
           ],
         },
         commands: {
@@ -15841,25 +15905,25 @@ const ConditionTrackerMod = (() => {
           intro: '--classify コマンドを実行する前に、1つ以上のトークンを選択してください。',
           rows: [
             [
-              '!condition-tracker --pc を分類',
+              '!condition-tracker --classify pc',
               '選択したトークンをPCとしてマークします（デフォルトスコープ：キャラクター）。',
             ],
-            ['!condition-tracker --npc を分類する', '選択したトークンをNPCとしてマークします。'],
+            ['!condition-tracker --classify npc', '選択したトークンをNPCとしてマークします。'],
             [
-              '!condition-tracker --classify は無視されました',
+              '!condition-tracker --classify ignored',
               '選択したトークンをすべてのトラッキングから除外します。',
             ],
-            ['!条件トラッカー --classify 自動', '上書きを削除 — 自動検出を復元します。'],
+            ['!condition-tracker --classify auto', '上書きを削除 — 自動検出を復元します。'],
             [
-              '!condition-tracker --classify ショー',
+              '!condition-tracker --classify show',
               '各選択トークンの分類診断（タイプ、ソース、理由）を表示します。',
             ],
             [
-              '!condition-tracker --classify pc --scope トークン',
+              '!condition-tracker --classify pc --scope token',
               'スクリプト状態に保存されたトークンレベルの上書き — 未リンクのトークンに便利です。',
             ],
             [
-              '!condition-tracker --classify pc --scope 文字',
+              '!condition-tracker --classify pc --scope character',
               'ct_mod_actor_type 属性に書き込まれたキャラクターレベルの上書き — 同じキャラクターシートを使用するすべてのトークンに適用されます。',
             ],
           ],
@@ -15874,29 +15938,34 @@ const ConditionTrackerMod = (() => {
         colDesc: '説明',
         rows: [
           [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            '有効なゲームシステムを設定します。状態の一覧が変わり、マーカーがシステムの既定値にリセットされます。有効なidはすべてゲームシステムのセクションを参照してください。',
+          ],
+          [
             'useMarkers',
             'true / false',
             '状態追加時にトークンへRoll20ステータスマーカーを適用する',
           ],
           [
             'useIcons',
-            '真 / 偽',
+            'true / false',
             'ターントラッカー行で絵文字の代わりに短いアイコンコード（例：[G]）を表示する',
           ],
           [
             'subjectPromptBypass',
-            '真 / 偽',
-            '呪文・能力・その他の効果でオプションの対象トークン手順をスキップする',
+            'true / false',
+            '呪文・能力・有利・不利・その他の効果でオプションの対象トークン手順をスキップする',
           ],
           [
             'suppressPublicChat',
-            '真 / 偽',
+            'true / false',
             'すべての公開チャット告知（適用・削除メッセージ）を非表示にします。GMのウィスパーは影響を受けません。',
           ],
           [
             'enablePostApplyMacroButtons',
-            '真 / 偽',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            '適用確認のウィスパーにマクロ作成ボタンを表示します。有効にすると、適用に成功するたびに2つのボタンが表示されます。1つは同じターゲットを再現するマクロを作成し、もう1つは現在選択中のトークンに適用します。',
           ],
           [
             'healthBar',
@@ -15914,17 +15983,12 @@ const ConditionTrackerMod = (() => {
             '特定の状態に使用するステータスマーカーを上書き（例：marker Grappled=grab）',
           ],
           [
-            'マーカー',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            '特定の条件に使用されるステータス マーカーをオーバーライドします (例: マーカー Grappled=grab)',
-          ],
-          [
-            'マーカーピック',
+            'marker-pick',
             '&lt;Condition&gt;',
             '指定された条件のビジュアル マーカー ピッカーを開きます。すべてのキャンペーン トークン マーカーをクリック可能なアイコン ボタンとして表示します。ボタンをクリックすると、そのマーカーが条件に設定されます。',
           ],
           [
-            'マーカークリア',
+            'marker-clear',
             '&lt;Condition&gt;',
             '特定の条件に対して構成されたステータス マーカーをクリアし、システムのデフォルトに戻すか、未設定のままにします。',
           ],
@@ -16566,28 +16630,28 @@ const ConditionTrackerMod = (() => {
         colDesc: '설명',
         rows: [
           [
-            '!조건 추적기 --프롬프트',
+            '!condition-tracker --prompt',
             '단계별 위저드 — 대화형으로 상태, 토큰 및 지속 시간을 선택합니다. ConditionTrackerWizard 매크로로도 사용할 수 있습니다.',
           ],
           [
-            '!조건 추적기 --다중 대상',
+            '!condition-tracker --multi-target',
             '여러 토큰에 하나의 상태를 동시에 적용합니다. ConditionTrackerMultiTarget 매크로로도 사용할 수 있습니다.',
           ],
           [
-            '!조건 추적기 --보고서 토큰',
-            '먼저 하나 이상의 토큰을 선택한 다음 이 명령을 실행하면 선택된 각 토큰에 적용되는 모든 조건을 나열하는 GM 귓속말을 얻을 수 있습니다. ConditionTrackerReportToken 매크로로도 사용 가능합니다.',
+            '!condition-tracker --report-token',
+            '먼저 하나 이상의 토큰을 선택한 다음 이 명령을 실행하면, 선택한 각 토큰에 적용된 상태와 해당 토큰이 적용한 상태를 모두 나열한 GM 귓속말을 받습니다. ConditionTrackerReportToken 매크로로도 사용할 수 있습니다.',
+          ],
+          [
+            '!condition-tracker --saved',
+            '먼저 토큰을 선택한 다음 이 명령을 실행하면 해당 토큰의 저장된 장기 효과(저주, 질병, 숨겨진 디버프 등)를 보고 관리할 수 있습니다. ConditionTrackerSaved 매크로로도 사용할 수 있습니다.',
+          ],
+          [
+            '!condition-tracker --classify show',
+            '먼저 하나 이상의 토큰을 선택한 후 이 명령을 실행하면 각 토큰의 행위자 분류, 탐지 소스 및 이유를 보여주는 진단 귓속말을 볼 수 있습니다. 재정의하려면 --classify pc|npc|ignored를 사용하고, 자동 감지를 복원하려면 --classify auto를 사용하세요. ConditionTrackerClassify 매크로로도 사용 가능합니다.',
           ],
           [
             '!condition-tracker --menu',
             '상태를 적용, 검토 또는 제거할 수 있는 버튼이 있는 메인 관리 메뉴를 엽니다.',
-          ],
-          [
-            '!조건 추적기 --classify 표시',
-            '먼저 하나 이상의 토큰을 선택한 후 이 명령을 실행하면 각 토큰의 행위자 분류, 탐지 소스 및 이유를 보여주는 진단 귓속말을 볼 수 있습니다. 재정의하려면 --classify pc|npc|ignored를 사용하고, 자동 감지를 복원하려면 --classify auto를 사용하세요. ConditionTrackerClassify 매크로로도 사용 가능합니다.',
-          ],
-          [
-            '!조건 추적기 --menu',
-            '조건을 적용, 검토, 제거할 수 있는 버튼이 있는 기본 관리 메뉴를 엽니다.',
           ],
         ],
       },
@@ -16599,40 +16663,40 @@ const ConditionTrackerMod = (() => {
         colEvent: '상사',
         rows: [
           [
-            '!조건 추적기 --prompt --condition 그래플됨',
-            '대상을 붙잡거나 잡고 마법사가 소스, 대상 및 지속 시간을 묻는 메시지를 표시하도록 합니다.',
+            '!condition-tracker --prompt --condition Grappled',
+            '대상을 붙잡고, 위저드가 소스, 대상 및 지속 시간을 묻도록 합니다.',
           ],
           [
-            '!상태 추적기 --prompt --condition 엎드린 자세',
-            '이미 선택된 조건으로 엎드린 토큰을 노크합니다.',
+            '!condition-tracker --prompt --condition Prone',
+            '상태가 이미 선택된 채로 토큰을 넘어뜨립니다.',
           ],
           [
-            '!조건 추적기 --prompt --condition 중독됨',
+            '!condition-tracker --prompt --condition Poisoned',
             '독 효과, 위험 또는 독성 공격에 대해 중독을 미리 선택합니다.',
           ],
           [
-            '!조건 추적기 --prompt --condition 기절',
+            '!condition-tracker --prompt --condition Stunned',
             '기절, 충격 효과 및 하드 제어 효과를 위해 기절을 미리 선택하세요.',
           ],
           [
-            '!조건 추적기 --prompt --condition 블라인드',
+            '!condition-tracker --prompt --condition Blinded',
             '플래시, 어둠, 연기 또는 시각 장애 효과에 대해 실명을 사전 선택합니다.',
           ],
           [
-            '!condition-tracker --source "Sir Galahad" --target "고블린 보스" --condition 그래플링 --duration 1 라운드',
-            '정확한 토큰/문자 이름을 사용하여 직접 적용합니다(대소문자를 구분하지 않음).',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
+            '정확한 토큰/캐릭터 이름을 사용하여 직접 적용합니다(대소문자를 구분하지 않음).',
           ],
           [
-            '!상태 추적기 --source 갈라 --target 보스 --condition 엎드리기 --duration 1 라운드',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
             '고유한 부분 이름을 사용하여 직접 적용합니다. 여러 토큰이 일치하면 모드는 보다 구체적인 이름이나 토큰 ID를 요청합니다.',
           ],
           [
-            '!조건 추적기 --preset 도움말',
-            '도움말 동작: 도우미(예: 친숙한 사람)를 선택한 다음 공격받는 생물을 선택합니다. 이에 대한 다음 공격은 사용되거나 도우미의 다음 턴이 시작될 때까지 이점을 갖습니다. 도우미를 미리 선택하려면 토큰 이름이나 ID와 함께 --source을 추가하세요.',
+            '!condition-tracker --preset help',
+            '도움 행동: 도우미(예: 사역마)를 선택한 다음 공격받는 생물을 선택합니다. 그 생물에 대한 다음 공격은 사용되거나 도우미의 다음 턴이 시작될 때까지 이점을 가집니다. 도우미를 미리 선택하려면 토큰 이름이나 ID와 함께 --source를 추가하세요.',
           ],
           [
-            '!condition-tracker --source 마법사 --target 오우거 --condition 이점 --attacker 모든 --reason 요정의 불 --duration 10 라운드',
-            '이유가 표시된 단일 대상에 대한 모든 공격자에게 이점이 있습니다.',
+            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
+            '모든 공격자가 한 대상에 대해 이점을 가지며, 이유가 라벨로 표시됩니다.',
           ],
         ],
       },
@@ -16641,26 +16705,42 @@ const ConditionTrackerMod = (() => {
         colFlag: '플래그',
         colDesc: '설명',
         rows: [
-          ['--즉각적인', '대화형 단계별 위저드 UI'],
-          ['--다중 대상', '여러 대상 토큰에 동시에 상태 적용'],
-          ['--메뉴', '메인 메뉴 표시 (제거 메뉴의 경우 remove 추가)'],
-          ['--소스 X --대상 Y --조건 Z', '위저드 없이 직접 상태 적용'],
+          ['--prompt', '대화형 단계별 위저드 UI'],
+          ['--multi-target', '여러 대상 토큰에 동시에 상태 적용'],
+          ['--menu', '메인 메뉴 표시 (제거 메뉴의 경우 remove 추가)'],
+          [
+            '--source X --target Y --condition Z',
+            '마법사 없이 상태를 직접 적용합니다 (X/Y는 토큰 ID, 토큰 이름 또는 연결된 캐릭터 이름일 수 있으며, 대소문자를 구분하지 않고 고유한 부분 이름도 지원합니다)',
+          ],
           ['--duration &lt;값&gt;', '직접 적용 시 지속 시간 (예: 2 rounds)'],
           ['--other &lt;텍스트&gt;', '주문 / 능력 / 기타 효과 유형에 대한 사용자 정의 텍스트'],
-          ['--remove <조건 ID>', '고유 ID로 특정 상태 제거'],
+          ['--remove &lt;condition-id&gt;', '고유 ID로 특정 상태 제거'],
           ['--config &lt;옵션&gt; &lt;값&gt;', '구성 설정 조정 (아래 설정 섹션 참조)'],
           [
-            '--prompt --subjectPromptBypass 참|거짓',
+            '--prompt --subjectPromptBypass true|false',
             '이 명령어에 대해서만 subjectPromptBypass 재정의 (--subject-prompt-bypass 도 지원)',
           ],
-          ['--대청소', '상태 조정 — 연결이 끊긴 상태 및 턴 추적기 행 제거'],
-          ['--재주문 조건', '턴 순서에서 조건 행을 할당된 토큰 뒤로 수동으로 재배치'],
-          ['--재설치-매크로', 'GM 매크로 재생성 또는 업데이트'],
-          ['--재설치-유인물', '현지화된 도움말 유인물 재생성 또는 업데이트'],
+          ['--cleanup', '상태 조정 — 연결이 끊긴 상태 및 턴 추적기 행 제거'],
+          ['--reorder-conditions', '턴 순서에서 조건 행을 할당된 토큰 뒤로 수동으로 재배치'],
+          ['--reinstall-macro', 'GM 매크로 재생성 또는 업데이트'],
+          ['--reinstall-handout', '현지화된 도움말 유인물 재생성 또는 업데이트'],
           [
-            '--보고서 토큰',
-            '선택한 각 토큰에 대해 GM 전용 조건 보고서를 속삭입니다(에 적용되는 조건).',
+            '--report-token',
+            '선택한 각 토큰에 대해 GM 전용 상태 보고서를 귓속말로 전송합니다(해당 토큰에 적용된 상태와 해당 토큰이 적용한 상태)',
           ],
+          ['--saved', '선택한 토큰의 저장된 장기 효과를 봅니다 (먼저 토큰 선택)'],
+          ['--saved add', '선택한 토큰에 저장된 효과(저주, 질병 등)를 추가합니다'],
+          ['--saved edit &lt;id&gt;', 'ID로 기존 저장된 효과를 편집합니다'],
+          ['--saved remove &lt;id&gt;', 'ID로 저장된 효과를 제거합니다'],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            '저장된 효과를 턴 추적기(public/masked)에 복사하거나 GM 전용 활성으로 표시합니다',
+          ],
+          [
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            '현재 턴, N 라운드 또는 이번 전투에 대해 저장된 효과 알림을 일시 중지합니다.',
+          ],
+          ['--saved snooze-clear &lt;id&gt;', '저장된 효과에 대한 활성 다시 알림 지우기'],
           ['--lang &lt;로케일&gt;', '이 명령어의 메시지를 추가 로케일로 출력 (이중 언어 모드)'],
           [
             '--classify pc|npc|ignored',
@@ -16673,37 +16753,18 @@ const ConditionTrackerMod = (() => {
           ],
           ['--help', '채팅에 간단한 도움말 카드 표시'],
           [
-            '--saved 다시 알림 &lt;id&gt; --scope 회전|회전|전투 --rounds &lt;n&gt;',
-            '현재 턴, N 라운드 또는 이번 전투에 대해 저장된 효과 알림을 일시 중지합니다.',
-          ],
-          ['--saved 다시 알림 해제 &lt;id&gt;', '저장된 효과에 대한 활성 다시 알림 지우기'],
-          ['--lang &lt;locale&gt;', '이 명령의 메시지를 추가 로캘로 출력합니다(이중 언어 모드).'],
-          [
-            '--classify pc|npc|무시됨',
-            '선택한 토큰의 행위자 유형을 재정의합니다. 먼저 토큰을 선택하세요. 기본 범위는 문자입니다(ct_mod_actor_type 속성 작성). 대신 스크립트 상태에 저장하려면 --scope 토큰을 추가하세요.',
-          ],
-          [
-            '--classify 자동',
-            '행위자 유형 재정의를 제거하고 선택한 토큰에 대한 자동 감지를 복원합니다.',
-          ],
-          [
-            '--classify 표시',
-            '선택된 각 토큰에 대한 분류 진단을 속삭임 - 감지된 유형, 감지 소스 및 이유를 표시합니다.',
-          ],
-          ['--help', '채팅에 간단한 도움말 카드 표시'],
-          [
-            '--preset 도움말',
+            '--preset help',
             '도움말 사전 설정 시작: 도우미와 공격받는 생물을 선택합니다(도우미를 미리 선택하려면 --source 추가).',
           ],
           [
-            '--attacker 모든',
-            '장점 / 단점만: 대상을 공격하는 사람에게 적용되며, --source은(는) 이를 부여하는 생물이고 행은 대상 아래에 있습니다.',
+            '--attacker any',
+            '이점 / 불이익 전용: 대상을 공격하는 모든 이에게 적용되며, --source는 이를 부여하는 생물이고 행은 대상 아래에 표시됩니다',
           ],
           [
-            '--once 참|거짓',
-            '장점/단점만: 다음 공격에 의해 소진됩니다. GM은 중고로 표시 버튼을 얻습니다.',
+            '--once true|false',
+            '이점 / 불이익 전용: 다음 공격으로 소진됩니다. GM에게 사용됨으로 표시 버튼이 제공됩니다',
           ],
-          ['--reason &lt;text&gt;', '장점/단점만: 행에 표시되는 이유 라벨(예: 도움말)'],
+          ['--reason &lt;text&gt;', '이점 / 불이익 전용: 행에 표시되는 이유 라벨 (예: Help)'],
           ['--used &lt;condition-id&gt;', '일회용 효과를 제거하고 사용된 것으로 알립니다.'],
         ],
       },
@@ -16727,11 +16788,11 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '🍀 이점 (Advantage)',
-            '한 토큰에서 다른 토큰으로 부여된 이점을 기록합니다. 이니셔티브에서 시전자와 함께 그룹화됩니다.',
+            '한 생물이 다른 생물에 대해 이점을 가지거나(이니셔티브에서 해당 생물과 함께 그룹화), 모든 공격자가 대상에 대해 이점을 가짐(대상과 함께 그룹화)을 기록합니다. 선택적 이유 라벨과 일회용 추적을 지원합니다.',
           ],
           [
             '⬇️ 불이익 (Disadvantage)',
-            '가해진 불이익을 기록합니다. 이니셔티브에서 시전자와 함께 그룹화됩니다.',
+            '한 생물이 다른 생물에 대해 불이익을 가지거나, 모든 공격자가 대상에 대해 불이익을 가짐(예: 회피)을 기록합니다. 이점과 같은 옵션을 사용합니다.',
           ],
           [
             '📝 기타 (Other)',
@@ -16768,14 +16829,14 @@ const ConditionTrackerMod = (() => {
         visibility: {
           heading: '가시성 모드',
           rows: [
-            ['공공의', '전체 효과 라벨은 Turn Tracker 및 공개 채팅에 표시됩니다.'],
+            ['public', '전체 효과 라벨은 Turn Tracker 및 공개 채팅에 표시됩니다.'],
             [
-              '가면을 쓴',
+              'masked',
               '모호한 공개 라벨이 플레이어에게 표시됩니다. 자세한 내용은 GM에게만 해당됩니다.',
             ],
             [
-              'GM',
-              '회전 추적기 행이 없습니다. 전체 세부 정보는 상태에 저장되고 영향을 받은 토큰이 이니셔티브의 최고 수준에 도달하면 GM에게 속삭입니다.',
+              'gm',
+              '턴 추적기 행 없음. 전체 세부 정보는 상태에 저장되며, 영향을 받은 토큰이 이니셔티브 맨 위에 도달하면 GM에게 귓속말로 전달됩니다.',
             ],
           ],
         },
@@ -16784,23 +16845,26 @@ const ConditionTrackerMod = (() => {
           intro:
             '모든 --saved 명령은 GM 전용입니다. --saved 또는 --saved add를 실행하기 전에 토큰을 선택하십시오.',
           rows: [
-            ['!조건 추적기 --저장됨', '선택한 토큰에 대해 저장된 효과를 봅니다.'],
-            ['!조건 추적기 --saved 추가', '저장된 효과 추가 마법사를 시작합니다.'],
+            ['!condition-tracker --saved', '선택한 토큰에 대해 저장된 효과를 봅니다.'],
+            ['!condition-tracker --saved add', '저장된 효과 추가 마법사를 시작합니다.'],
             [
-              '!condition-tracker --saved edit <id>',
+              '!condition-tracker --saved edit &lt;id&gt;',
               '기존에 저장된 효과의 라벨 또는 가시성을 편집합니다.',
             ],
-            ['!condition-tracker --saved remove <id>', '저장된 효과를 영구적으로 제거합니다.'],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved remove &lt;id&gt;',
+              '저장된 효과를 영구적으로 제거합니다.',
+            ],
+            [
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               '저장된 효과를 Turn Tracker(공개 또는 마스크)에 복사하거나 GM 전용 추적인지 확인하세요.',
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
               '이번 턴, N 라운드 또는 이번 전투에 대해 GM 알림을 일시 중지합니다.',
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
               '알림이 즉시 다시 시작되도록 활성 일시 중지를 취소하세요.',
             ],
           ],
@@ -16820,20 +16884,20 @@ const ConditionTrackerMod = (() => {
           colCheck: '확인',
           colResult: '결과',
           rows: [
-            ['1', '토큰 상태 재정의 (--classify --scope token)', 'pc / npc / 무시됨'],
+            ['1', '토큰 상태 재정의 (--classify --scope token)', 'pc / npc / ignored'],
             [
               '2',
               '캐릭터 ct_mod_actor_type 속성 (--classify --scope character)',
-              'pc / npc / 무시됨',
+              'pc / npc / ignored',
             ],
-            ['3', '연결되지 않은 토큰 — 캐릭터 시트 없음', '무시됨'],
-            ['4', '게임 시스템 어댑터 (npc / is_npc 속성)', 'PC / NPC'],
+            ['3', '연결되지 않은 토큰 — 캐릭터 시트 없음', 'ignored'],
+            ['4', '게임 시스템 어댑터 (npc / is_npc 속성)', 'pc / npc'],
             [
               '5',
               '일반 NPC 속성 스캔 (npc, is_npc, npcflag, sheet_type, character_type)',
-              'PC / NPC',
+              'pc / npc',
             ],
-            ['6', '캐릭터 controlledby 폴백', 'PC / NPC'],
+            ['6', '캐릭터 controlledby 폴백', 'pc / npc'],
           ],
         },
         types: {
@@ -16841,30 +16905,33 @@ const ConditionTrackerMod = (() => {
           colType: '유형',
           colMeaning: '의미',
           rows: [
-            ['PC', '플레이어 캐릭터 — 위저드와 감지에서 항상 PC로 포함'],
-            ['NPC', '비플레이어 캐릭터 — 항상 NPC로 포함'],
-            ['무시됨', '표시되거나 추적되지 않음 — 위저드 토큰 선택기에서 제외'],
-            ['알려지지 않은', '자동 감지만 가능; 유형을 확인할 수 없음 (위저드에서 NPC로 처리)'],
+            ['pc', '플레이어 캐릭터 — 위저드와 감지에서 항상 PC로 포함'],
+            ['npc', '비플레이어 캐릭터 — 항상 NPC로 포함'],
+            ['ignored', '표시되거나 추적되지 않음 — 위저드 토큰 선택기에서 제외'],
+            ['unknown', '자동 감지만 가능; 유형을 확인할 수 없음 (위저드에서 NPC로 처리)'],
           ],
         },
         commands: {
           heading: '분류 명령',
           intro: '--classify 명령을 실행하기 전에 하나 이상의 토큰을 선택하세요.',
           rows: [
-            ['!condition-tracker --PC 분류', '선택한 토큰을 PC로 표시합니다 (기본 범위: 캐릭터).'],
-            ['!조건 추적기 --npc 분류', '선택한 토큰을 NPC로 표시합니다.'],
-            ['!condition-tracker --classify 무시됨', '선택한 토큰을 모든 추적에서 제외합니다.'],
-            ['!condition-tracker --자동 분류', '재정의를 제거합니다 — 자동 감지를 복원합니다.'],
             [
-              '!조건 추적기 --분류 표시',
+              '!condition-tracker --classify pc',
+              '선택한 토큰을 PC로 표시합니다 (기본 범위: 캐릭터).',
+            ],
+            ['!condition-tracker --classify npc', '선택한 토큰을 NPC로 표시합니다.'],
+            ['!condition-tracker --classify ignored', '선택한 토큰을 모든 추적에서 제외합니다.'],
+            ['!condition-tracker --classify auto', '재정의를 제거합니다 — 자동 감지를 복원합니다.'],
+            [
+              '!condition-tracker --classify show',
               '각 선택한 토큰의 분류 진단(유형, 출처, 이유)을 표시합니다.',
             ],
             [
-              '!condition-tracker --classify pc --scope 토큰',
+              '!condition-tracker --classify pc --scope token',
               '스크립트 상태에 저장된 토큰 수준 재정의 — 연결되지 않은 토큰에 유용합니다.',
             ],
             [
-              '!condition-tracker --classify pc --범위 문자',
+              '!condition-tracker --classify pc --scope character',
               'ct_mod_actor_type 속성에 기록된 캐릭터 수준 재정의 — 동일한 캐릭터 시트를 사용하는 모든 토큰에 적용됩니다.',
             ],
           ],
@@ -16878,26 +16945,31 @@ const ConditionTrackerMod = (() => {
         colValues: '값',
         colDesc: '설명',
         rows: [
+          [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            '활성 게임 시스템을 설정합니다. 상태 목록이 바뀌고 마커가 시스템 기본값으로 초기화됩니다. 사용 가능한 모든 ID는 게임 시스템 섹션을 참조하세요.',
+          ],
           ['useMarkers', 'true / false', '상태가 추가될 때 토큰에 Roll20 상태 마커를 적용합니다.'],
           [
             'useIcons',
-            '참/거짓',
+            'true / false',
             '턴 추적기 행에 이모지 대신 짧은 아이콘 코드(예: [G])를 표시합니다.',
           ],
           [
             'subjectPromptBypass',
-            '참/거짓',
-            '주문 / 능력 / 기타 효과에 대해 선택적인 주체 토큰 단계를 건너뜁니다.',
+            'true / false',
+            '주문 / 능력 / 이점 / 불이익 / 기타 효과에 대해 선택적인 주체 토큰 단계를 건너뜁니다.',
           ],
           [
             'suppressPublicChat',
-            '참/거짓',
+            'true / false',
             '모든 공개 채팅 알림(적용 및 제거 메시지)을 억제합니다. GM 속삭임은 영향을 받지 않습니다.',
           ],
           [
             'enablePostApplyMacroButtons',
-            '참/거짓',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            '적용 확인 귓속말에 매크로 만들기 버튼을 표시합니다. 활성화하면 적용에 성공할 때마다 두 개의 버튼이 나타납니다. 하나는 같은 대상에 다시 적용하는 매크로를 만들고, 다른 하나는 현재 선택한 토큰에 적용하는 매크로를 만듭니다.',
           ],
           [
             'healthBar',
@@ -16915,17 +16987,12 @@ const ConditionTrackerMod = (() => {
             '특정 상태에 사용되는 상태 마커를 재정의합니다 (예: marker Grappled=grab)',
           ],
           [
-            '채점자',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            '특정 조건에 사용되는 상태 마커를 재정의합니다(예: Grappled=grab 마커).',
-          ],
-          [
-            '마커 선택',
+            'marker-pick',
             '&lt;Condition&gt;',
             '주어진 조건에 대한 시각적 마커 선택기를 엽니다. 모든 캠페인 토큰 마커를 클릭 가능한 아이콘 버튼으로 표시합니다. 조건에 해당 마커를 설정하려면 버튼을 클릭하세요.',
           ],
           [
-            '마커 클리어',
+            'marker-clear',
             '&lt;Condition&gt;',
             '주어진 조건에 대해 구성된 상태 마커를 지우고 시스템 기본값을 복원하거나 설정되지 않은 상태로 둡니다.',
           ],
@@ -17577,28 +17644,28 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Opis',
         rows: [
           [
-            '! moduł śledzenia stanu --prompt',
+            '!condition-tracker --prompt',
             'Kreator krok po kroku — interaktywnie wybierz stan, żetony i czas trwania. Dostępny również jako makro ConditionTrackerWizard.',
           ],
           [
-            '! moduł śledzenia stanu --multi-target',
+            '!condition-tracker --multi-target',
             'Zastosuj jeden stan do kilku żetonów jednocześnie. Dostępny również jako makro ConditionTrackerMultiTarget.',
           ],
           [
-            '! moduł śledzenia stanu --report-token',
-            'Najpierw wybierz jeden lub więcej tokenów, a następnie uruchom to polecenie, aby uzyskać szeptem GM listę wszystkich warunków zastosowanych do i przez każdy wybrany token. Dostępne również jako makro ConditionTrackerReportToken.',
+            '!condition-tracker --report-token',
+            'Najpierw wybierz jeden lub więcej tokenów, a następnie uruchom to polecenie, aby otrzymać szept dla MG z listą wszystkich stanów nałożonych na każdy wybrany token i przez niego. Dostępne również jako makro ConditionTrackerReportToken.',
+          ],
+          [
+            '!condition-tracker --saved',
+            'Najpierw wybierz token, a następnie uruchom to polecenie, aby wyświetlić zapisane długotrwałe efekty (klątwy, choroby, ukryte osłabienia itp.) tego tokena i zarządzać nimi. Dostępne również jako makro ConditionTrackerSaved.',
+          ],
+          [
+            '!condition-tracker --classify show',
+            'Najpierw wybierz co najmniej jeden token, a następnie uruchom to polecenie, aby wyświetlić szept diagnostyczny pokazujący klasyfikację aktora każdego tokenu, źródło wykrycia i przyczynę. Użyj --classify pc|npc|ignored, aby zastąpić, lub --classify auto, aby przywrócić automatyczne wykrywanie. Dostępne również jako makro ConditionTrackerClassify.',
           ],
           [
             '!condition-tracker --menu',
             'Otwórz główne menu zarządzania z przyciskami do stosowania, przeglądania lub usuwania stanów.',
-          ],
-          [
-            '!condition-tracker --classify pokaż',
-            'Najpierw wybierz co najmniej jeden token, a następnie uruchom to polecenie, aby wyświetlić szept diagnostyczny pokazujący klasyfikację aktora każdego tokenu, źródło wykrycia i przyczynę. Użyj --classify pc|npc|ignored, aby zastąpić, lub --classify auto, aby przywrócić automatyczne wykrywanie. Dostępne również jako makro ConditionTrackerClassify.',
-          ],
-          [
-            '! moduł śledzenia stanu --menu',
-            'Otwórz główne menu zarządzania z przyciskami umożliwiającymi zastosowanie, przejrzenie lub usunięcie warunków.',
           ],
         ],
       },
@@ -17610,39 +17677,36 @@ const ConditionTrackerMod = (() => {
         colEvent: 'Wspólne wydarzenie',
         rows: [
           [
-            '!condition-tracker --prompt --condition Chwycony',
-            'Chwyć lub chwyć cel i pozwól kreatorowi zapytać o źródło, cel i czas trwania.',
+            '!condition-tracker --prompt --condition Grappled',
+            'Chwyć cel i pozwól kreatorowi zapytać o źródło, cel i czas trwania.',
+          ],
+          ['!condition-tracker --prompt --condition Prone', 'Powal żeton, mając już wybrany stan.'],
+          [
+            '!condition-tracker --prompt --condition Poisoned',
+            'Wybierz wstępnie Zatruty dla efektów trucizny, zagrożeń lub toksycznych ataków.',
           ],
           [
-            '!condition-tracker --prompt --condition Podatny',
-            'Powal żeton z już wybranym warunkiem.',
+            '!condition-tracker --prompt --condition Stunned',
+            'Wybierz wstępnie Oszołomiony dla ogłuszeń, efektów szoku i twardej kontroli.',
           ],
           [
-            '!condition-tracker --prompt --condition Zatruty',
-            'Wybierz opcję Zatruty, aby wyświetlić efekty trucizny, zagrożenia lub ataki toksyczne.',
+            '!condition-tracker --prompt --condition Blinded',
+            'Wybierz wstępnie Zaślepiony dla błysków, ciemności, dymu lub efektów ograniczających wzrok.',
           ],
           [
-            '!condition-tracker --prompt --condition Oszołomiony',
-            'Wybierz wstępnie opcję Ogłuszenie, aby uzyskać ogłuszenia, efekty szoku i efekty twardej kontroli.',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
+            'Zastosuj bezpośrednio, używając dokładnych nazw tokenów/postaci (wielkość liter nie ma znaczenia).',
           ],
           [
-            '!condition-tracker --prompt --condition Zaślepiony',
-            'Wybierz opcję Ślepy, aby uzyskać efekt błysku, ciemności, dymu lub pogorszenia wzroku.',
-          ],
-          [
-            '!condition-tracker --source "Sir Galahad" --target "Boss Goblina" --condition Chwycony --duration 1 runda',
-            'Zastosuj bezpośrednio, używając dokładnych nazw tokenów/znaków (wielkość liter nie ma znaczenia).',
-          ],
-          [
-            '!condition-tracker --source gala --target szef --condition Skłonny --duration 1 runda',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
             'Zastosuj bezpośrednio, używając unikalnych nazw częściowych; jeśli pasuje wiele tokenów, mod pyta o bardziej szczegółową nazwę lub identyfikator tokena.',
           ],
           [
-            '!condition-tracker --preset pomoc',
-            'Akcja pomocy: wybierz pomocnika (na przykład chowańca), a następnie atakuną istotę. Następny atak przeciwko niemu ma przewagę do czasu użycia lub do rozpoczęcia następnej tury pomocnika. Dodaj --source z nazwą tokena lub identyfikatorem, aby wstępnie wybrać pomocnika.',
+            '!condition-tracker --preset help',
+            'Akcja pomocy: wybierz pomocnika (na przykład chowańca), a następnie atakowaną istotę. Następny atak przeciwko niej ma przewagę do czasu użycia lub do rozpoczęcia następnej tury pomocnika. Dodaj --source z nazwą tokena lub identyfikatorem, aby wstępnie wybrać pomocnika.',
           ],
           [
-            '!condition-tracker --source Czarodziej --target Ogr --condition Przewaga --attacker dowolna --reason Faerie Fire --duration 10 rund',
+            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
             'Przewaga każdego atakującego przeciwko jednemu celowi, oznaczona powodem.',
           ],
         ],
@@ -17652,10 +17716,13 @@ const ConditionTrackerMod = (() => {
         colFlag: 'Flaga',
         colDesc: 'Opis',
         rows: [
-          ['--podpowiedź', 'Interaktywny kreator krok po kroku'],
-          ['--wiele celów', 'Zastosuj stan do wielu żetonów celu naraz'],
+          ['--prompt', 'Interaktywny kreator krok po kroku'],
+          ['--multi-target', 'Zastosuj stan do wielu żetonów celu naraz'],
           ['--menu', 'Pokaż główne menu (dodaj remove dla menu usuwania)'],
-          ['--źródło X --cel Y --warunek Z', 'Zastosuj stan bezpośrednio bez kreatora'],
+          [
+            '--source X --target Y --condition Z',
+            'Zastosuj stan bezpośrednio bez kreatora (X/Y może być identyfikatorem tokena, nazwą tokena lub nazwą powiązanej postaci; wielkość liter nie ma znaczenia, a obsługiwane są unikalne nazwy częściowe)',
+          ],
           [
             '--duration &lt;wartość&gt;',
             'Czas trwania dla bezpośredniego zastosowania (np. 2 rounds)',
@@ -17670,20 +17737,36 @@ const ConditionTrackerMod = (() => {
             'Dostosuj ustawienia konfiguracji (patrz sekcja Konfiguracja poniżej)',
           ],
           [
-            '--prompt --subjectPromptBypass prawda|fałsz',
+            '--prompt --subjectPromptBypass true|false',
             'Nadpisz subjectPromptBypass tylko dla tego polecenia (obsługuje również --subject-prompt-bypass)',
           ],
-          ['--posprzątać', 'Uzgodnij stan — usuń osierocone stany i wiersze Śledzika Tur'],
+          ['--cleanup', 'Uzgodnij stan — usuń osierocone stany i wiersze Śledzika Tur'],
           [
-            '--warunki ponownego zamówienia',
-            'Ręcznie przenieść wiersze warunków za przypisane tokeny w kolejności tur',
+            '--reorder-conditions',
+            'Ręcznie przesuń wiersze stanów za przypisane im tokeny w Śledziku Tur',
           ],
-          ['--reinstall-makro', 'Utwórz ponownie lub zaktualizuj makra MG'],
-          ['--reinstall-ulotka', 'Utwórz ponownie lub zaktualizuj zlokalizowany handout pomocy'],
+          ['--reinstall-macro', 'Utwórz ponownie lub zaktualizuj makra MG'],
+          ['--reinstall-handout', 'Utwórz ponownie lub zaktualizuj zlokalizowany handout pomocy'],
           [
-            '--token raportu',
-            'Szepnij raport o stanie tylko dla GM dla każdego wybranego tokena (warunki zastosowane do niego i przez niego)',
+            '--report-token',
+            'Szepnij raport o stanach tylko dla MG dla każdego wybranego tokena (stany nałożone na niego i przez niego)',
           ],
+          [
+            '--saved',
+            'Wyświetl zapisane długotrwałe efekty wybranego tokena (najpierw wybierz token)',
+          ],
+          ['--saved add', 'Dodaj zapisany efekt (klątwę, chorobę itp.) do wybranego tokena'],
+          ['--saved edit &lt;id&gt;', 'Edytuj istniejący zapisany efekt według identyfikatora'],
+          ['--saved remove &lt;id&gt;', 'Usuń zapisany efekt według identyfikatora'],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            'Skopiuj zapisany efekt do Śledzika Tur (public/masked) lub oznacz go jako aktywny tylko dla MG',
+          ],
+          [
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            'Odłóż przypomnienie o zapisanym efekcie dla bieżącej tury, N rund lub tej walki',
+          ],
+          ['--saved snooze-clear &lt;id&gt;', 'Usuń aktywną drzemkę dla zapisanego efektu'],
           [
             '--lang &lt;język&gt;',
             'Wyświetl wiadomości tego polecenia w dodatkowym języku (tryb dwujęzyczny)',
@@ -17702,42 +17785,20 @@ const ConditionTrackerMod = (() => {
           ],
           ['--help', 'Pokaż krótką kartę pomocy w czacie'],
           [
-            '--saved drzemka &lt;id&gt; --scope zwrot|runda|walka --rounds &lt;n&gt;',
-            'Odłóż przypomnienie o zapisanym efekcie dla bieżącej tury, N rund lub tej walki',
-          ],
-          ['--saved drzemka-wyczyść &lt;id&gt;', 'Usuń aktywną drzemkę dla zapisanego efektu'],
-          [
-            '--lang &lt;locale&gt;',
-            'Wyprowadź komunikaty tego polecenia w dodatkowych ustawieniach regionalnych (tryb dwujęzyczny)',
-          ],
-          [
-            '--classify szt|npc|ignorowane',
-            'Zastąp typ aktora dla wybranych tokenów — najpierw wybierz tokeny. Domyślnym zakresem jest znak (zapisuje atrybut ct_mod_actor_type); zamiast tego dodaj token --scope do przechowywania w stanie skryptu',
-          ],
-          [
-            '--classify auto',
-            'Usuń zastąpienie typu aktora i przywróć automatyczne wykrywanie wybranych tokenów',
-          ],
-          [
-            '--classify pokaż',
-            'Szepnij diagnostykę klasyfikacyjną dla każdego wybranego tokena — pokazuje wykryty typ, źródło wykrycia i przyczynę',
-          ],
-          ['--help', 'Pokaż krótką kartę pomocy na czacie'],
-          [
-            '--preset pomoc',
+            '--preset help',
             'Uruchom ustawienie Pomocy: wybierz pomocnika i atakowaną istotę (dodaj --source, aby wstępnie wybrać pomocnika)',
           ],
           [
-            '--attacker dowolny',
-            'Tylko zaleta/wada: dotyczy każdego, kto atakuje cel, --source jest stworzeniem, które je przyznaje, a rząd znajduje się pod celem',
+            '--attacker any',
+            'Tylko przewaga/utrudnienie: dotyczy każdego, kto atakuje cel, --source to istota, która ją przyznaje, a wiersz znajduje się pod celem',
           ],
           [
-            '--once prawda|fałsz',
-            'Tylko zaleta/wada: zużyte przez następny atak; GM otrzymuje przycisk Oznacz jako używane',
+            '--once true|false',
+            'Tylko przewaga/utrudnienie: zużywane przez następny atak; MG otrzymuje przycisk Oznacz jako użyte',
           ],
           [
             '--reason &lt;text&gt;',
-            'Tylko zaleta/wada: etykieta powodu pokazana w wierszu (np. Pomoc)',
+            'Tylko przewaga/utrudnienie: etykieta powodu pokazana w wierszu (np. Pomoc)',
           ],
           [
             '--used &lt;condition-id&gt;',
@@ -17764,10 +17825,13 @@ const ConditionTrackerMod = (() => {
             'Śledź nazwaną zdolność klasy lub rasy — zostaniesz poproszony o podanie nazwy',
           ],
           [
-            '🍀 Ułatwienie',
-            'Zapisz ułatwienie przyznane od jednego żetonu drugiemu; zgrupowane ze źródłem w inicjatywie',
+            '🍀 Przewaga',
+            'Zapisz, że jedna istota ma przewagę przeciwko drugiej (zgrupowane z tą istotą w inicjatywie) albo że każdy atakujący ma przewagę przeciwko celowi (zgrupowane z celem). Opcjonalna etykieta powodu i śledzenie jednorazowego użycia.',
           ],
-          ['⬇️ Utrudnienie', 'Zapisz nałożone utrudnienie; zgrupowane ze źródłem w inicjatywie'],
+          [
+            '⬇️ Utrudnienie',
+            'Zapisz, że jedna istota ma utrudnienie przeciwko drugiej albo że każdy atakujący ma utrudnienie przeciwko celowi (na przykład Unik). Te same opcje co w przypadku Przewagi.',
+          ],
           ['📝 Inne', 'Dowolna własna etykieta — zostaniesz poproszony o podanie opisu'],
         ],
       },
@@ -17789,7 +17853,7 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '1 / 2 / 3 / 10 rund',
-            'Stały odliczanie; jedno zmniejszenie na koniec tury żetonu kotwicy',
+            'Stałe odliczanie; jedno zmniejszenie na koniec tury żetonu kotwicy',
           ],
           [
             'Początek następnej tury źródła',
@@ -17805,16 +17869,16 @@ const ConditionTrackerMod = (() => {
           heading: 'Tryby widoczności',
           rows: [
             [
-              'publiczny',
-              'Etykieta pełnego efektu jest widoczna w narzędziu do śledzenia zwrotów i czacie publicznym.',
+              'public',
+              'Pełna etykieta efektu jest widoczna w Śledziku Tur i na czacie publicznym.',
             ],
             [
-              'zamaskowany',
+              'masked',
               'Graczom wyświetlana jest niejasna publiczna etykieta; pełne szczegóły są dostępne wyłącznie dla GM.',
             ],
             [
               'gm',
-              'Brak wiersza śledzenia skrętu. Pełne szczegóły są przechowywane w stanie i szeptane do MG, gdy dotknięty żeton osiągnie szczyt inicjatywy.',
+              'Brak wiersza w Śledziku Tur. Pełne szczegóły są przechowywane w stanie i szeptane do MG, gdy dotknięty żeton osiągnie szczyt inicjatywy.',
             ],
           ],
         },
@@ -17823,26 +17887,23 @@ const ConditionTrackerMod = (() => {
           intro:
             'Wszystkie polecenia --saved są dostępne tylko dla GM. Wybierz token przed uruchomieniem --saved lub --saved add.',
           rows: [
-            ['!condition-tracker --zapisano', 'Zobacz zapisane efekty dla wybranego tokena.'],
+            ['!condition-tracker --saved', 'Zobacz zapisane efekty dla wybranego tokena.'],
+            ['!condition-tracker --saved add', 'Uruchom kreator dodawania zapisanych efektów.'],
             [
-              '!condition-tracker --zapisany dodatek',
-              'Uruchom kreator dodawania zapisanych efektów.',
-            ],
-            [
-              '!condition-tracker --saved edit <id>',
+              '!condition-tracker --saved edit &lt;id&gt;',
               'Edytuj etykiety lub widoczność istniejącego zapisanego efektu.',
             ],
-            ['!condition-tracker --saved remove <id>', 'Trwale usuń zapisany efekt.'],
+            ['!condition-tracker --saved remove &lt;id&gt;', 'Trwale usuń zapisany efekt.'],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               'Skopiuj zapisany efekt do narzędzia Turn Tracker (publicznego lub zamaskowanego) lub potwierdź, że jest śledzony tylko przez GM.',
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
               'Odłóż przypomnienie MG na tę turę, N rund lub tę walkę.',
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
               'Usuń aktywną drzemkę, aby przypomnienia zostały wznowione natychmiast.',
             ],
           ],
@@ -17862,20 +17923,20 @@ const ConditionTrackerMod = (() => {
           colCheck: 'Sprawdzenie',
           colResult: 'Wynik',
           rows: [
-            ['1', 'Nadpisanie stanu tokena (--classify --scope token)', 'pc / npc / ignorowane'],
+            ['1', 'Nadpisanie stanu tokena (--classify --scope token)', 'pc / npc / ignored'],
             [
               '2',
               'Atrybut ct_mod_actor_type postaci (--classify --scope character)',
-              'pc / npc / ignorowane',
+              'pc / npc / ignored',
             ],
-            ['3', 'Niepowiązany token — brak karty postaci', 'ignorowane'],
-            ['4', 'Adapter systemu gry (atrybut npc / is_npc)', 'szt./np'],
+            ['3', 'Niepowiązany token — brak karty postaci', 'ignored'],
+            ['4', 'Adapter systemu gry (atrybut npc / is_npc)', 'pc / npc'],
             [
               '5',
               'Skanowanie ogólnych atrybutów NPC (npc, is_npc, npcflag, sheet_type, character_type)',
-              'szt./np',
+              'pc / npc',
             ],
-            ['6', 'Zapasowy controlledby postaci', 'szt./np'],
+            ['6', 'Zapasowy controlledby postaci', 'pc / npc'],
           ],
         },
         types: {
@@ -17883,14 +17944,14 @@ const ConditionTrackerMod = (() => {
           colType: 'Typ',
           colMeaning: 'Znaczenie',
           rows: [
-            ['szt', 'Postać gracza — zawsze uwzględniana jako BG w kreatorze i wykrywaniu'],
+            ['pc', 'Postać gracza — zawsze uwzględniana jako BG w kreatorze i wykrywaniu'],
             ['npc', 'Postać niezależna — zawsze uwzględniana jako NPC'],
             [
-              'ignorowane',
+              'ignored',
               'Nigdy nie wyświetlana ani śledzona — wykluczona z wyboru tokenów kreatora',
             ],
             [
-              'nieznany',
+              'unknown',
               'Tylko automatyczne wykrywanie; nie można określić typu (traktowana jako NPC w kreatorze)',
             ],
           ],
@@ -17900,28 +17961,28 @@ const ConditionTrackerMod = (() => {
           intro: 'Wybierz jeden lub więcej tokenów przed uruchomieniem poleceń --classify.',
           rows: [
             [
-              '!condition-tracker --klasyfikacja komputera',
+              '!condition-tracker --classify pc',
               'Oznacz wybrane tokeny jako BG (domyślny zakres: postać).',
             ],
             ['!condition-tracker --classify npc', 'Oznacz wybrane tokeny jako NPC.'],
             [
-              '!condition-tracker --classify zignorowany',
+              '!condition-tracker --classify ignored',
               'Wyklucz wybrane tokeny ze wszystkich śledzonych.',
             ],
             [
-              '!condition-tracker --klasyfikacja auto',
+              '!condition-tracker --classify auto',
               'Usuń nadpisanie — przywróć automatyczne wykrywanie.',
             ],
             [
-              '!condition-tracker --klasyfikacja pokazu',
+              '!condition-tracker --classify show',
               'Pokaż diagnostykę klasyfikacji (typ, źródło, powód) dla każdego wybranego tokena.',
             ],
             [
-              '!condition-tracker --classify pc --token zakresu',
+              '!condition-tracker --classify pc --scope token',
               'Nadpisanie na poziomie tokena w stanie skryptu — przydatne dla niepowiązanych tokenów.',
             ],
             [
-              '!condition-tracker --klasyfikacja komputera --znak zakresu',
+              '!condition-tracker --classify pc --scope character',
               'Nadpisanie na poziomie postaci w atrybucie ct_mod_actor_type — dotyczy wszystkich tokenów korzystających z tej samej karty postaci.',
             ],
           ],
@@ -17936,29 +17997,34 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Opis',
         rows: [
           [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            'Ustaw aktywny system gry. Zmienia to listę stanów i przywraca domyślne znaczniki systemu. Wszystkie prawidłowe identyfikatory znajdziesz w sekcji Systemy gier.',
+          ],
+          [
             'useMarkers',
             'true / false',
             'Zastosuj znaczniki statusu Roll20 do żetonów przy dodawaniu stanu',
           ],
           [
             'useIcons',
-            'prawda/fałsz',
+            'true / false',
             'Pokaż krótkie kody ikon (np. [G]) zamiast emoji w wierszach Śledzika Tur',
           ],
           [
             'subjectPromptBypass',
-            'prawda/fałsz',
-            'Pomiń opcjonalny krok wyboru podmiotu dla efektów Zaklęcie / Zdolność / Inne',
+            'true / false',
+            'Pomiń opcjonalny krok wyboru tokena podmiotu dla efektów Zaklęcie / Zdolność / Przewaga / Utrudnienie / Inne',
           ],
           [
             'suppressPublicChat',
-            'prawda/fałsz',
+            'true / false',
             'Pomiń wszystkie publiczne ogłoszenia na czacie (wiadomości o dodaniu i usunięciu). Szepty GM nie są objęte.',
           ],
           [
             'enablePostApplyMacroButtons',
-            'prawda/fałsz',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            'Pokaż przyciski Utwórz makro w szepcie z potwierdzeniem zastosowania. Po włączeniu po każdym udanym zastosowaniu pojawiają się dwa przyciski: jeden tworzy makro, które ponownie wykonuje te same cele, a drugi stosuje je do aktualnie wybranego tokena.',
           ],
           [
             'healthBar',
@@ -17976,19 +18042,14 @@ const ConditionTrackerMod = (() => {
             'Nadpisz znacznik statusu używany dla konkretnego stanu (np. marker Grappled=grab)',
           ],
           [
-            'znacznik',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            'Zastąp znacznik stanu używany dla określonego warunku (np. znacznik Grappled=chwyt)',
+            'marker-pick',
+            '&lt;Condition&gt;',
+            'Otwórz wizualny selektor znaczników dla danego stanu. Wyświetla wszystkie znaczniki tokenów kampanii jako klikalne przyciski z ikonami — kliknij przycisk, aby ustawić ten znacznik dla stanu.',
           ],
           [
-            'wybór znacznika',
+            'marker-clear',
             '&lt;Condition&gt;',
-            'Otwórz selektor znaczników wizualnych dla danego warunku. Wyświetla wszystkie znaczniki tokenów kampanii w postaci klikalnych ikon przycisków — kliknij przycisk, aby ustawić ten znacznik dla warunku.',
-          ],
-          [
-            'znacznik wyraźny',
-            '&lt;Condition&gt;',
-            'Usuń skonfigurowany znacznik stanu dla danego warunku, przywracając ustawienia domyślne systemu lub pozostawiając je nieustawione.',
+            'Usuń skonfigurowany znacznik statusu dla danego stanu, przywracając ustawienie domyślne systemu lub pozostawiając go nieustawionym.',
           ],
         ],
       },
@@ -18642,27 +18703,27 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Descrição',
         rows: [
           [
-            '!condition tracker --prompt',
+            '!condition-tracker --prompt',
             'Assistente passo a passo — escolha condição, fichas e duração de forma interactiva. Disponível também como macro ConditionTrackerWizard.',
           ],
           [
-            '!condition tracker --multi-target',
+            '!condition-tracker --multi-target',
             'Aplique uma condição a várias fichas simultaneamente. Disponível também como macro ConditionTrackerMultiTarget.',
           ],
           [
-            '!condition tracker --report-token',
+            '!condition-tracker --report-token',
             'Selecione um ou mais tokens primeiro e, em seguida, execute este comando para obter um sussurro do GM listando todas as condições aplicadas a e por cada token selecionado. Também disponível como macro ConditionTrackerReportToken.',
           ],
           [
-            '!condition-tracker --menu',
-            'Abra o menu principal de gestão com botões para aplicar, rever ou remover condições.',
+            '!condition-tracker --saved',
+            'Selecione primeiro um token e, em seguida, execute este comando para ver e gerir os efeitos guardados de longa duração (maldições, doenças, penalizações ocultas, etc.) desse token. Também disponível como macro ConditionTrackerSaved.',
           ],
           [
-            '!condition tracker --classify show',
+            '!condition-tracker --classify show',
             'Selecione primeiro um ou mais tokens e, em seguida, execute este comando para ver um sussurro de diagnóstico que mostra a classificação do ator, a fonte de deteção e o motivo de cada token. Utilize --classify pc|npc|ignored para substituir ou --classify auto para restaurar a deteção automática. Também disponível como macro ConditionTrackerClassify.',
           ],
           [
-            '!condition tracker --menu',
+            '!condition-tracker --menu',
             'Abra o menu principal de gestão com botões para aplicar, rever ou remover condições.',
           ],
         ],
@@ -18675,39 +18736,39 @@ const ConditionTrackerMod = (() => {
         colEvent: 'Evento Comum',
         rows: [
           [
-            '!condition-tracker --prompt --condition Agarrado',
+            '!condition-tracker --prompt --condition Grappled',
             'Lute ou agarre um alvo e deixe que o assistente solicite a origem, o alvo e a duração.',
           ],
           [
-            '!condition-tracker --prompt --condition Propenso',
+            '!condition-tracker --prompt --condition Prone',
             'Derrube um token com a condição já selecionada.',
           ],
           [
-            '!condition-tracker --prompt --condition Envenenado',
+            '!condition-tracker --prompt --condition Poisoned',
             'Pré-selecione Envenenado para efeitos de veneno, perigos ou ataques tóxicos.',
           ],
           [
-            '!condition-tracker --prompt --condition Atordoado',
+            '!condition-tracker --prompt --condition Stunned',
             'Pré-selecione Atordoado para atordoamentos, efeitos de choque e efeitos de controlo rígido.',
           ],
           [
-            '!condition-tracker --prompt --condition Cego',
+            '!condition-tracker --prompt --condition Blinded',
             'Pré-selecione Cego para flash, escuridão, fumo ou efeitos que prejudiquem a visão.',
           ],
           [
-            '!condition-tracker --source "Sir Galahad" --target "Chefe Goblin" --condition Agarrou --duration 1 ronda',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
             'Aplicação direta utilizando nomes exatos de token/caracter (sem distinção entre maiúsculas e minúsculas).',
           ],
           [
-            '!condition-tracker --source gala --target chefe --condition Pronado --duration 1 ronda',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
             'Aplicação direta utilizando nomes parciais únicos; se vários tokens corresponderem, o mod irá solicitar um nome ou ID de token mais específico.',
           ],
           [
-            '!condition-tracker --preset ajuda',
+            '!condition-tracker --preset help',
             'Acção de ajuda: escolhe o ajudante (por exemplo, um familiar) e depois a criatura que está a ser atacada. O próximo ataque contra ele tem vantagem até ser utilizado ou até começar o próximo turno do ajudante. Adicione --source com um nome de token ou ID para pré-selecionar o auxiliar.',
           ],
           [
-            '!condition-tracker --source Mago --target Ogre --condition Vantagem --attacker qualquer --reason Fogo das Fadas --duration 10 rondas',
+            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
             'Vantagem para cada atacante contra um alvo, rotulado com o motivo.',
           ],
         ],
@@ -18717,10 +18778,13 @@ const ConditionTrackerMod = (() => {
         colFlag: 'Opção',
         colDesc: 'Descrição',
         rows: [
-          ['--incitar', 'Interface do assistente passo a passo'],
-          ['--multi-alvo', 'Aplicar uma condição a várias fichas alvo de uma vez'],
+          ['--prompt', 'Interface do assistente passo a passo'],
+          ['--multi-target', 'Aplicar uma condição a várias fichas alvo de uma vez'],
           ['--menu', 'Mostrar o menu principal (adicione remove para o menu de remoção)'],
-          ['--fonte X --alvo Y --condição Z', 'Aplicar uma condição directamente sem o assistente'],
+          [
+            '--source X --target Y --condition Z',
+            'Aplicar uma condição diretamente, sem o assistente (X/Y podem ser o ID do token, o nome do token ou o nome da personagem associada; a correspondência não diferencia maiúsculas de minúsculas e aceita nomes parciais únicos)',
+          ],
           ['--duration &lt;valor&gt;', 'Duração para uma aplicação directa (ex. 2 rounds)'],
           [
             '--other &lt;texto&gt;',
@@ -18732,23 +18796,42 @@ const ConditionTrackerMod = (() => {
             'Ajustar as definições de configuração (consulte a secção Configuração)',
           ],
           [
-            '--prompt --subjectPromptBypass verdadeiro|falso',
+            '--prompt --subjectPromptBypass true|false',
             'Substituir subjectPromptBypass apenas para este comando (suporta também --subject-prompt-bypass)',
           ],
           [
-            '--limpar',
+            '--cleanup',
             'Reconciliar o estado — remover condições e linhas do registo de turnos órfãs',
           ],
           [
-            '--reorder-condições',
+            '--reorder-conditions',
             'Reposicionar manualmente as linhas de condição a seguir aos tokens atribuídos na ordem de turnos',
           ],
-          ['--reinstalar-macro', 'Recriar ou actualizar as macros do Mestre'],
-          ['--reinstalar-apostila', 'Recriar ou actualizar o documento de ajuda localizado'],
+          ['--reinstall-macro', 'Recriar ou actualizar as macros do Mestre'],
+          ['--reinstall-handout', 'Recriar ou actualizar o documento de ajuda localizado'],
           [
             '--report-token',
             'Sussurre um relatório de condição exclusivo do GM para cada ficha selecionada (condições aplicadas a ela e por ela)',
           ],
+          [
+            '--saved',
+            'Ver os efeitos guardados de longa duração do token selecionado (selecione primeiro o token)',
+          ],
+          [
+            '--saved add',
+            'Adicionar um efeito guardado (maldição, doença, etc.) ao token selecionado',
+          ],
+          ['--saved edit &lt;id&gt;', 'Editar um efeito guardado existente através do ID'],
+          ['--saved remove &lt;id&gt;', 'Remover um efeito guardado através do ID'],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            'Copiar um efeito guardado para o Turn Tracker (public/masked) ou marcá-lo como ativo apenas para o GM',
+          ],
+          [
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            'Adiar um lembrete de efeito guardado para o turno atual, N rondas ou este combate',
+          ],
+          ['--saved snooze-clear &lt;id&gt;', 'Limpar uma sesta ativa num efeito guardado'],
           [
             '--lang &lt;locale&gt;',
             'Apresentar as mensagens deste comando numa configuração regional adicional (modo bilingue)',
@@ -18767,37 +18850,15 @@ const ConditionTrackerMod = (() => {
           ],
           ['--help', 'Mostrar um cartão de ajuda rápida no chat'],
           [
-            '--saved sesta &lt;id&gt; --scope virar|rondas|combate --rounds &lt;n&gt;',
-            'Adiar um lembrete de efeito guardado para o turno atual, N rondas ou este combate',
-          ],
-          ['--saved suspender-limpar &lt;id&gt;', 'Limpar uma sesta ativa num efeito guardado'],
-          [
-            '--lang &lt;locale&gt;',
-            'Produza as mensagens deste comando numa localidade adicional (modo bilingue)',
-          ],
-          [
-            '--classify pc|npc|ignorado',
-            'Substitua o tipo de ator pelos tokens selecionados – selecione primeiro token(s). O âmbito por defeito é caractere (escreve o atributo ct_mod_actor_type); adicione o token --scope para guardar no estado de script',
-          ],
-          [
-            '--classify automático',
-            'Remova a substituição do tipo de ator e restaure a deteção automática dos tokens selecionados',
-          ],
-          [
-            '--classify mostrar',
-            'Sussurre um diagnóstico de classificação para cada token selecionado — mostra o tipo detetado, a fonte de deteção e o motivo',
-          ],
-          ['--help', 'Mostrar um breve cartão de ajuda no chat'],
-          [
-            '--preset ajuda',
+            '--preset help',
             'Inicie a predefinição de Ajuda: escolha o ajudante e a criatura que está a ser atacada (adicione --source para pré-selecionar o ajudante)',
           ],
           [
-            '--attacker qualquer',
+            '--attacker any',
             'Vantagem/Desvantagem apenas: aplica-se a quem ataca o alvo, --source é a criatura que o concede e a linha fica abaixo do alvo',
           ],
           [
-            '--once verdadeiro|falso',
+            '--once true|false',
             'Apenas Vantagem/Desvantagem: esgotado no próximo ataque; o GM recebe um botão Marcar como Usado',
           ],
           [
@@ -18830,11 +18891,11 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '🍀 Vantagem',
-            'Registar uma vantagem concedida de uma ficha a outra; agrupada com a origem na iniciativa',
+            'Registar que uma criatura tem vantagem contra outra (agrupada com essa criatura na iniciativa) ou que qualquer atacante tem vantagem contra um alvo (agrupada com o alvo). Etiqueta de motivo opcional e acompanhamento de utilização única.',
           ],
           [
             '⬇️ Desvantagem',
-            'Registar uma desvantagem imposta; agrupada com a origem na iniciativa',
+            'Registar que uma criatura tem desvantagem contra outra, ou que qualquer atacante tem desvantagem contra um alvo (por exemplo, Esquiva). As mesmas opções da Vantagem.',
           ],
           ['📝 Outro', 'Etiqueta personalizada livre — ser-lhe-á pedida uma descrição'],
         ],
@@ -18875,17 +18936,14 @@ const ConditionTrackerMod = (() => {
         visibility: {
           heading: 'Modos de visibilidade',
           rows: [
+            ['public', 'O rótulo completo do efeito é visível no Turn Tracker e no chat público.'],
             [
-              'público',
-              'O rótulo completo do efeito é visível no Turn Tracker e no bate-papo público.',
+              'masked',
+              'Os jogadores veem um rótulo público vago; os detalhes completos são apenas para o GM.',
             ],
             [
-              'mascarado',
-              'Um rótulo público vago é mostrado aos jogadores; detalhes completos são apenas para GM.',
-            ],
-            [
-              'GM',
-              'Nenhuma linha do Rastreador de Curva. Detalhes completos são armazenados no estado e sussurrados ao GM quando a ficha afetada atinge o topo da iniciativa.',
+              'gm',
+              'Sem linha no Turn Tracker. Os detalhes completos ficam guardados no estado e são sussurrados ao GM quando o token afetado chega ao topo da iniciativa.',
             ],
           ],
         },
@@ -18894,27 +18952,30 @@ const ConditionTrackerMod = (() => {
           intro:
             'Todos os comandos --saved são apenas do GM. Selecione um token antes de executar --saved ou --saved add.',
           rows: [
-            ['!condition tracker --saved', 'Veja os efeitos salvos para o token selecionado.'],
+            ['!condition-tracker --saved', 'Veja os efeitos salvos para o token selecionado.'],
             [
-              '!condition-tracker --saved adicionar',
+              '!condition-tracker --saved add',
               'Inicie o assistente para adicionar efeitos salvos.',
             ],
             [
-              '!condition-tracker --saved edit <id>',
+              '!condition-tracker --saved edit &lt;id&gt;',
               'Edite rótulos ou visibilidade de um efeito salvo existente.',
             ],
-            ['!condition-tracker --saved remove <id>', 'Remova permanentemente um efeito salvo.'],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
-              'Copie um efeito salvo no Turn Tracker (público ou mascarado) ou confirme se ele é rastreado apenas pelo GM.',
+              '!condition-tracker --saved remove &lt;id&gt;',
+              'Remova permanentemente um efeito salvo.',
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
-              'Adie um lembrete do GM para este turno, N rodadas ou este combate.',
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
+              'Copiar um efeito guardado para o Turn Tracker (público ou mascarado) ou confirmar que é acompanhado apenas pelo GM.',
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
-              'Limpe uma soneca ativa para que os lembretes sejam retomados imediatamente.',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+              'Adiar um lembrete do GM para este turno, N rondas ou este combate.',
+            ],
+            [
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
+              'Limpar um adiamento ativo para que os lembretes sejam retomados de imediato.',
             ],
           ],
         },
@@ -18933,20 +18994,24 @@ const ConditionTrackerMod = (() => {
           colCheck: 'Verificação',
           colResult: 'Resultado',
           rows: [
-            ['1', 'Substituição de estado do token (--classify --scope token)', 'pc/npc/ignorado'],
+            [
+              '1',
+              'Substituição de estado do token (--classify --scope token)',
+              'pc / npc / ignored',
+            ],
             [
               '2',
               'Atributo ct_mod_actor_type do personagem (--classify --scope character)',
-              'pc/npc/ignorado',
+              'pc / npc / ignored',
             ],
-            ['3', 'Token não associado — sem ficha de personagem', 'ignorado'],
-            ['4', 'Adaptador do sistema de jogo (atributo npc / is_npc)', 'computador/npc'],
+            ['3', 'Token não associado — sem ficha de personagem', 'ignored'],
+            ['4', 'Adaptador do sistema de jogo (atributo npc / is_npc)', 'pc / npc'],
             [
               '5',
               'Análise de atributos NPC genéricos (npc, is_npc, npcflag, sheet_type, character_type)',
-              'computador/npc',
+              'pc / npc',
             ],
-            ['6', 'Alternativa controlledby do personagem', 'computador/npc'],
+            ['6', 'Alternativa controlledby do personagem', 'pc / npc'],
           ],
         },
         types: {
@@ -18954,17 +19019,11 @@ const ConditionTrackerMod = (() => {
           colType: 'Tipo',
           colMeaning: 'Significado',
           rows: [
+            ['pc', 'Personagem jogador — sempre incluído como PJ no assistente e na deteção'],
+            ['npc', 'Personagem não jogador — sempre incluído como PNJ'],
+            ['ignored', 'Nunca exibido ou rastreado — excluído do seletor de tokens do assistente'],
             [
-              'computador',
-              'Personagem jogador — sempre incluído como PJ no assistente e na deteção',
-            ],
-            ['NPC', 'Personagem não jogador — sempre incluído como PNJ'],
-            [
-              'ignorado',
-              'Nunca exibido ou rastreado — excluído do seletor de tokens do assistente',
-            ],
-            [
-              'desconhecido',
+              'unknown',
               'Apenas deteção automática; tipo não pôde ser determinado (tratado como PNJ no assistente)',
             ],
           ],
@@ -18974,20 +19033,20 @@ const ConditionTrackerMod = (() => {
           intro: 'Seleciona um ou mais tokens antes de executar os comandos --classify.',
           rows: [
             [
-              '!condition tracker --classify pc',
+              '!condition-tracker --classify pc',
               'Marcar os tokens selecionados como PJs (âmbito de personagem por predefinição).',
             ],
-            ['!condition tracker --classify npc', 'Marcar os tokens selecionados como PNJs.'],
+            ['!condition-tracker --classify npc', 'Marcar os tokens selecionados como PNJs.'],
             [
-              '!condition-tracker --classify ignorado',
+              '!condition-tracker --classify ignored',
               'Excluir os tokens selecionados de todo rastreamento.',
             ],
             [
-              '!condition tracker --classify automático',
+              '!condition-tracker --classify auto',
               'Remover a substituição — restaurar a deteção automática.',
             ],
             [
-              '!condition-tracker --classify mostrar',
+              '!condition-tracker --classify show',
               'Mostrar o diagnóstico de classificação (tipo, fonte, motivo) para cada token selecionado.',
             ],
             [
@@ -18995,7 +19054,7 @@ const ConditionTrackerMod = (() => {
               'Substituição ao nível do token no estado do script — útil para tokens não associados.',
             ],
             [
-              '!condition-tracker --classify pc --scope caractere',
+              '!condition-tracker --classify pc --scope character',
               'Substituição ao nível do personagem no atributo ct_mod_actor_type — aplica-se a todos os tokens com a mesma ficha de personagem.',
             ],
           ],
@@ -19010,29 +19069,34 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Descrição',
         rows: [
           [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            'Define o sistema de jogo ativo. Isto altera a lista de condições e repõe os marcadores para os predefinidos do sistema. Consulte a secção Sistemas de Jogo para todos os IDs válidos.',
+          ],
+          [
             'useMarkers',
             'true / false',
             'Aplicar marcadores de estado Roll20 às fichas quando uma condição é adicionada',
           ],
           [
             'useIcons',
-            'verdadeiro/falso',
+            'true / false',
             'Mostrar códigos de ícone curtos (ex. [G]) em vez de carinhas nas linhas do Registo de Turnos',
           ],
           [
             'subjectPromptBypass',
-            'verdadeiro/falso',
-            'Ignorar o passo opcional da ficha sujeito para efeitos de Feitiço / Habilidade / Outro',
+            'true / false',
+            'Ignorar o passo opcional do token-sujeito para efeitos de Feitiço / Habilidade / Vantagem / Desvantagem / Outro',
           ],
           [
             'suppressPublicChat',
-            'verdadeiro/falso',
+            'true / false',
             'Suprimir todos os anúncios públicos no chat (mensagens de aplicação e remoção). Os sussurros do Mestre não são afetados.',
           ],
           [
             'enablePostApplyMacroButtons',
-            'verdadeiro/falso',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            'Mostrar botões Criar Macro na mensagem sussurrada de confirmação da aplicação. Quando ativado, surgem dois botões após cada aplicação bem-sucedida: um para criar uma macro que repete os mesmos alvos e outro que aplica ao token atualmente selecionado.',
           ],
           [
             'healthBar',
@@ -19050,17 +19114,12 @@ const ConditionTrackerMod = (() => {
             'Substituir o marcador de estado utilizado para uma condição específica (ex. marker Grappled=grab)',
           ],
           [
-            'marcador',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            'Substituir o marcador de estado utilizado para uma condição específica (por exemplo, marcador Grappled=grab)',
-          ],
-          [
-            'escolha de marcador',
+            'marker-pick',
             '&lt;Condition&gt;',
             'Abra um seletor de marcadores visuais para a condição especificada. Apresenta todos os marcadores de token de campanha como botões de ícone clicáveis ​​— clique num botão para definir esse marcador para a condição.',
           ],
           [
-            'marcador claro',
+            'marker-clear',
             '&lt;Condition&gt;',
             'Limpe o marcador de estado configurado para a condição determinada, restaurando o padrão do sistema ou deixando-o indefinido.',
           ],
@@ -19713,27 +19772,27 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Descrição',
         rows: [
           [
-            '!rastreador de condição --prompt',
+            '!condition-tracker --prompt',
             'Assistente passo a passo — escolha condição, fichas e duração de forma interativa. Também disponível como macro ConditionTrackerWizard.',
           ],
           [
-            '!rastreador de condição --multi-target',
+            '!condition-tracker --multi-target',
             'Aplicar uma condição a várias fichas simultaneamente. Também disponível como macro ConditionTrackerMultiTarget.',
           ],
           [
-            '!rastreador de condição --report-token',
+            '!condition-tracker --report-token',
             'Selecione um ou mais tokens primeiro e, em seguida, execute este comando para obter um sussurro do GM listando todas as condições aplicadas a e por cada token selecionado. Também disponível como macro ConditionTrackerReportToken.',
           ],
           [
-            '!condition-tracker --menu',
-            'Abrir o menu principal para aplicar, revisar ou remover condições.',
+            '!condition-tracker --saved',
+            'Selecione um token primeiro e, em seguida, execute este comando para ver e gerenciar os efeitos salvos de longo prazo (maldições, doenças, penalidades ocultas etc.) desse token. Também disponível como macro ConditionTrackerSaved.',
           ],
           [
-            '!rastreador de condição --classify mostrar',
+            '!condition-tracker --classify show',
             'Selecione um ou mais tokens primeiro e, em seguida, execute este comando para ver um sussurro de diagnóstico mostrando a classificação do ator, a fonte de detecção e o motivo de cada token. Use --classify pc|npc|ignored para substituir ou --classify auto para restaurar a detecção automática. Também disponível como macro ConditionTrackerClassify.',
           ],
           [
-            '!rastreador de condição --menu',
+            '!condition-tracker --menu',
             'Abra o menu principal de gerenciamento com botões para aplicar, revisar ou remover condições.',
           ],
         ],
@@ -19746,39 +19805,39 @@ const ConditionTrackerMod = (() => {
         colEvent: 'Evento Comum',
         rows: [
           [
-            '!condition-tracker --prompt --condition Agarrado',
+            '!condition-tracker --prompt --condition Grappled',
             'Lute ou agarre um alvo e deixe o assistente solicitar a origem, o alvo e a duração.',
           ],
           [
-            '!condition-tracker --prompt --condition Propenso',
+            '!condition-tracker --prompt --condition Prone',
             'Derrube um token com a condição já selecionada.',
           ],
           [
-            '!condition-tracker --prompt --condition Envenenado',
+            '!condition-tracker --prompt --condition Poisoned',
             'Pré-selecione Envenenado para efeitos de veneno, perigos ou ataques tóxicos.',
           ],
           [
-            '!condition-tracker --prompt --condition Atordoado',
+            '!condition-tracker --prompt --condition Stunned',
             'Pré-selecione Atordoado para atordoamentos, efeitos de choque e efeitos de controle rígido.',
           ],
           [
-            '!condition-tracker --prompt --condition Cego',
+            '!condition-tracker --prompt --condition Blinded',
             'Pré-selecione Cego para flash, escuridão, fumaça ou efeitos que prejudicam a visão.',
           ],
           [
-            '!condition-tracker --source "Sir Galahad" --target "Chefe Goblin" --condition Agarrou --duration 1 rodada',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
             'Aplicação direta usando nomes exatos de token/caractere (sem distinção entre maiúsculas e minúsculas).',
           ],
           [
-            '!condition-tracker --source gala --target chefe --condition Pronado --duration 1 rodada',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
             'Aplicação direta usando nomes parciais exclusivos; se vários tokens corresponderem, o mod solicitará um nome ou ID de token mais específico.',
           ],
           [
-            '!condition-tracker --preset ajuda',
+            '!condition-tracker --preset help',
             'Ação de ajuda: escolha o ajudante (por exemplo, um familiar) e depois a criatura que está sendo atacada. O próximo ataque contra ele tem vantagem até ser usado ou até o próximo turno do ajudante começar. Adicione --source com um nome de token ou ID para pré-selecionar o auxiliar.',
           ],
           [
-            '!condition-tracker --source Mago --target Ogro --condition Vantagem --attacker qualquer --reason Fogo das Fadas --duration 10 rodadas',
+            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
             'Vantagem para cada atacante contra um alvo, rotulado com o motivo.',
           ],
         ],
@@ -19788,32 +19847,51 @@ const ConditionTrackerMod = (() => {
         colFlag: 'Opção',
         colDesc: 'Descrição',
         rows: [
-          ['--incitar', 'Interface do assistente passo a passo'],
-          ['--multi-alvo', 'Aplicar uma condição a várias fichas alvo'],
+          ['--prompt', 'Interface do assistente passo a passo'],
+          ['--multi-target', 'Aplicar uma condição a várias fichas alvo'],
           ['--menu', 'Mostrar menu principal (adicionar remove para o menu de remoção)'],
-          ['--fonte X --alvo Y --condição Z', 'Aplicar uma condição diretamente sem o assistente'],
+          [
+            '--source X --target Y --condition Z',
+            'Aplicar uma condição diretamente, sem o assistente (X/Y podem ser o ID do token, o nome do token ou o nome do personagem vinculado; a correspondência não diferencia maiúsculas de minúsculas e aceita nomes parciais únicos)',
+          ],
           ['--duration &lt;valor&gt;', 'Duração para aplicação direta (ex. 2 rounds)'],
           ['--other &lt;texto&gt;', 'Texto personalizado para tipos Magia / Habilidade / Outro'],
           ['--remove &lt;id-condição&gt;', 'Remover uma condição específica pelo seu ID único'],
           ['--config &lt;opção&gt; &lt;valor&gt;', 'Ajustar opções de configuração'],
           [
-            '--prompt --subjectPromptBypass verdadeiro|falso',
+            '--prompt --subjectPromptBypass true|false',
             'Substituir subjectPromptBypass somente para este comando (também aceita --subject-prompt-bypass)',
           ],
-          ['--limpar', 'Reconciliar estado — remover condições e linhas órfãs'],
+          ['--cleanup', 'Reconciliar estado — remover condições e linhas órfãs'],
           [
-            '--reorder-condições',
+            '--reorder-conditions',
             'Reposicionar manualmente as linhas de condição após os tokens atribuídos na ordem de iniciativa',
           ],
-          ['--reinstalar-macro', 'Recriar ou atualizar as macros do GM'],
-          ['--reinstalar-apostila', 'Recriar ou atualizar o livreto de ajuda localizado'],
+          ['--reinstall-macro', 'Recriar ou atualizar as macros do GM'],
+          ['--reinstall-handout', 'Recriar ou atualizar o livreto de ajuda localizado'],
           [
             '--report-token',
             'Sussurre um relatório de condição exclusivo do GM para cada ficha selecionada (condições aplicadas a ela e por ela)',
           ],
           [
+            '--saved',
+            'Ver os efeitos salvos de longo prazo do token selecionado (selecione o token primeiro)',
+          ],
+          ['--saved add', 'Adicionar um efeito salvo (maldição, doença etc.) ao token selecionado'],
+          ['--saved edit &lt;id&gt;', 'Editar um efeito salvo existente pelo ID'],
+          ['--saved remove &lt;id&gt;', 'Remover um efeito salvo pelo ID'],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            'Copiar um efeito salvo para o Turn Tracker (public/masked) ou marcá-lo como ativo apenas para o GM',
+          ],
+          [
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            'Adiar um lembrete de efeito salvo para o turno atual, N rodadas ou este combate',
+          ],
+          ['--saved snooze-clear &lt;id&gt;', 'Limpar uma soneca ativa em um efeito salvo'],
+          [
             '--lang &lt;locale&gt;',
-            'Emitir as mensagens deste comando em uma locale adicional (modo bilingüe)',
+            'Produza as mensagens deste comando em uma localidade adicional (modo bilíngue)',
           ],
           [
             '--classify pc|npc|ignored',
@@ -19829,37 +19907,15 @@ const ConditionTrackerMod = (() => {
           ],
           ['--help', 'Mostrar um cartão de ajuda breve no chat'],
           [
-            '--saved soneca &lt;id&gt; --scope virar|rodadas|combate --rounds &lt;n&gt;',
-            'Adiar um lembrete de efeito salvo para o turno atual, N rodadas ou este combate',
-          ],
-          ['--saved suspender-limpar &lt;id&gt;', 'Limpar uma soneca ativa em um efeito salvo'],
-          [
-            '--lang &lt;locale&gt;',
-            'Produza as mensagens deste comando em uma localidade adicional (modo bilíngue)',
-          ],
-          [
-            '--classify pc|npc|ignorado',
-            'Substitua o tipo de ator para tokens selecionados – selecione token(s) primeiro. O escopo padrão é caractere (grava o atributo ct_mod_actor_type); adicione o token --scope para armazenar no estado de script',
-          ],
-          [
-            '--classify automático',
-            'Remova a substituição do tipo de ator e restaure a detecção automática dos tokens selecionados',
-          ],
-          [
-            '--classify mostrar',
-            'Sussurre um diagnóstico de classificação para cada token selecionado — mostra o tipo detectado, a fonte de detecção e o motivo',
-          ],
-          ['--help', 'Mostrar um breve cartão de ajuda no chat'],
-          [
-            '--preset ajuda',
+            '--preset help',
             'Inicie a predefinição de Ajuda: escolha o ajudante e a criatura que está sendo atacada (adicione --source para pré-selecionar o ajudante)',
           ],
           [
-            '--attacker qualquer',
+            '--attacker any',
             'Vantagem/Desvantagem apenas: aplica-se a quem ataca o alvo, --source é a criatura que o concede e a linha fica abaixo do alvo',
           ],
           [
-            '--once verdadeiro|falso',
+            '--once true|false',
             'Somente Vantagem/Desvantagem: esgotado no próximo ataque; o GM recebe um botão Marcar como Usado',
           ],
           [
@@ -19889,9 +19945,12 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '🍀 Vantagem',
-            'Registrar vantagem concedida de uma ficha a outra; agrupada com a origem na iniciativa',
+            'Registrar que uma criatura tem vantagem contra outra (agrupada com essa criatura na iniciativa) ou que qualquer atacante tem vantagem contra um alvo (agrupada com o alvo). Rótulo de motivo opcional e rastreamento de uso único.',
           ],
-          ['⬇️ Desvantagem', 'Registrar desvantagem imposta; agrupada com a origem na iniciativa'],
+          [
+            '⬇️ Desvantagem',
+            'Registrar que uma criatura tem desvantagem contra outra, ou que qualquer atacante tem desvantagem contra um alvo (por exemplo, Esquiva). As mesmas opções da Vantagem.',
+          ],
           ['📝 Outro', 'Rótulo personalizado livre — você será solicitado a inserir uma descrição'],
         ],
       },
@@ -19929,16 +19988,16 @@ const ConditionTrackerMod = (() => {
           heading: 'Modos de visibilidade',
           rows: [
             [
-              'público',
+              'public',
               'O rótulo completo do efeito é visível no Turn Tracker e no bate-papo público.',
             ],
             [
-              'mascarado',
+              'masked',
               'Um rótulo público vago é mostrado aos jogadores; detalhes completos são apenas para GM.',
             ],
             [
-              'GM',
-              'Nenhuma linha do Rastreador de Curva. Detalhes completos são armazenados no estado e sussurrados ao GM quando a ficha afetada atinge o topo da iniciativa.',
+              'gm',
+              'Nenhuma linha no Turn Tracker. Os detalhes completos ficam guardados no estado e são sussurrados ao GM quando o token afetado chega ao topo da iniciativa.',
             ],
           ],
         },
@@ -19947,26 +20006,29 @@ const ConditionTrackerMod = (() => {
           intro:
             'Todos os comandos --saved são apenas do GM. Selecione um token antes de executar --saved ou --saved add.',
           rows: [
-            ['!rastreador de condição --saved', 'Veja os efeitos salvos para o token selecionado.'],
+            ['!condition-tracker --saved', 'Veja os efeitos salvos para o token selecionado.'],
             [
-              '!condition-tracker --saved adicionar',
+              '!condition-tracker --saved add',
               'Inicie o assistente para adicionar efeitos salvos.',
             ],
             [
-              '!condition-tracker --saved edit <id>',
+              '!condition-tracker --saved edit &lt;id&gt;',
               'Edite rótulos ou visibilidade de um efeito salvo existente.',
             ],
-            ['!condition-tracker --saved remove <id>', 'Remova permanentemente um efeito salvo.'],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved remove &lt;id&gt;',
+              'Remova permanentemente um efeito salvo.',
+            ],
+            [
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               'Copie um efeito salvo no Turn Tracker (público ou mascarado) ou confirme se ele é rastreado apenas pelo GM.',
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
               'Adie um lembrete do GM para este turno, N rodadas ou este combate.',
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
               'Limpe uma soneca ativa para que os lembretes sejam retomados imediatamente.',
             ],
           ],
@@ -19986,20 +20048,24 @@ const ConditionTrackerMod = (() => {
           colCheck: 'Verificação',
           colResult: 'Resultado',
           rows: [
-            ['1', 'Substituição de estado do token (--classify --scope token)', 'pc/npc/ignorado'],
+            [
+              '1',
+              'Substituição de estado do token (--classify --scope token)',
+              'pc / npc / ignored',
+            ],
             [
               '2',
               'Atributo ct_mod_actor_type do personagem (--classify --scope character)',
-              'pc/npc/ignorado',
+              'pc / npc / ignored',
             ],
-            ['3', 'Token não vinculado — sem ficha de personagem', 'ignorado'],
-            ['4', 'Adaptador do sistema de jogo (atributo npc / is_npc)', 'computador/npc'],
+            ['3', 'Token não vinculado — sem ficha de personagem', 'ignored'],
+            ['4', 'Adaptador do sistema de jogo (atributo npc / is_npc)', 'pc / npc'],
             [
               '5',
               'Varredura de atributos NPC genéricos (npc, is_npc, npcflag, sheet_type, character_type)',
-              'computador/npc',
+              'pc / npc',
             ],
-            ['6', 'Alternativa controlledby do personagem', 'computador/npc'],
+            ['6', 'Alternativa controlledby do personagem', 'pc / npc'],
           ],
         },
         types: {
@@ -20007,17 +20073,11 @@ const ConditionTrackerMod = (() => {
           colType: 'Tipo',
           colMeaning: 'Significado',
           rows: [
+            ['pc', 'Personagem jogador — sempre incluído como PJ no assistente e na detecção'],
+            ['npc', 'Personagem não jogador — sempre incluído como PNJ'],
+            ['ignored', 'Nunca exibido ou rastreado — excluído do seletor de tokens do assistente'],
             [
-              'computador',
-              'Personagem jogador — sempre incluído como PJ no assistente e na detecção',
-            ],
-            ['NPC', 'Personagem não jogador — sempre incluído como PNJ'],
-            [
-              'ignorado',
-              'Nunca exibido ou rastreado — excluído do seletor de tokens do assistente',
-            ],
-            [
-              'desconhecido',
+              'unknown',
               'Somente detecção automática; tipo não pôde ser determinado (tratado como PNJ no assistente)',
             ],
           ],
@@ -20027,20 +20087,20 @@ const ConditionTrackerMod = (() => {
           intro: 'Selecione um ou mais tokens antes de executar os comandos --classify.',
           rows: [
             [
-              '!rastreador de condição --classify pc',
+              '!condition-tracker --classify pc',
               'Marcar os tokens selecionados como PJs (escopo de personagem por padrão).',
             ],
-            ['!rastreador de condição --classify npc', 'Marcar os tokens selecionados como PNJs.'],
+            ['!condition-tracker --classify npc', 'Marcar os tokens selecionados como PNJs.'],
             [
-              '!condition-tracker --classify ignorado',
+              '!condition-tracker --classify ignored',
               'Excluir os tokens selecionados de todo rastreamento.',
             ],
             [
-              '!rastreador de condição --classify automático',
+              '!condition-tracker --classify auto',
               'Remover a substituição — restaurar a detecção automática.',
             ],
             [
-              '!condition-tracker --classify mostrar',
+              '!condition-tracker --classify show',
               'Mostrar o diagnóstico de classificação (tipo, fonte, motivo) para cada token selecionado.',
             ],
             [
@@ -20048,7 +20108,7 @@ const ConditionTrackerMod = (() => {
               'Substituição no nível do token no estado do script — útil para tokens não vinculados.',
             ],
             [
-              '!condition-tracker --classify pc --scope caractere',
+              '!condition-tracker --classify pc --scope character',
               'Substituição no nível do personagem no atributo ct_mod_actor_type — aplica-se a todos os tokens com a mesma ficha de personagem.',
             ],
           ],
@@ -20063,29 +20123,34 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Descrição',
         rows: [
           [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            'Define o sistema de jogo ativo. Isso altera a lista de condições e redefine os marcadores para os padrões do sistema. Veja a seção Sistemas de Jogo para todos os IDs válidos.',
+          ],
+          [
             'useMarkers',
             'true / false',
             'Aplicar marcadores de status do Roll20 às fichas ao adicionar uma condição',
           ],
           [
             'useIcons',
-            'verdadeiro/falso',
+            'true / false',
             'Exibir códigos de ícone curtos (ex. [G]) nas linhas do rastreador de turno',
           ],
           [
             'subjectPromptBypass',
-            'verdadeiro/falso',
-            'Ignorar a etapa de sujeito opcional para efeitos Magia / Habilidade / Outro',
+            'true / false',
+            'Ignorar a etapa opcional do token-sujeito para efeitos de Magia / Habilidade / Vantagem / Desvantagem / Outro',
           ],
           [
             'suppressPublicChat',
-            'verdadeiro/falso',
+            'true / false',
             'Suprimir todos os anúncios públicos no chat (mensagens de aplicação e remoção). Os sussurros do Mestre não são afetados.',
           ],
           [
             'enablePostApplyMacroButtons',
-            'verdadeiro/falso',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            'Mostrar botões Criar Macro no sussurro de confirmação da aplicação. Quando ativado, dois botões aparecem após cada aplicação bem-sucedida: um para criar uma macro que repete os mesmos alvos e outro que aplica ao token atualmente selecionado.',
           ],
           [
             'healthBar',
@@ -20103,17 +20168,12 @@ const ConditionTrackerMod = (() => {
             'Substituir o marcador usado para uma condição específica (ex. marker Grappled=grab)',
           ],
           [
-            'marcador',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            'Substituir o marcador de status usado para uma condição específica (por exemplo, marcador Grappled=grab)',
-          ],
-          [
-            'escolha de marcador',
+            'marker-pick',
             '&lt;Condition&gt;',
             'Abra um seletor de marcador visual para a condição especificada. Exibe todos os marcadores de token de campanha como botões de ícone clicáveis ​​— clique em um botão para definir esse marcador para a condição.',
           ],
           [
-            'marcador claro',
+            'marker-clear',
             '&lt;Condition&gt;',
             'Limpe o marcador de status configurado para a condição determinada, restaurando o padrão do sistema ou deixando-o indefinido.',
           ],
@@ -20763,28 +20823,28 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Описание',
         rows: [
           [
-            '!условие-трекер --подсказка',
+            '!condition-tracker --prompt',
             'Пошаговый мастер — интерактивно выберите состояние, жетоны и длительность. Также доступен как макрос ConditionTrackerWizard.',
           ],
           [
-            '!condition-tracker --многоцелевой',
+            '!condition-tracker --multi-target',
             'Применить одно состояние к нескольким жетонам одновременно. Также доступен как макрос ConditionTrackerMultiTarget.',
           ],
           [
-            '!отслеживатель условий --report-token',
-            'Сначала выберите один или несколько жетонов, затем запустите эту команду, чтобы получить шепот ГМ со списком всех условий, примененных к каждому выбранному жетону. Также доступен как макрос ConditionTrackerReportToken.',
+            '!condition-tracker --report-token',
+            'Сначала выберите один или несколько жетонов, затем запустите эту команду, чтобы получить шёпот ГМу со списком всех состояний, применённых к каждому выбранному жетону и им. Также доступен как макрос ConditionTrackerReportToken.',
+          ],
+          [
+            '!condition-tracker --saved',
+            'Сначала выберите жетон, затем запустите эту команду, чтобы просмотреть сохранённые долгосрочные эффекты (проклятия, болезни, скрытые штрафы и т. д.) этого жетона и управлять ими. Также доступен как макрос ConditionTrackerSaved.',
+          ],
+          [
+            '!condition-tracker --classify show',
+            'Сначала выберите один или несколько токенов, затем запустите эту команду, чтобы увидеть диагностический шепот, показывающий классификацию действующих лиц каждого токена, источник обнаружения и причину. Используйте --classify pc|npc|ignored для переопределения или --classify auto для восстановления автоматического обнаружения. Также доступен как макрос ConditionTrackerClassify.',
           ],
           [
             '!condition-tracker --menu',
             'Открыть главное меню управления с кнопками для применения, просмотра или удаления состояний.',
-          ],
-          [
-            '!condition-tracker --classify показать',
-            'Сначала выберите один или несколько токенов, затем запустите эту команду, чтобы увидеть диагностический шепот, показывающий классификацию действующих лиц каждого токена, источник обнаружения и причину. Используйте --classify pc|npc|ignored для переопределения или --classify auto для восстановления автоматического обнаружения. Также доступен как макрос ConditionTrackerClassify.',
-          ],
-          [
-            '!отслеживатель условий --menu',
-            'Откройте главное меню управления с кнопками применения, просмотра или удаления условий.',
           ],
         ],
       },
@@ -20796,39 +20856,39 @@ const ConditionTrackerMod = (() => {
         colEvent: 'Обычное событие',
         rows: [
           [
-            '!condition-tracker --prompt --condition Захвачен',
+            '!condition-tracker --prompt --condition Grappled',
             'Схватитесь или захватите цель и позвольте мастеру запросить источник, цель и продолжительность.',
           ],
           [
-            '!condition-tracker --prompt --condition Склонен',
+            '!condition-tracker --prompt --condition Prone',
             'Сбить жетон с уже выбранным условием.',
           ],
           [
-            '!condition-tracker --prompt --condition Отравлен',
+            '!condition-tracker --prompt --condition Poisoned',
             'Предварительно выберите «Отравлено» для эффектов отравления, опасностей или токсичных атак.',
           ],
           [
-            '!condition-tracker --prompt --condition Ошеломлен',
+            '!condition-tracker --prompt --condition Stunned',
             'Предварительно выберите «Оглушение» для оглушения, шоковых эффектов и эффектов жесткого контроля.',
           ],
           [
-            '!condition-tracker --prompt --condition Ослепленный',
+            '!condition-tracker --prompt --condition Blinded',
             'Предварительно выберите «Ослепленный» для эффектов вспышки, темноты, дыма или ухудшающих зрение.',
           ],
           [
-            '!condition-tracker --source «Сэр Галахад» --target «Босс гоблинов» --condition Схвачен --duration 1 раунд',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
             'Прямое применение с использованием точных имен токенов/символов (без учета регистра).',
           ],
           [
-            '!condition-tracker --source торжественный --target босс --condition Склон --duration 1 раунд',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
             'Прямое применение с использованием уникальных частичных имен; если совпадают несколько токенов, мод запрашивает более конкретное имя или идентификатор токена.',
           ],
           [
-            '!condition-tracker --preset справка',
+            '!condition-tracker --preset help',
             'Действие помощи: выберите помощника (например, фамильяра), затем атакуемое существо. Следующая атака по нему имеет преимущество до тех пор, пока не будет использована или пока не начнется следующий ход помощника. Добавьте --source с именем или идентификатором токена, чтобы предварительно выбрать помощника.',
           ],
           [
-            '!condition-tracker --source Волшебник --target Огр --condition Преимущество --attacker любой --reason Феерический огонь --duration 10 раундов',
+            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
             'Преимущество каждого атакующего против одной цели с указанием причины.',
           ],
         ],
@@ -20838,10 +20898,13 @@ const ConditionTrackerMod = (() => {
         colFlag: 'Флаг',
         colDesc: 'Описание',
         rows: [
-          ['--быстрый', 'Интерактивный пошаговый мастер'],
-          ['--многоцелевой', 'Применить состояние к нескольким жетонам цели сразу'],
-          ['--меню', 'Показать главное меню (добавить remove для меню удаления)'],
-          ['--source X --target Y --condition Z', 'Применить состояние напрямую без мастера'],
+          ['--prompt', 'Интерактивный пошаговый мастер'],
+          ['--multi-target', 'Применить состояние к нескольким жетонам цели сразу'],
+          ['--menu', 'Показать главное меню (добавить remove для меню удаления)'],
+          [
+            '--source X --target Y --condition Z',
+            'Применить состояние напрямую, без мастера (X/Y — идентификатор жетона, имя жетона или имя связанного персонажа; регистр не учитывается, допускаются уникальные частичные имена)',
+          ],
           [
             '--duration &lt;значение&gt;',
             'Длительность для прямого применения (например, 2 rounds)',
@@ -20863,21 +20926,40 @@ const ConditionTrackerMod = (() => {
             'Переопределить subjectPromptBypass только для этой команды (также поддерживает --subject-prompt-bypass)',
           ],
           [
-            '--очистка',
+            '--cleanup',
             'Согласовать состояние — удалить осиротевшие состояния и строки Трекера Ходов',
           ],
           [
-            '--reorder-условия',
+            '--reorder-conditions',
             'Вручную переместить строки условий после назначенных токенов в очереди хода',
           ],
-          ['--reinstall-макрос', 'Пересоздать или обновить макросы ДМ'],
+          ['--reinstall-macro', 'Пересоздать или обновить макросы ДМ'],
+          ['--reinstall-handout', 'Пересоздать или обновить локализованный справочный хэндаут'],
           [
-            '--reinstall-раздаточный материал',
-            'Пересоздать или обновить локализованный справочный хэндаут',
+            '--report-token',
+            'Шепот отчета о состоянии только для GM для каждого выбранного токена (условия, применяемые к нему и через него)',
           ],
           [
-            '--report-токен',
-            'Шепот отчета о состоянии только для GM для каждого выбранного токена (условия, применяемые к нему и через него)',
+            '--saved',
+            'Просмотреть сохранённые долгосрочные эффекты выбранного жетона (сначала выберите жетон)',
+          ],
+          [
+            '--saved add',
+            'Добавить сохранённый эффект (проклятие, болезнь и т. д.) выбранному жетону',
+          ],
+          ['--saved edit &lt;id&gt;', 'Изменить существующий сохранённый эффект по id'],
+          ['--saved remove &lt;id&gt;', 'Удалить сохранённый эффект по id'],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            'Скопировать сохранённый эффект в Трекер Ходов (public/masked) или пометить его как активный только для ГМа',
+          ],
+          [
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            'Отложить напоминание о сохраненном эффекте для текущего хода, N раундов или этого боя.',
+          ],
+          [
+            '--saved snooze-clear &lt;id&gt;',
+            'Очистить активную отсрочку для сохраненного эффекта',
           ],
           [
             '--lang &lt;язык&gt;',
@@ -20897,37 +20979,15 @@ const ConditionTrackerMod = (() => {
           ],
           ['--help', 'Показать краткую справочную карточку в чате'],
           [
-            '--saved отложить &lt;id&gt; --scope ход|раунды|бой --rounds &lt;n&gt;',
-            'Отложить напоминание о сохраненном эффекте для текущего хода, N раундов или этого боя.',
-          ],
-          ['--saved отложить &lt;id&gt;', 'Очистить активную отсрочку для сохраненного эффекта'],
-          [
-            '--lang &lt;locale&gt;',
-            'Выводить сообщения этой команды в дополнительной локали (двуязычный режим).',
-          ],
-          [
-            '--classify ПК|НПС|игнорируется',
-            'Переопределить тип актера для выбранных токенов — сначала выберите токен(ы). Область по умолчанию — символьная (записывает атрибут ct_mod_actor_type); вместо этого добавьте токен --scope для хранения в состоянии сценария',
-          ],
-          [
-            '--classify авто',
-            'Удалите переопределение типа актера и восстановите автоматическое обнаружение для выбранных токенов.',
-          ],
-          [
-            '--classify показать',
-            'Шепот диагностики классификации для каждого выбранного токена — показывает обнаруженный тип, источник обнаружения и причину.',
-          ],
-          ['--help', 'Показать краткую карточку помощи в чате'],
-          [
-            '--preset помощь',
+            '--preset help',
             'Запустите предустановку справки: выберите помощника и атакуемое существо (добавьте --source, чтобы предварительно выбрать помощника)',
           ],
           [
-            '--attacker любой',
+            '--attacker any',
             'Только преимущество/недостаток: оно применяется к тому, кто атакует цель, --source — это существо, предоставляющее его, а ряд находится под целью',
           ],
           [
-            '--once правда|ложь',
+            '--once true|false',
             'Только преимущество/недостаток: израсходовано следующей атакой; ГМ получает кнопку «Отметить как использованный»',
           ],
           [
@@ -20960,9 +21020,12 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '🍀 Преимущество',
-            'Записать преимущество, предоставленное от одного жетона другому; сгруппировано с источником в инициативе',
+            'Записать, что одно существо имеет преимущество против другого (группируется с этим существом в инициативе) или что любой атакующий имеет преимущество против цели (группируется с целью). Необязательная метка причины и отслеживание одноразового использования.',
           ],
-          ['⬇️ Помеха', 'Записать наложенную помеху; сгруппировано с источником в инициативе'],
+          [
+            '⬇️ Помеха',
+            'Записать, что одно существо имеет помеху против другого или что любой атакующий имеет помеху против цели (например, Уклонение). Те же параметры, что и у Преимущества.',
+          ],
           [
             '📝 Другое',
             'Произвольная пользовательская метка — вам будет предложено ввести описание',
@@ -21003,16 +21066,16 @@ const ConditionTrackerMod = (() => {
           heading: 'Режимы видимости',
           rows: [
             [
-              'общественный',
+              'public',
               'Ярлык с полным эффектом отображается в трекере ходов и в общедоступном чате.',
             ],
             [
-              'в маске',
+              'masked',
               'Игрокам показывается расплывчатый публичный ярлык; Полная информация доступна только GM.',
             ],
             [
-              'гм',
-              'Нет строки отслеживания поворотов. Полная информация сохраняется в состоянии и передается ведущему, когда затронутый жетон достигает вершины инициативы.',
+              'gm',
+              'Нет строки в Трекере Ходов. Полные сведения сохраняются в состоянии и шёпотом передаются ГМу, когда затронутый жетон оказывается первым в инициативе.',
             ],
           ],
         },
@@ -21021,30 +21084,27 @@ const ConditionTrackerMod = (() => {
           intro:
             'Все команды --saved доступны только GM. Выберите токен перед запуском --saved или --saved add.',
           rows: [
+            ['!condition-tracker --saved', 'Просмотр сохраненных эффектов для выбранного токена.'],
+            ['!condition-tracker --saved add', 'Запустите мастер добавления сохраненных эффектов.'],
             [
-              '!condition-tracker --сохранено',
-              'Просмотр сохраненных эффектов для выбранного токена.',
-            ],
-            [
-              '!condition-tracker --сохранено добавить',
-              'Запустите мастер добавления сохраненных эффектов.',
-            ],
-            [
-              '!condition-tracker --saved edit <id>',
+              '!condition-tracker --saved edit &lt;id&gt;',
               'Редактируйте метки или видимость существующего сохраненного эффекта.',
             ],
-            ['!condition-tracker --saved remove <id>', 'Удаление сохраненного эффекта навсегда.'],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved remove &lt;id&gt;',
+              'Удаление сохраненного эффекта навсегда.',
+            ],
+            [
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               'Скопируйте сохраненный эффект в трекер ходов (публичный или замаскированный) или подтвердите, что он отслеживается только GM.',
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
               'Отложить напоминание ГМ для этого хода, N раундов или этого боя.',
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
-              'Отмените активный откладывание, чтобы напоминания возобновились немедленно.',
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
+              'Сбросить активное откладывание, чтобы напоминания возобновились немедленно.',
             ],
           ],
         },
@@ -21066,21 +21126,21 @@ const ConditionTrackerMod = (() => {
             [
               '1',
               'Переопределение состояния токена (--classify --scope token)',
-              'ПК / НПС / игнорируется',
+              'pc / npc / ignored',
             ],
             [
               '2',
               'Атрибут ct_mod_actor_type персонажа (--classify --scope character)',
-              'ПК / НПС / игнорируется',
+              'pc / npc / ignored',
             ],
-            ['3', 'Несвязанный токен — нет листа персонажа', 'игнорируется'],
-            ['4', 'Адаптер системы игры (атрибут npc / is_npc)', 'ПК / НПС'],
+            ['3', 'Несвязанный токен — нет листа персонажа', 'ignored'],
+            ['4', 'Адаптер системы игры (атрибут npc / is_npc)', 'pc / npc'],
             [
               '5',
               'Сканирование универсальных атрибутов НИП (npc, is_npc, npcflag, sheet_type, character_type)',
-              'ПК / НПС',
+              'pc / npc',
             ],
-            ['6', 'Запасной вариант controlledby персонажа', 'ПК / НПС'],
+            ['6', 'Запасной вариант controlledby персонажа', 'pc / npc'],
           ],
         },
         types: {
@@ -21088,14 +21148,14 @@ const ConditionTrackerMod = (() => {
           colType: 'Тип',
           colMeaning: 'Значение',
           rows: [
-            ['ПК', 'Игровой персонаж — всегда включается как ИП в мастере и определении'],
-            ['НПС', 'Неигровой персонаж — всегда включается как НИП'],
+            ['pc', 'Игровой персонаж — всегда включается как ИП в мастере и определении'],
+            ['npc', 'Неигровой персонаж — всегда включается как НИП'],
             [
-              'игнорируется',
+              'ignored',
               'Никогда не отображается и не отслеживается — исключён из выбора токенов мастера',
             ],
             [
-              'неизвестный',
+              'unknown',
               'Только автоматическое определение; тип не удалось определить (обрабатывается как НИП в мастере)',
             ],
           ],
@@ -21105,28 +21165,28 @@ const ConditionTrackerMod = (() => {
           intro: 'Выберите один или несколько токенов перед выполнением команд --classify.',
           rows: [
             [
-              '!condition-tracker --классифицировать компьютер',
+              '!condition-tracker --classify pc',
               'Отметить выбранные токены как ИП (область по умолчанию: персонаж).',
             ],
-            ['!condition-tracker --классифицировать NPC', 'Отметить выбранные токены как НИП.'],
+            ['!condition-tracker --classify npc', 'Отметить выбранные токены как НИП.'],
             [
-              '!condition-tracker --classify игнорируется',
+              '!condition-tracker --classify ignored',
               'Исключить выбранные токены из всего отслеживания.',
             ],
             [
-              '!condition-tracker --классифицировать авто',
+              '!condition-tracker --classify auto',
               'Удалить переопределение — восстановить автоматическое определение.',
             ],
             [
-              '!condition-tracker --классифицировать шоу',
+              '!condition-tracker --classify show',
               'Показать диагностику классификации (тип, источник, причина) для каждого выбранного токена.',
             ],
             [
-              '!condition-tracker --classify ПК --scope токен',
+              '!condition-tracker --classify pc --scope token',
               'Переопределение уровня токена в состоянии скрипта — полезно для несвязанных токенов.',
             ],
             [
-              '!condition-tracker --classify pc --scope символ',
+              '!condition-tracker --classify pc --scope character',
               'Переопределение уровня персонажа в атрибут ct_mod_actor_type — применяется ко всем токенам с тем же листом персонажа.',
             ],
           ],
@@ -21141,29 +21201,34 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Описание',
         rows: [
           [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            'Задать активную игровую систему. Это меняет список состояний и сбрасывает маркеры к значениям системы по умолчанию. Все допустимые id см. в разделе «Игровые системы».',
+          ],
+          [
             'useMarkers',
             'true / false',
             'Применять маркеры состояния Roll20 к жетонам при добавлении состояния',
           ],
           [
             'useIcons',
-            'правда/ложь',
+            'true / false',
             'Показывать короткие коды иконок (например, [G]) вместо эмодзи в строках Трекера Ходов',
           ],
           [
             'subjectPromptBypass',
-            'правда/ложь',
-            'Пропустить необязательный шаг выбора субъекта для эффектов Заклинание / Умение / Другое',
+            'true / false',
+            'Пропустить необязательный шаг выбора жетона-субъекта для эффектов Заклинание / Умение / Преимущество / Помеха / Другое',
           ],
           [
             'suppressPublicChat',
-            'правда/ложь',
+            'true / false',
             'Скрыть все публичные объявления в чате (сообщения о применении и снятии). Шёпот GM не затрагивается.',
           ],
           [
             'enablePostApplyMacroButtons',
-            'правда/ложь',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            'Показывать кнопки «Создать макрос» в шёпоте с подтверждением применения. Если включено, после каждого успешного применения появляются две кнопки: одна создаёт макрос, повторяющий те же цели, другая применяет состояние к выбранному в данный момент жетону.',
           ],
           [
             'healthBar',
@@ -21181,17 +21246,12 @@ const ConditionTrackerMod = (() => {
             'Переопределить маркер состояния для конкретного состояния (например, marker Grappled=grab)',
           ],
           [
-            'маркер',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            'Переопределить маркер статуса, используемый для определенного состояния (например, маркер Захвачен = захват)',
-          ],
-          [
-            'выбор маркера',
+            'marker-pick',
             '&lt;Condition&gt;',
             'Откройте средство выбора визуального маркера для данного условия. Отображает все маркеры токенов кампании в виде интерактивных кнопок со значками — нажмите кнопку, чтобы установить этот маркер для условия.',
           ],
           [
-            'маркер-очистить',
+            'marker-clear',
             '&lt;Condition&gt;',
             'Очистите настроенный маркер состояния для данного условия, восстановив системные настройки по умолчанию или оставив их неустановленными.',
           ],
@@ -21851,27 +21911,27 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Descripción',
         rows: [
           [
-            '!rastreador de condiciones --prompt',
+            '!condition-tracker --prompt',
             'Asistente paso a paso — elige condición, fichas y duración de forma interactiva. También disponible como macro ConditionTrackerWizard.',
           ],
           [
-            '!rastreador de condiciones --multi-target',
+            '!condition-tracker --multi-target',
             'Aplicar una condición a varias fichas simultáneamente. También disponible como macro ConditionTrackerMultiTarget.',
           ],
           [
-            '!condition-tracker --menu',
-            'Abrir el menú principal para aplicar, revisar o eliminar condiciones.',
+            '!condition-tracker --report-token',
+            'Seleccione primero una o más fichas y luego ejecute este comando para recibir un susurro al GM con todas las condiciones aplicadas a cada ficha seleccionada y por ella. También disponible como macro ConditionTrackerReportToken.',
           ],
           [
-            '!rastreador de condiciones --saved',
+            '!condition-tracker --saved',
             'Primero seleccione una ficha y luego ejecute este comando para ver y administrar los efectos guardados a largo plazo (maldiciones, enfermedades, desventajas ocultas, etc.) para esa ficha. También disponible como macro ConditionTrackerSaved.',
           ],
           [
-            '!condition-tracker --classify mostrar',
+            '!condition-tracker --classify show',
             'Primero seleccione uno o más tokens y luego ejecute este comando para ver un susurro de diagnóstico que muestra la clasificación del actor de cada token, la fuente de detección y el motivo. Utilice --classify pc|npc|ignored para anular, o --classify auto para restaurar la detección automática. También disponible como macro ConditionTrackerClassify.',
           ],
           [
-            '!rastreador de condiciones --menu',
+            '!condition-tracker --menu',
             'Abra el menú de administración principal con botones para aplicar, revisar o eliminar condiciones.',
           ],
         ],
@@ -21884,39 +21944,39 @@ const ConditionTrackerMod = (() => {
         colEvent: 'Evento común',
         rows: [
           [
-            '!condition-tracker --prompt --condition Agarrado',
-            'Agarre o agarre un objetivo y deje que el asistente le solicite el origen, el objetivo y la duración.',
+            '!condition-tracker --prompt --condition Grappled',
+            'Agarrar a un objetivo y dejar que el asistente pregunte por el origen, el objetivo y la duración.',
           ],
           [
-            '!condition-tracker --prompt --condition Propenso',
-            'Derriba una ficha propensa con la condición ya seleccionada.',
+            '!condition-tracker --prompt --condition Prone',
+            'Derribar una ficha con la condición ya seleccionada.',
           ],
           [
-            '!condition-tracker --prompt --condition Envenenado',
+            '!condition-tracker --prompt --condition Poisoned',
             'Preseleccione Envenenado para efectos de veneno, peligros o ataques tóxicos.',
           ],
           [
-            '!condition-tracker --prompt --condition Aturdido',
+            '!condition-tracker --prompt --condition Stunned',
             'Preseleccione Aturdido para aturdimientos, efectos de choque y efectos de control duro.',
           ],
           [
-            '!condition-tracker --prompt --condition Cegado',
+            '!condition-tracker --prompt --condition Blinded',
             'Preseleccione Cegado para efectos de flash, oscuridad, humo o que afecten la vista.',
           ],
           [
-            '!condition-tracker --source "Sir Galahad" --target "Jefe Goblin" --condition Agarrado --duration 1 ronda',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
             'Aplicación directa utilizando nombres exactos de tokens/caracteres (no distingue entre mayúsculas y minúsculas).',
           ],
           [
-            '!condition-tracker --source gala --target jefe --condition boca abajo --duration 1 ronda',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
             'Aplicación directa utilizando nombres parciales únicos; Si varios tokens coinciden, el mod solicita un nombre o identificación de token más específico.',
           ],
           [
-            '!condition-tracker --preset ayuda',
+            '!condition-tracker --preset help',
             'Acción de ayuda: elige al ayudante (por ejemplo, un familiar) y luego a la criatura que está siendo atacada. El siguiente ataque contra él tiene ventaja hasta que se utilice o hasta que comience el siguiente turno del ayudante. Agregue --source con un nombre de token o una identificación para preseleccionar el ayudante.',
           ],
           [
-            '!condition-tracker --source Mago --target Ogro --condition Ventaja --attacker cualquiera --reason Fuego de hadas --duration 10 rondas',
+            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
             'Ventaja para cada atacante contra un objetivo, etiquetada con el motivo.',
           ],
         ],
@@ -21931,73 +21991,82 @@ const ConditionTrackerMod = (() => {
           ['--menu', 'Mostrar menú principal (añadir remove para el menú de eliminación)'],
           [
             '--source X --target Y --condition Z',
-            'Aplicar una condición directamente sin el asistente',
+            'Aplicar una condición directamente sin el asistente (X/Y pueden ser un id de ficha, el nombre de la ficha o el nombre del personaje vinculado; no distingue mayúsculas de minúsculas y admite nombres parciales únicos)',
           ],
           ['--duration &lt;valor&gt;', 'Duración para aplicación directa (p. ej. 2 rounds)'],
           ['--other &lt;texto&gt;', 'Texto personalizado para tipos Conjuro / Habilidad / Otro'],
           ['--remove &lt;id-condición&gt;', 'Eliminar una condición específica por su ID único'],
-          ['--config &lt;opción&gt; &lt;valor&gt;', 'Ajustar opciones de configuración'],
           [
-            '--prompt --subjectPromptBypass verdadero|falso',
+            '--config &lt;option&gt; &lt;value&gt;',
+            'Ajustar opciones de configuración (consulta la sección Configuración más abajo)',
+          ],
+          [
+            '--prompt --subjectPromptBypass true|false',
             'Sobrescribir subjectPromptBypass solo para este comando (también admite --subject-prompt-bypass)',
           ],
-          ['--cleanup', 'Reconciliar estado — eliminar condiciones y filas huérfanas'],
+          [
+            '--cleanup',
+            'Reconciliar estado — eliminar condiciones huérfanas y filas del Turn Tracker',
+          ],
           [
             '--reorder-conditions',
-            'Reposicionar manualmente las filas de condición detrás de sus fichas asignadas en el orden de turno',
+            'Reposicionar manualmente las filas de condición detrás de sus fichas asignadas en el Turn Tracker',
           ],
           ['--reinstall-macro', 'Recrear o actualizar las macros del GM'],
           ['--reinstall-handout', 'Recrear o actualizar el folleto de ayuda localizado'],
           [
-            '--lang &lt;locale&gt;',
-            'Emitir los mensajes de este comando en una locale adicional (modo bilingüe)',
+            '--report-token',
+            'Enviar por susurro al GM un informe de condiciones para cada ficha seleccionada (condiciones aplicadas a ella y por ella)',
           ],
-          ['--help', 'Mostrar una tarjeta de ayuda breve en el chat'],
           [
-            '--saved agregar',
+            '--saved',
+            'Ver los efectos guardados a largo plazo de la ficha seleccionada (selecciona primero la ficha)',
+          ],
+          [
+            '--saved add',
             'Agregue un efecto guardado (maldición, enfermedad, etc.) al token seleccionado',
           ],
-          ['--saved editar &lt;id&gt;', 'Editar un efecto guardado existente por identificación'],
-          ['--saved eliminar &lt;id&gt;', 'Eliminar un efecto guardado por id'],
+          ['--saved edit &lt;id&gt;', 'Editar un efecto guardado existente por identificación'],
+          ['--saved remove &lt;id&gt;', 'Eliminar un efecto guardado por id'],
           [
-            '--saved promocionar &lt;id&gt; --visibility público|enmascarado|gm',
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
             'Copie un efecto guardado en el Turn Tracker (público/enmascarado) o márquelo como activo solo para GM',
           ],
           [
-            '--saved posponer &lt;id&gt; --scope girar|rondas|combate --rounds &lt;n&gt;',
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
             'Posponer un recordatorio de efecto guardado para el turno actual, N rondas o este combate.',
           ],
           [
-            '--saved posponer-borrar &lt;id&gt;',
-            'Borrar una repetición activa de un efecto guardado',
+            '--saved snooze-clear &lt;id&gt;',
+            'Cancelar un aplazamiento activo de un efecto guardado',
           ],
           [
             '--lang &lt;locale&gt;',
-            'Envíe los mensajes de este comando en una configuración regional adicional (modo bilingüe)',
+            'Emitir los mensajes de este comando en una locale adicional (modo bilingüe)',
           ],
           [
-            '--classify ordenador|npc|ignorado',
+            '--classify pc|npc|ignored',
             'Anule el tipo de actor para los tokens seleccionados: seleccione primero los tokens. El alcance predeterminado es el carácter (escribe el atributo ct_mod_actor_type); en su lugar, agregue el token --scope para almacenarlo en estado de script',
           ],
           [
-            '--classify automático',
+            '--classify auto',
             'Elimine la anulación del tipo de actor y restaure la detección automática para los tokens seleccionados',
           ],
           [
-            '--classify mostrar',
+            '--classify show',
             'Susurre un diagnóstico de clasificación para cada token seleccionado: muestra el tipo detectado, la fuente de detección y el motivo.',
           ],
-          ['--help', 'Mostrar una breve tarjeta de ayuda en el chat'],
+          ['--help', 'Mostrar una tarjeta de ayuda breve en el chat'],
           [
-            '--preset ayuda',
+            '--preset help',
             'Inicie el ajuste preestablecido de Ayuda: elija el ayudante y la criatura que está siendo atacada (agregue --source para preseleccionar el ayudante)',
           ],
           [
-            '--attacker cualquiera',
+            '--attacker any',
             'Solo ventaja/desventaja: se aplica a quien ataca al objetivo, --source es la criatura que lo otorga y la fila se encuentra debajo del objetivo.',
           ],
           [
-            '--once verdadero|falso',
+            '--once true|false',
             'Sólo ventaja/desventaja: agotado para el siguiente ataque; el GM obtiene un botón Marcar como usado',
           ],
           [
@@ -22027,11 +22096,11 @@ const ConditionTrackerMod = (() => {
           ['🎯 Habilidad', 'Rastrear una habilidad de clase o racial — se te pedirá el nombre'],
           [
             '🍀 Ventaja',
-            'Registrar ventaja otorgada de una ficha a otra; agrupada con la fuente en la iniciativa',
+            'Registrar que una criatura tiene ventaja contra otra (agrupada con esa criatura en la iniciativa), o que cualquier atacante tiene ventaja contra un objetivo (agrupada con el objetivo). Etiqueta de motivo opcional y seguimiento de un solo uso.',
           ],
           [
             '⬇️ Desventaja',
-            'Registrar desventaja impuesta; agrupada con la fuente en la iniciativa',
+            'Registrar que una criatura tiene desventaja contra otra, o que cualquier atacante tiene desventaja contra un objetivo (por ejemplo, Esquiva). Mismas opciones que Ventaja.',
           ],
           ['📝 Otro', 'Etiqueta personalizada libre — se te pedirá una descripción'],
         ],
@@ -22070,15 +22139,15 @@ const ConditionTrackerMod = (() => {
           heading: 'Modos de visibilidad',
           rows: [
             [
-              'público',
+              'public',
               'La etiqueta del efecto completo es visible en Turn Tracker y en el chat público.',
             ],
             [
-              'enmascarado',
+              'masked',
               'Se muestra a los jugadores una etiqueta pública vaga; todos los detalles son sólo para GM.',
             ],
             [
-              'GM',
+              'gm',
               'No hay fila de seguimiento de giros. Los detalles completos se almacenan en el estado y se susurran al GM cuando el token afectado alcanza la cima de la iniciativa.',
             ],
           ],
@@ -22088,33 +22157,30 @@ const ConditionTrackerMod = (() => {
           intro:
             'Todos los comandos --saved son solo para GM. Seleccione un token antes de ejecutar --saved o --saved add.',
           rows: [
+            ['!condition-tracker --saved', 'Ver efectos guardados para el token seleccionado.'],
             [
-              '!rastreador de condiciones --saved',
-              'Ver efectos guardados para el token seleccionado.',
-            ],
-            [
-              '!rastreador de condiciones --saved agregar',
+              '!condition-tracker --saved add',
               'Inicie el asistente para agregar efectos guardados.',
             ],
             [
-              '!rastreador de condiciones --saved editar &lt;id&gt;',
+              '!condition-tracker --saved edit &lt;id&gt;',
               'Edite etiquetas o visibilidad para un efecto guardado existente.',
             ],
             [
-              '!rastreador de condiciones --saved eliminar &lt;id&gt;',
+              '!condition-tracker --saved remove &lt;id&gt;',
               'Elimina permanentemente un efecto guardado.',
             ],
             [
-              '!condition-tracker --saved promover &lt;id&gt; --visibility público|enmascarado|gm',
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               'Copie un efecto guardado en el Turn Tracker (público o enmascarado) o confirme que sea rastreado solo por GM.',
             ],
             [
-              '!condition-tracker --saved posponer &lt;id&gt; --scope turno|rondas|combate --rounds &lt;n&gt;',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
               'Posponer un recordatorio de GM para este turno, N rondas o este combate.',
             ],
             [
-              '!rastreador de condiciones --saved posponer-borrar &lt;id&gt;',
-              'Borre una repetición activa para que los recordatorios se reanuden inmediatamente.',
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
+              'Cancelar un aplazamiento activo para que los recordatorios se reanuden de inmediato.',
             ],
           ],
         },
@@ -22133,24 +22199,24 @@ const ConditionTrackerMod = (() => {
           colCheck: 'Controlar',
           colResult: 'Resultado',
           rows: [
-            ['1', 'Anulación del estado del token (--classify --scope token)', 'pc/npc/ignorado'],
+            [
+              '1',
+              'Anulación del estado del token (--classify --scope token)',
+              'pc / npc / ignored',
+            ],
             [
               '2',
               'Carácter atributo ct_mod_actor_type (carácter --classify --scope)',
-              'pc/npc/ignorado',
+              'pc / npc / ignored',
             ],
-            ['3', 'Ficha desvinculada: sin hoja de personaje', 'ignorado'],
-            [
-              '4',
-              'Adaptador de hoja del sistema de juego (atributo npc / is_npc)',
-              'ordenador personal / PNJ',
-            ],
+            ['3', 'Ficha desvinculada: sin hoja de personaje', 'ignored'],
+            ['4', 'Adaptador de hoja del sistema de juego (atributo npc / is_npc)', 'pc / npc'],
             [
               '5',
               'Escaneo de atributos NPC genéricos (npc, is_npc, npcflag, Sheet_type, Character_type)',
-              'ordenador personal / PNJ',
+              'pc / npc',
             ],
-            ['6', 'Personaje controlado por respaldo', 'ordenador personal / PNJ'],
+            ['6', 'Personaje controlado por respaldo', 'pc / npc'],
           ],
         },
         types: {
@@ -22159,16 +22225,16 @@ const ConditionTrackerMod = (() => {
           colMeaning: 'Significado',
           rows: [
             [
-              'ordenador personal',
+              'pc',
               'Personaje del jugador: siempre incluido como PC en el asistente y la detección.',
             ],
-            ['PNJ', 'Personaje no jugador: siempre incluido como NPC'],
+            ['npc', 'Personaje no jugador: siempre incluido como NPC'],
             [
-              'ignorado',
+              'ignored',
               'Nunca mostrado ni rastreado: excluido del selector de tokens del asistente',
             ],
             [
-              'desconocido',
+              'unknown',
               'Sólo detectado automáticamente; no se pudo determinar el tipo (tratado como NPC en el asistente)',
             ],
           ],
@@ -22178,31 +22244,28 @@ const ConditionTrackerMod = (() => {
           intro: 'Seleccione uno o más tokens antes de ejecutar los comandos --classify.',
           rows: [
             [
-              '!rastreador de condiciones --classify pc',
+              '!condition-tracker --classify pc',
               'Marque los tokens seleccionados como PC (alcance de caracteres de forma predeterminada).',
             ],
+            ['!condition-tracker --classify npc', 'Marca las fichas seleccionadas como NPC.'],
             [
-              '!rastreador de condiciones --classify npc',
-              'Marca las fichas seleccionadas como NPC.',
-            ],
-            [
-              '!rastreador de condiciones --classify ignorado',
+              '!condition-tracker --classify ignored',
               'Excluir tokens seleccionados de todo seguimiento.',
             ],
             [
-              '!rastreador de condiciones --classify automático',
+              '!condition-tracker --classify auto',
               'Eliminar anulación: restaurar la detección automática.',
             ],
             [
-              '!condition-tracker --classify mostrar',
+              '!condition-tracker --classify show',
               'Mostrar diagnóstico de clasificación (tipo, fuente, motivo) para cada token seleccionado.',
             ],
             [
-              '!rastreador de condiciones --classify pc --scope token',
+              '!condition-tracker --classify pc --scope token',
               'Anulación de nivel de token almacenada en estado de script: útil para tokens no vinculados.',
             ],
             [
-              '!condition-tracker --classify pc --scope carácter',
+              '!condition-tracker --classify pc --scope character',
               'Anulación de nivel de personaje escrita en el atributo ct_mod_actor_type: se aplica a todos los tokens que usan la misma hoja de personaje.',
             ],
           ],
@@ -22217,19 +22280,34 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Descripción',
         rows: [
           [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            'Establecer el sistema de juego activo. Esto cambia la lista de condiciones y restablece los marcadores a los valores predeterminados del sistema. Consulta la sección Sistemas de juego para ver todos los ids válidos.',
+          ],
+          [
             'useMarkers',
             'true / false',
             'Aplicar marcadores de estado de Roll20 a las fichas al agregar una condición',
           ],
           [
             'useIcons',
-            'verdadero / falso',
+            'true / false',
             'Mostrar códigos de ícono cortos (p. ej. [G]) en las filas del rastreador de turno',
           ],
           [
             'subjectPromptBypass',
-            'verdadero / falso',
-            'Omitir el paso de sujeto opcional para efectos Conjuro / Habilidad / Otro',
+            'true / false',
+            'Omitir el paso opcional de la ficha sujeto para efectos Conjuro / Habilidad / Ventaja / Desventaja / Otro',
+          ],
+          [
+            'suppressPublicChat',
+            'true / false',
+            'Suprimir todos los anuncios en el chat público (mensajes de aplicar y eliminar). Los susurros al GM no se ven afectados.',
+          ],
+          [
+            'enablePostApplyMacroButtons',
+            'true / false',
+            'Mostrar botones Crear macro en el susurro de confirmación de aplicación. Si está activado, tras cada aplicación correcta aparecen dos botones: uno que crea una macro que repite los mismos objetivos y otro que aplica a la ficha seleccionada actualmente.',
           ],
           [
             'healthBar',
@@ -22247,27 +22325,12 @@ const ConditionTrackerMod = (() => {
             'Reemplazar el marcador usado para una condición específica (p. ej. marker Grappled=grab)',
           ],
           [
-            'barra de salud',
-            'valor_bar1 / valor_bar2 / valor_bar3',
-            'Barra de tokens para mirar; cuando cae a 0, se le solicita al GM que limpie las condiciones',
-          ],
-          [
-            'idioma',
-            'en-US / fr / de / es / pt-BR / ko',
-            'Idioma de salida para los mensajes de chat y el folleto de ayuda',
-          ],
-          [
-            'marcador',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            'Anular el marcador de estado utilizado para una condición específica (por ejemplo, marcador Grappled=grab)',
-          ],
-          [
-            'selección de marcador',
+            'marker-pick',
             '&lt;Condition&gt;',
             'Abra un selector de marcador visual para la condición dada. Muestra todos los marcadores de tokens de campaña como botones de íconos en los que se puede hacer clic; haga clic en un botón para configurar ese marcador para la condición.',
           ],
           [
-            'marcador claro',
+            'marker-clear',
             '&lt;Condition&gt;',
             'Borre el marcador de estado configurado para la condición dada, restaurando el sistema predeterminado o dejándolo sin configurar.',
           ],
@@ -22926,12 +22989,12 @@ const ConditionTrackerMod = (() => {
             'Applicera ett tillstånd på flera tokens samtidigt. Finns även som makrot ConditionTrackerMultiTarget.',
           ],
           [
-            '!condition-tracker --rapport-token',
+            '!condition-tracker --report-token',
             'Välj en eller flera tokens först och kör sedan det här kommandot för att få en GM-viskning som listar alla villkor som tillämpas på och av varje vald token. Även tillgängligt som ConditionTrackerReportToken-makrot.',
           ],
           [
-            '!condition-tracker --menu',
-            'Öppna huvudmenyn med knappar för att applicera, granska eller ta bort tillstånd.',
+            '!condition-tracker --saved',
+            'Välj först en token och kör sedan det här kommandot för att visa och hantera sparade långtidseffekter (förbannelser, sjukdomar, dolda försvagningar osv.) för den token. Finns även som ConditionTrackerSaved-makrot.',
           ],
           [
             '!condition-tracker --classify show',
@@ -22939,7 +23002,7 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '!condition-tracker --menu',
-            'Öppna huvudmenyn för hantering med knappar för att tillämpa, granska eller ta bort villkor.',
+            'Öppna huvudmenyn med knappar för att applicera, granska eller ta bort tillstånd.',
           ],
         ],
       },
@@ -22951,39 +23014,39 @@ const ConditionTrackerMod = (() => {
         colEvent: 'Vanligt evenemang',
         rows: [
           [
-            '!condition-tracker --prompt --condition Gripad',
+            '!condition-tracker --prompt --condition Grappled',
             'Gripa eller ta tag i ett mål och låt guiden fråga efter källa, mål och varaktighet.',
           ],
           [
-            '!condition-tracker --prompt --condition Benägen',
-            'Knacka på en token benägen med tillståndet redan valt.',
+            '!condition-tracker --prompt --condition Prone',
+            'Slå omkull en token med tillståndet redan valt.',
           ],
           [
-            '!condition-tracker --prompt --condition Förgiftad',
+            '!condition-tracker --prompt --condition Poisoned',
             'Förval förgiftad för gifteffekter, faror eller giftiga attacker.',
           ],
           [
-            '!condition-tracker --prompt --condition bedövad',
+            '!condition-tracker --prompt --condition Stunned',
             'Förvälj Bedövad för bedövning, stöteffekter och hårdkontrolleffekter.',
           ],
           [
-            '!condition-tracker --prompt --condition Blindad',
+            '!condition-tracker --prompt --condition Blinded',
             'Förval Blindad för blixt, mörker, rök eller synförsämrande effekter.',
           ],
           [
-            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Greppad --duration 1 omgång',
-            'Ansök direkt med exakta token-/teckennamn (okänsligt för skiftlägen).',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
+            'Applicera direkt med exakta token-/karaktärsnamn (skiftlägesokänsligt).',
           ],
           [
-            '!condition-tracker --source gala --target boss --condition Prone --duration 1 omgång',
-            'Ansök direkt med unika delnamn; om flera tokens matchar, ber modden om ett mer specifikt namn eller token-id.',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
+            'Applicera direkt med unika delnamn; om flera tokens matchar ber modden om ett mer specifikt namn eller token-id.',
           ],
           [
-            '!condition-tracker --preset hjälp',
+            '!condition-tracker --preset help',
             'Hjälpåtgärd: välj hjälparen (till exempel en bekant), sedan varelsen som attackeras. Nästa attack mot den har fördel tills den används eller tills hjälparens nästa tur börjar. Lägg till --source med ett tokennamn eller id för att förvälja hjälparen.',
           ],
           [
-            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker valfri --reason Faerie Fire --duration 10 omgångar',
+            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
             'Fördel för varje angripare mot ett mål, märkt med orsaken.',
           ],
         ],
@@ -22995,33 +23058,52 @@ const ConditionTrackerMod = (() => {
         rows: [
           ['--prompt', 'Interaktiv steg-för-steg-guide'],
           ['--multi-target', 'Applicera ett tillstånd på flera måltoken på en gång'],
-          ['--meny', 'Visa huvudmeny (lägg till remove för borttagningsmenyn)'],
-          ['--källa X --mål Y --villkor Z', 'Applicera ett tillstånd direkt utan guiden'],
+          ['--menu', 'Visa huvudmeny (lägg till remove för borttagningsmenyn)'],
+          [
+            '--source X --target Y --condition Z',
+            'Applicera ett tillstånd direkt utan guiden (X/Y kan vara token-id, tokennamn eller länkat karaktärsnamn; matchningen är skiftlägesokänslig och stöder unika delnamn)',
+          ],
           ['--duration &lt;värde&gt;', 'Varaktighet för direkt applicering (t.ex. 2 rounds)'],
-          ['--other <text>', 'Anpassad text för Besvärjelse / Förmåga / Annan effekttyp'],
+          ['--other &lt;text&gt;', 'Anpassad text för Besvärjelse / Förmåga / Annan effekttyp'],
           ['--remove &lt;tillstånds-id&gt;', 'Ta bort ett specifikt tillstånd via dess unika id'],
           [
             '--config &lt;alternativ&gt; &lt;värde&gt;',
             'Justera konfigurationsinställningar (se avsnittet Konfiguration nedan)',
           ],
           [
-            '--prompt --subjectPromptBypass sant|falskt',
+            '--prompt --subjectPromptBypass true|false',
             'Åsidosätt subjectPromptBypass enbart för detta kommando (stöder även --subject-prompt-bypass)',
           ],
-          ['--rengöring', 'Stäm av tillstånd — ta bort övergivna tillstånd och turspårningsrader'],
+          ['--cleanup', 'Stäm av tillstånd — ta bort övergivna tillstånd och turspårningsrader'],
           [
-            '--beställningsvillkor',
+            '--reorder-conditions',
             'Flytta manuellt tillståndsrader bakom deras tilldelade tokens i turordningen',
           ],
-          ['--installera om-makro', 'Återskapa eller uppdatera GM-makrona'],
-          ['--installera om-handout', 'Återskapa eller uppdatera det lokaliserade hjälp-handouten'],
+          ['--reinstall-macro', 'Återskapa eller uppdatera GM-makrona'],
+          ['--reinstall-handout', 'Återskapa eller uppdatera det lokaliserade hjälp-handouten'],
           [
-            '--rapport-token',
+            '--report-token',
             'Viska en tillståndsrapport endast för GM för varje vald token (villkor som tillämpas på och av den)',
           ],
+          ['--saved', 'Visa sparade långtidseffekter för den valda token (välj token först)'],
+          [
+            '--saved add',
+            'Lägg till en sparad effekt (förbannelse, sjukdom osv.) på den valda token',
+          ],
+          ['--saved edit &lt;id&gt;', 'Redigera en befintlig sparad effekt via id'],
+          ['--saved remove &lt;id&gt;', 'Ta bort en sparad effekt via id'],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            'Kopiera en sparad effekt till Turn Tracker (public/masked) eller markera den som aktiv endast för GM',
+          ],
+          [
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            'Snooza en påminnelse om en sparad effekt för den aktuella turen, N omgångar eller den här striden',
+          ],
+          ['--saved snooze-clear &lt;id&gt;', 'Rensa en aktiv snooze på en sparad effekt'],
           [
             '--lang &lt;locale&gt;',
-            'Skicka detta kommandos meddelanden på ytterligare en locale (tvåspråkigt läge)',
+            'Skriv ut det här kommandots meddelanden i ytterligare en språkversion (tvåspråkigt läge)',
           ],
           [
             '--classify pc|npc|ignored',
@@ -23033,41 +23115,19 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '--classify show',
-            'Viska en klassificeringsdiagnostik för varje vald token — visar detekterad typ, identifieringskälla och anledning',
-          ],
-          ['--help', 'Visa ett kort hjälpkort i chatten'],
-          [
-            '--saved snooze &lt;id&gt; --scope tur|omgångar|strid --rounds &lt;n&gt;',
-            'Snooza en påminnelse om sparad effekt för den aktuella svängen, N rundor eller denna strid',
-          ],
-          ['--saved snooze-rensa &lt;id&gt;', 'Rensa en aktiv snooze på en sparad effekt'],
-          [
-            '--lang &lt;locale&gt;',
-            'Skriv ut det här kommandots meddelanden i ytterligare en språkversion (tvåspråkigt läge)',
-          ],
-          [
-            '--classify pc|npc|ignorerades',
-            'Åsidosätt skådespelartypen för valda tokens — välj token(er) först. Standardomfattningen är tecken (skriver attributet ct_mod_actor_type); lägg till --scope token för att lagra i skripttillstånd istället',
-          ],
-          [
-            '--classify auto',
-            'Ta bort åsidosättningen av aktörstyp och återställ automatisk detektering för valda tokens',
-          ],
-          [
-            '--classify show',
             'Viska en klassificeringsdiagnostik för varje vald token — visar den detekterade typen, detekteringskällan och orsaken',
           ],
           ['--help', 'Visa ett kort hjälpkort i chatten'],
           [
-            '--preset hjälp',
+            '--preset help',
             'Starta hjälpförinställningen: välj hjälparen och varelsen som attackeras (lägg till --source för att förvälja hjälparen)',
           ],
           [
-            '--attacker någon',
+            '--attacker any',
             'Endast fördel / nackdel: det gäller den som attackerar målet, --source är varelsen som ger det, och raden sitter under målet',
           ],
           [
-            '--once sant|falskt',
+            '--once true|false',
             'Endast fördel / nackdel: förbrukas av nästa attack; GM får en Markera som använd-knapp',
           ],
           [
@@ -23097,9 +23157,12 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '🍀 Fördel',
-            'Registrera fördel given från en token till en annan; grupperad med källan i initiativet',
+            'Registrera att en varelse har fördel mot en annan (grupperad med den varelsen i initiativet), eller att vilken angripare som helst har fördel mot ett mål (grupperad med målet). Valfri orsaksetikett och spårning av engångsanvändning.',
           ],
-          ['⬇️ Nackdel', 'Registrera pålagd nackdel; grupperad med källan i initiativet'],
+          [
+            '⬇️ Nackdel',
+            'Registrera att en varelse har nackdel mot en annan, eller att vilken angripare som helst har nackdel mot ett mål (till exempel Dodge). Samma alternativ som för Fördel.',
+          ],
           ['📝 Annat', 'Fritext anpassad etikett — du uppmanas att ange en beskrivning'],
         ],
       },
@@ -23130,14 +23193,14 @@ const ConditionTrackerMod = (() => {
         visibility: {
           heading: 'Synlighetslägen',
           rows: [
-            ['offentlig', 'Full effektetikett är synlig i Turn Tracker och offentlig chatt.'],
+            ['public', 'Full effektetikett är synlig i Turn Tracker och offentlig chatt.'],
             [
-              'maskerad',
+              'masked',
               'En vag offentlig etikett visas för spelare; fullständiga detaljer är endast för GM.',
             ],
             [
               'gm',
-              'Ingen svängspårningsrad. Fullständiga detaljer lagras i tillstånd och viskas till GM när den berörda token når toppen av initiativet.',
+              'Ingen rad i Turn Tracker. Fullständiga detaljer lagras i tillstånd och viskas till GM när den berörda token når toppen av initiativet.',
             ],
           ],
         },
@@ -23146,23 +23209,23 @@ const ConditionTrackerMod = (() => {
           intro:
             'Alla --sparade kommandon är endast för GM. Välj en token innan du kör --sparade eller --sparade tillägg.',
           rows: [
-            ['!condition-tracker --sparad', 'Visa sparade effekter för den valda token.'],
-            ['!condition-tracker --saved lägg till', 'Starta guiden Lägg till sparad effekt.'],
+            ['!condition-tracker --saved', 'Visa sparade effekter för den valda token.'],
+            ['!condition-tracker --saved add', 'Starta guiden Lägg till sparad effekt.'],
             [
-              '!condition-tracker --saved edit <id>',
+              '!condition-tracker --saved edit &lt;id&gt;',
               'Redigera etiketter eller synlighet för en befintlig sparad effekt.',
             ],
-            ['!condition-tracker --saved remove <id>', 'Ta bort en sparad effekt permanent.'],
+            ['!condition-tracker --saved remove &lt;id&gt;', 'Ta bort en sparad effekt permanent.'],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               'Kopiera en sparad effekt till Turn Tracker (offentlig eller maskerad) eller bekräfta att den endast är GM-spårad.',
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
-              'Snooza en GM-påminnelse för den här svängen, N-rundorna eller den här striden.',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+              'Snooza en GM-påminnelse för den här turen, N omgångar eller den här striden.',
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
               'Rensa en aktiv snooze så att påminnelser återupptas omedelbart.',
             ],
           ],
@@ -23182,13 +23245,13 @@ const ConditionTrackerMod = (() => {
           colCheck: 'Kontroll',
           colResult: 'Resultat',
           rows: [
-            ['1', 'Tokenstatusåsidosättning (--classify --scope token)', 'pc / npc / ignoreras'],
+            ['1', 'Tokenstatusåsidosättning (--classify --scope token)', 'pc / npc / ignored'],
             [
               '2',
               'Karaktär ct_mod_actor_type-attribut (--classify --scope character)',
-              'pc / npc / ignoreras',
+              'pc / npc / ignored',
             ],
-            ['3', 'Ej länkad token — inget karaktärsblad', 'ignoreras'],
+            ['3', 'Ej länkad token — inget karaktärsblad', 'ignored'],
             ['4', 'Spelsystemsadapter (npc / is_npc-attribut)', 'pc / npc'],
             [
               '5',
@@ -23203,11 +23266,11 @@ const ConditionTrackerMod = (() => {
           colType: 'Typ',
           colMeaning: 'Betydelse',
           rows: [
-            ['st', 'Spelarkaraktär — inkluderas alltid som SC i guiden och identifieringen'],
+            ['pc', 'Spelarkaraktär — inkluderas alltid som SC i guiden och identifieringen'],
             ['npc', 'Icke-spelarkaraktär — inkluderas alltid som NPC'],
-            ['ignoreras', 'Visas eller spåras aldrig — undantagen från guidens tokenväljare'],
+            ['ignored', 'Visas eller spåras aldrig — undantagen från guidens tokenväljare'],
             [
-              'okänd',
+              'unknown',
               'Endast automatisk identifiering; kunde inte fastställa typ (behandlas som NPC i guiden)',
             ],
           ],
@@ -23217,17 +23280,17 @@ const ConditionTrackerMod = (() => {
           intro: 'Välj en eller flera tokens innan du kör --classify-kommandon.',
           rows: [
             [
-              '!condition-tracker --klassificera pc',
+              '!condition-tracker --classify pc',
               'Markera valda tokens som SC:s (standardomfång: karaktär).',
             ],
-            ['!condition-tracker --klassificera npc', 'Markera valda tokens som NPC:s.'],
-            ['!condition-tracker --classify ignoreras', 'Utesluta valda tokens från all spårning.'],
+            ['!condition-tracker --classify npc', 'Markera valda tokens som NPC:s.'],
+            ['!condition-tracker --classify ignored', 'Utesluta valda tokens från all spårning.'],
             [
-              '!condition-tracker --klassificera auto',
+              '!condition-tracker --classify auto',
               'Ta bort åsidosättning — återställ automatisk identifiering.',
             ],
             [
-              '!condition-tracker --klassificera show',
+              '!condition-tracker --classify show',
               'Visa klassificeringsdiagnostik (typ, källa, anledning) för varje vald token.',
             ],
             [
@@ -23235,7 +23298,7 @@ const ConditionTrackerMod = (() => {
               'Tokenåsidosättning sparad i skriptstatus — användbart för ej länkade tokens.',
             ],
             [
-              '!condition-tracker --classify st --scope tecken',
+              '!condition-tracker --classify pc --scope character',
               'Karaktärsåsidosättning skriven till ct_mod_actor_type-attribut — gäller för alla tokens med samma karaktärsblad.',
             ],
           ],
@@ -23250,29 +23313,34 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Beskrivning',
         rows: [
           [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            'Ställ in det aktiva spelsystemet. Detta ändrar listan över tillstånd och återställer markörerna till systemets standardvärden. Se avsnittet Spelsystem för alla giltiga id.',
+          ],
+          [
             'useMarkers',
             'true / false',
             'Applicera Roll20-statusmarkörer på tokens när ett tillstånd läggs till',
           ],
           [
             'useIcons',
-            'sant/falskt',
+            'true / false',
             'Visa korta ikonkoder (t.ex. [G]) istället för emoji i turspårningsrader',
           ],
           [
             'subjectPromptBypass',
-            'sant/falskt',
-            'Hoppa över det valfria subjektsteget för Besvärjelse / Förmåga / Andra effekter',
+            'true / false',
+            'Hoppa över det valfria subjekttoken-steget för effekterna Besvärjelse / Förmåga / Fördel / Nackdel / Annat',
           ],
           [
             'suppressPublicChat',
-            'sant/falskt',
+            'true / false',
             'Dölj alla offentliga chattmeddelanden (tillämpnings- och borttagningsmeddelanden). GM-viskning påverkas inte.',
           ],
           [
             'enablePostApplyMacroButtons',
-            'sant/falskt',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            'Visa knappar för Skapa makro i bekräftelseviskningen efter applicering. När det är aktiverat visas två knappar efter varje lyckad applicering: en som skapar ett makro som upprepar samma mål och en som applicerar på den för tillfället valda token.',
           ],
           [
             'healthBar',
@@ -23290,17 +23358,12 @@ const ConditionTrackerMod = (() => {
             'Åsidosätt statusmarkören för ett specifikt tillstånd (t.ex. marker Grappled=grab)',
           ],
           [
-            'markör',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            'Åsidosätt statusmarkören som används för ett specifikt tillstånd (t.ex. markör Grappled=grab)',
-          ],
-          [
-            'markör-plocka',
+            'marker-pick',
             '&lt;Condition&gt;',
             'Öppna en visuell markörväljare för det givna villkoret. Visar alla kampanjtokenmarkörer som klickbara ikonknappar – klicka på en knapp för att ställa in den markören för villkoret.',
           ],
           [
-            'markör-klar',
+            'marker-clear',
             '&lt;Condition&gt;',
             'Rensa den konfigurerade statusmarkören för det givna tillståndet, återställ systemets standardvärde eller lämna det oinställt.',
           ],
@@ -23953,27 +24016,27 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Açıklama',
         rows: [
           [
-            '!koşul-takipçi --istem',
+            '!condition-tracker --prompt',
             'Adım adım sihirbaz — durumu, tokenleri ve süreyi etkileşimli olarak seçin. ConditionTrackerWizard makrosu olarak da kullanılabilir.',
           ],
           [
-            '!durum izleyici --çoklu hedef',
+            '!condition-tracker --multi-target',
             'Bir durumu aynı anda birden fazla tokena uygulayın. ConditionTrackerMultiTarget makrosu olarak da kullanılabilir.',
           ],
           [
-            '!koşul-izleyici --rapor-token',
-            'Önce bir veya daha fazla jeton seçin, ardından seçilen her jeton tarafından uygulanan her koşulu listeleyen bir GM fısıltısı almak için bu komutu çalıştırın. Ayrıca ConditionTrackerReportToken makrosu olarak da mevcuttur.',
+            '!condition-tracker --report-token',
+            'Önce bir veya daha fazla token seçin, ardından seçilen her token tarafından uygulanan ve ona uygulanan tüm durumları listeleyen bir GM fısıltısı almak için bu komutu çalıştırın. ConditionTrackerReportToken makrosu olarak da kullanılabilir.',
           ],
           [
-            '!condition-tracker --menu',
-            'Durum uygulamak, incelemek veya kaldırmak için düğmeler içeren ana yönetim menüsünü açın.',
+            '!condition-tracker --saved',
+            'Önce bir token seçin, ardından o token için kayıtlı uzun süreli efektleri (lanetler, hastalıklar, gizli olumsuz etkiler vb.) görüntülemek ve yönetmek için bu komutu çalıştırın. ConditionTrackerSaved makrosu olarak da kullanılabilir.',
           ],
           [
-            '!koşul-izleyici --classify göster',
+            '!condition-tracker --classify show',
             'Önce bir veya daha fazla belirteç seçin, ardından her bir belirtecin aktör sınıflandırmasını, algılama kaynağını ve nedenini gösteren tanılama fısıltısını görmek için bu komutu çalıştırın. Geçersiz kılmak için --classify pc|npc|ignored kullanın veya otomatik algılamayı geri yüklemek için --classify auto kullanın. Ayrıca ConditionTrackerClassify makrosu olarak da mevcuttur.',
           ],
           [
-            '!koşul-izleyici --menu',
+            '!condition-tracker --menu',
             'Koşulları uygulamak, incelemek veya kaldırmak için düğmelerin bulunduğu ana yönetim menüsünü açın.',
           ],
         ],
@@ -23986,40 +24049,40 @@ const ConditionTrackerMod = (() => {
         colEvent: 'Ortak Etkinlik',
         rows: [
           [
-            '!koşul-izleyici --prompt --condition Kıskanç',
-            'Bir hedefi yakalayın veya yakalayın ve sihirbazın kaynak, hedef ve süreyi belirtmesine izin verin.',
+            '!condition-tracker --prompt --condition Grappled',
+            'Bir hedefi yakalayın veya tutun; sihirbaz kaynağı, hedefi ve süreyi sorsun.',
           ],
           [
-            '!koşul-izleyici --prompt --condition Yüzüstü',
-            'Halihazırda seçilmiş olan koşulla eğilimli bir jetonu vurun.',
+            '!condition-tracker --prompt --condition Prone',
+            'Durum önceden seçilmiş olarak bir tokenı yere devirin.',
           ],
           [
-            '!durum izleyici --prompt --condition Zehirlendi',
+            '!condition-tracker --prompt --condition Poisoned',
             "Zehir etkileri, tehlikeler veya zehirli saldırılar için Zehirli'yi önceden seçin.",
           ],
           [
-            '!koşul-izleyici --prompt --condition Şaşkın',
+            '!condition-tracker --prompt --condition Stunned',
             "Sersemletme, şok efektleri ve sert kontrol efektleri için Sersemletilmiş'i önceden seçin.",
           ],
           [
-            '!koşul izleyici --prompt --condition Kör',
+            '!condition-tracker --prompt --condition Blinded',
             "Flaş, karanlık, duman veya görmeyi engelleyen efektler için Kör'ü önceden seçin.",
           ],
           [
-            '!koşul-izleyici --source "Sir Galahad" --target "Goblin Patron" --condition Yakalanmış --duration 1 tur',
-            'Tam belirteç/karakter adlarını (büyük/küçük harfe duyarlı) kullanarak doğrudan uygulayın.',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
+            'Tam token/karakter adlarını (büyük/küçük harfe duyarlı değil) kullanarak doğrudan uygulayın.',
           ],
           [
-            '!koşul izleyici --source gala --target patron --condition Yüzüstü --duration 1 tur',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
             'Benzersiz kısmi adları kullanarak doğrudan uygulayın; birden fazla jeton eşleşirse mod daha spesifik bir ad veya jeton kimliği ister.',
           ],
           [
-            '!koşul-izleyici --preset yardım',
+            '!condition-tracker --preset help',
             'Yardım eylemi: önce yardımcıyı (örneğin bir tanıdık), ardından saldırıya uğrayan yaratığı seçin. Ona yönelik bir sonraki saldırı, kullanılana veya yardımcının bir sonraki turu başlayana kadar avantaja sahiptir. Yardımcıyı önceden seçmek için belirteç adı veya kimliğiyle birlikte --source ekleyin.',
           ],
           [
-            '!condition-tracker --source Sihirbaz --target Ogre --condition Avantaj --attacker herhangi bir --reason Faerie Fire --duration 10 tur',
-            'Sebebiyle etiketlenmiş tek bir hedefe karşı her saldırgan için avantaj.',
+            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
+            'Hedefe saldıran her saldırgan için avantaj; neden etiketiyle birlikte.',
           ],
         ],
       },
@@ -24028,10 +24091,13 @@ const ConditionTrackerMod = (() => {
         colFlag: 'Bayrak',
         colDesc: 'Açıklama',
         rows: [
-          ['--çabuk', 'Etkileşimli adım adım sihirbaz arayüzü'],
-          ['--çoklu hedef', 'Bir durumu aynı anda birden fazla hedef tokena uygula'],
-          ['--menü', 'Ana menüyü göster (kaldırma menüsü için remove ekle)'],
-          ['--kaynak X --hedef Y --koşul Z', 'Sihirbaz olmadan doğrudan durum uygula'],
+          ['--prompt', 'Etkileşimli adım adım sihirbaz arayüzü'],
+          ['--multi-target', 'Bir durumu aynı anda birden fazla hedef tokena uygula'],
+          ['--menu', 'Ana menüyü göster (kaldırma menüsü için remove ekle)'],
+          [
+            '--source X --target Y --condition Z',
+            'Sihirbaz olmadan doğrudan bir durum uygula (X/Y token kimliği, token adı veya bağlı karakter adı olabilir; eşleştirme büyük/küçük harfe duyarlı değildir ve benzersiz kısmi adlar desteklenir)',
+          ],
           ['--duration &lt;değer&gt;', 'Doğrudan uygulama için süre (örn. 2 rounds)'],
           ['--other &lt;metin&gt;', 'Büyü / Yetenek / Diğer etki türleri için özel metin'],
           ['--remove &lt;durum-kimliği&gt;', 'Belirli bir durumu benzersiz kimliğiyle kaldır'],
@@ -24040,46 +24106,40 @@ const ConditionTrackerMod = (() => {
             'Yapılandırma ayarlarını düzenle (aşağıdaki Yapılandırma bölümüne bakın)',
           ],
           [
-            '--prompt --konuPromptBypass doğru|yanlış',
+            '--prompt --subjectPromptBypass true|false',
             "Bu komut için subjectPromptBypass'ı geçersiz kıl (--subject-prompt-bypass da desteklenir)",
           ],
-          ['--Temizlemek', 'Durumu uzlaştır — sahipsiz koşulları ve Tur Takibi satırlarını kaldır'],
+          ['--cleanup', 'Durumu uzlaştır — sahipsiz koşulları ve Tur Takibi satırlarını kaldır'],
           [
-            '--yeniden sipariş koşulları',
+            '--reorder-conditions',
             'Tur sırasındaki koşul satırlarını atanmış tokenlarının arkasına manuel olarak yeniden konumlandır',
           ],
-          ['--makroyu yeniden yükle', 'GM makrolarını yeniden oluştur veya güncelle'],
+          ['--reinstall-macro', 'GM makrolarını yeniden oluştur veya güncelle'],
           [
-            '--yeniden yükleme bildirisi',
+            '--reinstall-handout',
             'Yerelleştirilmiş yardım el ilanını yeniden oluştur veya güncelle',
           ],
           [
-            '--rapor-belirteci',
+            '--report-token',
             "Seçilen her jeton için yalnızca GM'ye özel bir durum raporu fısıldayın (ona ve onun tarafından uygulanan koşullar)",
           ],
           [
-            '--lang &lt;yerel ayar&gt;',
-            'Bu komutun mesajlarını ek bir yerel ayarda çıkart (iki dilli mod)',
+            '--saved',
+            'Seçili token için kayıtlı uzun süreli efektleri görüntüle (önce tokenı seçin)',
+          ],
+          ['--saved add', 'Seçili tokena kayıtlı bir efekt (lanet, hastalık vb.) ekle'],
+          ['--saved edit &lt;id&gt;', 'Mevcut bir kayıtlı efekti kimliğine göre düzenle'],
+          ['--saved remove &lt;id&gt;', 'Bir kayıtlı efekti kimliğine göre kaldır'],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            "Kayıtlı bir efekti Tur Takibi'ne kopyala (public/masked) veya yalnızca GM'ye açık etkin olarak işaretle",
           ],
           [
-            '--classify pc|npc|ignored',
-            'Seçili tokenlar için oyuncu türünü geçersiz kılar — önce token(ları) seçin. Varsayılan kapsam karakterdir (ct_mod_actor_type özelliğini yazar); betik durumunda depolamak için --scope token ekleyin',
-          ],
-          [
-            '--classify auto',
-            'Oyuncu türü geçersiz kılmayı kaldırır ve seçili tokenlar için otomatik algılamayı geri yükler',
-          ],
-          [
-            '--classify show',
-            'Her seçili token için sınıflandırma tanılamasını fısıldar — algılanan türü, algılama kaynağını ve nedeni gösterir',
-          ],
-          ['--help', 'Sohbette kısa bir yardım kartı göster'],
-          [
-            '--saved ertele &lt;id&gt; --scope dönüş|turlar|mücadele --rounds &lt;n&gt;',
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
             'Mevcut tur, N tur veya bu dövüş için kayıtlı efekt hatırlatıcısını ertele',
           ],
           [
-            '--saved ertelemeyi temizle &lt;id&gt;',
+            '--saved snooze-clear &lt;id&gt;',
             'Kaydedilmiş bir efektteki etkin ertelemeyi temizleme',
           ],
           [
@@ -24087,28 +24147,28 @@ const ConditionTrackerMod = (() => {
             'Bu komutun mesajlarını ek bir yerel ayarda yayınlayın (iki dilli mod)',
           ],
           [
-            '--classify pc|npc|yok sayıldı',
-            'Seçilen belirteçler için aktör türünü geçersiz kılın; önce belirteçleri seçin. Varsayılan kapsam karakterdir (ct_mod_actor_type niteliğini yazar); bunun yerine komut dosyası durumunda depolamak için --scope jetonunu ekleyin',
+            '--classify pc|npc|ignored',
+            'Seçili tokenlar için aktör türünü geçersiz kıl — önce token(lar)ı seçin. Varsayılan kapsam karakterdir (ct_mod_actor_type özelliğini yazar); bunun yerine betik durumunda saklamak için --scope token ekleyin',
           ],
           [
-            '--classify otomatik',
+            '--classify auto',
             'Aktör türü geçersiz kılmayı kaldırın ve seçilen belirteçler için otomatik algılamayı geri yükleyin',
           ],
           [
-            '--classify göster',
+            '--classify show',
             'Seçilen her belirteç için bir sınıflandırma tanısını fısıldayın; algılanan türü, algılama kaynağını ve nedenini gösterir',
           ],
           ['--help', 'Sohbette kısa bir yardım kartı göster'],
           [
-            '--preset yardım',
+            '--preset help',
             'Yardım ön ayarını başlatın: yardımcıyı ve saldırıya uğrayan yaratığı seçin (yardımcıyı önceden seçmek için --source ekleyin)',
           ],
           [
-            '--attacker herhangi biri',
+            '--attacker any',
             'Yalnızca Avantaj / Dezavantaj: hedefe saldıran kişi için geçerlidir, --source bunu sağlayan yaratıktır ve sıra hedefin altında yer alır',
           ],
           [
-            '--once doğru|yanlış',
+            '--once true|false',
             'Yalnızca Avantaj / Dezavantaj: bir sonraki saldırı tarafından tüketilir; GM, Kullanıldıkça İşaretle düğmesi alır',
           ],
           [
@@ -24138,9 +24198,12 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '🍀 Avantaj',
-            'Bir tokenden diğerine verilen avantajı kaydedin; inisiyatifte kaynakla gruplandırılır',
+            'Bir yaratığın diğerine karşı avantajı olduğunu (inisiyatifte o yaratıkla gruplandırılır) veya herhangi bir saldırganın bir hedefe karşı avantajı olduğunu (hedefle gruplandırılır) kaydedin. İsteğe bağlı neden etiketi ve tek kullanımlık takip.',
           ],
-          ['⬇️ Dezavantaj', 'Uygulanan dezavantajı kaydedin; inisiyatifte kaynakla gruplandırılır'],
+          [
+            '⬇️ Dezavantaj',
+            'Bir yaratığın diğerine karşı dezavantajı olduğunu veya herhangi bir saldırganın bir hedefe karşı dezavantajı olduğunu (örneğin Dodge) kaydedin. Seçenekler Avantaj ile aynıdır.',
+          ],
           ['📝 Diğer', 'Serbest biçimli özel etiket — bir açıklama sorulacak'],
         ],
       },
@@ -24163,10 +24226,10 @@ const ConditionTrackerMod = (() => {
             'Kaynağın sonraki turunun sonu',
             'Kaynak tokenın inisiyatifteki sonraki turu sona erdiğinde sona erer',
           ],
-          ['1 / 2 / 3 / 10 tur', 'Sabit geri sayım; çapa token tur sonunda bir azalma'],
+          ['1 / 2 / 3 / 10 tur', 'Sabit geri sayım; çapa tokenın her tur sonunda bir azalır'],
           [
-            'Kaynağın bir sonraki dönüşünün başlangıcı',
-            'Kaynak jetonun bir sonraki turu başlar başlamaz sona erer (Yardım, Kaçınma ve benzeri etkiler)',
+            'Kaynağın bir sonraki turunun başlangıcı',
+            'Kaynak tokenın bir sonraki turu başlar başlamaz sona erer (Yardım, Kaçınma ve benzeri etkiler)',
           ],
         ],
       },
@@ -24177,14 +24240,14 @@ const ConditionTrackerMod = (() => {
         visibility: {
           heading: 'Görünürlük Modları',
           rows: [
-            ['halk', "Tam efekt etiketi Turn Tracker'da ve genel sohbette görülebilir."],
+            ['public', "Tam efekt etiketi Turn Tracker'da ve genel sohbette görülebilir."],
             [
-              'maskeli',
+              'masked',
               "Oyunculara belirsiz bir genel etiket gösterilir; tüm ayrıntılar yalnızca GM'ye aittir.",
             ],
             [
               'gm',
-              "Dönüş İzleyici satırı yok. Etkilenen token inisiyatifin zirvesine ulaştığında tüm ayrıntılar durumda saklanır ve GM'ye fısıldanır.",
+              "Tur Takibi satırı yok. Tüm ayrıntılar durumda saklanır ve etkilenen token inisiyatifin başına geldiğinde GM'ye fısıldanır.",
             ],
           ],
         },
@@ -24193,29 +24256,26 @@ const ConditionTrackerMod = (() => {
           intro:
             "Tüm --saved komutları yalnızca GM'ye özgüdür. --saved veya --saved eklentisini çalıştırmadan önce bir belirteç seçin.",
           rows: [
-            ['!koşul-takipçi --kaydedildi', 'Seçilen jeton için kayıtlı efektleri görüntüleyin.'],
+            ['!condition-tracker --saved', 'Seçilen jeton için kayıtlı efektleri görüntüleyin.'],
+            ['!condition-tracker --saved add', 'Kaydedilmiş efekt ekleme sihirbazını başlatın.'],
             [
-              '!koşul-izleyici --kaydedilmiş ekleme',
-              'Kaydedilmiş efekt ekleme sihirbazını başlatın.',
-            ],
-            [
-              '!condition-tracker --saved edit <id>',
+              '!condition-tracker --saved edit &lt;id&gt;',
               'Mevcut bir kayıtlı efektin etiketlerini veya görünürlüğünü düzenleyin.',
             ],
             [
-              '!condition-tracker --saved remove <id>',
+              '!condition-tracker --saved remove &lt;id&gt;',
               'Kaydedilmiş bir efekti kalıcı olarak kaldırın.',
             ],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               "Kaydedilmiş bir efekti Turn Tracker'a (genel veya maskeli) kopyalayın veya bunun yalnızca GM tarafından izlendiğini onaylayın.",
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
               'Bu tur, N tur veya bu dövüş için bir GM hatırlatıcısını erteleyin.',
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
               'Hatırlatıcıların hemen devam etmesi için etkin bir ertelemeyi silin.',
             ],
           ],
@@ -24235,24 +24295,20 @@ const ConditionTrackerMod = (() => {
           colCheck: 'Kontrol',
           colResult: 'Sonuç',
           rows: [
-            [
-              '1',
-              'Token durum geçersiz kılma (--classify --scope token)',
-              'pc / npc / göz ardı edildi',
-            ],
+            ['1', 'Token durum geçersiz kılma (--classify --scope token)', 'pc / npc / ignored'],
             [
               '2',
               'Karakter ct_mod_actor_type özelliği (--classify --scope character)',
-              'pc / npc / göz ardı edildi',
+              'pc / npc / ignored',
             ],
-            ['3', 'Bağlantısız token — karakter sayfası yok', 'görmezden gelindi'],
-            ['4', 'Oyun sistemi adaptörü (npc / is_npc özelliği)', 'bilgisayar / npc'],
+            ['3', 'Bağlantısız token — karakter sayfası yok', 'ignored'],
+            ['4', 'Oyun sistemi adaptörü (npc / is_npc özelliği)', 'pc / npc'],
             [
               '5',
               'Genel NPC özellik taraması (npc, is_npc, npcflag, sheet_type, character_type)',
-              'bilgisayar / npc',
+              'pc / npc',
             ],
-            ['6', 'Karakter controlledby geri dönüşü', 'bilgisayar / npc'],
+            ['6', 'Karakter controlledby geri dönüşü', 'pc / npc'],
           ],
         },
         types: {
@@ -24260,18 +24316,15 @@ const ConditionTrackerMod = (() => {
           colType: 'Tür',
           colMeaning: 'Anlam',
           rows: [
+            ['pc', 'Oyuncu karakteri — sihirbazda ve algılamada her zaman PC olarak dahil edilir'],
+            ['npc', 'Oyuncu olmayan karakter — her zaman NPC olarak dahil edilir'],
             [
-              'bilgisayar',
-              'Oyuncu karakteri — sihirbazda ve algılamada her zaman OY olarak dahil edilir',
-            ],
-            ['NPC', 'Oyuncu olmayan karakter — her zaman OYD olarak dahil edilir'],
-            [
-              'görmezden gelindi',
+              'ignored',
               'Hiçbir zaman gösterilmez veya takip edilmez — sihirbazın token seçicisinden hariç tutulur',
             ],
             [
-              'bilinmiyor',
-              'Yalnızca otomatik algılama; tür belirlenemedi (sihirbazda OYD olarak işlenir)',
+              'unknown',
+              'Yalnızca otomatik algılama; tür belirlenemedi (sihirbazda NPC olarak işlenir)',
             ],
           ],
         },
@@ -24280,28 +24333,25 @@ const ConditionTrackerMod = (() => {
           intro: '--classify komutlarını çalıştırmadan önce bir veya daha fazla token seçin.',
           rows: [
             [
-              "!durum-takipçi --PC'yi sınıflandır",
-              'Seçili tokenları OY olarak işaretler (varsayılan kapsam: karakter).',
+              '!condition-tracker --classify pc',
+              'Seçili tokenları PC olarak işaretler (varsayılan kapsam: karakter).',
             ],
-            ["!koşul-izleyici --npc'yi sınıflandır", 'Seçili tokenları OYD olarak işaretler.'],
+            ['!condition-tracker --classify npc', 'Seçili tokenları NPC olarak işaretler.'],
+            ['!condition-tracker --classify ignored', 'Seçili tokenları tüm takipten hariç tutar.'],
             [
-              '!koşul-izleyici --sınıflandırma göz ardı edildi',
-              'Seçili tokenları tüm takipten hariç tutar.',
-            ],
-            [
-              '!koşul-izleyici --otomatik sınıflandırma',
+              '!condition-tracker --classify auto',
               'Geçersiz kılmayı kaldırır — otomatik algılamayı geri yükler.',
             ],
             [
-              '!koşul-izleyici --sınıflandırma gösterisi',
+              '!condition-tracker --classify show',
               'Her seçili token için sınıflandırma tanılamasını (tür, kaynak, neden) gösterir.',
             ],
             [
-              '!koşul-izleyici --bilgisayarı sınıflandır --kapsam belirteci',
+              '!condition-tracker --classify pc --scope token',
               'Betik durumunda saklanan token düzeyinde geçersiz kılma — bağlantısız tokenlar için kullanışlıdır.',
             ],
             [
-              '!koşul-izleyici --bilgisayarı sınıflandır --kapsam karakteri',
+              '!condition-tracker --classify pc --scope character',
               'ct_mod_actor_type özelliğine yazılan karakter düzeyinde geçersiz kılma — aynı karakter sayfasını kullanan tüm tokenlar için geçerlidir.',
             ],
           ],
@@ -24316,29 +24366,34 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Açıklama',
         rows: [
           [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            'Etkin oyun sistemini ayarla. Bu, durum listesini değiştirir ve işaretçileri sistem varsayılanlarına sıfırlar. Geçerli tüm kimlikler için Oyun Sistemleri bölümüne bakın.',
+          ],
+          [
             'useMarkers',
             'true / false',
             'Bir durum eklendiğinde tokenlara Roll20 durum işaretçileri uygula',
           ],
           [
             'useIcons',
-            'doğru / yanlış',
+            'true / false',
             'Tur Takibi satırlarında emoji yerine kısa simge kodları göster (örn. [G])',
           ],
           [
             'subjectPromptBypass',
-            'doğru / yanlış',
-            'Büyü / Yetenek / Diğer efektler için isteğe bağlı özne-token adımını atla',
+            'true / false',
+            'Büyü / Yetenek / Avantaj / Dezavantaj / Diğer efektleri için isteğe bağlı özne-token adımını atla',
           ],
           [
             'suppressPublicChat',
-            'doğru / yanlış',
+            'true / false',
             'Tüm genel sohbet duyurularını (uygulama ve kaldırma mesajları) gizle. GM fısıltıları etkilenmez.',
           ],
           [
             'enablePostApplyMacroButtons',
-            'doğru / yanlış',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            'Uygulama onayı fısıltısında Makro Oluştur düğmelerini göster. Etkinleştirildiğinde, her başarılı uygulamadan sonra iki düğme görünür: biri aynı hedefleri yeniden uygulayan bir makro oluşturur, diğeri ise o anda seçili tokena uygular.',
           ],
           [
             'healthBar',
@@ -24356,17 +24411,12 @@ const ConditionTrackerMod = (() => {
             'Belirli bir durum için kullanılan durum işaretçisini geçersiz kıl (örn. marker Grappled=grab)',
           ],
           [
-            'işaretleyici',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            'Belirli bir durum için kullanılan durum işaretleyicisini geçersiz kılın (ör. işaretleyici Grappled=grab)',
-          ],
-          [
-            'işaretleyici seçimi',
+            'marker-pick',
             '&lt;Condition&gt;',
             'Verilen koşul için görsel bir işaretleyici seçici açın. Tüm kampanya belirteç işaretleyicilerini tıklanabilir simge düğmeleri olarak görüntüler; koşula ilişkin işaretleyiciyi ayarlamak için bir düğmeyi tıklayın.',
           ],
           [
-            'işaretleyici açık',
+            'marker-clear',
             '&lt;Condition&gt;',
             'Verilen koşul için yapılandırılmış durum işaretleyicisini temizleyin, sistem varsayılanını geri yükleyin veya ayarlanmadan bırakın.',
           ],
@@ -25021,24 +25071,24 @@ const ConditionTrackerMod = (() => {
             'Покроковий майстер — виберіть стан, токени й тривалість інтерактивно. Також доступний як макрос ConditionTrackerWizard.',
           ],
           [
-            '!condition-tracker --багатоцільовий',
+            '!condition-tracker --multi-target',
             'Застосувати один стан до кількох токенів одночасно. Також доступний як макрос ConditionTrackerMultiTarget.',
           ],
           [
             '!condition-tracker --report-token',
-            'Спочатку виберіть один або кілька токенів, а потім запустіть цю команду, щоб отримати шепіт GM із переліком усіх умов, застосованих до кожного вибраного токена. Також доступний як макрос ConditionTrackerReportToken.',
+            'Спочатку виберіть один або кілька токенів, а потім запустіть цю команду, щоб отримати шепіт для GM зі списком усіх станів, застосованих до кожного вибраного токена та ним. Також доступний як макрос ConditionTrackerReportToken.',
+          ],
+          [
+            '!condition-tracker --saved',
+            'Спочатку виберіть токен, а потім запустіть цю команду, щоб переглянути й керувати збереженими довготривалими ефектами (прокляттями, хворобами, прихованими дебафами тощо) для цього токена. Також доступний як макрос ConditionTrackerSaved.',
+          ],
+          [
+            '!condition-tracker --classify show',
+            'Спочатку виберіть один або кілька токенів, а потім запустіть цю команду, щоб побачити діагностичний шепіт із класифікацією актора кожного токена, джерелом визначення та причиною. Використовуйте --classify pc|npc|ignored для перевизначення або --classify auto для відновлення автоматичного визначення. Також доступний як макрос ConditionTrackerClassify.',
           ],
           [
             '!condition-tracker --menu',
             'Відкрити головне меню керування з кнопками застосування, перегляду або видалення станів.',
-          ],
-          [
-            '!condition-tracker --classify показати',
-            'Спочатку виберіть один або кілька токенів, а потім запустіть цю команду, щоб побачити діагностичний шепіт, який показує класифікацію актора кожного маркера, джерело виявлення та причину. Використовуйте --classify pc|npc|ignored для перевизначення або --classify auto для відновлення автоматичного визначення. Також доступний як макрос ConditionTrackerClassify.',
-          ],
-          [
-            '!condition-tracker --menu',
-            'Відкрийте головне меню керування з кнопками для застосування, перегляду або видалення умов.',
           ],
         ],
       },
@@ -25050,39 +25100,39 @@ const ConditionTrackerMod = (() => {
         colEvent: 'Загальна подія',
         rows: [
           [
-            '!condition-tracker --prompt --condition Зчеплено',
+            '!condition-tracker --prompt --condition Grappled',
             'Візьміть або захопіть ціль і дозвольте майстру підказати джерело, ціль і тривалість.',
           ],
           [
-            '!condition-tracker --prompt --condition Лежачи',
-            'Постукайте жетон лежачи з уже вибраною умовою.',
+            '!condition-tracker --prompt --condition Prone',
+            'Повалити токен на землю, одразу вибравши стан.',
           ],
           [
-            '!condition-tracker --prompt --condition Отруєний',
+            '!condition-tracker --prompt --condition Poisoned',
             'Попередньо виберіть «Отруєний» для ефектів отрути, небезпек або токсичних атак.',
           ],
           [
-            '!condition-tracker --prompt --condition Приголомшений',
-            'Попередньо виберіть Stunned для приголомшень, ефектів шоку та ефектів жорсткого контролю.',
+            '!condition-tracker --prompt --condition Stunned',
+            'Попередньо виберіть «Приголомшений» для приголомшень, ефектів шоку та жорсткого контролю.',
           ],
           [
-            '!condition-tracker --prompt --condition Засліплено',
+            '!condition-tracker --prompt --condition Blinded',
             'Попередньо виберіть «Засліплено» для спалаху, темряви, диму або ефектів, що погіршують зір.',
           ],
           [
-            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 раунд',
-            'Пряме застосування з використанням точних імен токенів/символів (незалежно від регістру).',
+            '!condition-tracker --source "Sir Galahad" --target "Goblin Boss" --condition Grappled --duration 1 round',
+            'Пряме застосування з точними іменами токенів/персонажів (без урахування регістру).',
           ],
           [
-            '!condition-tracker --source gala --target бос --condition Лежачи --duration 1 раунд',
+            '!condition-tracker --source gala --target boss --condition Prone --duration 1 round',
             'Пряме застосування з використанням унікальних часткових назв; якщо кілька токенів збігаються, мод запитує більш конкретне ім’я або ідентифікатор токена.',
           ],
           [
-            '!condition-tracker --preset допомога',
-            'Дія допомоги: виберіть помічника (наприклад, знайомого), потім істоту, яку атакують. Наступна атака проти нього має перевагу, доки не буде використана або до початку наступного ходу помічника. Додайте --source з назвою маркера або ідентифікатором, щоб попередньо вибрати помічника.',
+            '!condition-tracker --preset help',
+            'Дія допомоги: виберіть помічника (наприклад, фамільяра), потім істоту, яку атакують. Наступна атака проти неї має перевагу, доки не буде використана або доки не почнеться наступний хід помічника. Додайте --source з іменем або ідентифікатором токена, щоб попередньо вибрати помічника.',
           ],
           [
-            '!condition-tracker --source Чарівник --target Огр --condition Перевага --attacker будь-який --reason Faerie Fire --duration 10 раундів',
+            '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
             'Перевага для кожного нападника проти однієї цілі, позначеної причиною.',
           ],
         ],
@@ -25092,24 +25142,27 @@ const ConditionTrackerMod = (() => {
         colFlag: 'Параметр',
         colDesc: 'Опис',
         rows: [
-          ['-- підказка', 'Інтерактивний покроковий майстер'],
-          ['--багатоцільовий', 'Застосувати стан до кількох цілей одночасно'],
-          ['-- меню', 'Показати головне меню (додайте remove для меню видалення)'],
-          ['--джерело X --ціль Y --умова Z', 'Застосувати стан напряму без майстра'],
-          ['--duration <значення>', 'Тривалість для прямого застосування (наприклад, 2 rounds)'],
-          ['--other <текст>', 'Користувацький текст для ефектів Spell / Ability / Other'],
-          ['--remove <ідентифікатор умови>', 'Видалити конкретний стан за його унікальним ID'],
+          ['--prompt', 'Інтерактивний покроковий майстер'],
+          ['--multi-target', 'Застосувати стан до кількох цілей одночасно'],
+          ['--menu', 'Показати головне меню (додайте remove для меню видалення)'],
           [
-            '--config <параметр> <значення>',
+            '--source X --target Y --condition Z',
+            'Застосувати стан напряму без майстра (X/Y — ідентифікатор токена, ім’я токена або ім’я прив’язаного персонажа; без урахування регістру, підтримуються унікальні часткові імена)',
+          ],
+          ['--duration &lt;value&gt;', 'Тривалість для прямого застосування (наприклад, 2 rounds)'],
+          ['--other &lt;text&gt;', 'Користувацький текст для ефектів Spell / Ability / Other'],
+          ['--remove &lt;condition-id&gt;', 'Видалити конкретний стан за його унікальним ID'],
+          [
+            '--config &lt;option&gt; &lt;value&gt;',
             'Змінити налаштування (див. розділ Налаштування нижче)',
           ],
           [
-            '--prompt --subjectPromptBypass вірно|хибно',
+            '--prompt --subjectPromptBypass true|false',
             'Перевизначити subjectPromptBypass лише для цієї команди (також підтримує --subject-prompt-bypass)',
           ],
-          ['--прибирання', 'Узгодити стан — видалити осиротілі стани й рядки Turn Tracker'],
+          ['--cleanup', 'Узгодити стан — видалити осиротілі стани й рядки Turn Tracker'],
           [
-            '--reorder-умови',
+            '--reorder-conditions',
             'Вручну переставити рядки умов після відповідних токенів у черзі ходу',
           ],
           ['--reinstall-macro', 'Повторно створити або оновити GM-макроси'],
@@ -25119,12 +25172,28 @@ const ConditionTrackerMod = (() => {
             'Прошепотіть звіт про умови лише GM для кожного вибраного токена (умови, застосовані до нього та ним)',
           ],
           [
+            '--saved',
+            'Переглянути збережені довготривалі ефекти вибраного токена (спочатку виберіть токен)',
+          ],
+          ['--saved add', 'Додати збережений ефект (прокляття, хворобу тощо) вибраному токену'],
+          ['--saved edit &lt;id&gt;', 'Редагувати наявний збережений ефект за ідентифікатором'],
+          ['--saved remove &lt;id&gt;', 'Видалити збережений ефект за ідентифікатором'],
+          [
+            '--saved promote &lt;id&gt; --visibility public|masked|gm',
+            'Скопіювати збережений ефект у Turn Tracker (public/masked) або позначити його як активний лише для GM',
+          ],
+          [
+            '--saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
+            'Відкласти нагадування про збережений ефект для поточного ходу, N раундів або цього бою',
+          ],
+          ['--saved snooze-clear &lt;id&gt;', 'Скасувати активне відкладення збереженого ефекту'],
+          [
             '--lang &lt;locale&gt;',
-            'Вивести повідомлення цієї команди додатковою локаллю (двомовний режим)',
+            'Вивести повідомлення цієї команди в додатковій локалі (двомовний режим)',
           ],
           [
             '--classify pc|npc|ignored',
-            'Перевизначити тип актора для вибраних токенів — спочатку виберіть токен(и). Область за замовчуванням — персонаж (записує атрибут ct_mod_actor_type); додайте --scope token для збереження в стані скрипта',
+            'Перевизначити тип актора для вибраних токенів — спочатку виберіть токен(и). Область за замовчуванням — персонаж (записує атрибут ct_mod_actor_type); додайте --scope token, щоб натомість зберегти в стані скрипта',
           ],
           [
             '--classify auto',
@@ -25132,37 +25201,15 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '--classify show',
-            'Прошептати діагностику класифікації для кожного вибраного токена — показує визначений тип, джерело визначення та причину',
-          ],
-          ['--help', 'Показати коротку картку довідки в чаті'],
-          [
-            '--saved відкласти &lt;id&gt; --scope поворот|раунд|бій --rounds &lt;n&gt;',
-            'Відкласти нагадування про збережений ефект для поточного ходу, N раундів або цього бою',
-          ],
-          ['--saved snooze-clear &lt;id&gt;', 'Очистити активну відкладення збереженого ефекту'],
-          [
-            '--lang &lt;locale&gt;',
-            'Вивести повідомлення цієї команди в додатковій локалі (двомовний режим)',
-          ],
-          [
-            '--classify pc|npc|ігнорується',
-            'Перевизначте тип актора для вибраних маркерів — спочатку виберіть маркер(и). Область за замовчуванням символьна (записує атрибут ct_mod_actor_type); натомість додайте маркер --scope для збереження в стані сценарію',
-          ],
-          [
-            '--classify авто',
-            'Вилучіть перевизначення типу актора та відновіть автоматичне виявлення для вибраних маркерів',
-          ],
-          [
-            '--classify показати',
-            'Діагностика класифікації Whisper для кожного вибраного токена — показує виявлений тип, джерело виявлення та причину',
+            'Прошепотіти діагностику класифікації для кожного вибраного токена — показує визначений тип, джерело визначення та причину',
           ],
           ['--help', 'Показати коротку довідкову картку в чаті'],
           [
-            '--preset допомога',
+            '--preset help',
             'Запустіть шаблон довідки: виберіть помічника та істоту, яку атакують (додайте --source, щоб попередньо вибрати помічника)',
           ],
           [
-            '--attacker будь-який',
+            '--attacker any',
             'Лише перевага/недолік: це стосується тих, хто атакує ціль, --source — це істота, яка надає її, а рядок знаходиться під ціллю',
           ],
           [
@@ -25171,11 +25218,11 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '--reason &lt;text&gt;',
-            'Перевага / Лише недолік: мітка причини, показана в рядку (наприклад, довідка)',
+            'Лише для Переваги / Недоліку: мітка причини, що показується в рядку (наприклад, Help)',
           ],
           [
             '--used &lt;condition-id&gt;',
-            'Видаліть одноразовий ефект і оголосите його використаним',
+            'Видалити одноразовий ефект і оголосити його використаним',
           ],
         ],
       },
@@ -25196,9 +25243,12 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '🍀 Перевага',
-            'Записати перевагу від одного токена проти іншого; групується з джерелом в ініціативі',
+            'Записати, що одна істота має перевагу проти іншої (групується з цією істотою в ініціативі) або що будь-який нападник має перевагу проти цілі (групується з ціллю). Необов’язкова мітка причини та відстеження одноразового використання.',
           ],
-          ['⬇️ Недолік', 'Записати перешкоду; групується з джерелом в ініціативі'],
+          [
+            '⬇️ Перешкода',
+            'Записати, що одна істота має недолік проти іншої або що будь-який нападник має недолік проти цілі (наприклад, Dodge). Ті самі параметри, що й у Переваги.',
+          ],
           ['📝 Інше', 'Довільна користувацька мітка — буде запитано опис'],
         ],
       },
@@ -25224,7 +25274,7 @@ const ConditionTrackerMod = (() => {
           ],
           [
             'Початок наступного ходу джерела',
-            'Термін дії закінчується, щойно починається наступний хід жетона джерела (допомога, ухилення тощо)',
+            'Закінчується щойно починається наступний хід токена-джерела (Help, Dodge та подібні ефекти)',
           ],
         ],
       },
@@ -25235,12 +25285,9 @@ const ConditionTrackerMod = (() => {
         visibility: {
           heading: 'Режими видимості',
           rows: [
+            ['public', 'Повна мітка ефекту відображається в Turn Tracker і публічному чаті.'],
             [
-              'громадськість',
-              'Повна мітка ефекту відображається в Turn Tracker і публічному чаті.',
-            ],
-            [
-              'замаскований',
+              'masked',
               'Гравцям показується розпливчаста загальнодоступна мітка; повна інформація лише для GM.',
             ],
             [
@@ -25254,26 +25301,23 @@ const ConditionTrackerMod = (() => {
           intro:
             'Усі команди --saved призначені лише для GM. Виберіть маркер перед запуском --saved або --saved add.',
           rows: [
+            ['!condition-tracker --saved', 'Переглянути збережені ефекти вибраного токена.'],
+            ['!condition-tracker --saved add', 'Запустіть майстер додавання збережених ефектів.'],
             [
-              '!condition-tracker --збережено',
-              'Переглянути збережені ефекти для вибраного маркера.',
-            ],
-            ['!condition-tracker --saved дод', 'Запустіть майстер додавання збережених ефектів.'],
-            [
-              '!condition-tracker --saved edit <id>',
+              '!condition-tracker --saved edit &lt;id&gt;',
               'Редагувати мітки або видимість наявного збереженого ефекту.',
             ],
-            ['!condition-tracker --saved remove <id>', 'Назавжди видалити збережений ефект.'],
+            ['!condition-tracker --saved remove &lt;id&gt;', 'Назавжди видалити збережений ефект.'],
             [
-              '!condition-tracker --saved promote <id> --visibility public|masked|gm',
+              '!condition-tracker --saved promote &lt;id&gt; --visibility public|masked|gm',
               'Скопіюйте збережений ефект у Turn Tracker (загальнодоступний або замаскований) або підтвердьте, що він відстежується лише GM.',
             ],
             [
-              '!condition-tracker --saved snooze <id> --scope turn|rounds|combat --rounds <n>',
+              '!condition-tracker --saved snooze &lt;id&gt; --scope turn|rounds|combat --rounds &lt;n&gt;',
               'Відкласти нагадування GM для цього ходу, N раундів або цього бою.',
             ],
             [
-              '!condition-tracker --saved snooze-clear <id>',
+              '!condition-tracker --saved snooze-clear &lt;id&gt;',
               'Скасуйте активну затримку, щоб нагадування відновилися негайно.',
             ],
           ],
@@ -25293,17 +25337,13 @@ const ConditionTrackerMod = (() => {
           colCheck: 'Перевірка',
           colResult: 'Результат',
           rows: [
-            [
-              '1',
-              'Перевизначення стану токена (--classify --scope token)',
-              'pc / npc / ігнорується',
-            ],
+            ['1', 'Перевизначення стану токена (--classify --scope token)', 'pc / npc / ignored'],
             [
               '2',
               'Атрибут ct_mod_actor_type персонажа (--classify --scope character)',
-              'pc / npc / ігнорується',
+              'pc / npc / ignored',
             ],
-            ['3', "Незв'язаний токен — немає аркуша персонажа", 'ігнорується'],
+            ['3', "Незв'язаний токен — немає аркуша персонажа", 'ignored'],
             ['4', 'Адаптер ігрової системи (атрибут npc / is_npc)', 'pc / npc'],
             [
               '5',
@@ -25318,15 +25358,15 @@ const ConditionTrackerMod = (() => {
           colType: 'Тип',
           colMeaning: 'Значення',
           rows: [
-            ['шт', 'Ігровий персонаж — завжди включається як ГП у майстрі та визначенні'],
-            ['npc', 'Неігровий персонаж — завжди включається як НПС'],
+            ['pc', 'Персонаж гравця — завжди враховується як PC у майстрі та під час визначення'],
+            ['npc', 'Неігровий персонаж — завжди враховується як NPC'],
             [
-              'ігнорується',
+              'ignored',
               'Ніколи не відображається і не відстежується — виключений з вибору токенів майстра',
             ],
             [
-              'невідомий',
-              'Тільки автоматичне визначення; тип не вдалося визначити (обробляється як НПС у майстрі)',
+              'unknown',
+              'Лише автоматичне визначення; тип визначити не вдалося (у майстрі обробляється як NPC)',
             ],
           ],
         },
@@ -25335,28 +25375,28 @@ const ConditionTrackerMod = (() => {
           intro: 'Виберіть один або кілька токенів перед виконанням команд --classify.',
           rows: [
             [
-              '!condition-tracker --класифікувати ПК',
-              'Позначити вибрані токени як ГП (область за замовчуванням: персонаж).',
+              '!condition-tracker --classify pc',
+              'Позначити вибрані токени як PC (область за замовчуванням: персонаж).',
             ],
-            ['!condition-tracker --classify npc', 'Позначити вибрані токени як НПС.'],
+            ['!condition-tracker --classify npc', 'Позначити вибрані токени як NPC.'],
             [
-              '!condition-tracker --classify ігнорується',
+              '!condition-tracker --classify ignored',
               'Виключити вибрані токени з усього відстеження.',
             ],
             [
-              '!condition-tracker --classify авто',
+              '!condition-tracker --classify auto',
               'Видалити перевизначення — відновити автоматичне визначення.',
             ],
             [
-              '!condition-tracker --класифікувати шоу',
+              '!condition-tracker --classify show',
               'Показати діагностику класифікації (тип, джерело, причина) для кожного вибраного токена.',
             ],
             [
-              '!condition-tracker --classify шт --scope маркер',
+              '!condition-tracker --classify pc --scope token',
               "Перевизначення рівня токена в стані скрипта — корисно для незв'язаних токенів.",
             ],
             [
-              '!condition-tracker --classify pc --scope символ',
+              '!condition-tracker --classify pc --scope character',
               'Перевизначення рівня персонажа в атрибут ct_mod_actor_type — застосовується до всіх токенів з тим самим аркушем персонажа.',
             ],
           ],
@@ -25371,29 +25411,34 @@ const ConditionTrackerMod = (() => {
         colDesc: 'Опис',
         rows: [
           [
+            'gameSystem',
+            'dnd5e / pathfinder2e / ...',
+            'Установити активну ігрову систему. Це змінює список станів і скидає маркери до значень системи за замовчуванням. Усі чинні ідентифікатори дивіться в розділі «Ігрові системи».',
+          ],
+          [
             'useMarkers',
             'true / false',
             'Застосовувати статус-маркери Roll20 до токенів, коли додається стан',
           ],
           [
             'useIcons',
-            'правда/неправда',
+            'true / false',
             'Показувати короткі коди іконок (наприклад, [G]) замість emoji в рядках Turn Tracker',
           ],
           [
             'subjectPromptBypass',
-            'правда/неправда',
-            "Пропускати необов'язковий крок вибору суб'єкта для ефектів Spell / Ability / Other",
+            'true / false',
+            'Пропускати необов’язковий крок вибору токена-суб’єкта для ефектів Spell / Ability / Advantage / Disadvantage / Other',
           ],
           [
             'suppressPublicChat',
-            'правда/неправда',
+            'true / false',
             'Придушити всі публічні повідомлення чату (повідомлення про застосування та видалення). Шепіт GM не зачіпається.',
           ],
           [
             'enablePostApplyMacroButtons',
-            'правда/неправда',
-            'Show Create Macro buttons in the apply confirmation whisper. When enabled, two buttons appear after each successful apply: one to create a macro that replays the same targets, and one that applies to the currently selected token.',
+            'true / false',
+            'Показувати кнопки «Створити макрос» у шепоті з підтвердженням застосування. Коли ввімкнено, після кожного успішного застосування з’являються дві кнопки: одна створює макрос, що повторює ті самі цілі, а друга застосовує до поточного вибраного токена.',
           ],
           [
             'healthBar',
@@ -25407,17 +25452,12 @@ const ConditionTrackerMod = (() => {
             'Перевизначити статус-маркер для конкретного стану (наприклад, marker Grappled=grab)',
           ],
           [
-            'маркер',
-            '&lt;Condition&gt;=&lt;marker name&gt;',
-            'Замінити маркер статусу, який використовується для певної умови (наприклад, маркер Grappled=grab)',
-          ],
-          [
-            'маркер-підбірка',
+            'marker-pick',
             '&lt;Condition&gt;',
             'Відкрийте засіб вибору візуального маркера для заданої умови. Відображає всі маркери маркерів кампанії як кнопки зі значками, які можна натиснути — натисніть кнопку, щоб встановити цей маркер для умови.',
           ],
           [
-            'маркер-чистий',
+            'marker-clear',
             '&lt;Condition&gt;',
             'Очистіть налаштований маркер статусу для даної умови, відновивши системне значення за замовчуванням або залишивши його невстановленим.',
           ],
@@ -33198,9 +33238,11 @@ const ConditionTrackerMod = (() => {
    * @param {string} colCommand Command column label.
    * @param {string} colDesc Description column label.
    * @param {string[][]} rows Quick-start rows.
+   * @param {string} locale Locale code.
    * @returns {string} Quick-start table HTML.
    */
-  function buildQuickStartTable(colCommand, colDesc, rows) {
+  function buildQuickStartTable(colCommand, colDesc, rows, locale) {
+    const thStyle = getThStyle(locale);
     const bodyRows = rows
       .map(([cmd, desc], i) => {
         const bg = row(i % 2 === 0);
@@ -33208,11 +33250,16 @@ const ConditionTrackerMod = (() => {
           `<tr>` +
           `<td style="padding:7px 10px;background-color:${bg};border-radius:4px;font-family:monospace;color:#E9D5FF;white-space:nowrap;width:45%;">${cmd}</td>` +
           `<td style="padding:7px 10px;color:#B8AFCF;background-color:${bg};">${desc}</td>` +
+          `</tr>` +
           `<tr><td colspan="2" style="${STYLE.spacer}"></td></tr>`
         );
       })
       .join('');
-    return `<table style="${STYLE.table}"><tbody>${bodyRows}</tbody></table>`;
+    return (
+      `<table style="${STYLE.table}"><thead><tr style="${STYLE.thRow}">` +
+      `<th style="${thStyle}width:45%;">${colCommand}</th><th style="${thStyle}">${colDesc}</th>` +
+      `</tr></thead><tbody>${bodyRows}</tbody></table>`
+    );
   }
 
   /**
@@ -33444,7 +33491,7 @@ const ConditionTrackerMod = (() => {
 
     const quickStart = `
     <h2 style="${STYLE.h2}">${hs('quickStart.heading')}</h2>
-    ${buildQuickStartTable(hs('quickStart.colCommand'), hs('quickStart.colDesc'), hr('quickStart.rows'))}`;
+    ${buildQuickStartTable(hs('quickStart.colCommand'), hs('quickStart.colDesc'), hr('quickStart.rows'), lang)}`;
 
     const examples = buildExamplesSection(hs, hr, lang);
 
@@ -33468,7 +33515,7 @@ const ConditionTrackerMod = (() => {
     const modApi = `
     <h2 style="${STYLE.h2}">${hs('modApi.heading')}</h2>
     <p style="${STYLE.intro}">${hs('modApi.intro')}</p>
-    ${buildQuickStartTable(hs('modApi.colFunction'), hs('modApi.colDesc'), hr('modApi.rows'))}`;
+    ${buildQuickStartTable(hs('modApi.colFunction'), hs('modApi.colDesc'), hr('modApi.rows'), lang)}`;
 
     const availableLocales = `
     <h2 style="${STYLE.h2}">${hs('availableLocales.heading')}</h2>
