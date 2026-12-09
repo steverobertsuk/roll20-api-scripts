@@ -9,6 +9,10 @@ export function initializeState() {
   if (!state.ADAM) {
     state.ADAM = {};
   }
+  if (!state.ADAM.notices) {
+    // A game that already has ADAM settings is an upgrade, not a first install.
+    state.ADAM.notices = { installed: Boolean(state.ADAM.settings) };
+  }
   if (!state.ADAM.settings) {
     state.ADAM.settings = {};
   }

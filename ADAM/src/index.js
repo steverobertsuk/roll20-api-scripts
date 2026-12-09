@@ -3,6 +3,7 @@ import { handleAdam, handleSimon } from './commands.js';
 import { whisperGM } from './messages.js';
 import { initializeState, getSettings } from './state.js';
 import { t } from './i18n.js';
+import { applyGlobalConfig } from './config.js';
 
 /**
  * Boots A.D.A.M. when Roll20 signals API readiness.
@@ -12,6 +13,7 @@ import { t } from './i18n.js';
  */
 on('ready', () => {
   initializeState();
+  applyGlobalConfig();
   const { language } = getSettings();
   log(`-=> ${SCRIPT_NAME} v${ADAM_VERSION} [Updated: ${ADAM_LAST_UPDATED}] <=-`);
   whisperGM(

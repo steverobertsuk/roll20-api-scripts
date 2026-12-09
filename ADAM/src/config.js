@@ -96,6 +96,70 @@ const CONFIG_OPTIONS = [
 
 const FLAG_CONFIG_RESET = /--config\s+reset\b/i;
 
+// One-Click useroption names (script.json) and the settings they set; the
+// names are the same words as `!adam --config <option>`.
+const USEROPTIONS = {
+  'grid-size': 'gridSize',
+  'move-distance': 'moveDistance',
+  'auto-face': 'autoFace',
+  humour: 'humour',
+  language: 'language',
+};
+
+/**
+ * Turns a One-Click value into the words `--config` reads. Roll20 sends an
+ * unticked checkbox as an empty string, which means off.
+ *
+ * @param {*} raw Value from globalconfig.
+ * @returns {string} Value text.
+ */
+function useroptionText(raw) {
+  const text = String(raw ?? '').trim();
+  return text === '' ? 'off' : text;
+}
+
+/**
+ * Returns the One-Click options Roll20 passes for ADAM, or null.
+ *
+ * @returns {object|null} Useroption values by name.
+ */
+function readGlobalConfig() {
+  if (typeof globalconfig === 'undefined' || !globalconfig) return null;
+  const branch = globalconfig.adam || globalconfig.ADAM;
+  if (!branch || typeof branch !== 'object') return null;
+  return branch.useroptions && typeof branch.useroptions === 'object' ? branch.useroptions : branch;
+}
+
+/**
+ * Applies the One-Click useroptions that changed since they were last
+ * applied, so a GM's later `--config` changes are not overwritten at every
+ * sandbox start. Values that are not valid are logged and skipped.
+ *
+ * @returns {string[]} The settings keys that changed.
+ */
+export function applyGlobalConfig() {
+  const options = readGlobalConfig();
+  if (!options) return [];
+  const notices = state.ADAM.notices;
+  const applied = notices.useroptions ?? {};
+  const settings = getSettings();
+  const changed = [];
+  for (const [name, key] of Object.entries(USEROPTIONS)) {
+    if (!(name in options) || options[name] === applied[name]) continue;
+    applied[name] = options[name];
+    const option = CONFIG_OPTIONS.find((o) => o.key === key);
+    const r = option.read(`--config ${name} ${useroptionText(options[name])}`);
+    if (r.valid) {
+      settings[key] = r.value;
+      changed.push(key);
+    } else {
+      log(`ADAM: ignored One-Click option ${name} = ${JSON.stringify(options[name])}`);
+    }
+  }
+  notices.useroptions = applied;
+  return changed;
+}
+
 /**
  * Returns true when the command changes a setting (rather than showing them).
  *

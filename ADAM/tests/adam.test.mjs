@@ -259,3 +259,28 @@ test('profile show names the owner', () => {
   api.command('!adam --profile show', [tok], 'p1');
   assert.match(api.chatSince(n), /Player One/);
 });
+
+test('One-Click useroptions are applied once, and later chat changes stick', () => {
+  const globalconfig = {
+    adam: { 'grid-size': '50', 'move-distance': '2', 'auto-face': 'off', language: 'de' },
+  };
+  const state = {};
+  let api = createSandbox({ state, globalconfig });
+  api.ready();
+  assert.equal(api.adam().settings.gridSize, 50);
+  assert.equal(api.adam().settings.moveDistance, 2);
+  assert.equal(api.adam().settings.autoFace, false);
+  assert.equal(api.adam().settings.language, 'de');
+  api.command('!adam --config grid-size 80');
+  api = createSandbox({ state, globalconfig });
+  api.ready();
+  assert.equal(api.adam().settings.gridSize, 80);
+});
+
+test('One-Click values that are not valid are skipped', () => {
+  const api = createSandbox({ globalconfig: { adam: { 'grid-size': 'huge', humour: 'off' } } });
+  api.ready();
+  assert.equal(api.adam().settings.gridSize, 70);
+  assert.equal(api.adam().settings.humour, false);
+  assert.ok(api.logs.some((l) => l.includes('ignored One-Click option grid-size')));
+});
