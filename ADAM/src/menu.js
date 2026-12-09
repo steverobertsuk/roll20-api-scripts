@@ -96,7 +96,8 @@ export function showTokenMenu(msg, token) {
     buildSectionLabel(t('menu.facing', language)),
     buildCompass('face', facing),
     buildSectionLabel(t('menu.state', language)),
-    buildButtonGrid(stateButtons, 4),
+    // Two columns: at four, a label such as "Spellcast" broke mid-word (live check).
+    buildButtonGrid(stateButtons, 2),
     buildButtonGrid(
       [
         button(t('menu.help', language), `${COMMAND} --help`),

@@ -5,14 +5,14 @@
  * Name: ADAM
  * Script: ADAM.js
  * Version: 1.0.0
- * Built: 2026-12-09T18:03:06.272Z
+ * Built: 2026-12-09T20:35:07.339Z
  */
 const ADAMMod = (() => {
   'use strict';
 
   const SCRIPT_NAME = 'ADAM';
   const ADAM_VERSION = '1.0.0';
-  const ADAM_LAST_UPDATED = '2026-12-09T18:03:06.272Z';
+  const ADAM_LAST_UPDATED = '2026-12-09T20:35:07.339Z';
 
   // House colours shared by MidNiteShadow7's Mods: the dark-slate layout from
   // GMEyesOnly, with ADAM's own teal as the accent and button colour.
@@ -950,7 +950,7 @@ const ADAMMod = (() => {
    * @returns {number} Width in pixels.
    */
   function charWidth(c) {
-    if (/[⺀-鿿가-힯豈-﫿＀-￯]/.test(c)) {
+    if (/[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/.test(c)) {
       return 12.5;
     }
     if (/[ijlI.,:;'!|]/.test(c)) {
@@ -8001,7 +8001,8 @@ const ADAMMod = (() => {
       buildSectionLabel(t('menu.facing', language)),
       buildCompass('face', facing),
       buildSectionLabel(t('menu.state', language)),
-      buildButtonGrid(stateButtons, 4),
+      // Two columns: at four, a label such as "Spellcast" broke mid-word (live check).
+      buildButtonGrid(stateButtons, 2),
       buildButtonGrid(
         [
           button(t('menu.help', language), `${COMMAND} --help`),

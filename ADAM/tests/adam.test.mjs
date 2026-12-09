@@ -504,3 +504,14 @@ test('buttons are the same size and line up in every card (cell-drawn, never cut
   assert.equal(localeStyles.length, 24);
   assert.ok(localeStyles.every((s) => /border:1px solid/.test(s)));
 });
+
+test('the menu gives every state a one-line button, so no label breaks mid-word', () => {
+  const api = game();
+  const tok = api.token('Hero');
+  const n = api.chat.length;
+  api.command('!adam --menu', [tok]);
+  const html = api.chatSince(n);
+  // One line is 1.35 x 0.9 + 0.45 = 1.67em; "Spellcast" broke in two at four columns.
+  assert.match(html, /<td style="[^"]*height:1\.67em[^"]*"><a [^>]*>Spellcast<\/a>/);
+  assert.match(html, /width:50\.00%[^"]*"><table[^>]*><tr><td[^>]*><a [^>]*--state idle/);
+});
