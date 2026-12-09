@@ -3,7 +3,7 @@
 All notable changes to this project will be documented in this file.  
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Dates for 0.25–0.30 are the dates each version was added to the Roll20 One-Click repository.
 
-## [1.0.4] – 2026-12-08
+## [1.1.0] - 2026-12-09
 
 Tidying from a SonarQube scan. There is no change in behaviour.
 

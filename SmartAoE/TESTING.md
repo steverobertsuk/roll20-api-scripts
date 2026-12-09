@@ -17,9 +17,9 @@ Before the live checks, run the Node tests, which need nothing but Node.js: `nod
 ## Install and handout
 
 1. Restart the sandbox.
-   - Expected: The console logs `SmartAoE v1.0.4 initialized.` and no errors. On a fresh game an `AoEControlToken` character (with CW, CCW, Trigger-ALL, Trigger-Target token actions) and a GM `AoEGenerator` macro are created.
+   - Expected: The console logs `SmartAoE v1.1.0 initialized.` and no errors. On a fresh game an `AoEControlToken` character (with CW, CCW, Trigger-ALL, Trigger-Target token actions) and a GM `AoEGenerator` macro are created.
 2. Open the Journal.
-   - Expected: A **SmartAoE — Help & Reference** handout exists, is not shown to players, shows v1.0.4, and has these sections: Overview, Quick start, Commands, !smartaoe parameters (four groups), Examples, Grid rules by game system, Other scripts, Tips & known limitations.
+   - Expected: A **SmartAoE — Help & Reference** handout exists, is not shown to players, shows v1.1.0, and has these sections: Overview, Quick start, Commands, !smartaoe parameters (four groups), Examples, Grid rules by game system, Other scripts, Tips & known limitations.
 3. Run `!smarthelp`.
    - Expected: A whisper with a link that opens the handout; no second handout is created.
 
