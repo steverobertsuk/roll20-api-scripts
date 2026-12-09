@@ -564,6 +564,25 @@ test('an unticked One-Click checkbox (empty string) turns the setting off', () =
   assert.equal(api.dtState().settings.resetSheetSaves, false);
 });
 
+test('markers come from libTokenMarkers, or the campaign when it fails', () => {
+  const lib = { getOrderedList: () => [{ tag: 'Skull::42', name: 'Skull' }, null] };
+  let api = start({ globals: { libTokenMarkers: lib } });
+  api.command('!deathtracker markers');
+  assert.match(api.lastChat(), /Skull.*Skull::42/);
+  const broken = {
+    getOrderedList: () => {
+      throw new Error('boom');
+    },
+  };
+  api = start({
+    globals: { libTokenMarkers: broken },
+    tokenMarkers: [{ tag: 'sheet-unconscious', name: 'Unconscious' }],
+  });
+  api.command('!deathtracker markers');
+  assert.match(api.lastChat(), /Unconscious.*sheet-unconscious/);
+  assert.match(api.lastChat(), /dead/);
+});
+
 test('clear removes markers and tint and forgets the token', () => {
   const api = start();
   const goblin = addNpc(api);

@@ -5,7 +5,7 @@
  * Name: DeathTracker
  * Script: DeathTracker.js
  * Version: 1.1.0
- * Built: 2026-12-09T12:22:58.237Z
+ * Built: 2026-12-09T12:29:59.569Z
  */
 const DeathTrackerMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const DeathTrackerMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'DeathTracker';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T12:22:58.237Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T12:29:59.569Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -9879,29 +9879,14 @@ const DeathTrackerMod = (() => {
         seen.set(t, { tag: t, name: toText(name) || t });
       }
     };
-    try {
-      if (
-        typeof libTokenMarkers !== 'undefined' &&
-        typeof libTokenMarkers.getOrderedList === 'function'
-      ) {
-        for (const m of libTokenMarkers.getOrderedList()) {
-          add(m.tag, m.name);
-        }
-      }
-    } catch {
-      // Fall back to the campaign's own list.
+    for (const m of libraryMarkers()) {
+      add(m?.tag, m?.name);
     }
     if (!seen.size) {
       for (const tag of COLOUR_MARKERS) {
         add(tag, tag);
       }
-      let custom = [];
-      try {
-        custom = JSON.parse(Campaign().get('token_markers') || '[]');
-      } catch {
-        custom = [];
-      }
-      for (const m of Array.isArray(custom) ? custom : []) {
+      for (const m of campaignMarkers()) {
         add(m?.tag, m?.name);
       }
       for (const tag of BUILTIN_MARKERS) {
@@ -9909,6 +9894,39 @@ const DeathTrackerMod = (() => {
       }
     }
     return [...seen.values()];
+  }
+
+  /**
+   * Returns libTokenMarkers' list, or an empty list when it is not installed or fails.
+   *
+   * @returns {object[]} Markers with tag and name.
+   */
+  function libraryMarkers() {
+    try {
+      if (
+        typeof libTokenMarkers !== 'undefined' &&
+        typeof libTokenMarkers.getOrderedList === 'function'
+      ) {
+        return [...libTokenMarkers.getOrderedList()];
+      }
+    } catch {
+      // Fall back to the campaign's own list.
+    }
+    return [];
+  }
+
+  /**
+   * Returns the campaign's custom token markers.
+   *
+   * @returns {object[]} Markers with tag and name (entries may be junk).
+   */
+  function campaignMarkers() {
+    try {
+      const custom = JSON.parse(Campaign().get('token_markers') || '[]');
+      return Array.isArray(custom) ? custom : [];
+    } catch {
+      return [];
+    }
   }
 
   /**
@@ -10161,18 +10179,27 @@ const DeathTrackerMod = (() => {
         clean.roles[id] = role;
       }
     }
-    // Anything a hand edit broke goes back to its default.
-    for (const key of Object.keys(DEFAULT_SETTINGS)) {
-      if (!checkSetting(key, clean.settings[key]).ok) {
-        clean.settings[key] = DEFAULT_SETTINGS[key];
-      }
-    }
-    for (const key of Object.keys(clean.settings)) {
-      if (!(key in DEFAULT_SETTINGS)) {
-        delete clean.settings[key];
-      }
-    }
+    cleanSettings(clean.settings);
     return { state: clean, fresh: false, migrated: false };
+  }
+
+  /**
+   * Puts settings a hand edit broke back to their defaults and drops unknown ones.
+   *
+   * @param {object} settings Settings, changed in place.
+   * @returns {void}
+   */
+  function cleanSettings(settings) {
+    for (const key of Object.keys(DEFAULT_SETTINGS)) {
+      if (!checkSetting(key, settings[key]).ok) {
+        settings[key] = DEFAULT_SETTINGS[key];
+      }
+    }
+    for (const key of Object.keys(settings)) {
+      if (!(key in DEFAULT_SETTINGS)) {
+        delete settings[key];
+      }
+    }
   }
 
   /**
@@ -10232,41 +10259,96 @@ const DeathTrackerMod = (() => {
     if (!(key in DEFAULT_SETTINGS)) {
       return { ok: false };
     }
+    const check = settingChecker(key);
+    return check ? check(value) : { ok: false };
+  }
+
+  const accept = (value) => ({ ok: true, value });
+  const refuse = () => ({ ok: false });
+
+  /**
+   * Checks the hit point bar: 1, 2 or 3 (also "bar2").
+   *
+   * @param {*} value Proposed value.
+   * @returns {{ok: boolean, value?: number}} Result.
+   */
+  function checkBar(value) {
+    const n = toNumber(toText(value).replace(/^bar/i, ''));
+    return SETTING_CHOICES.hpBar.includes(n) ? accept(n) : refuse();
+  }
+
+  /**
+   * Checks the Bloodied percentage: 0 to 99 (a trailing % is allowed).
+   *
+   * @param {*} value Proposed value.
+   * @returns {{ok: boolean, value?: number}} Result.
+   */
+  function checkPercent(value) {
+    const n = toNumber(toText(value).replace(/%$/, ''));
+    return n === null || n < 0 || n >= 100 ? refuse() : accept(Math.round(n));
+  }
+
+  /**
+   * Checks a marker's shape. Markers are checked against the game's list by the
+   * caller; an empty value means "no marker".
+   *
+   * @param {*} value Proposed value.
+   * @returns {{ok: boolean, value?: string}} Result.
+   */
+  function checkMarker(value) {
+    const v = toText(value);
+    return /[,\s]/.test(v) ? refuse() : accept(v);
+  }
+
+  /**
+   * Checks a comma-separated list of sheet field names.
+   *
+   * @param {*} value Proposed value.
+   * @returns {{ok: boolean, value?: string}} Result.
+   */
+  function checkFields(value) {
+    const list = splitList(value);
+    return list.length && list.every((f) => /^[\w-]+$/.test(f)) ? accept(list.join(',')) : refuse();
+  }
+
+  /**
+   * Picks the check for a setting.
+   *
+   * @param {string} key Setting name.
+   * @returns {((value: *) => {ok: boolean, value?: *})|null} The check, or null for none.
+   */
+  function settingChecker(key) {
     if (key === 'language') {
-      return { ok: true, value: getLocale(value) };
+      return (value) => accept(getLocale(value));
     }
     if (BOOLEAN_SETTINGS.includes(key)) {
-      const b = parseBoolean(value);
-      return b === null ? { ok: false } : { ok: true, value: b };
+      return (value) => {
+        const b = parseBoolean(value);
+        return b === null ? refuse() : accept(b);
+      };
     }
     if (key === 'hpBar') {
-      const n = toNumber(toText(value).replace(/^bar/i, ''));
-      return SETTING_CHOICES.hpBar.includes(n) ? { ok: true, value: n } : { ok: false };
+      return checkBar;
     }
     if (key === 'bloodiedPercent') {
-      const n = toNumber(toText(value).replace(/%$/, ''));
-      return n === null || n < 0 || n >= 100 ? { ok: false } : { ok: true, value: Math.round(n) };
+      return checkPercent;
     }
     if (key in SETTING_CHOICES) {
-      const v = toText(value).toLowerCase();
-      return SETTING_CHOICES[key].includes(v) ? { ok: true, value: v } : { ok: false };
+      return (value) => {
+        const v = toText(value).toLowerCase();
+        return SETTING_CHOICES[key].includes(v) ? accept(v) : refuse();
+      };
     }
     if (MARKER_SETTINGS.includes(key)) {
-      // Markers are checked against the game's list by the caller; here only
-      // the shape is checked. An empty value means "no marker".
-      const v = toText(value);
-      return /[,\s]/.test(v) ? { ok: false } : { ok: true, value: v };
+      return checkMarker;
     }
     if (key === 'hurtFxType' || key === 'healFxType') {
-      return isFxName(value) ? { ok: true, value: toText(value).toLowerCase() } : { ok: false };
+      return (value) => (isFxName(value) ? accept(toText(value).toLowerCase()) : refuse());
     }
     if (key === 'successFields' || key === 'failureFields') {
-      const list = splitList(value);
-      return list.length && list.every((f) => /^[\w-]+$/.test(f))
-        ? { ok: true, value: list.join(',') }
-        : { ok: false };
+      return checkFields;
     }
-    return { ok: false };
+    return null;
   }
 
   /**
@@ -11464,9 +11546,8 @@ const DeathTrackerMod = (() => {
    */
   function table(headings, rows) {
     const head = headings.map((h) => `<th style="${STYLE.th}">${escapeHtml(h)}</th>`).join('');
-    const body = rows
-      .map((cells) => `<tr>${cells.map((c) => `<td style="${STYLE.td}">${c}</td>`).join('')}</tr>`)
-      .join('');
+    const cell = (c) => `<td style="${STYLE.td}">${c}</td>`;
+    const body = rows.map((cells) => '<tr>' + cells.map(cell).join('') + '</tr>').join('');
     return `<table style="${STYLE.table}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   }
 
@@ -11508,7 +11589,7 @@ const DeathTrackerMod = (() => {
     const raw = (key) => tRaw(`handout.${key}`, lang);
     const code = (text) => `<span style="${STYLE.code}">${escapeHtml(text)}</span>`;
     const p = (key) => `<p style="${STYLE.p}">${h(key)}</p>`;
-    const section = (key, body) => `<h2 style="${STYLE.h2}">${h(`${key}.heading`)}</h2>${body}`;
+    const section = (key, body) => `<h2 style="${STYLE.h2}">${h(key + '.heading')}</h2>${body}`;
 
     const commands = COMMAND_LIST.map(([cmd, key]) => [
       code(`${COMMAND} ${cmd}`.trim()),
@@ -11572,8 +11653,11 @@ const DeathTrackerMod = (() => {
   function buildDeckHtml(locale) {
     const lang = getLocale(locale);
     const tr = (key, vars) => t(key, lang, vars);
-    const btn = (key, cmd, dark = false) =>
-      `<a href="${escapeHtml(`${COMMAND} ${cmd}`.trim())}" style="${dark ? STYLE.btnDark : STYLE.btn}">${escapeHtml(tr(`buttons.${key}`))}</a>`;
+    const btn = (key, cmd, dark = false) => {
+      const href = escapeHtml((COMMAND + ' ' + cmd).trim());
+      const label = escapeHtml(tr('buttons.' + key));
+      return `<a href="${href}" style="${dark ? STYLE.btnDark : STYLE.btn}">${label}</a>`;
+    };
     const group = (titleKey, descKey, buttons) =>
       `<div style="${STYLE.section}">${escapeHtml(tr(titleKey))}</div><div style="${STYLE.desc}">${escapeHtml(tr(descKey))}</div><div>${buttons.join('')}</div>`;
 
@@ -12213,8 +12297,9 @@ const DeathTrackerMod = (() => {
     installHandouts();
 
     const sandbox = getSandboxVersion();
+    const sandboxNote = sandbox ? 'Mod Script Sandbox v' + sandbox : '';
     log(
-      `-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] <=- ${sandbox ? `Mod Script Sandbox v${sandbox}` : ''}`
+      `-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] <=- ${sandboxNote}`
     );
     if (fresh || migrated) {
       const lines = [t('messages.readyHint', lang)];
