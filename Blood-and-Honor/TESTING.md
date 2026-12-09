@@ -43,6 +43,8 @@ Checked on 6 December 2026 unless marked otherwise.
 - [x] Combat Encounter Director 1.0.3: loading an encounter clears the page it was saved on.
 - [x] Start-up (1.0.0): the GM is whispered **Blood and Honor is ready** with the version and Menu, Settings and Help handout buttons; the Help button opens the handout. With **Message at start-up** off, nothing is shown.
 - [ ] Start-up (1.1.0): a new game gets the welcome card once (Menu, Status, Help, Settings and the hint); a restart is quiet; with **Show the ready message at load** on, the ready card shows with Menu, Help, Settings and Hide at load, and Hide at load turns it off. An upgraded 1.0.0 game keeps its old Message at start-up choice.
+- [ ] Help handout (1.1.0): the Languages table reads Code | Language | Own name; clicking a code switches the Mod's language, rebuilds both handouts and moves the highlight.
+- [ ] Light and dark (1.1.0): every chat card and both handouts read correctly with Roll20's Light Mode on and off (Settings > Accessibility).
 - [x] `!blood status`: **Blood by page** lists each page's count, with a note below saying what is counted and the most a page keeps.
 
 ### Notes from the live tests

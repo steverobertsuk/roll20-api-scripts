@@ -1384,3 +1384,78 @@ test('every language renders the handouts and the cards', async () => {
     }
   }
 });
+
+// --- House look -------------------------------------------------------------
+
+/**
+ * Returns the notes of a Blood and Honor handout.
+ *
+ * @param {object} api Sandbox.
+ * @param {string} name Handout name after "Blood and Honor - ".
+ * @returns {string} Notes HTML.
+ */
+function handoutNotes(api, name) {
+  const handout = [...api.objects.values()].find(
+    (o) => o.attrs._type === 'handout' && o.attrs.name === `Blood and Honor - ${name}`
+  );
+  return handout.get('notes');
+}
+
+test('the Help handout switches language from its Languages table', () => {
+  const api = start();
+  const notes = handoutNotes(api, 'Help');
+  // Code (a button with the flag) comes first, then Language and Own name.
+  assert.match(
+    notes,
+    /<tr><td[^>]*><a href="!blood config language fr" style="[^"]*"><img[^>]*>fr<\/a><\/td><td[^>]*>French<\/td><td[^>]*>Français<\/td><\/tr>/
+  );
+  assert.match(notes, /Click a code to switch to that language\./);
+  // The language in use has the main button colour.
+  assert.match(notes, /<a href="!blood config language en-US" style="background:#6a0dad/);
+  assert.match(notes, /<a href="!blood config language fr" style="background:#26303c/);
+  api.command('!blood config language fr');
+  const fr = handoutNotes(api, 'Help');
+  assert.match(fr, /<a href="!blood config language fr" style="background:#6a0dad/);
+  assert.match(fr, /Cliquez sur un code pour passer à cette langue\./);
+});
+
+test('every chat message and handout sets its own background and text colour (light and dark themes)', () => {
+  const api = createSandbox();
+  api.fixChance(1);
+  api.ready();
+  const token = addToken(api, { bar1_value: 5 });
+  api.setHp(token, 4);
+  for (const command of [
+    '!blood',
+    '!blood config',
+    '!blood level',
+    '!blood amount',
+    '!blood image list',
+    '!blood status',
+    '!blood help',
+    '!blood config showReadyMessage on',
+    '!blood level 9 x y',
+    '!blood clear page',
+    '!blood bogus',
+  ]) {
+    api.command(command, [token]);
+  }
+  api.command('!blood clear', [], 'player1');
+  const restart = createSandbox({ state: api.sandbox.state });
+  restart.ready();
+  const html = [...api.chat, ...restart.chat].map((c) => c.text.replace(/^\/w (gm|"[^"]*") /, ''));
+  for (const name of ['Help', 'Command Deck']) {
+    html.push(handoutNotes(api, name));
+  }
+  assert.ok(html.length > 12);
+  for (const text of html) {
+    const first = /^\s*<(div|table)\b[^>]*style="([^"]*)"/.exec(text);
+    assert.ok(first, `starts with a styled box: ${text.slice(0, 80)}`);
+    assert.match(first[2], /background(-color)?:/, text.slice(0, 120));
+    assert.match(first[2], /(^|;)color:/, text.slice(0, 120));
+    // Every link and button sets its own colour too.
+    for (const [a] of text.matchAll(/<a\b[^>]*>/g)) {
+      assert.match(a, /style="(?:[^"]*;)?color:/, a);
+    }
+  }
+});
