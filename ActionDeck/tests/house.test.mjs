@@ -63,6 +63,17 @@ test('the setting shows in the settings card and the Help handout', () => {
   assert.match(api.lastChat(), /not a valid setting/);
 });
 
+test('the Help handout is in the GM journal only, and players get help in chat', () => {
+  const api = start();
+  const handout = api.ofType('handout').find((h) => h.get('name') === 'ActionDeck - Help');
+  assert.equal(handout.get('inplayerjournals'), '');
+  api.command('!actiondeck help');
+  assert.match(api.lastChat(), /journal\.roll20\.net\/handout\//);
+  api.command('!actiondeck help', [], 'p1');
+  assert.match(api.lastChat(), /!actiondeck create/);
+  assert.doesNotMatch(api.lastChat(), /journal\.roll20\.net\/handout\//);
+});
+
 test('One-Click checkboxes turn the ready message on, and an unticked box turns it off', () => {
   const globalconfig = { actiondeck: { showReadyMessage: 'true' } };
   const api = createSandbox({ globals: { globalconfig } });

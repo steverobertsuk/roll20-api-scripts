@@ -5,7 +5,7 @@
  * Name: ActionDeck
  * Script: ActionDeck.js
  * Version: 1.0.0
- * Built: 2026-12-09T06:52:54.417Z
+ * Built: 2026-12-09T13:37:59.327Z
  */
 const ActionDeckMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const ActionDeckMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'ActionDeck';
   const SCRIPT_VERSION = '1.0.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T06:52:54.417Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T13:37:59.327Z';
 
   const STATE_KEY = 'ActionDeck';
   const SCHEMA_VERSION = 1;
@@ -18519,7 +18519,7 @@ const ActionDeckMod = (() => {
   }
 
   /**
-   * Shows where the help is.
+   * Shows the command list, with a link to the Help handout for the GM.
    *
    * @param {string} playerId Player ID.
    * @returns {void}
@@ -18530,7 +18530,7 @@ const ActionDeckMod = (() => {
     const rows = COMMAND_LIST.map(([cmd, key]) =>
       buildRow(`${COMMAND} ${cmd}`.trim(), t(`help.${key}`, lang))
     );
-    if (handout) {
+    if (handout && playerIsGM(playerId)) {
       rows.unshift(`<div>${handoutLink(handout.id, HANDOUT_HELP_NAME)}</div>`, buildDivider());
     }
     whisper(playerId, t('titles.help', lang), rows);
@@ -18726,7 +18726,8 @@ const ActionDeckMod = (() => {
   }
 
   /**
-   * Creates or refreshes the Help handout in the GM's language.
+   * Creates or refreshes the Help handout in the GM's language. It is in the
+   * GM's journal only: players get the command list from `help` in chat.
    *
    * @returns {void}
    */
@@ -18736,7 +18737,7 @@ const ActionDeckMod = (() => {
     if (!handout) {
       return;
     }
-    handout.set({ inplayerjournals: 'all', controlledby: '' });
+    handout.set({ inplayerjournals: '', controlledby: '' });
     ensureIcon(handout, HANDOUT_ICON, HANDOUT_ICON_PATH);
     handout.set('notes', buildHelpHtml(getLang()));
     for (const dup of duplicates) {

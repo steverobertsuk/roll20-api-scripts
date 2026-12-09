@@ -30,4 +30,4 @@ First version, not yet released: a journal handout of one-press action buttons f
 - Menus and the Help handout in 24 languages.
 - The house look shared by MidNiteShadow7's Mods: the ActionDeck icon on every chat card and handout, the shared card colours with ActionDeck's purple accent, and messages that read in Roll20's light and dark themes.
 - A welcome card on first install, and a ready card at each sandbox start when the setting **Show the ready message at load** (`showReadyMessage`, off by default, also a One-Click checkbox) is on.
-- Language buttons in the Help handout: each code in the Languages table switches to that language.
+- Language buttons in the Help handout: each code in the Languages table switches to that language. The Help handout is in the GM's journal only; players get the command list from `!actiondeck help`.

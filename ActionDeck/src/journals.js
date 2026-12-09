@@ -152,7 +152,8 @@ export function buildHelpHtml(locale) {
 }
 
 /**
- * Creates or refreshes the Help handout in the GM's language.
+ * Creates or refreshes the Help handout in the GM's language. It is in the
+ * GM's journal only: players get the command list from `help` in chat.
  *
  * @returns {void}
  */
@@ -162,7 +163,7 @@ export function installHandouts() {
   if (!handout) {
     return;
   }
-  handout.set({ inplayerjournals: 'all', controlledby: '' });
+  handout.set({ inplayerjournals: '', controlledby: '' });
   ensureIcon(handout, HANDOUT_ICON, HANDOUT_ICON_PATH);
   handout.set('notes', buildHelpHtml(getLang()));
   for (const dup of duplicates) {

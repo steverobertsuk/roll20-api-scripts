@@ -663,7 +663,7 @@ export function showSettings(playerId) {
 }
 
 /**
- * Shows where the help is.
+ * Shows the command list, with a link to the Help handout for the GM.
  *
  * @param {string} playerId Player ID.
  * @returns {void}
@@ -674,7 +674,7 @@ export function showHelp(playerId) {
   const rows = COMMAND_LIST.map(([cmd, key]) =>
     buildRow(`${COMMAND} ${cmd}`.trim(), t(`help.${key}`, lang))
   );
-  if (handout) {
+  if (handout && playerIsGM(playerId)) {
     rows.unshift(`<div>${handoutLink(handout.id, HANDOUT_HELP_NAME)}</div>`, buildDivider());
   }
   whisper(playerId, t('titles.help', lang), rows);
