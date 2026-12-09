@@ -269,6 +269,11 @@ Object.assign(SCENARIOS, {
     `${AOE} --aoeType|circle, float --radius|10ft --controlTokName|Nobody ${END} @caster`,
     `${AOE} --aoeType|circle, float --radius|10ft --controlTokSide|3 ${END} @caster`,
   ]),
+  'control token self needs a floating circle or square': flow([
+    `${AOE} --aoeType|cone, float --radius|10ft --controlTokName|self ${END} @gob3`,
+    `${AOE} --aoeType|line, float --radius|10ft --controlTokName|self ${END} @gob3`,
+    `${AOE} --aoeType|square, float --radius|10ft --controlTokName|self ${END} @gob3`,
+  ]),
   'walls block and spread': flow([
     async (api) => {
       wall(api, 455, 105, 455, 525);

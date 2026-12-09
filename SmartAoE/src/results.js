@@ -1,15 +1,7 @@
 // ————— RESULTS OUTPUT —————
 //this was modified from Jakob's group-check api script
 
-import {
-  buildDamageRows,
-  buildDescRow,
-  buildGMOutput,
-  buildSaveHeaderRow,
-  buildSaveRow,
-  buildTableBody,
-  buildTitle,
-} from './cards.js';
+import { buildDamageRows, buildDescRow, buildGMOutput, buildSaveHeaderRow, buildSaveRow, buildTableBody, buildTitle } from './cards.js';
 import { cardCounters, scriptName } from './constants.js';
 import { addStatusMarkers, applyDamage, applyMathRule } from './damage.js';
 import { pushUniqueElementToArray } from './geometry.js';

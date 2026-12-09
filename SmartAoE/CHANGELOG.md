@@ -19,6 +19,7 @@ Work in progress.
 - **A plain `--aoeType|cone`** no longer whispers "Unable to determine cone width" every time. A cone with no width is a 90° cone, as documented; the warning is kept for a width that cannot be read, such as `cone, abc`.
 - **`!smartpinggm` and `!smartpingall` typed with a token selected** ping that token instead of saying "TokenID undefined does not exist". With nothing selected and no id they say what to do.
 - **`--offset` with a negative y value on a large token.** On a token bigger than one square, the y offset was moved by half the token's height in the direction of the x offset, not its own. An AoE offset straight up from a large token (`--offset|0,-2`) started half a token too low.
+- **`--controlTokName|self` with a cone, line or wall** is now refused with the "Config Error" message, as documented. The check never looked at the shape, so any floating AoE with a radius was let through and drawn around the caster.
 
 ## [1.0.3] – 2026-11-02
 

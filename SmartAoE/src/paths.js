@@ -9,21 +9,22 @@ import { getCleanImgsrc, pt } from './points.js';
  * optionally setting tooltip and side.
  * Whispers an error and returns early if the image is not in a Roll20 library or the requested side is invalid.
  *
- * @param {string} who - Player name used in error whispers.
- * @param {string} tokenJSON - Default token JSON of the control token character.
- * @param {string} pageID - Page to create the token(s) on.
- * @param {number} spawnX - Left (centre x) in pixels.
- * @param {number} spawnY - Top (centre y) in pixels.
- * @param {number} size - Width and height in pixels.
- * @param {string} controlledby - Comma-separated player ids that control the token.
- * @param {boolean} isDrawing - Whether the token is marked as a drawing.
- * @param {number|string} currentSideNew - 1-based side to show, a non-number for a random side, or -999 to leave
- *   unchanged.
- * @param {string} tooltip - Tooltip text; '' for none.
- * @param {number} [numSpawns=1] - Number of tokens to create (1 or 2).
+ * @param {object} spawn - What to create:
+ * @param {string} spawn.who - Player name used in error whispers.
+ * @param {string} spawn.tokenJSON - Default token JSON of the control token character.
+ * @param {string} spawn.pageID - Page to create the token(s) on.
+ * @param {number} spawn.spawnX - Left (centre x) in pixels.
+ * @param {number} spawn.spawnY - Top (centre y) in pixels.
+ * @param {number} spawn.size - Width and height in pixels.
+ * @param {string} spawn.controlledby - Comma-separated player ids that control the token.
+ * @param {boolean} spawn.isDrawing - Whether the token is marked as a drawing.
+ * @param {number|string} spawn.currentSideNew - 1-based side to show, a non-number for a random side, or -999 to
+ *   leave unchanged.
+ * @param {string} spawn.tooltip - Tooltip text; '' for none.
+ * @param {number} [spawn.numSpawns=1] - Number of tokens to create (1 or 2).
  * @returns {Promise<object[]|undefined>} The created Roll20 graphic (token) objects, or undefined on error.
  */
-export const spawnTokenAtXY = async function (
+export const spawnTokenAtXY = async function ({
   who,
   tokenJSON,
   pageID,
@@ -35,7 +36,7 @@ export const spawnTokenAtXY = async function (
   currentSideNew,
   tooltip,
   numSpawns = 1,
-) {
+}) {
   let controlTok;
   let controlTok2;
   const controlToks = [];

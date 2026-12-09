@@ -54,157 +54,95 @@ export const updateAoELink = function (linkIndex, pathIDs, originIndex, bounding
   state[scriptName].links[linkIndex].boundingBox = boundingBox;
 };
 
+/** The link keys copied unchanged from the options, in the order they are stored (saved state keeps this order). */
+const LINK_KEYS_HEAD = [
+  'controlTokName',
+  'aoeType',
+  'coneWidth',
+  'aoeFloat',
+  'instant',
+  'forceIntersection',
+  'aoeColor',
+  'aoeOutlineColor',
+  'gridColor',
+  'radius',
+  'wallWidth',
+  'fxType',
+  'minGridArea',
+  'minTokArea',
+  'pageID',
+  'originTokID',
+  'controlTokID',
+];
+const LINK_KEYS_TAIL = [
+  'saveFormula',
+  'saveName',
+  'ignoreAttr',
+  'ignoreVal',
+  'DC',
+  'noSave',
+  'damageBar',
+  'autoApply',
+  'damageFormula1',
+  'damageFormula2',
+  'damageBase1',
+  'damageBase2',
+  'damageType1',
+  'damageType2',
+  'rollDamage1',
+  'rollDamage2',
+  'damageSaveRule',
+  'resistanceRule',
+  'vulnerableRule',
+  'immunityRule',
+  'resistAttrs',
+  'vulnerableAttrs',
+  'immunityAttrs',
+  'conditionPass',
+  'conditionFail',
+  'zeroHPmarker',
+  'removeAtZero',
+  'hideNames',
+  'spawnSound',
+  'moveSound',
+  'triggerSound',
+  'deleteSound',
+  'cardParameters',
+  'whisperString',
+  'whisperAll',
+  'whisperResults',
+  'outlineOnly',
+  'aoeLayer',
+  'casterCondition',
+  'casterConditionOnFail',
+  'affectsCaster',
+  'blockedBy',
+];
+
 /**
- * Creates a new AoE link record from all of the parsed !smartaoe options and saves it to state[scriptName].links.
+ * Creates a new AoE link record from the parsed !smartaoe options and saves it to state[scriptName].links.
  * Also records the zero-HP markers via rememberZeroHPMarkers.
- * Each parameter is copied to the link property of the same name; only those whose meaning is not obvious are listed.
  *
- * @param {string} controlTokName - Name of the control token.
- * @param {string} controlTokID - Id of the control token that moves the AoE.
- * @param {string} aoeType - AoE shape (e.g. 'square', 'circle', 'PFcircle', 'line', 'cone', '5econe', 'PFcone').
- * @param {pt} originPt - Starting origin point, stored as originPts[0].
- * @param {string} originTokID - Id of the caster/origin token.
- * @param {string} pathID - Id of the AoE's first drawn path (the link keeps a list of path ids).
- * @param {string} pageID - Page the AoE is on.
- * @param {object} cardParameters - Chat card style settings for the results card.
- * @param {...*} rest - The remaining options (save, damage, resistance, condition, sound, whisper, layer and caster
- *   settings) stored unchanged.
+ * @param {object} o - The AoE options (see options.js), plus controlTokID, originPt (the starting origin, stored
+ *   as originPts[0]), originTokID, pathID (the first drawn path), pageID and whisperString.
  * @returns {object} The new link object.
  */
-export const makeAoELink = function (
-  controlTokName,
-  controlTokID,
-  aoeType,
-  coneWidth,
-  aoeFloat,
-  instant,
-  forceIntersection,
-  aoeColor,
-  aoeOutlineColor,
-  gridColor,
-  radius,
-  wallWidth,
-  originType,
-  originPt,
-  minGridArea,
-  minTokArea,
-  originTokID,
-  pathID,
-  pageID,
-  fxType,
-  saveFormula,
-  saveName,
-  ignoreAttr,
-  ignoreVal,
-  DC,
-  noSave,
-  damageBar,
-  autoApply,
-  damageFormula1,
-  damageFormula2,
-  damageBase1,
-  damageBase2,
-  damageType1,
-  damageType2,
-  rollDamage1,
-  rollDamage2,
-  damageSaveRule,
-  resistanceRule,
-  vulnerableRule,
-  immunityRule,
-  resistAttrs,
-  vulnerableAttrs,
-  immunityAttrs,
-  conditionPass,
-  conditionFail,
-  zeroHPmarker,
-  removeAtZero,
-  hideNames,
-  spawnSound,
-  moveSound,
-  triggerSound,
-  deleteSound,
-  cardParameters,
-  whisperString,
-  whisperAll,
-  whisperResults,
-  outlineOnly,
-  aoeLayer,
-  casterCondition,
-  casterConditionOnFail,
-  affectsCaster,
-  blockedBy,
-) {
-  const link = {
-    //tokName: state[scriptName].links.length.toString(),
-    controlTokName: controlTokName,
-    aoeType: aoeType,
-    coneWidth: coneWidth,
-    aoeFloat: aoeFloat,
-    instant: instant,
-    forceIntersection: forceIntersection,
-    aoeColor: aoeColor,
-    aoeOutlineColor: aoeOutlineColor,
-    gridColor: gridColor,
-    radius: radius,
-    wallWidth: wallWidth,
-    fxType: fxType,
-    minGridArea: minGridArea,
-    minTokArea: minTokArea,
-    pageID: pageID,
-    originTokID: originTokID,
-    controlTokID: controlTokID,
-    boundingBox: [], //will be array of pts [UL, UR, LR, LL], defined by the min/max x/y of the affected grid squares
-    originType: originType,
-    originPts: [originPt],
-    originIndex: 0,
-    pathIDs: [pathID],
-    saveFormula: saveFormula,
-    saveName: saveName,
-    ignoreAttr: ignoreAttr,
-    ignoreVal: ignoreVal,
-    DC: DC,
-    noSave: noSave,
-    damageBar: damageBar,
-    autoApply: autoApply,
-    damageFormula1: damageFormula1,
-    damageFormula2: damageFormula2,
-    damageBase1: damageBase1,
-    damageBase2: damageBase2,
-    damageType1: damageType1,
-    damageType2: damageType2,
-    rollDamage1: rollDamage1,
-    rollDamage2: rollDamage2,
-    damageSaveRule: damageSaveRule,
-    resistanceRule: resistanceRule,
-    vulnerableRule: vulnerableRule,
-    immunityRule: immunityRule,
-    resistAttrs: resistAttrs,
-    vulnerableAttrs: vulnerableAttrs,
-    immunityAttrs: immunityAttrs,
-    conditionPass: conditionPass,
-    conditionFail: conditionFail,
-    zeroHPmarker: zeroHPmarker,
-    removeAtZero: removeAtZero,
-    hideNames: hideNames,
-    spawnSound: spawnSound,
-    moveSound: moveSound,
-    triggerSound: triggerSound,
-    deleteSound: deleteSound,
-    cardParameters: cardParameters,
-    whisperString: whisperString,
-    whisperAll: whisperAll,
-    whisperResults: whisperResults,
-    outlineOnly: outlineOnly,
-    aoeLayer: aoeLayer,
-    casterCondition: casterCondition,
-    casterConditionOnFail: casterConditionOnFail,
-    affectsCaster: affectsCaster,
-    blockedBy: blockedBy,
-  };
+export const makeAoELink = function (o) {
+  const link = {};
+  LINK_KEYS_HEAD.forEach((key) => {
+    link[key] = o[key];
+  });
+  link.boundingBox = []; //will be array of pts [UL, UR, LR, LL], defined by the min/max x/y of the affected grid squares
+  link.originType = o.originType;
+  link.originPts = [o.originPt];
+  link.originIndex = 0;
+  link.pathIDs = [o.pathID];
+  LINK_KEYS_TAIL.forEach((key) => {
+    link[key] = o[key];
+  });
 
   state[scriptName].links.push(link);
-  rememberZeroHPMarkers(zeroHPmarker);
+  rememberZeroHPMarkers(o.zeroHPmarker);
   return link;
 };
 
