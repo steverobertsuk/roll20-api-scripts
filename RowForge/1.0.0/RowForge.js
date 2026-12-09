@@ -5,7 +5,7 @@
  * Name: RowForge
  * Script: RowForge.js
  * Version: 1.0.0
- * Built: 2026-12-09T12:47:48.080Z
+ * Built: 2026-12-09T12:55:04.113Z
  */
 const RowForgeMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const RowForgeMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'RowForge';
   const SCRIPT_VERSION = '1.0.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T12:47:48.080Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T12:55:04.113Z';
 
   const STATE_KEY = SCRIPT_NAME;
   const SCHEMA_VERSION = 1;
@@ -1352,42 +1352,65 @@ const RowForgeMod = (() => {
     };
   }
 
+  const REFUSED = Object.freeze({ ok: false });
+
+  /**
+   * Checks a field list: field names or patterns separated by commas. "none"
+   * empties a list that may be empty.
+   *
+   * @param {string} text Typed list.
+   * @param {boolean} mayBeEmpty Whether the list may be empty.
+   * @returns {{ok: boolean, value?: string}} Result with the cleaned list.
+   */
+  function checkFieldList(text, mayBeEmpty) {
+    if (text.toLowerCase() === 'none') {
+      return mayBeEmpty ? { ok: true, value: '' } : REFUSED;
+    }
+    const items = splitList(text);
+    const valid = items.every((item) => /^[\w*-]+$/.test(item));
+    if (!valid || (!mayBeEmpty && items.length === 0)) {
+      return REFUSED;
+    }
+    return { ok: true, value: items.join(', ') };
+  }
+
+  /**
+   * Accepts text up to a length.
+   *
+   * @param {number} max Longest text allowed.
+   * @returns {(text: string) => {ok: boolean, value?: string}} Checker.
+   */
+  const textUpTo = (max) => (text) => (text.length <= max ? { ok: true, value: text } : REFUSED);
+
+  // How each setting that is not on or off checks its typed text.
+  const SETTING_CHECKS = {
+    language: (text) => {
+      const locale = normalizeLocale(text);
+      return locale ? { ok: true, value: locale } : REFUSED;
+    },
+    template: textUpTo(200),
+    masterPrefix: textUpTo(40),
+    nameFields: (text) => checkFieldList(text, false),
+    skipFields: (text) => checkFieldList(text, true),
+    onceFields: (text) => checkFieldList(text, true),
+  };
+
   /**
    * Checks a value for a setting.
    *
    * @param {string} key Setting name.
    * @param {*} value Proposed value.
-   * @returns {{ok: boolean, value?: string}} Result with the cleaned value.
+   * @returns {{ok: boolean, value?: string|boolean}} Result with the cleaned value.
    */
   function checkSetting(key, value) {
-    if (!Object.hasOwn(DEFAULT_SETTINGS, key)) {
-      return { ok: false };
-    }
-    const text = toText(value);
     if (BOOLEAN_SETTINGS.includes(key)) {
       const flag = readFlag(value);
-      return flag === null ? { ok: false } : { ok: true, value: flag };
+      return flag === null ? REFUSED : { ok: true, value: flag };
     }
-    if (key === 'language') {
-      const locale = normalizeLocale(text);
-      return locale ? { ok: true, value: locale } : { ok: false };
+    if (!Object.hasOwn(DEFAULT_SETTINGS, key) || !Object.hasOwn(SETTING_CHECKS, key)) {
+      return REFUSED;
     }
-    if (key === 'template') {
-      return text.length <= 200 ? { ok: true, value: text } : { ok: false };
-    }
-    if (key === 'masterPrefix') {
-      return text.length <= 40 ? { ok: true, value: text } : { ok: false };
-    }
-    // The two lists: field names or patterns separated by commas. "none" empties a list.
-    if (text.toLowerCase() === 'none') {
-      return key === 'nameFields' ? { ok: false } : { ok: true, value: '' };
-    }
-    const items = splitList(text);
-    const valid = items.every((item) => /^[\w*-]+$/.test(item));
-    if (!valid || (key === 'nameFields' && items.length === 0)) {
-      return { ok: false };
-    }
-    return { ok: true, value: items.join(', ') };
+    return SETTING_CHECKS[key](toText(value));
   }
 
   /**
@@ -3397,7 +3420,7 @@ const RowForgeMod = (() => {
    */
   function settingCommand(key, value, label, lang) {
     if (BOOLEAN_SETTINGS.includes(key)) {
-      const option = (c) => `${t(`settings.${key}.options.${c}`, lang)},${c}`;
+      const option = (c) => `${settingText(key, c === 'on', lang)},${c}`;
       return `${COMMAND} set ${key} ?{${queryText(label)}|${option('on')}|${option('off')}}`;
     }
     return `${COMMAND} set ${key} ?{${queryText(label)}|${queryText(value)}}`;
