@@ -214,7 +214,14 @@ export const handlePingCommand = async function (msg) {
   const { whisperString } = getCaller(msg);
 
   const args = msg.content.split(/\s+/);
-  const tokenID = args[1];
+  //the chat card buttons pass the token id; typed by hand, the selected token is pinged
+  const tokenID = args[1] || (msg.selected && msg.selected[0] ? msg.selected[0]._id : undefined);
+  if (tokenID === undefined) {
+    sendChat(scriptName, `${whisperString} Select a token, or give its token id, to ping it.`, null, {
+      noarchive: true,
+    });
+    return;
+  }
 
   const token = getObj('graphic', tokenID);
   if (token) {

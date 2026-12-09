@@ -4323,9 +4323,7 @@
   "steps": [
    {
     "step": "!smartaoe {{ --aoeType|cone --radius|15ft --title|Shape }}",
-    "chat": [
-     "SmartAoE: /w \"The GM\" Unable to determine cone width. 90deg cone will be used."
-    ],
+    "chat": [],
     "logs": [],
     "fx": [],
     "order": [
@@ -4496,9 +4494,7 @@
   "steps": [
    {
     "step": "!smartaoe {{ --aoeType|cone --radius|30ft --title|Shape }}",
-    "chat": [
-     "SmartAoE: /w \"The GM\" Unable to determine cone width. 90deg cone will be used."
-    ],
+    "chat": [],
     "logs": [],
     "fx": [],
     "order": [
@@ -4696,9 +4692,7 @@
   "steps": [
    {
     "step": "!smartaoe {{ --aoeType|cone --radius|3u --title|Shape }}",
-    "chat": [
-     "SmartAoE: /w \"The GM\" Unable to determine cone width. 90deg cone will be used."
-    ],
+    "chat": [],
     "logs": [],
     "fx": [],
     "order": [
@@ -8944,9 +8938,7 @@
   "steps": [
    {
     "step": "!smartaoe {{ --aoeType|cone --radius|30ft --title|Cone of Cold --DC|13 --saveFormula|5eCON --damageFormula1|[[8d8]] --damageType1|cold --whisperAll|1 }}",
-    "chat": [
-     "SmartAoE: /w \"The GM\" Unable to determine cone width. 90deg cone will be used."
-    ],
+    "chat": [],
     "logs": [],
     "fx": [],
     "order": [
@@ -10532,9 +10524,7 @@
    },
    {
     "step": "!smartaoe {{ --aoeType|cone --radius|30ft --blockedBy|walls }}",
-    "chat": [
-     "SmartAoE: /w \"The GM\" Unable to determine cone width. 90deg cone will be used."
-    ],
+    "chat": [],
     "logs": [],
     "fx": [],
     "order": [
@@ -11429,17 +11419,26 @@
    },
    {
     "step": "!smartpinggm",
-    "chat": [
-     "SmartAoE: /w \"The GM\" TokenID undefined does not exist. Perhaps it was deleted or the id is incorrect."
-    ],
+    "chat": [],
     "logs": [],
-    "fx": [],
+    "fx": [
+     {
+      "ping": [
+       525,
+       315,
+       "page1",
+       "gm1",
+       true,
+       "gm1"
+      ]
+     }
+    ],
     "order": []
    },
    {
     "step": "!smartpingall",
     "chat": [
-     "SmartAoE: /w \"The GM\" TokenID undefined does not exist. Perhaps it was deleted or the id is incorrect."
+     "SmartAoE: /w \"The GM\" Select a token, or give its token id, to ping it."
     ],
     "logs": [],
     "fx": [],
@@ -11653,9 +11652,7 @@
    },
    {
     "step": "!smartaoe {{ --aoeType|cone --radius|20ft }}",
-    "chat": [
-     "SmartAoE: /w \"The GM\" Unable to determine cone width. 90deg cone will be used."
-    ],
+    "chat": [],
     "logs": [],
     "fx": [],
     "order": [

@@ -186,9 +186,8 @@ export const handleCreateAoeCommand = async function (msg) {
         } else if (w.includes('cone')) {
           aoeType = 'cone';
           const tempType = param.split(',').map((layer) => layer.trim());
-          if (tempType.length > 1) {
-            coneWidth = parseFloat(tempType[1]);
-          }
+          //a plain "cone" is a 90deg cone; only a width that is given but unreadable is worth a warning
+          coneWidth = tempType.length > 1 && tempType[1] !== '' ? parseFloat(tempType[1]) : 90;
           if (!isNumber(coneWidth)) {
             sendChat(scriptName, `${whisperString} Unable to determine cone width. 90deg cone will be used.`);
             coneWidth = 90;

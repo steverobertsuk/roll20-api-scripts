@@ -5,7 +5,7 @@
  * Name: SmartAoE
  * Script: SmartAoE.js
  * Version: 1.1.0
- * Built: 2026-12-09T03:20:00.701Z
+ * Built: 2026-12-09T03:59:45.301Z
  */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 const SmartAoEMod = (() => {
@@ -4192,7 +4192,14 @@ const SmartAoEMod = (() => {
     const { whisperString } = getCaller(msg);
 
     const args = msg.content.split(/\s+/);
-    const tokenID = args[1];
+    //the chat card buttons pass the token id; typed by hand, the selected token is pinged
+    const tokenID = args[1] || (msg.selected && msg.selected[0] ? msg.selected[0]._id : undefined);
+    if (tokenID === undefined) {
+      sendChat(scriptName, `${whisperString} Select a token, or give its token id, to ping it.`, null, {
+        noarchive: true,
+      });
+      return;
+    }
 
     const token = getObj('graphic', tokenID);
     if (token) {
@@ -5117,9 +5124,8 @@ const SmartAoEMod = (() => {
           } else if (w.includes('cone')) {
             aoeType = 'cone';
             const tempType = param.split(',').map((layer) => layer.trim());
-            if (tempType.length > 1) {
-              coneWidth = parseFloat(tempType[1]);
-            }
+            //a plain "cone" is a 90deg cone; only a width that is given but unreadable is worth a warning
+            coneWidth = tempType.length > 1 && tempType[1] !== '' ? parseFloat(tempType[1]) : 90;
             if (!isNumber(coneWidth)) {
               sendChat(scriptName, `${whisperString} Unable to determine cone width. 90deg cone will be used.`);
               coneWidth = 90;
