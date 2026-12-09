@@ -244,3 +244,29 @@ test('every chat message and handout sets its own background and text colour (li
   assert.match(api.allChat(), /Applied \d+ damage to Goblin/, 'a damage line was checked');
   assert.ok(api.chat.length > 12, `enough messages were checked (${api.chat.length})`);
 });
+
+test('every language builds its menus, messages and Help handout with no unfilled text or bare [[', async () => {
+  const codes = 'af ca zh-TW cs da nl en-US fi fr de el he hu it ja ko pl pt-PT pt-BR ru es sv tr uk'.split(' ');
+  for (const code of codes) {
+    const { api, caster } = await game();
+    await api.command(`!smartaoe set language ${code}`);
+    assert.equal(api.aoeState().config.language, code);
+    for (const cmd of [
+      '!smartaoe menu',
+      '!smartaoe spells',
+      '!smartaoe set',
+      '!smartaoe spell wish',
+      '!smarttrigger',
+    ]) {
+      await api.command(cmd, [caster]);
+    }
+    const chat = api.chat.map((m) => m.text).filter((t) => !t.includes('&{template'));
+    const notes = decode(api.handout(HELP).attrs.notes);
+    assert.deepEqual(
+      chat.filter((t) => t.includes('[[')),
+      [],
+      `${code}: a literal [[ would make Roll20 roll it`,
+    );
+    assert.doesNotMatch(chat.join('\n') + notes, /undefined|\{[a-zA-Z]+\}/, `${code}: unfilled text`);
+  }
+});
