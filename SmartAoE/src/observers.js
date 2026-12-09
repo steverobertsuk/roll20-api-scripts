@@ -21,6 +21,15 @@ export const observeTokenChange = function (handler) {
 };
 
 /**
+ * Copies a token's properties as they are now, to pass to observers as the previous state. The JSON round trip goes
+ * through Roll20's own toJSON, which structuredClone would not call, and gives a plain object of the properties.
+ *
+ * @param {object} tok - Roll20 graphic (token).
+ * @returns {object} Its properties.
+ */
+export const tokenSnapshot = (tok) => JSON.parse(JSON.stringify(tok));
+
+/**
  * Calls every handler registered for the given event with the changed object and its previous state.
  * Exceptions thrown by a handler are caught and logged so one bad observer cannot break the others.
  *

@@ -5,7 +5,7 @@
  * Name: SmartAoE
  * Script: SmartAoE.js
  * Version: 1.1.0
- * Built: 2026-12-09T06:27:29.640Z
+ * Built: 2026-12-09T06:30:49.757Z
  */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 const SmartAoEMod = (() => {
@@ -114,6 +114,15 @@ const SmartAoEMod = (() => {
       observers.tokenChange.push(handler);
     }
   };
+
+  /**
+   * Copies a token's properties as they are now, to pass to observers as the previous state. The JSON round trip goes
+   * through Roll20's own toJSON, which structuredClone would not call, and gives a plain object of the properties.
+   *
+   * @param {object} tok - Roll20 graphic (token).
+   * @returns {object} Its properties.
+   */
+  const tokenSnapshot = (tok) => JSON.parse(JSON.stringify(tok));
 
   /**
    * Calls every handler registered for the given event with the changed object and its previous state.
@@ -254,7 +263,7 @@ const SmartAoEMod = (() => {
       removeToken(tokID);
     } else {
       //grab the previous token settings before setting new ones
-      const prevTok = JSON.parse(JSON.stringify(tok));
+      const prevTok = tokenSnapshot(tok);
       //set new tok settings
       newHP.forEach((hp, idx) => {
         tok.set(`bar${bar[idx]}_value`, hp);
@@ -333,7 +342,7 @@ const SmartAoEMod = (() => {
     }
 
     //grab the previous token settings before setting new ones
-    const prevTok = JSON.parse(JSON.stringify(tok));
+    const prevTok = tokenSnapshot(tok);
     //set new tok settings (no stray leading/trailing commas)
     tok.set('statusmarkers', currentMarkers.concat(newMarkers).join(','));
     //trigger tokenChange event for other api scripts
@@ -365,7 +374,7 @@ const SmartAoEMod = (() => {
     }
 
     //grab the previous token settings before setting new ones
-    const prevTok = JSON.parse(JSON.stringify(tok));
+    const prevTok = tokenSnapshot(tok);
     //set new tok settings
     tok.set('statusmarkers', currentMarkers.join(','));
     //trigger tokenChange event for other api scripts
@@ -3186,7 +3195,7 @@ const SmartAoEMod = (() => {
     const newPt = getClosestGridPt(tokPt, intersections, pageGridIncrement);
 
     //grab the previous token settings before setting new ones
-    const prevTok = JSON.parse(JSON.stringify(tok));
+    const prevTok = tokenSnapshot(tok);
     //set new tok settings
     tok.set({ left: newPt.x, top: newPt.y });
     //trigger tokenChange event for other api scripts

@@ -1,6 +1,6 @@
 // ————— DAMAGE & MARKERS —————
 
-import { notifyObservers } from './observers.js';
+import { notifyObservers, tokenSnapshot } from './observers.js';
 
 /**
  * Deletes a graphic from the board if it still exists.
@@ -119,7 +119,7 @@ export const applyDamage = function (tokID, name, bar, damageArr, zeroHPmarker, 
     removeToken(tokID);
   } else {
     //grab the previous token settings before setting new ones
-    const prevTok = JSON.parse(JSON.stringify(tok));
+    const prevTok = tokenSnapshot(tok);
     //set new tok settings
     newHP.forEach((hp, idx) => {
       tok.set(`bar${bar[idx]}_value`, hp);
@@ -198,7 +198,7 @@ export const addStatusMarkers = function (tokID, markerString) {
   }
 
   //grab the previous token settings before setting new ones
-  const prevTok = JSON.parse(JSON.stringify(tok));
+  const prevTok = tokenSnapshot(tok);
   //set new tok settings (no stray leading/trailing commas)
   tok.set('statusmarkers', currentMarkers.concat(newMarkers).join(','));
   //trigger tokenChange event for other api scripts
@@ -230,7 +230,7 @@ export const removeStatusMarkers = function (tokID, markerString) {
   }
 
   //grab the previous token settings before setting new ones
-  const prevTok = JSON.parse(JSON.stringify(tok));
+  const prevTok = tokenSnapshot(tok);
   //set new tok settings
   tok.set('statusmarkers', currentMarkers.join(','));
   //trigger tokenChange event for other api scripts

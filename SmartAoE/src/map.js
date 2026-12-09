@@ -8,7 +8,7 @@ import {
   getPossibleOriginPts,
 } from './geometry.js';
 import { updateAoELink } from './links.js';
-import { notifyObservers } from './observers.js';
+import { notifyObservers, tokenSnapshot } from './observers.js';
 import {
   build5eCone,
   buildCirclePath,
@@ -290,7 +290,7 @@ export const snapToIntersection = function (tok) {
   const newPt = getClosestGridPt(tokPt, intersections, pageGridIncrement);
 
   //grab the previous token settings before setting new ones
-  const prevTok = JSON.parse(JSON.stringify(tok));
+  const prevTok = tokenSnapshot(tok);
   //set new tok settings
   tok.set({ left: newPt.x, top: newPt.y });
   //trigger tokenChange event for other api scripts
