@@ -248,12 +248,13 @@ test('every button in a chat card is a fixed-size cell, and the buttons of a row
       /<a style="[^"]*display:inline-block/,
       `inline button: ${text.slice(0, 160)}`
     );
-    for (const row of text.match(/<tr>.*?<\/tr>/g) || []) {
-      const heights = [...row.matchAll(/<td[^>]*style="[^"]*height:([\d.]+em)[^"]*"><a /g)].map(
+    // Each button table (border-spacing:3px) holds one height for every button in it.
+    for (const table of text.split('border-spacing:3px').slice(1)) {
+      const heights = [...table.matchAll(/<td style="[^"]*height:([\d.]+em)[^"]*"><a /g)].map(
         (m) => m[1]
       );
       buttons += heights.length;
-      assert.ok(new Set(heights).size <= 1, `uneven row: ${row.slice(0, 200)}`);
+      assert.ok(new Set(heights).size <= 1, `uneven buttons: ${table.slice(0, 200)}`);
     }
   }
   assert.ok(buttons > 20, `buttons laid out: ${buttons}`);
