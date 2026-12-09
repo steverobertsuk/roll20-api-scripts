@@ -5,7 +5,7 @@
  * Name: RowForge
  * Script: RowForge.js
  * Version: 1.0.0
- * Built: 2026-12-09T19:06:11.452Z
+ * Built: 2026-12-09T20:25:08.099Z
  */
 const RowForgeMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const RowForgeMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'RowForge';
   const SCRIPT_VERSION = '1.0.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T19:06:11.452Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T20:25:08.099Z';
 
   const STATE_KEY = SCRIPT_NAME;
   const SCHEMA_VERSION = 1;
@@ -26,6 +26,13 @@ const RowForgeMod = (() => {
   const API_PLAYER_ID = 'API';
 
   const HANDOUT_HELP_NAME = `${SCRIPT_NAME} - Help`;
+  // Journal icon (the handout's avatar) and chat-card header icon: the purple
+  // RowForge icon in Roll20's file store, a 100 pixel copy because Roll20 shows
+  // the full-size file at the top of an open handout. Roll20 keeps an avatar as
+  // `.../max.webp?<number>`, so an icon is matched on its image path. Only the
+  // webp files exist (thumb.png is a 404).
+  const HANDOUT_ICON_PATH = '/images/509885781/srr7N0mDBo8RNSy_ZFYlKQ/';
+  const HANDOUT_ICON = `https://files.d20.io${HANDOUT_ICON_PATH}thumb.webp`;
   // A chat link to this opens a handout in the journal.
   const HANDOUT_URL = 'http://journal.roll20.net/handout/';
 
@@ -189,6 +196,21 @@ const RowForgeMod = (() => {
   }
 
   /**
+   * Gives a handout the Mod's journal icon, unless it already has it or there
+   * is no icon to give.
+   *
+   * @param {object} handout Roll20 handout.
+   * @param {string} icon Icon URL.
+   * @param {string} iconPath The part of the URL that identifies the image.
+   * @returns {void}
+   */
+  function ensureIcon(handout, icon, iconPath) {
+    if (handout && icon && !String(handout.get('avatar') || '').includes(iconPath)) {
+      handout.set('avatar', icon);
+    }
+  }
+
+  /**
    * Makes a short, stable hash of a piece of text (TEMPLATE_FORMAT.md, section 8).
    *
    * @param {string} text Text to hash.
@@ -291,6 +313,10 @@ const RowForgeMod = (() => {
 
   const CHAT_CONTENT_STYLE = 'padding:5px 8px;line-height:1.5';
 
+  // The Mod's icon at the left of every card header (house style).
+  const CHAT_ICON_STYLE =
+    'width:18px;height:18px;vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px';
+
   // Small print under an item or at the foot of a card.
   const NOTE_STYLE = `color:${COLOR_MUTED};font-size:0.85em;line-height:1.35;margin:2px 0`;
 
@@ -370,7 +396,9 @@ const RowForgeMod = (() => {
    * @returns {string} HTML string.
    */
   function buildCard(title, body) {
-    const icon = '';
+    const icon = HANDOUT_ICON
+      ? `<img src="${HANDOUT_ICON}" alt="" style="${CHAT_ICON_STYLE}">`
+      : '';
     return [
       `<div style="${CHAT_CARD_STYLE}">`,
       `<div style="${CHAT_HEADER_STYLE}">${icon}${escapeHtml(title)}</div>`,
@@ -453,7 +481,7 @@ const RowForgeMod = (() => {
    * @returns {number} Width in pixels.
    */
   function charWidth(c) {
-    if (/[⺀-鿿가-힯豈-﫿＀-￯]/.test(c)) {
+    if (/[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/.test(c)) {
       return 12.5;
     }
     if (/[ijlI.,:;'!|]/.test(c)) {
@@ -3657,6 +3685,10 @@ const RowForgeMod = (() => {
     whisper(playerId, t('titles.settings', lang), body);
   }
 
+  // A command in the help card sets its own colours, so Roll20's light theme does
+  // not draw it as red text on a white box.
+  const CODE_STYLE = `background:${COLOR_HEADER_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BORDER};border-radius:3px;padding:0 3px`;
+
   /**
    * Shows the list of commands and where the Help handout is.
    *
@@ -3668,7 +3700,7 @@ const RowForgeMod = (() => {
     const lines = COMMAND_LIST.map(([cmd, key]) => {
       const usage = escapeForChat(`${COMMAND} ${cmd}`.trim());
       const text = escapeForChat(t(`help.${key}`, lang));
-      return `<div style="margin:2px 0"><code>${usage}</code><br><span style="font-size:0.85em">${text}</span></div>`;
+      return `<div style="margin:2px 0"><code style="${CODE_STYLE}">${usage}</code><br><span style="font-size:0.85em">${text}</span></div>`;
     });
     const handout = findObjs({ _type: 'handout', name: HANDOUT_HELP_NAME })[0];
     const link = handout
@@ -3810,6 +3842,7 @@ const RowForgeMod = (() => {
     if (!handout) {
       return;
     }
+    ensureIcon(handout, HANDOUT_ICON, HANDOUT_ICON_PATH);
     handout.set('notes', buildHelpHtml(getLang()));
     for (const dup of duplicates) {
       dup.remove();
