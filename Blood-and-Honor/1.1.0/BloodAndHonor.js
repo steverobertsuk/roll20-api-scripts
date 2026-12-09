@@ -5,7 +5,7 @@
  * Name: Blood and Honor
  * Script: BloodAndHonor.js
  * Version: 1.1.0
- * Built: 2026-12-09T17:19:25.459Z
+ * Built: 2026-12-09T18:31:31.226Z
  */
 const BloodandHonorMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const BloodandHonorMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'Blood and Honor';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T17:19:25.459Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T18:31:31.226Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -711,7 +711,9 @@ const BloodandHonorMod = (() => {
    * @returns {number} Width in pixels.
    */
   function charWidth(c) {
-    if (/[⺀-鿿가-힯豈-﫿＀-￯]/.test(c)) {
+    // Escaped on purpose: copied as text, U+F900 can be normalised to U+8C48,
+    // which breaks the range.
+    if (/[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/.test(c)) {
       return 12.5;
     }
     if (/[ijlI.,:;'!|]/.test(c)) {

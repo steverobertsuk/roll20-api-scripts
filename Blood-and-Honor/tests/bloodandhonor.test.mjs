@@ -1520,3 +1520,22 @@ test('every button in a card lines up: one width and one height per grid or colu
   assert.ok(codes.length >= 20);
   assert.ok(codes.every(([, style]) => style.includes('display:block;width:6em')));
 });
+
+test('button line guess counts CJK as wide, and its character class stays escaped', async () => {
+  const { button, buttonLines } = await import('../src/chat.js');
+  const nine = (codePoint) => String.fromCodePoint(codePoint).repeat(9);
+  // Nine lower-case letters fit one 120 px button line; nine CJK or Hangul
+  // characters (including the compatibility block from U+F900) do not.
+  assert.equal(buttonLines([button('a'.repeat(9), '!x')], 120), 1);
+  for (const codePoint of [0x4e00, 0xf900, 0xfaff, 0xac00, 0xff21]) {
+    assert.equal(buttonLines([button(nine(codePoint), '!x')], 120), 2, codePoint.toString(16));
+  }
+  // The class is written as \u escapes, so copying the source cannot turn
+  // U+F900 into U+8C48 and make the ranges overlap (SonarQube S5869).
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../src/chat.js', import.meta.url), 'utf8');
+  const line = source.split('\n').find((l) => l.includes(String.raw`\u2E80-\u9FFF`));
+  assert.ok(line, 'escaped CJK class not found');
+  assert.ok(line.includes(String.raw`\uF900-\uFAFF`), line);
+  assert.ok(/^[\x20-\x7E]*$/.test(line.trim()), line);
+});
