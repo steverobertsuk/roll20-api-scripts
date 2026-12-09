@@ -16,9 +16,10 @@ const BUNDLE = fs.readFileSync(path.join(__dirname, '..', 'RowForge.js'), 'utf8'
  * @param {object} [options] Options.
  * @param {object} [options.state] Initial persistent state.
  * @param {Record<string, string>} [options.sheetDefaults] What getAttrByName returns for attributes a character does not have.
+ * @param {object} [options.globals] More globals, such as globalconfig for One-Click options.
  * @returns {object} Sandbox controls.
  */
-export function createSandbox({ state = {}, sheetDefaults = {} } = {}) {
+export function createSandbox({ state = {}, sheetDefaults = {}, globals = {} } = {}) {
   let nextId = 1;
   let clock = 1_000_000;
   let nextTimer = 1;
@@ -121,6 +122,7 @@ export function createSandbox({ state = {}, sheetDefaults = {} } = {}) {
   // The journal's folders: Mods can read them but not change them.
   const campaign = new Obj('campaign', { _id: 'root', _journalfolder: '[]' });
 
+  Object.assign(sandbox, globals);
   vm.createContext(sandbox);
   vm.runInContext(BUNDLE, sandbox);
 
