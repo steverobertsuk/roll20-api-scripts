@@ -16,6 +16,7 @@ TaskAutomation gets the house look shared by MidNiteShadow7's Mods: an optional 
 
 ### Changed
 
+- Buttons line up: every button in a chat card or handout has the same fixed width, and buttons in one group share one height, so a long label wraps inside its button instead of widening it. Menus and action buttons sit in grids of equal columns; lists keep their buttons in straight columns on the right; the Dashboard's action buttons stack in one column. The list cards use **Show**, **Inspect** and **Remove** in place of the ⋯ and × symbols.
 - Chat cards and handouts use the dark slate colours shared by MidNiteShadow7's Mods, keeping TaskAutomation's amber accent.
 - The code was tidied after a SonarQube scan: long functions are split into small ones, with no change in behaviour.
 - Repairing the dashboard handout no longer passes an argument that `markDirty` ignored.

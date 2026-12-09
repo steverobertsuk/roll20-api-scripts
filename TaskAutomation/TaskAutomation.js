@@ -5,7 +5,7 @@
  * Name: TaskAutomation
  * Script: TaskAutomation.js
  * Version: 1.1.0
- * Built: 2026-12-09T14:50:42.219Z
+ * Built: 2026-12-09T16:34:56.512Z
  */
 const TaskAutomationMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const TaskAutomationMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TaskAutomation';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T14:50:42.219Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T16:34:56.512Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -1807,6 +1807,7 @@ const TaskAutomationMod = (() => {
       recoverRun: 'Run once…',
       recoverSkip: 'Skip…',
       refresh: 'Refresh',
+      remove: 'Remove',
       rerun: 'Run again',
       resume: 'Resume',
       resumeCatchUp: 'Resume and catch up',
@@ -3443,32 +3444,39 @@ const TaskAutomationMod = (() => {
   const CHAT_ICON_STYLE =
     'width:18px;height:18px;vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px';
 
-  // How a button sits in a line of text, and how it fills a cell of a button grid.
-  const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
-  const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
-
   const NOTE_STYLE = `color:${COLOR_MUTED};font-size:0.85em;line-height:1.35;margin:2px 0`;
 
-  const BUTTON_STYLE = [
-    `background:${COLOR_BUTTON_BG}`,
-    `color:${COLOR_BUTTON_TEXT}`,
-    'padding:2px 7px',
-    'border-radius:3px',
-    'text-decoration:none',
-    'font-size:0.9em',
-    BUTTON_INLINE_LAYOUT,
-  ].join(';');
+  // Aligned buttons (house rule, 2026-12-09; Blood and Honor's method): every
+  // button in a grid or a column of rows has the same width and height and lines
+  // up with its neighbours. The table cell draws the button, so all cells of a
+  // row share one height; widths are fixed, so labels wrap instead of widening a
+  // button (they are never cut short); and the height is set once per card from
+  // the longest label, so a wrapped label does not leave the others shorter.
 
-  const BUTTON_SECONDARY_STYLE = [
-    `background:${COLOR_BUTTON_ALT_BG}`,
-    `color:${COLOR_TEXT}`,
-    `border:1px solid ${COLOR_BUTTON_ALT_BORDER}`,
-    'padding:2px 7px',
-    'border-radius:3px',
-    'text-decoration:none',
-    'font-size:0.9em',
-    BUTTON_INLINE_LAYOUT,
-  ].join(';');
+  // Usable width of a chat card's body and of the Dashboard handout, and a
+  // character's width at the buttons' font size, used to guess how many lines a
+  // label needs.
+  const CHAT_BODY_PX = 250;
+  const HANDOUT_BODY_PX = 600;
+  const CHAR_PX = 6.5;
+  const BUTTON_LINE_EM = 1.35;
+  const BUTTON_CELL_PAD_EM = 0.45;
+
+  // The width of a button column in list rows, and of the Dashboard's action column.
+  const LIST_BUTTON_PX = 80;
+  const STACK_BUTTON_PX = 110;
+
+  // Rows and grids use the same spacing, so their buttons share a right-hand edge.
+  const BUTTON_TABLE_STYLE =
+    'width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0';
+
+  // The colours of each kind of button.
+  const BUTTON_TONES = {
+    primary: { bg: COLOR_BUTTON_BG, border: COLOR_BUTTON_BG, text: COLOR_BUTTON_TEXT },
+    secondary: { bg: COLOR_BUTTON_ALT_BG, border: COLOR_BUTTON_ALT_BORDER, text: COLOR_TEXT },
+    danger: { bg: COLOR_DANGER_BG, border: COLOR_DANGER_BG, text: '#ffffff', bold: true },
+    current: { bg: COLOR_ACCENT, border: COLOR_ACCENT, text: '#1d2a3a', bold: true },
+  };
 
   const SECTION_LABEL_STYLE = [
     `color:${COLOR_MUTED}`,
@@ -3562,30 +3570,172 @@ const TaskAutomationMod = (() => {
   }
 
   /**
-   * Lays buttons out in a grid of equal cells.
+   * Describes a button for buildButtonGrid, buildButtonRows and buildButtonStack.
+   * Used as text, it draws itself as a one-button grid.
    *
-   * @param {string[]} buttons Button HTML (empty entries are skipped).
-   * @param {number} [columns=2] Buttons per row.
-   * @returns {string} HTML table, or '' when there are no buttons.
+   * @param {string} label Button label (escaped when drawn).
+   * @param {string} command Chat command or link the button runs.
+   * @param {'primary'|'secondary'|'danger'|'current'} [tone='secondary'] Colours.
+   * @returns {{label: string, command: string, tone: string}} Button.
    */
-  function buildButtonGrid(buttons, columns = 2) {
+  function button(label, command, tone = 'secondary') {
+    return {
+      label: String(label),
+      command,
+      tone: BUTTON_TONES[tone] ? tone : 'secondary',
+      toString() {
+        return buildButtonGrid([this], 1);
+      },
+    };
+  }
+
+  /**
+   * Guesses how many lines the longest label needs in a button of a given width.
+   *
+   * @param {Array<object|string|null|undefined>} buttons Buttons from button(); other items are skipped.
+   * @param {number} widthPx Button width in pixels.
+   * @returns {number} Lines, at least 1.
+   */
+  function buttonLines(buttons, widthPx) {
+    const perLine = Math.max(3, Math.floor((widthPx - 10) / CHAR_PX));
+    const lengths = buttons.filter((b) => b && typeof b === 'object').map((b) => b.label.length);
+    return Math.max(1, ...lengths.map((n) => Math.ceil(n / perLine)));
+  }
+
+  /**
+   * Draws one button as a table cell.
+   *
+   * @param {object} b Button from button().
+   * @param {{lines: number, width?: string, colspan?: number}} layout Height in lines, width and span.
+   * @returns {string} HTML table cell.
+   */
+  function buttonCell(b, { lines, width = '', colspan = 1 }) {
+    const tone = BUTTON_TONES[b.tone];
+    const height = (lines * BUTTON_LINE_EM * 0.9 + BUTTON_CELL_PAD_EM).toFixed(2);
+    const cell = [
+      `background:${tone.bg}`,
+      `border:1px solid ${tone.border}`,
+      'border-radius:3px',
+      'padding:0',
+      'text-align:center',
+      'vertical-align:middle',
+      `height:${height}em`,
+      width ? `width:${width}` : '',
+    ]
+      .filter(Boolean)
+      .join(';');
+    const anchor = [
+      `color:${tone.text}`,
+      'background:transparent',
+      'border:none',
+      'display:block',
+      'padding:1px 4px',
+      'text-decoration:none',
+      'font-size:0.9em',
+      tone.bold ? 'font-weight:bold' : '',
+      `line-height:${BUTTON_LINE_EM}`,
+      'white-space:normal',
+      'overflow-wrap:anywhere',
+    ]
+      .filter(Boolean)
+      .join(';');
+    const span = colspan > 1 ? ` colspan="${colspan}"` : '';
+    return `<td${span} style="${cell}"><a href="${escapeHtml(b.command)}" style="${anchor}">${escapeHtml(b.label)}</a></td>`;
+  }
+
+  /**
+   * Lays buttons out in equal columns, every button the same size. A single
+   * button left over on the last row takes the whole row; other short rows
+   * keep the column widths.
+   *
+   * @param {Array<object|null|undefined>} buttons Buttons from button(); empty items are skipped.
+   * @param {number} [columns=2] Buttons per row.
+   * @param {number} [widthPx=CHAT_BODY_PX] Width the grid has, to work out the height.
+   * @returns {string} HTML table, or an empty string when there are no buttons.
+   */
+  function buildButtonGrid(buttons, columns = 2, widthPx = CHAT_BODY_PX) {
     const list = buttons.filter(Boolean);
     if (list.length === 0) {
       return '';
     }
-    const width = Math.floor(100 / columns);
+    const lines = buttonLines(list, widthPx / columns);
+    const width = `${(100 / columns).toFixed(2)}%`;
     const rows = [];
     for (let i = 0; i < list.length; i += columns) {
       const row = list.slice(i, i + columns);
-      const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
-      const cellWidth = span ? 100 : width;
-      const cells = row.map(
-        (button) =>
-          `<td${span} style="width:${cellWidth}%;padding:2px">${button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT)}</td>`
-      );
+      if (row.length === 1 && columns > 1) {
+        rows.push(`<tr>${buttonCell(row[0], { lines, colspan: columns })}</tr>`);
+        continue;
+      }
+      const cells = row.map((b) => buttonCell(b, { lines, width }));
+      while (cells.length < columns) {
+        cells.push(`<td style="width:${width}"></td>`);
+      }
       rows.push(`<tr>${cells.join('')}</tr>`);
     }
-    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+    return `<table style="${BUTTON_TABLE_STYLE}">${rows.join('')}</table>`;
+  }
+
+  /**
+   * Builds the rows of a list: text on the left, buttons in fixed-width columns
+   * at the right-hand edge, so the buttons of every row form straight columns of
+   * one width and height. A row may leave a column empty, or put plain HTML in it.
+   *
+   * @param {Array<{labelHtml: string, buttons?: Array<object|string|null|undefined>}>} rows
+   *   Rows: trusted label HTML; buttons from button(), or trusted HTML for a column.
+   * @param {{widths?: number[]}} [layout] Button column widths in pixels.
+   * @returns {string} HTML table, or an empty string when there are no rows.
+   */
+  function buildButtonRows(rows, layout = {}) {
+    if (rows.length === 0) {
+      return '';
+    }
+    const widths = layout.widths || [LIST_BUTTON_PX];
+    const lines = Math.max(
+      1,
+      ...widths.map((w, i) =>
+        buttonLines(
+          rows.map((r) => (r.buttons || [])[i]),
+          w
+        )
+      )
+    );
+    const body = rows.map((row) => {
+      const cells = [
+        `<td style="font-size:0.9em;vertical-align:middle;padding-right:4px">${row.labelHtml}</td>`,
+      ];
+      widths.forEach((w, i) => {
+        const b = (row.buttons || [])[i];
+        if (b && typeof b === 'object') {
+          cells.push(buttonCell(b, { lines, width: `${w}px` }));
+        } else {
+          cells.push(
+            `<td style="width:${w}px;padding:0;text-align:center;vertical-align:middle">${typeof b === 'string' ? b : ''}</td>`
+          );
+        }
+      });
+      return `<tr>${cells.join('')}</tr>`;
+    });
+    return `<table style="${BUTTON_TABLE_STYLE}">${body.join('')}</table>`;
+  }
+
+  /**
+   * Stacks buttons in one column of fixed width and one height, for a table's
+   * action cell in the Dashboard.
+   *
+   * @param {Array<object|null|undefined>} buttons Buttons from button(); empty items are skipped.
+   * @param {number} [widthPx=STACK_BUTTON_PX] Button width in pixels.
+   * @returns {string} HTML table, or an empty string when there are no buttons.
+   */
+  function buildButtonStack(buttons, widthPx = STACK_BUTTON_PX) {
+    const list = buttons.filter(Boolean);
+    if (list.length === 0) {
+      return '';
+    }
+    const lines = buttonLines(list, widthPx);
+    const width = `${widthPx}px`;
+    const rows = list.map((b) => `<tr>${buttonCell(b, { lines, width })}</tr>`);
+    return `<table style="border-collapse:separate;border-spacing:0 3px;margin:0">${rows.join('')}</table>`;
   }
 
   /**
@@ -3599,25 +3749,25 @@ const TaskAutomationMod = (() => {
   }
 
   /**
-   * Builds a primary action button.
+   * Describes a primary action button.
    *
    * @param {string} label Button label.
    * @param {string} command Chat command the button runs.
-   * @returns {string} HTML anchor.
+   * @returns {object} Button from button().
    */
   function buildButton(label, command) {
-    return `<a href="${escapeHtml(command)}" style="${BUTTON_STYLE}">${escapeHtml(label)}</a>`;
+    return button(label, command, 'primary');
   }
 
   /**
-   * Builds a secondary action button.
+   * Describes a secondary action button.
    *
    * @param {string} label Button label.
    * @param {string} command Chat command the button runs.
-   * @returns {string} HTML anchor.
+   * @returns {object} Button from button().
    */
   function buildSecondaryButton(label, command) {
-    return `<a href="${escapeHtml(command)}" style="${BUTTON_SECONDARY_STYLE}">${escapeHtml(label)}</a>`;
+    return button(label, command, 'secondary');
   }
 
   /**
@@ -13510,10 +13660,11 @@ const TaskAutomationMod = (() => {
     table: 'width:100%;border-collapse:collapse;margin:4px 0;font-size:0.88em;',
     th: `background:${COLOR_HEADER_BG};color:${COLOR_HEADER_TEXT};padding:4px 6px;text-align:left;border:1px solid ${COLOR_BORDER};`,
     td: `padding:4px 6px;border:1px solid ${COLOR_BORDER};vertical-align:top;color:${COLOR_TEXT};`,
-    btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:2px 7px;border-radius:3px;text-decoration:none;font-size:0.85em;display:inline-block;margin:1px 2px;`,
-    btnAlt: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:2px 7px;border-radius:3px;text-decoration:none;font-size:0.85em;display:inline-block;margin:1px 2px;`,
-    btnDanger: `background:${COLOR_DANGER_BG};color:#ffffff;padding:2px 7px;border-radius:3px;text-decoration:none;font-size:0.85em;display:inline-block;margin:1px 2px;font-weight:bold;`,
-    navOn: `background:${COLOR_ACCENT};color:#1d2a3a;padding:2px 8px;border-radius:3px;text-decoration:none;font-size:0.85em;display:inline-block;margin:1px 2px;font-weight:bold;`,
+    // Button colours (chat.js draws every button the same size, as a table cell).
+    btn: 'primary',
+    btnAlt: 'secondary',
+    btnDanger: 'danger',
+    navOn: 'current',
     ok: `color:${COLOR_SUCCESS};font-weight:bold;`,
     warn: `color:${COLOR_ACCENT};font-weight:bold;`,
   };
@@ -13521,17 +13672,18 @@ const TaskAutomationMod = (() => {
   const memory = { dirtySince: null, generation: 0, notices: new Map() };
 
   /**
-   * Builds a command link. Only command words, opaque IDs and numbers go into
-   * links; every value is quoted for the tokenizer and escaped for HTML.
+   * Describes a command button. Only command words, opaque IDs and numbers go
+   * into commands; every value is quoted for the tokenizer (and escaped for HTML
+   * when the button is drawn).
    *
-   * @param {string} label Link text.
+   * @param {string} label Button label.
    * @param {string[]} words Command words after the prefix.
-   * @param {string} [style] Inline style.
-   * @returns {string} HTML anchor.
+   * @param {string} [tone] Button colours: S.btn, S.btnAlt, S.btnDanger or S.navOn.
+   * @returns {object} Button from button().
    */
-  function commandLink(label, words, style = S.btn) {
+  function commandLink(label, words, tone = S.btn) {
     const command = [COMMAND, ...words.map((w) => quoteArg(w))].join(' ');
-    return `<a href="${escapeHtml(command)}" style="${style}">${escapeHtml(label)}</a>`;
+    return button(label, command, tone);
   }
 
   /**
@@ -13587,29 +13739,31 @@ const TaskAutomationMod = (() => {
     if (paged.pages <= 1) {
       return '';
     }
-    const parts = [];
-    if (paged.page > 1) {
-      parts.push(
-        commandLink(
-          t('dashboard.prev', lang),
-          ['dashboard', 'view', view, String(paged.page - 1)],
-          S.btnAlt
-        )
-      );
-    }
-    parts.push(
-      `<span style="${S.muted}">${escapeHtml(t('dashboard.page', lang, { page: paged.page, pages: paged.pages }))}</span>`
+    const prev =
+      paged.page > 1
+        ? commandLink(
+            t('dashboard.prev', lang),
+            ['dashboard', 'view', view, String(paged.page - 1)],
+            S.btnAlt
+          )
+        : null;
+    const next =
+      paged.page < paged.pages
+        ? commandLink(
+            t('dashboard.next', lang),
+            ['dashboard', 'view', view, String(paged.page + 1)],
+            S.btnAlt
+          )
+        : null;
+    return buildButtonRows(
+      [
+        {
+          labelHtml: `<span style="${S.muted}">${escapeHtml(t('dashboard.page', lang, { page: paged.page, pages: paged.pages }))}</span>`,
+          buttons: [prev, next],
+        },
+      ],
+      { widths: [90, 90] }
     );
-    if (paged.page < paged.pages) {
-      parts.push(
-        commandLink(
-          t('dashboard.next', lang),
-          ['dashboard', 'view', view, String(paged.page + 1)],
-          S.btnAlt
-        )
-      );
-    }
-    return `<div style="margin:4px 0">${parts.join(' ')}</div>`;
   }
 
   /**
@@ -13710,7 +13864,7 @@ const TaskAutomationMod = (() => {
         ['dashboard', 'view', v],
         v === view ? S.navOn : S.btnAlt
       )
-    ).join('');
+    );
     const status = runtimeStatusHtml(s, lang);
     const controls = [
       commandLink(t('dashboard.refresh', lang), ['dashboard', 'refresh'], S.btnAlt),
@@ -13719,7 +13873,7 @@ const TaskAutomationMod = (() => {
         : commandLink(t('dashboard.stopAll', lang), ['stop-all', '--preview'], S.btnDanger),
       commandLink(t('dashboard.templates', lang), ['template', 'list'], S.btnAlt),
       commandLink(t('dashboard.help', lang), ['help'], S.btnAlt),
-    ].join('');
+    ];
     const sections = {
       overview: renderOverview,
       definitions: renderDefinitions,
@@ -13735,8 +13889,9 @@ const TaskAutomationMod = (() => {
       `<div style="${S.header}"><h1 style="${S.h1}">${escapeHtml(SCRIPT_NAME)}</h1>`,
       `<p style="${S.sub}">${escapeHtml(t('dashboard.generated', lang, { at: formatUtc(at), version: SCRIPT_VERSION }))}</p></div>`,
       `<p style="${S.muted}">${escapeHtml(t('dashboard.generatedNote', lang))}</p>`,
-      `<div style="margin:4px 0">${status} ${controls}</div>`,
-      `<div style="margin:6px 0">${nav}</div>`,
+      `<div style="margin:4px 0">${status}</div>`,
+      buildButtonGrid(controls, 4, HANDOUT_BODY_PX),
+      buildButtonGrid(nav, 4, HANDOUT_BODY_PX),
       body,
       '</div>',
     ].join('');
@@ -13888,7 +14043,7 @@ const TaskAutomationMod = (() => {
           : '',
         toggleLink(record, def, lang),
         commandLink(t('buttons.show', lang), ['definition', 'show', '--id', record.id], S.btnAlt),
-      ].join('');
+      ];
       const state = record.enabled
         ? t('dashboard.enabled', lang)
         : t('dashboard.disabled', lang, { reason: record.disabledReason || '—' });
@@ -13897,7 +14052,7 @@ const TaskAutomationMod = (() => {
         escapeHtml(state),
         escapeHtml(triggerSummary(def)),
         deadline(next, at),
-        actions,
+        buildButtonStack(actions),
       ];
     });
     return [
@@ -14015,7 +14170,7 @@ const TaskAutomationMod = (() => {
       ),
       escapeHtml(currentStep(inst)),
       deadline(wait.at, at),
-      actions.join(''),
+      buildButtonStack(actions),
     ];
   }
 
@@ -14171,7 +14326,7 @@ const TaskAutomationMod = (() => {
       `${escapeHtml(t(causeKey, lang))}${policyNote}`,
       escapeHtml(range),
       escapeHtml(String(incident.count)),
-      actions.join(''),
+      buildButtonStack(actions),
     ];
   }
 
@@ -14231,7 +14386,9 @@ const TaskAutomationMod = (() => {
       escapeHtml(formatUtc(h.completedAt)),
       escapeHtml(formatDuration(h.durationMs)),
       escapeHtml(`${h.effects}${uncertain}`),
-      commandLink(t('buttons.rerun', lang), ['instance', 'rerun', '--id', h.id], S.btnAlt),
+      buildButtonStack([
+        commandLink(t('buttons.rerun', lang), ['instance', 'rerun', '--id', h.id], S.btnAlt),
+      ]),
     ];
   }
 
@@ -14331,7 +14488,9 @@ const TaskAutomationMod = (() => {
       return [
         escapeHtml(truncate(def.name, 60)),
         escapeHtml(truncate(def.description || '', 160)),
-        commandLink(t('buttons.start', lang), ['instance', 'start', '--definition', r.id]),
+        buildButtonStack([
+          commandLink(t('buttons.start', lang), ['instance', 'start', '--definition', r.id]),
+        ]),
       ];
     });
     const runs = listInstances(
@@ -14607,9 +14766,9 @@ const TaskAutomationMod = (() => {
     memory.notices.set(kind, at);
     const url = dashboardUrl();
     const link = url
-      ? ` <a href="${escapeHtml(url)}" style="${S.btnAlt}">${escapeHtml(t('buttons.dashboard', getConfig().language))}</a>`
+      ? buildButtonGrid([button(t('buttons.dashboard', getConfig().language), url, S.btnAlt)])
       : '';
-    whisper(null, SCRIPT_NAME, `<div>${escapeHtml(text)}${link}</div>`);
+    whisper(null, SCRIPT_NAME, `<div>${escapeHtml(text)}</div>${link}`);
   }
 
   /**
@@ -16303,16 +16462,19 @@ const TaskAutomationMod = (() => {
     whisperError(playerId, t(`errors.${code}`, lang(), vars), hint === hintKey ? undefined : hint);
   }
 
+  /** Two button columns at the right of a list's rows. */
+  const TWO_COLUMNS = { widths: [LIST_BUTTON_PX, LIST_BUTTON_PX] };
+
   /**
    * Whispers a short success line, with optional buttons.
    *
    * @param {string} playerId Player.
    * @param {string} text Text.
-   * @param {string[]} [buttons] Button HTML.
+   * @param {object[]} [buttons] Buttons from buildButton().
    * @returns {void}
    */
   function ok(playerId, text, buttons = []) {
-    const buttonRow = buttons.length ? `<div style="margin-top:3px">${buttons.join('')}</div>` : '';
+    const buttonRow = buildButtonGrid(buttons);
     whisper(playerId, SCRIPT_NAME, `<div>${escapeHtml(text)}</div>${buttonRow}`);
   }
 
@@ -16595,17 +16757,19 @@ const TaskAutomationMod = (() => {
       ),
       buildRow(t('menu.incidents', l), escapeHtml(String(openIncidents().length))),
       buildDivider(),
-      url ? buildButton(t('buttons.dashboard', l), url) : '',
-      buildButton(t('buttons.refresh', l), cmd('dashboard', 'open')),
-      buildButton(t('buttons.definitions', l), cmd('definition', 'list')),
-      buildButton(t('buttons.runs', l), cmd('instance', 'list')),
-      buildButton(t('buttons.templates', l), cmd('template', 'list')),
-      buildSecondaryButton(t('buttons.incidents', l), cmd('report', 'missed')),
-      buildSecondaryButton(t('buttons.help', l), cmd('help')),
-      buildSecondaryButton(
-        s.halted ? t('dashboard.resumeAll', l) : t('dashboard.stopAll', l),
-        s.halted ? cmd('resume-all') : cmd('stop-all', '--preview')
-      ),
+      buildButtonGrid([
+        url ? buildButton(t('buttons.dashboard', l), url) : '',
+        buildButton(t('buttons.refresh', l), cmd('dashboard', 'open')),
+        buildButton(t('buttons.definitions', l), cmd('definition', 'list')),
+        buildButton(t('buttons.runs', l), cmd('instance', 'list')),
+        buildButton(t('buttons.templates', l), cmd('template', 'list')),
+        buildSecondaryButton(t('buttons.incidents', l), cmd('report', 'missed')),
+        buildSecondaryButton(t('buttons.help', l), cmd('help')),
+        buildSecondaryButton(
+          s.halted ? t('dashboard.resumeAll', l) : t('dashboard.stopAll', l),
+          s.halted ? cmd('resume-all') : cmd('stop-all', '--preview')
+        ),
+      ]),
     ];
     whisper(playerId, `${SCRIPT_NAME} v${SCRIPT_VERSION}`, lines);
   }
@@ -16655,7 +16819,7 @@ const TaskAutomationMod = (() => {
           playerId,
           SCRIPT_NAME,
           url
-            ? buildButton(t('buttons.dashboard', l), url)
+            ? buildButtonGrid([buildButton(t('buttons.dashboard', l), url)])
             : escapeHtml(t('errors.dashboardMissing', l))
         );
         return;
@@ -16828,7 +16992,7 @@ const TaskAutomationMod = (() => {
       whisper(
         playerId,
         t('titles.validation', l),
-        `<div>${escapeHtml(t('messages.valid', l, { id: opts.id }))}</div>${warnings}${buildButton(t('buttons.publish', l), cmd('definition', 'publish', '--id', opts.id, '--rev', String(record.rev)))}`
+        `<div>${escapeHtml(t('messages.valid', l, { id: opts.id }))}</div>${warnings}${buildButtonGrid([buildButton(t('buttons.publish', l), cmd('definition', 'publish', '--id', opts.id, '--rev', String(record.rev)))])}`
       );
     } else {
       whisper(
@@ -16950,15 +17114,23 @@ const TaskAutomationMod = (() => {
       whisper(
         playerId,
         t('titles.definitions', l),
-        `<div>${escapeHtml(t('dashboard.noDefinitions', l))}</div>${buildButton(t('buttons.templates', l), cmd('template', 'list'))}`
+        `<div>${escapeHtml(t('dashboard.noDefinitions', l))}</div>${buildButtonGrid([buildButton(t('buttons.templates', l), cmd('template', 'list'))])}`
       );
       return;
     }
     const rows = records.slice(0, 40).map((r) => {
       const state = r.enabled ? '✓' : '✗';
-      return `<div style="margin:2px 0">${state} <strong>${escapeHtml(truncate(r.name, 40))}</strong> <span style="font-size:0.85em">${escapeHtml(r.id)} r${r.current || '—'}</span> ${buildSecondaryButton('⋯', cmd('definition', 'show', '--id', r.id))}${r.enabled ? buildButton(t('buttons.start', l), cmd('instance', 'start', '--definition', r.id)) : ''}</div>`;
+      return {
+        labelHtml: `${state} <strong>${escapeHtml(truncate(r.name, 40))}</strong> <span style="font-size:0.85em">${escapeHtml(r.id)} r${r.current || '—'}</span>`,
+        buttons: [
+          r.enabled
+            ? buildButton(t('buttons.start', l), cmd('instance', 'start', '--definition', r.id))
+            : null,
+          buildSecondaryButton(t('buttons.show', l), cmd('definition', 'show', '--id', r.id)),
+        ],
+      };
     });
-    whisper(playerId, t('titles.definitions', l), rows);
+    whisper(playerId, t('titles.definitions', l), buildButtonRows(rows, TWO_COLUMNS));
   }
 
   /**
@@ -17020,7 +17192,7 @@ const TaskAutomationMod = (() => {
    * @param {string} id Definition ID.
    * @param {string} rev Record revision.
    * @param {string} l Language.
-   * @returns {string} Button HTML.
+   * @returns {object} Button.
    */
   function enableToggleButton(record, id, rev, l) {
     return buildButton(
@@ -17072,30 +17244,32 @@ const TaskAutomationMod = (() => {
       buildSectionLabel(t('labels.steps', l)),
       steps.join('') || `<div>${escapeHtml(t('labels.noSteps', l))}</div>`,
       buildDivider(),
-      buildButton(t('buttons.validate', l), cmd('definition', 'validate', '--id', id)),
-      draftAhead || !record.current
-        ? buildButton(
-            t('buttons.publish', l),
-            cmd('definition', 'publish', '--id', id, '--rev', rev)
-          )
-        : '',
-      record.current ? enableToggleButton(record, id, rev, l) : '',
-      record.enabled
-        ? buildButton(t('buttons.start', l), cmd('instance', 'start', '--definition', id))
-        : '',
-      record.current
-        ? buildSecondaryButton(
-            t('buttons.dryRun', l),
-            cmd('instance', 'dry-run', '--definition', id)
-          )
-        : '',
-      buildSecondaryButton(t('buttons.export', l), cmd('definition', 'export', '--id', id)),
-      buildSecondaryButton(t('buttons.clone', l), cmd('definition', 'clone', '--id', id)),
-      buildSecondaryButton(t('buttons.archive', l), cmd('definition', 'archive', '--id', id)),
-      buildSecondaryButton(
-        t('buttons.purge', l),
-        cmd('definition', 'purge', '--id', id, '--preview')
-      ),
+      buildButtonGrid([
+        buildButton(t('buttons.validate', l), cmd('definition', 'validate', '--id', id)),
+        draftAhead || !record.current
+          ? buildButton(
+              t('buttons.publish', l),
+              cmd('definition', 'publish', '--id', id, '--rev', rev)
+            )
+          : '',
+        record.current ? enableToggleButton(record, id, rev, l) : '',
+        record.enabled
+          ? buildButton(t('buttons.start', l), cmd('instance', 'start', '--definition', id))
+          : '',
+        record.current
+          ? buildSecondaryButton(
+              t('buttons.dryRun', l),
+              cmd('instance', 'dry-run', '--definition', id)
+            )
+          : '',
+        buildSecondaryButton(t('buttons.export', l), cmd('definition', 'export', '--id', id)),
+        buildSecondaryButton(t('buttons.clone', l), cmd('definition', 'clone', '--id', id)),
+        buildSecondaryButton(t('buttons.archive', l), cmd('definition', 'archive', '--id', id)),
+        buildSecondaryButton(
+          t('buttons.purge', l),
+          cmd('definition', 'purge', '--id', id, '--preview')
+        ),
+      ]),
     ];
     whisper(playerId, truncate(record.name, 60), lines);
   }
@@ -17141,7 +17315,9 @@ const TaskAutomationMod = (() => {
     const token = issueConfirmation(playerId, 'purge', { id: opts.id, rev: record.rev });
     whisper(playerId, t('titles.confirm', l), [
       `<div>${escapeHtml(t('messages.purgePreview', l, { id: opts.id, schedules: deps.schedules }))}</div>`,
-      buildButton(t('buttons.confirmPurge', l), cmd('definition', 'purge', '--confirm', token)),
+      buildButtonGrid([
+        buildButton(t('buttons.confirmPurge', l), cmd('definition', 'purge', '--confirm', token)),
+      ]),
     ]);
   }
 
@@ -17663,11 +17839,15 @@ const TaskAutomationMod = (() => {
     const l = lang();
     const verb = (words[0]?.text || 'list').toLowerCase();
     if (verb === 'list') {
-      const rows = TEMPLATES.map(
-        (tpl) =>
-          `<div style="margin:3px 0"><strong>${escapeHtml(tpl.name)}</strong> <span style="font-size:0.85em">${escapeHtml(tpl.id)}</span> ${getRecord(tpl.id) ? escapeHtml(t('labels.installed', l)) : buildButton(t('buttons.add', l), cmd('template', 'add', tpl.id))}<br><span style="font-size:0.85em">${escapeHtml(tpl.description)}</span></div>`
-      );
-      whisper(playerId, t('titles.templates', l), rows);
+      const rows = TEMPLATES.map((tpl) => ({
+        labelHtml: `<strong>${escapeHtml(tpl.name)}</strong> <span style="font-size:0.85em">${escapeHtml(tpl.id)}</span><br><span style="font-size:0.85em">${escapeHtml(tpl.description)}</span>`,
+        buttons: [
+          getRecord(tpl.id)
+            ? `<span style="font-size:0.85em">${escapeHtml(t('labels.installed', l))}</span>`
+            : buildButton(t('buttons.add', l), cmd('template', 'add', tpl.id)),
+        ],
+      }));
+      whisper(playerId, t('titles.templates', l), buildButtonRows(rows));
       return;
     }
     if (verb !== 'add') {
@@ -18059,36 +18239,49 @@ const TaskAutomationMod = (() => {
     }
     const page = Math.max(1, parseStrictInt(opts.page) || 1);
     const rows = runs.slice((page - 1) * 15, page * 15).map((i) => {
-      const controls = [];
-      if (i.status === STATUS.RUNNING || i.status === STATUS.WAITING) {
-        controls.push(
-          buildSecondaryButton(
-            t('buttons.pause', l),
-            cmd('instance', 'pause', '--id', i.id, '--rev', String(i.revision))
-          )
-        );
-      }
-      if (i.status === STATUS.PAUSED) {
-        controls.push(
-          buildButton(
-            t('buttons.resume', l),
-            cmd('instance', 'resume', '--id', i.id, '--rev', String(i.revision))
-          )
-        );
-      }
-      controls.push(buildSecondaryButton('⋯', cmd('instance', 'inspect', '--id', i.id)));
       const statusKey = `statuses.${i.status}`;
-      return `<div style="margin:2px 0"><strong>${escapeHtml(i.id)}</strong> ${escapeHtml(i.definitionId)} · ${escapeHtml(t(statusKey, l))} ${controls.join('')}</div>`;
+      return {
+        labelHtml: `<strong>${escapeHtml(i.id)}</strong> ${escapeHtml(i.definitionId)} · ${escapeHtml(t(statusKey, l))}`,
+        buttons: [
+          runListControl(i, l),
+          buildSecondaryButton(t('buttons.inspect', l), cmd('instance', 'inspect', '--id', i.id)),
+        ],
+      };
     });
-    if (runs.length > page * 15) {
-      rows.push(
-        buildSecondaryButton(
-          t('dashboard.next', l),
-          cmd('instance', 'list', '--page', String(page + 1))
-        )
+    const next =
+      runs.length > page * 15
+        ? buildButtonGrid([
+            buildSecondaryButton(
+              t('dashboard.next', l),
+              cmd('instance', 'list', '--page', String(page + 1))
+            ),
+          ])
+        : '';
+    whisper(playerId, t('titles.runs', l), [buildButtonRows(rows, TWO_COLUMNS), next]);
+  }
+
+  /**
+   * Builds the pause or resume button for a run in the list.
+   *
+   * @param {object} i Instance.
+   * @param {string} l Language.
+   * @returns {object|null} Button, or null when the run can't be paused or resumed.
+   */
+  function runListControl(i, l) {
+    const rev = String(i.revision);
+    if (i.status === STATUS.RUNNING || i.status === STATUS.WAITING) {
+      return buildSecondaryButton(
+        t('buttons.pause', l),
+        cmd('instance', 'pause', '--id', i.id, '--rev', rev)
       );
     }
-    whisper(playerId, t('titles.runs', l), rows);
+    if (i.status === STATUS.PAUSED) {
+      return buildButton(
+        t('buttons.resume', l),
+        cmd('instance', 'resume', '--id', i.id, '--rev', rev)
+      );
+    }
+    return null;
   }
 
   /**
@@ -18114,7 +18307,7 @@ const TaskAutomationMod = (() => {
     if (gm) {
       lines.push(...inspectGmLines(inst, l));
     }
-    lines.push(buildDivider(), ...runControlButtons(inst, gm, rev, l));
+    lines.push(buildDivider(), buildButtonGrid(runControlButtons(inst, gm, rev, l)));
     whisper(playerId, inst.id, lines);
   }
 
@@ -18307,7 +18500,9 @@ const TaskAutomationMod = (() => {
       });
       whisper(playerId, t('titles.confirm', l), [
         `<div>${escapeHtml(t('messages.retryWarning', l, { id: inst.id, step: inst.review.stepId || '' }))}</div>`,
-        buildButton(t('buttons.confirmRetry', l), cmd('instance', 'decide', '--confirm', token)),
+        buildButtonGrid([
+          buildButton(t('buttons.confirmRetry', l), cmd('instance', 'decide', '--confirm', token)),
+        ]),
       ]);
       return;
     }
@@ -18467,12 +18662,18 @@ const TaskAutomationMod = (() => {
     const rows = list.slice(0, 30).map((sc) => {
       const state = scheduleStateText(sc, l);
       const control = scheduleControl(sc, l);
-      return `<div style="margin:2px 0"><strong>${escapeHtml(sc.id)}</strong> ${escapeHtml(sc.definitionId)} · ${escapeHtml(describeSpec(sc.spec))} · ${escapeHtml(state)} ${control}${buildSecondaryButton('×', cmd('schedule', 'remove', '--id', sc.id))}</div>`;
+      return {
+        labelHtml: `<strong>${escapeHtml(sc.id)}</strong> ${escapeHtml(sc.definitionId)} · ${escapeHtml(describeSpec(sc.spec))} · ${escapeHtml(state)}`,
+        buttons: [
+          control,
+          buildSecondaryButton(t('buttons.remove', l), cmd('schedule', 'remove', '--id', sc.id)),
+        ],
+      };
     });
     whisper(
       playerId,
       t('titles.schedules', l),
-      rows.length ? rows : escapeHtml(t('messages.noSchedules', l))
+      rows.length ? buildButtonRows(rows, TWO_COLUMNS) : escapeHtml(t('messages.noSchedules', l))
     );
   }
 
@@ -18495,7 +18696,7 @@ const TaskAutomationMod = (() => {
    *
    * @param {object} sc Schedule.
    * @param {string} l Language.
-   * @returns {string} Button HTML, or empty once ended.
+   * @returns {object|null} Button, or null once ended.
    */
   function scheduleControl(sc, l) {
     if (sc.paused) {
@@ -18505,7 +18706,7 @@ const TaskAutomationMod = (() => {
       );
     }
     if (sc.ended) {
-      return '';
+      return null;
     }
     return buildSecondaryButton(
       t('buttons.pause', l),
@@ -18537,10 +18738,12 @@ const TaskAutomationMod = (() => {
         `<div>${escapeHtml(t('messages.offsetPreview', l, { id: opts.id, offset: formatUtcOffset(offset) }))}</div>`,
         `<div style="font-size:0.88em">${escapeHtml(t('labels.before', l))}: ${escapeHtml(preview.before.map(formatUtc).join(', '))}</div>`,
         `<div style="font-size:0.88em">${escapeHtml(t('labels.after', l))}: ${escapeHtml(preview.after.map(formatUtc).join(', '))}</div>`,
-        buildButton(
-          t('buttons.apply', l),
-          cmd('schedule', 'offset', '--id', opts.id, '--offset', formatUtcOffset(offset), '--yes')
-        ),
+        buildButtonGrid([
+          buildButton(
+            t('buttons.apply', l),
+            cmd('schedule', 'offset', '--id', opts.id, '--offset', formatUtcOffset(offset), '--yes')
+          ),
+        ]),
       ]);
       return;
     }
@@ -18809,7 +19012,7 @@ const TaskAutomationMod = (() => {
       spec.kind === 'daily' || spec.kind === 'weekly'
         ? `<div style="font-size:0.85em">${escapeHtml(t('messages.offsetNote', l))}</div>`
         : '',
-      buildButton(t('buttons.confirmSchedule', l), cmd(...again, '--yes')),
+      buildButtonGrid([buildButton(t('buttons.confirmSchedule', l), cmd(...again, '--yes'))]),
     ]);
   }
 
@@ -18931,7 +19134,7 @@ const TaskAutomationMod = (() => {
    *
    * @param {object} i Incident.
    * @param {string} l Language.
-   * @returns {string} HTML.
+   * @returns {{labelHtml: string, buttons: Array<object|null>}} List row.
    */
   function incidentRow(i, l) {
     const causeKey = `causes.${i.cause}`;
@@ -18942,15 +19145,18 @@ const TaskAutomationMod = (() => {
             t('buttons.acknowledge', l),
             cmd('recovery', 'acknowledge', '--incident', i.id)
           )
-        : '';
+        : null;
     const recover =
       i.proposal?.mode === 'runOnce' && i.status !== 'resolved'
         ? buildButton(
             t('buttons.recoverRun', l),
             cmd('recovery', 'preview', '--incident', i.id, '--mode', 'runOnce')
           )
-        : '';
-    return `<div style="margin:2px 0;font-size:0.9em"><strong>${escapeHtml(i.id)}</strong> ${escapeHtml(t(causeKey, l))} ×${i.count} · ${escapeHtml(t(statusKey, l))}${acknowledge}${recover}</div>`;
+        : null;
+    return {
+      labelHtml: `<strong>${escapeHtml(i.id)}</strong> ${escapeHtml(t(causeKey, l))} ×${i.count} · ${escapeHtml(t(statusKey, l))}`,
+      buttons: [acknowledge, recover],
+    };
   }
 
   /**
@@ -18985,7 +19191,9 @@ const TaskAutomationMod = (() => {
         whisper(
           playerId,
           t('titles.incidents', l),
-          rows.length ? rows : escapeHtml(t('dashboard.noIncidents', l))
+          rows.length
+            ? buildButtonRows(rows, TWO_COLUMNS)
+            : escapeHtml(t('dashboard.noIncidents', l))
         );
         return;
       }
@@ -19105,7 +19313,9 @@ const TaskAutomationMod = (() => {
               )
             : '',
           `<div>${escapeHtml(t(mode === 'runOnce' ? 'messages.recoveryRunOnce' : 'messages.recoverySkip', l))}</div>`,
-          buildButton(t('buttons.apply', l), cmd('recovery', 'apply', '--token', token)),
+          buildButtonGrid([
+            buildButton(t('buttons.apply', l), cmd('recovery', 'apply', '--token', token)),
+          ]),
         ]);
         return;
       }
@@ -19209,7 +19419,9 @@ const TaskAutomationMod = (() => {
       const token = issueConfirmation(playerId, 'stopAll', { count: active.length });
       whisper(playerId, t('titles.confirm', l), [
         `<div>${escapeHtml(t('messages.stopAllPreview', l, { runs: active.length, queued }))}</div>`,
-        buildButton(t('buttons.confirmStop', l), cmd('stop-all', '--confirm', token)),
+        buildButtonGrid([
+          buildButton(t('buttons.confirmStop', l), cmd('stop-all', '--confirm', token)),
+        ]),
       ]);
       return;
     }

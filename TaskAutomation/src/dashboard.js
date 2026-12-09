@@ -3,17 +3,19 @@
 // one scheduler job, skipped when unchanged, and never trusted back.
 
 import { openIncidents } from './audit.js';
-import { whisper } from './chat.js';
+import {
+  HANDOUT_BODY_PX,
+  button,
+  buildButtonGrid,
+  buildButtonRows,
+  buildButtonStack,
+  whisper,
+} from './chat.js';
 import {
   ACTIVE_STATUSES,
   COLOR_ACCENT,
   COLOR_BORDER,
-  COLOR_BUTTON_ALT_BG,
-  COLOR_BUTTON_ALT_BORDER,
-  COLOR_BUTTON_BG,
-  COLOR_BUTTON_TEXT,
   COLOR_CARD_BG_BOTTOM,
-  COLOR_DANGER_BG,
   COLOR_HEADER_BG,
   COLOR_HEADER_TEXT,
   COLOR_MUTED,
@@ -51,10 +53,11 @@ const S = {
   table: 'width:100%;border-collapse:collapse;margin:4px 0;font-size:0.88em;',
   th: `background:${COLOR_HEADER_BG};color:${COLOR_HEADER_TEXT};padding:4px 6px;text-align:left;border:1px solid ${COLOR_BORDER};`,
   td: `padding:4px 6px;border:1px solid ${COLOR_BORDER};vertical-align:top;color:${COLOR_TEXT};`,
-  btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:2px 7px;border-radius:3px;text-decoration:none;font-size:0.85em;display:inline-block;margin:1px 2px;`,
-  btnAlt: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:2px 7px;border-radius:3px;text-decoration:none;font-size:0.85em;display:inline-block;margin:1px 2px;`,
-  btnDanger: `background:${COLOR_DANGER_BG};color:#ffffff;padding:2px 7px;border-radius:3px;text-decoration:none;font-size:0.85em;display:inline-block;margin:1px 2px;font-weight:bold;`,
-  navOn: `background:${COLOR_ACCENT};color:#1d2a3a;padding:2px 8px;border-radius:3px;text-decoration:none;font-size:0.85em;display:inline-block;margin:1px 2px;font-weight:bold;`,
+  // Button colours (chat.js draws every button the same size, as a table cell).
+  btn: 'primary',
+  btnAlt: 'secondary',
+  btnDanger: 'danger',
+  navOn: 'current',
   ok: `color:${COLOR_SUCCESS};font-weight:bold;`,
   warn: `color:${COLOR_ACCENT};font-weight:bold;`,
 };
@@ -62,17 +65,18 @@ const S = {
 const memory = { dirtySince: null, writing: false, generation: 0, notices: new Map() };
 
 /**
- * Builds a command link. Only command words, opaque IDs and numbers go into
- * links; every value is quoted for the tokenizer and escaped for HTML.
+ * Describes a command button. Only command words, opaque IDs and numbers go
+ * into commands; every value is quoted for the tokenizer (and escaped for HTML
+ * when the button is drawn).
  *
- * @param {string} label Link text.
+ * @param {string} label Button label.
  * @param {string[]} words Command words after the prefix.
- * @param {string} [style] Inline style.
- * @returns {string} HTML anchor.
+ * @param {string} [tone] Button colours: S.btn, S.btnAlt, S.btnDanger or S.navOn.
+ * @returns {object} Button from button().
  */
-export function commandLink(label, words, style = S.btn) {
+export function commandLink(label, words, tone = S.btn) {
   const command = [COMMAND, ...words.map((w) => quoteArg(w))].join(' ');
-  return `<a href="${escapeHtml(command)}" style="${style}">${escapeHtml(label)}</a>`;
+  return button(label, command, tone);
 }
 
 /**
@@ -128,29 +132,31 @@ function pager(view, paged, lang) {
   if (paged.pages <= 1) {
     return '';
   }
-  const parts = [];
-  if (paged.page > 1) {
-    parts.push(
-      commandLink(
-        t('dashboard.prev', lang),
-        ['dashboard', 'view', view, String(paged.page - 1)],
-        S.btnAlt
-      )
-    );
-  }
-  parts.push(
-    `<span style="${S.muted}">${escapeHtml(t('dashboard.page', lang, { page: paged.page, pages: paged.pages }))}</span>`
+  const prev =
+    paged.page > 1
+      ? commandLink(
+          t('dashboard.prev', lang),
+          ['dashboard', 'view', view, String(paged.page - 1)],
+          S.btnAlt
+        )
+      : null;
+  const next =
+    paged.page < paged.pages
+      ? commandLink(
+          t('dashboard.next', lang),
+          ['dashboard', 'view', view, String(paged.page + 1)],
+          S.btnAlt
+        )
+      : null;
+  return buildButtonRows(
+    [
+      {
+        labelHtml: `<span style="${S.muted}">${escapeHtml(t('dashboard.page', lang, { page: paged.page, pages: paged.pages }))}</span>`,
+        buttons: [prev, next],
+      },
+    ],
+    { widths: [90, 90] }
   );
-  if (paged.page < paged.pages) {
-    parts.push(
-      commandLink(
-        t('dashboard.next', lang),
-        ['dashboard', 'view', view, String(paged.page + 1)],
-        S.btnAlt
-      )
-    );
-  }
-  return `<div style="margin:4px 0">${parts.join(' ')}</div>`;
 }
 
 /**
@@ -251,7 +257,7 @@ export function renderDashboard(view, page) {
       ['dashboard', 'view', v],
       v === view ? S.navOn : S.btnAlt
     )
-  ).join('');
+  );
   const status = runtimeStatusHtml(s, lang);
   const controls = [
     commandLink(t('dashboard.refresh', lang), ['dashboard', 'refresh'], S.btnAlt),
@@ -260,7 +266,7 @@ export function renderDashboard(view, page) {
       : commandLink(t('dashboard.stopAll', lang), ['stop-all', '--preview'], S.btnDanger),
     commandLink(t('dashboard.templates', lang), ['template', 'list'], S.btnAlt),
     commandLink(t('dashboard.help', lang), ['help'], S.btnAlt),
-  ].join('');
+  ];
   const sections = {
     overview: renderOverview,
     definitions: renderDefinitions,
@@ -276,8 +282,9 @@ export function renderDashboard(view, page) {
     `<div style="${S.header}"><h1 style="${S.h1}">${escapeHtml(SCRIPT_NAME)}</h1>`,
     `<p style="${S.sub}">${escapeHtml(t('dashboard.generated', lang, { at: formatUtc(at), version: SCRIPT_VERSION }))}</p></div>`,
     `<p style="${S.muted}">${escapeHtml(t('dashboard.generatedNote', lang))}</p>`,
-    `<div style="margin:4px 0">${status} ${controls}</div>`,
-    `<div style="margin:6px 0">${nav}</div>`,
+    `<div style="margin:4px 0">${status}</div>`,
+    buildButtonGrid(controls, 4, HANDOUT_BODY_PX),
+    buildButtonGrid(nav, 4, HANDOUT_BODY_PX),
     body,
     '</div>',
   ].join('');
@@ -426,7 +433,7 @@ function renderDefinitions(page, lang, at) {
         : '',
       toggleLink(record, def, lang),
       commandLink(t('buttons.show', lang), ['definition', 'show', '--id', record.id], S.btnAlt),
-    ].join('');
+    ];
     const state = record.enabled
       ? t('dashboard.enabled', lang)
       : t('dashboard.disabled', lang, { reason: record.disabledReason || '—' });
@@ -435,7 +442,7 @@ function renderDefinitions(page, lang, at) {
       escapeHtml(state),
       escapeHtml(triggerSummary(def)),
       deadline(next, at),
-      actions,
+      buildButtonStack(actions),
     ];
   });
   return [
@@ -544,7 +551,7 @@ function instanceRow(inst, lang, at) {
     ),
     escapeHtml(currentStep(inst)),
     deadline(wait.at, at),
-    actions.join(''),
+    buildButtonStack(actions),
   ];
 }
 
@@ -700,7 +707,7 @@ function incidentRow(incident, lang) {
     `${escapeHtml(t(causeKey, lang))}${policyNote}`,
     escapeHtml(range),
     escapeHtml(String(incident.count)),
-    actions.join(''),
+    buildButtonStack(actions),
   ];
 }
 
@@ -760,7 +767,9 @@ function historyRow(h, lang) {
     escapeHtml(formatUtc(h.completedAt)),
     escapeHtml(formatDuration(h.durationMs)),
     escapeHtml(`${h.effects}${uncertain}`),
-    commandLink(t('buttons.rerun', lang), ['instance', 'rerun', '--id', h.id], S.btnAlt),
+    buildButtonStack([
+      commandLink(t('buttons.rerun', lang), ['instance', 'rerun', '--id', h.id], S.btnAlt),
+    ]),
   ];
 }
 
@@ -860,7 +869,9 @@ export function renderPlayerView() {
     return [
       escapeHtml(truncate(def.name, 60)),
       escapeHtml(truncate(def.description || '', 160)),
-      commandLink(t('buttons.start', lang), ['instance', 'start', '--definition', r.id]),
+      buildButtonStack([
+        commandLink(t('buttons.start', lang), ['instance', 'start', '--definition', r.id]),
+      ]),
     ];
   });
   const runs = listInstances(
@@ -1136,9 +1147,9 @@ export function noticeGm(kind, text) {
   memory.notices.set(kind, at);
   const url = dashboardUrl();
   const link = url
-    ? ` <a href="${escapeHtml(url)}" style="${S.btnAlt}">${escapeHtml(t('buttons.dashboard', getConfig().language))}</a>`
+    ? buildButtonGrid([button(t('buttons.dashboard', getConfig().language), url, S.btnAlt)])
     : '';
-  whisper(null, SCRIPT_NAME, `<div>${escapeHtml(text)}${link}</div>`);
+  whisper(null, SCRIPT_NAME, `<div>${escapeHtml(text)}</div>${link}`);
 }
 
 /**

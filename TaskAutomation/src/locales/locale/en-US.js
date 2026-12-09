@@ -58,6 +58,7 @@ const TRANSLATION = {
     recoverRun: 'Run once…',
     recoverSkip: 'Skip…',
     refresh: 'Refresh',
+    remove: 'Remove',
     rerun: 'Run again',
     resume: 'Resume',
     resumeCatchUp: 'Resume and catch up',

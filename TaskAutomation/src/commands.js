@@ -6,10 +6,13 @@
 import { acknowledgeIncident, audit, openIncidents } from './audit.js';
 import {
   buildButton,
+  buildButtonGrid,
   buildDivider,
+  buildButtonRows,
   buildRow,
   buildSecondaryButton,
   buildSectionLabel,
+  LIST_BUTTON_PX,
   whisper,
   whisperError,
 } from './chat.js';
@@ -150,16 +153,19 @@ function fail(playerId, code, vars = {}) {
   whisperError(playerId, t(`errors.${code}`, lang(), vars), hint === hintKey ? undefined : hint);
 }
 
+/** Two button columns at the right of a list's rows. */
+const TWO_COLUMNS = { widths: [LIST_BUTTON_PX, LIST_BUTTON_PX] };
+
 /**
  * Whispers a short success line, with optional buttons.
  *
  * @param {string} playerId Player.
  * @param {string} text Text.
- * @param {string[]} [buttons] Button HTML.
+ * @param {object[]} [buttons] Buttons from buildButton().
  * @returns {void}
  */
 function ok(playerId, text, buttons = []) {
-  const buttonRow = buttons.length ? `<div style="margin-top:3px">${buttons.join('')}</div>` : '';
+  const buttonRow = buildButtonGrid(buttons);
   whisper(playerId, SCRIPT_NAME, `<div>${escapeHtml(text)}</div>${buttonRow}`);
 }
 
@@ -442,17 +448,19 @@ export function showMenu(playerId) {
     ),
     buildRow(t('menu.incidents', l), escapeHtml(String(openIncidents().length))),
     buildDivider(),
-    url ? buildButton(t('buttons.dashboard', l), url) : '',
-    buildButton(t('buttons.refresh', l), cmd('dashboard', 'open')),
-    buildButton(t('buttons.definitions', l), cmd('definition', 'list')),
-    buildButton(t('buttons.runs', l), cmd('instance', 'list')),
-    buildButton(t('buttons.templates', l), cmd('template', 'list')),
-    buildSecondaryButton(t('buttons.incidents', l), cmd('report', 'missed')),
-    buildSecondaryButton(t('buttons.help', l), cmd('help')),
-    buildSecondaryButton(
-      s.halted ? t('dashboard.resumeAll', l) : t('dashboard.stopAll', l),
-      s.halted ? cmd('resume-all') : cmd('stop-all', '--preview')
-    ),
+    buildButtonGrid([
+      url ? buildButton(t('buttons.dashboard', l), url) : '',
+      buildButton(t('buttons.refresh', l), cmd('dashboard', 'open')),
+      buildButton(t('buttons.definitions', l), cmd('definition', 'list')),
+      buildButton(t('buttons.runs', l), cmd('instance', 'list')),
+      buildButton(t('buttons.templates', l), cmd('template', 'list')),
+      buildSecondaryButton(t('buttons.incidents', l), cmd('report', 'missed')),
+      buildSecondaryButton(t('buttons.help', l), cmd('help')),
+      buildSecondaryButton(
+        s.halted ? t('dashboard.resumeAll', l) : t('dashboard.stopAll', l),
+        s.halted ? cmd('resume-all') : cmd('stop-all', '--preview')
+      ),
+    ]),
   ];
   whisper(playerId, `${SCRIPT_NAME} v${SCRIPT_VERSION}`, lines);
 }
@@ -502,7 +510,7 @@ function commandDashboard(playerId, words) {
         playerId,
         SCRIPT_NAME,
         url
-          ? buildButton(t('buttons.dashboard', l), url)
+          ? buildButtonGrid([buildButton(t('buttons.dashboard', l), url)])
           : escapeHtml(t('errors.dashboardMissing', l))
       );
       return;
@@ -675,7 +683,7 @@ function definitionValidate({ playerId, opts, l }) {
     whisper(
       playerId,
       t('titles.validation', l),
-      `<div>${escapeHtml(t('messages.valid', l, { id: opts.id }))}</div>${warnings}${buildButton(t('buttons.publish', l), cmd('definition', 'publish', '--id', opts.id, '--rev', String(record.rev)))}`
+      `<div>${escapeHtml(t('messages.valid', l, { id: opts.id }))}</div>${warnings}${buildButtonGrid([buildButton(t('buttons.publish', l), cmd('definition', 'publish', '--id', opts.id, '--rev', String(record.rev)))])}`
     );
   } else {
     whisper(
@@ -794,15 +802,23 @@ function listDefinitions(playerId, archived) {
     whisper(
       playerId,
       t('titles.definitions', l),
-      `<div>${escapeHtml(t('dashboard.noDefinitions', l))}</div>${buildButton(t('buttons.templates', l), cmd('template', 'list'))}`
+      `<div>${escapeHtml(t('dashboard.noDefinitions', l))}</div>${buildButtonGrid([buildButton(t('buttons.templates', l), cmd('template', 'list'))])}`
     );
     return;
   }
   const rows = records.slice(0, 40).map((r) => {
     const state = r.enabled ? '✓' : '✗';
-    return `<div style="margin:2px 0">${state} <strong>${escapeHtml(truncate(r.name, 40))}</strong> <span style="font-size:0.85em">${escapeHtml(r.id)} r${r.current || '—'}</span> ${buildSecondaryButton('⋯', cmd('definition', 'show', '--id', r.id))}${r.enabled ? buildButton(t('buttons.start', l), cmd('instance', 'start', '--definition', r.id)) : ''}</div>`;
+    return {
+      labelHtml: `${state} <strong>${escapeHtml(truncate(r.name, 40))}</strong> <span style="font-size:0.85em">${escapeHtml(r.id)} r${r.current || '—'}</span>`,
+      buttons: [
+        r.enabled
+          ? buildButton(t('buttons.start', l), cmd('instance', 'start', '--definition', r.id))
+          : null,
+        buildSecondaryButton(t('buttons.show', l), cmd('definition', 'show', '--id', r.id)),
+      ],
+    };
   });
-  whisper(playerId, t('titles.definitions', l), rows);
+  whisper(playerId, t('titles.definitions', l), buildButtonRows(rows, TWO_COLUMNS));
 }
 
 /**
@@ -864,7 +880,7 @@ function scheduleDueText(sc, l) {
  * @param {string} id Definition ID.
  * @param {string} rev Record revision.
  * @param {string} l Language.
- * @returns {string} Button HTML.
+ * @returns {object} Button.
  */
 function enableToggleButton(record, id, rev, l) {
   return buildButton(
@@ -916,24 +932,32 @@ function showDefinition(playerId, id) {
     buildSectionLabel(t('labels.steps', l)),
     steps.join('') || `<div>${escapeHtml(t('labels.noSteps', l))}</div>`,
     buildDivider(),
-    buildButton(t('buttons.validate', l), cmd('definition', 'validate', '--id', id)),
-    draftAhead || !record.current
-      ? buildButton(t('buttons.publish', l), cmd('definition', 'publish', '--id', id, '--rev', rev))
-      : '',
-    record.current ? enableToggleButton(record, id, rev, l) : '',
-    record.enabled
-      ? buildButton(t('buttons.start', l), cmd('instance', 'start', '--definition', id))
-      : '',
-    record.current
-      ? buildSecondaryButton(t('buttons.dryRun', l), cmd('instance', 'dry-run', '--definition', id))
-      : '',
-    buildSecondaryButton(t('buttons.export', l), cmd('definition', 'export', '--id', id)),
-    buildSecondaryButton(t('buttons.clone', l), cmd('definition', 'clone', '--id', id)),
-    buildSecondaryButton(t('buttons.archive', l), cmd('definition', 'archive', '--id', id)),
-    buildSecondaryButton(
-      t('buttons.purge', l),
-      cmd('definition', 'purge', '--id', id, '--preview')
-    ),
+    buildButtonGrid([
+      buildButton(t('buttons.validate', l), cmd('definition', 'validate', '--id', id)),
+      draftAhead || !record.current
+        ? buildButton(
+            t('buttons.publish', l),
+            cmd('definition', 'publish', '--id', id, '--rev', rev)
+          )
+        : '',
+      record.current ? enableToggleButton(record, id, rev, l) : '',
+      record.enabled
+        ? buildButton(t('buttons.start', l), cmd('instance', 'start', '--definition', id))
+        : '',
+      record.current
+        ? buildSecondaryButton(
+            t('buttons.dryRun', l),
+            cmd('instance', 'dry-run', '--definition', id)
+          )
+        : '',
+      buildSecondaryButton(t('buttons.export', l), cmd('definition', 'export', '--id', id)),
+      buildSecondaryButton(t('buttons.clone', l), cmd('definition', 'clone', '--id', id)),
+      buildSecondaryButton(t('buttons.archive', l), cmd('definition', 'archive', '--id', id)),
+      buildSecondaryButton(
+        t('buttons.purge', l),
+        cmd('definition', 'purge', '--id', id, '--preview')
+      ),
+    ]),
   ];
   whisper(playerId, truncate(record.name, 60), lines);
 }
@@ -979,7 +1003,9 @@ function purgeCommand(playerId, opts) {
   const token = issueConfirmation(playerId, 'purge', { id: opts.id, rev: record.rev });
   whisper(playerId, t('titles.confirm', l), [
     `<div>${escapeHtml(t('messages.purgePreview', l, { id: opts.id, schedules: deps.schedules }))}</div>`,
-    buildButton(t('buttons.confirmPurge', l), cmd('definition', 'purge', '--confirm', token)),
+    buildButtonGrid([
+      buildButton(t('buttons.confirmPurge', l), cmd('definition', 'purge', '--confirm', token)),
+    ]),
   ]);
 }
 
@@ -1501,11 +1527,15 @@ function commandTemplate(playerId, words) {
   const l = lang();
   const verb = (words[0]?.text || 'list').toLowerCase();
   if (verb === 'list') {
-    const rows = TEMPLATES.map(
-      (tpl) =>
-        `<div style="margin:3px 0"><strong>${escapeHtml(tpl.name)}</strong> <span style="font-size:0.85em">${escapeHtml(tpl.id)}</span> ${getRecord(tpl.id) ? escapeHtml(t('labels.installed', l)) : buildButton(t('buttons.add', l), cmd('template', 'add', tpl.id))}<br><span style="font-size:0.85em">${escapeHtml(tpl.description)}</span></div>`
-    );
-    whisper(playerId, t('titles.templates', l), rows);
+    const rows = TEMPLATES.map((tpl) => ({
+      labelHtml: `<strong>${escapeHtml(tpl.name)}</strong> <span style="font-size:0.85em">${escapeHtml(tpl.id)}</span><br><span style="font-size:0.85em">${escapeHtml(tpl.description)}</span>`,
+      buttons: [
+        getRecord(tpl.id)
+          ? `<span style="font-size:0.85em">${escapeHtml(t('labels.installed', l))}</span>`
+          : buildButton(t('buttons.add', l), cmd('template', 'add', tpl.id)),
+      ],
+    }));
+    whisper(playerId, t('titles.templates', l), buildButtonRows(rows));
     return;
   }
   if (verb !== 'add') {
@@ -1894,36 +1924,49 @@ function listRuns(playerId, opts, gm) {
   }
   const page = Math.max(1, parseStrictInt(opts.page) || 1);
   const rows = runs.slice((page - 1) * 15, page * 15).map((i) => {
-    const controls = [];
-    if (i.status === STATUS.RUNNING || i.status === STATUS.WAITING) {
-      controls.push(
-        buildSecondaryButton(
-          t('buttons.pause', l),
-          cmd('instance', 'pause', '--id', i.id, '--rev', String(i.revision))
-        )
-      );
-    }
-    if (i.status === STATUS.PAUSED) {
-      controls.push(
-        buildButton(
-          t('buttons.resume', l),
-          cmd('instance', 'resume', '--id', i.id, '--rev', String(i.revision))
-        )
-      );
-    }
-    controls.push(buildSecondaryButton('⋯', cmd('instance', 'inspect', '--id', i.id)));
     const statusKey = `statuses.${i.status}`;
-    return `<div style="margin:2px 0"><strong>${escapeHtml(i.id)}</strong> ${escapeHtml(i.definitionId)} · ${escapeHtml(t(statusKey, l))} ${controls.join('')}</div>`;
+    return {
+      labelHtml: `<strong>${escapeHtml(i.id)}</strong> ${escapeHtml(i.definitionId)} · ${escapeHtml(t(statusKey, l))}`,
+      buttons: [
+        runListControl(i, l),
+        buildSecondaryButton(t('buttons.inspect', l), cmd('instance', 'inspect', '--id', i.id)),
+      ],
+    };
   });
-  if (runs.length > page * 15) {
-    rows.push(
-      buildSecondaryButton(
-        t('dashboard.next', l),
-        cmd('instance', 'list', '--page', String(page + 1))
-      )
+  const next =
+    runs.length > page * 15
+      ? buildButtonGrid([
+          buildSecondaryButton(
+            t('dashboard.next', l),
+            cmd('instance', 'list', '--page', String(page + 1))
+          ),
+        ])
+      : '';
+  whisper(playerId, t('titles.runs', l), [buildButtonRows(rows, TWO_COLUMNS), next]);
+}
+
+/**
+ * Builds the pause or resume button for a run in the list.
+ *
+ * @param {object} i Instance.
+ * @param {string} l Language.
+ * @returns {object|null} Button, or null when the run can't be paused or resumed.
+ */
+function runListControl(i, l) {
+  const rev = String(i.revision);
+  if (i.status === STATUS.RUNNING || i.status === STATUS.WAITING) {
+    return buildSecondaryButton(
+      t('buttons.pause', l),
+      cmd('instance', 'pause', '--id', i.id, '--rev', rev)
     );
   }
-  whisper(playerId, t('titles.runs', l), rows);
+  if (i.status === STATUS.PAUSED) {
+    return buildButton(
+      t('buttons.resume', l),
+      cmd('instance', 'resume', '--id', i.id, '--rev', rev)
+    );
+  }
+  return null;
 }
 
 /**
@@ -1949,7 +1992,7 @@ function inspectRun(playerId, inst, gm) {
   if (gm) {
     lines.push(...inspectGmLines(inst, l));
   }
-  lines.push(buildDivider(), ...runControlButtons(inst, gm, rev, l));
+  lines.push(buildDivider(), buildButtonGrid(runControlButtons(inst, gm, rev, l)));
   whisper(playerId, inst.id, lines);
 }
 
@@ -2139,7 +2182,9 @@ function decideCommand(playerId, opts, rev) {
     });
     whisper(playerId, t('titles.confirm', l), [
       `<div>${escapeHtml(t('messages.retryWarning', l, { id: inst.id, step: inst.review.stepId || '' }))}</div>`,
-      buildButton(t('buttons.confirmRetry', l), cmd('instance', 'decide', '--confirm', token)),
+      buildButtonGrid([
+        buildButton(t('buttons.confirmRetry', l), cmd('instance', 'decide', '--confirm', token)),
+      ]),
     ]);
     return;
   }
@@ -2299,12 +2344,18 @@ function listSchedulesCommand(playerId, opts, l) {
   const rows = list.slice(0, 30).map((sc) => {
     const state = scheduleStateText(sc, l);
     const control = scheduleControl(sc, l);
-    return `<div style="margin:2px 0"><strong>${escapeHtml(sc.id)}</strong> ${escapeHtml(sc.definitionId)} · ${escapeHtml(describeSpec(sc.spec))} · ${escapeHtml(state)} ${control}${buildSecondaryButton('×', cmd('schedule', 'remove', '--id', sc.id))}</div>`;
+    return {
+      labelHtml: `<strong>${escapeHtml(sc.id)}</strong> ${escapeHtml(sc.definitionId)} · ${escapeHtml(describeSpec(sc.spec))} · ${escapeHtml(state)}`,
+      buttons: [
+        control,
+        buildSecondaryButton(t('buttons.remove', l), cmd('schedule', 'remove', '--id', sc.id)),
+      ],
+    };
   });
   whisper(
     playerId,
     t('titles.schedules', l),
-    rows.length ? rows : escapeHtml(t('messages.noSchedules', l))
+    rows.length ? buildButtonRows(rows, TWO_COLUMNS) : escapeHtml(t('messages.noSchedules', l))
   );
 }
 
@@ -2327,7 +2378,7 @@ function scheduleStateText(sc, l) {
  *
  * @param {object} sc Schedule.
  * @param {string} l Language.
- * @returns {string} Button HTML, or empty once ended.
+ * @returns {object|null} Button, or null once ended.
  */
 function scheduleControl(sc, l) {
   if (sc.paused) {
@@ -2337,7 +2388,7 @@ function scheduleControl(sc, l) {
     );
   }
   if (sc.ended) {
-    return '';
+    return null;
   }
   return buildSecondaryButton(
     t('buttons.pause', l),
@@ -2369,10 +2420,12 @@ function offsetCommand(playerId, opts, l) {
       `<div>${escapeHtml(t('messages.offsetPreview', l, { id: opts.id, offset: formatUtcOffset(offset) }))}</div>`,
       `<div style="font-size:0.88em">${escapeHtml(t('labels.before', l))}: ${escapeHtml(preview.before.map(formatUtc).join(', '))}</div>`,
       `<div style="font-size:0.88em">${escapeHtml(t('labels.after', l))}: ${escapeHtml(preview.after.map(formatUtc).join(', '))}</div>`,
-      buildButton(
-        t('buttons.apply', l),
-        cmd('schedule', 'offset', '--id', opts.id, '--offset', formatUtcOffset(offset), '--yes')
-      ),
+      buildButtonGrid([
+        buildButton(
+          t('buttons.apply', l),
+          cmd('schedule', 'offset', '--id', opts.id, '--offset', formatUtcOffset(offset), '--yes')
+        ),
+      ]),
     ]);
     return;
   }
@@ -2641,7 +2694,7 @@ function schedulePreview(playerId, record, opts, spec, times, l) {
     spec.kind === 'daily' || spec.kind === 'weekly'
       ? `<div style="font-size:0.85em">${escapeHtml(t('messages.offsetNote', l))}</div>`
       : '',
-    buildButton(t('buttons.confirmSchedule', l), cmd(...again, '--yes')),
+    buildButtonGrid([buildButton(t('buttons.confirmSchedule', l), cmd(...again, '--yes'))]),
   ]);
 }
 
@@ -2763,7 +2816,7 @@ function commandSignal(playerId, words, gm) {
  *
  * @param {object} i Incident.
  * @param {string} l Language.
- * @returns {string} HTML.
+ * @returns {{labelHtml: string, buttons: Array<object|null>}} List row.
  */
 function incidentRow(i, l) {
   const causeKey = `causes.${i.cause}`;
@@ -2774,15 +2827,18 @@ function incidentRow(i, l) {
           t('buttons.acknowledge', l),
           cmd('recovery', 'acknowledge', '--incident', i.id)
         )
-      : '';
+      : null;
   const recover =
     i.proposal?.mode === 'runOnce' && i.status !== 'resolved'
       ? buildButton(
           t('buttons.recoverRun', l),
           cmd('recovery', 'preview', '--incident', i.id, '--mode', 'runOnce')
         )
-      : '';
-  return `<div style="margin:2px 0;font-size:0.9em"><strong>${escapeHtml(i.id)}</strong> ${escapeHtml(t(causeKey, l))} ×${i.count} · ${escapeHtml(t(statusKey, l))}${acknowledge}${recover}</div>`;
+      : null;
+  return {
+    labelHtml: `<strong>${escapeHtml(i.id)}</strong> ${escapeHtml(t(causeKey, l))} ×${i.count} · ${escapeHtml(t(statusKey, l))}`,
+    buttons: [acknowledge, recover],
+  };
 }
 
 /**
@@ -2816,7 +2872,7 @@ function commandReport(playerId, words) {
       whisper(
         playerId,
         t('titles.incidents', l),
-        rows.length ? rows : escapeHtml(t('dashboard.noIncidents', l))
+        rows.length ? buildButtonRows(rows, TWO_COLUMNS) : escapeHtml(t('dashboard.noIncidents', l))
       );
       return;
     }
@@ -2932,7 +2988,9 @@ function commandRecovery(playerId, words) {
             )
           : '',
         `<div>${escapeHtml(t(mode === 'runOnce' ? 'messages.recoveryRunOnce' : 'messages.recoverySkip', l))}</div>`,
-        buildButton(t('buttons.apply', l), cmd('recovery', 'apply', '--token', token)),
+        buildButtonGrid([
+          buildButton(t('buttons.apply', l), cmd('recovery', 'apply', '--token', token)),
+        ]),
       ]);
       return;
     }
@@ -3036,7 +3094,9 @@ function commandStopAll(playerId, words) {
     const token = issueConfirmation(playerId, 'stopAll', { count: active.length });
     whisper(playerId, t('titles.confirm', l), [
       `<div>${escapeHtml(t('messages.stopAllPreview', l, { runs: active.length, queued }))}</div>`,
-      buildButton(t('buttons.confirmStop', l), cmd('stop-all', '--confirm', token)),
+      buildButtonGrid([
+        buildButton(t('buttons.confirmStop', l), cmd('stop-all', '--confirm', token)),
+      ]),
     ]);
     return;
   }
