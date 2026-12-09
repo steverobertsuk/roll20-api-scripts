@@ -309,7 +309,11 @@ export const handleCreateAoeCommand = async function (msg) {
           saveName = saveList[s].name;
         } else {
           //custom formula, user-defined
-          saveFormula = param.replaceAll(/<</g, '[[').replaceAll(/>>/g, ']]').replaceAll(/a{/g, '@{').replaceAll(/\s+/g, '');
+          saveFormula = param
+            .replaceAll(/<</g, '[[')
+            .replaceAll(/>>/g, ']]')
+            .replaceAll(/a{/g, '@{')
+            .replaceAll(/\s+/g, '');
           //example: "<<1d20 +a{dodge}[DODGE]>>"" becomes "[[1d20 +@{dodge}[DODGE]]]"
         }
         break;
@@ -325,7 +329,11 @@ export const handleCreateAoeCommand = async function (msg) {
         const d1 = param.toLowerCase();
         if (d1.search('<<') !== -1) {
           //custom formula, user-defined
-          damageFormula1 = param.replaceAll(/<</g, '[[').replaceAll(/>>/g, ']]').replaceAll(/a{/g, '@{').replaceAll(/\s+/g, '');
+          damageFormula1 = param
+            .replaceAll(/<</g, '[[')
+            .replaceAll(/>>/g, ']]')
+            .replaceAll(/a{/g, '@{')
+            .replaceAll(/\s+/g, '');
           rollDamage1 = true;
           //example: "<<(8+?{Cast at what level?|3,0|4,1|5,2|6,3|7,4|8,5|9,6})d6>>"" becomes something like "[[(8+1)d6]]"
         } else {
@@ -341,7 +349,11 @@ export const handleCreateAoeCommand = async function (msg) {
         const d2 = param.toLowerCase();
         if (d2.search('<<') !== -1) {
           //custom formula, user-defined
-          damageFormula2 = param.replaceAll(/<</g, '[[').replaceAll(/>>/g, ']]').replaceAll(/a{/g, '@{').replaceAll(/\s+/g, '');
+          damageFormula2 = param
+            .replaceAll(/<</g, '[[')
+            .replaceAll(/>>/g, ']]')
+            .replaceAll(/a{/g, '@{')
+            .replaceAll(/\s+/g, '');
           rollDamage2 = true;
           //example: "<<(8+?{Cast at what level?|3,0|4,1|5,2|6,3|7,4|8,5|9,6})d6>>"" becomes something like "[[(8+1)d6]]"
         } else {
