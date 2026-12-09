@@ -1,0 +1,140 @@
+// Tests for the house look shared by MidNiteShadow7's Mods: the welcome and
+// ready cards, the show/hide setting and its One-Click checkbox, the Mod icon,
+// the language buttons in the Help handout, and colours that read in Roll20's
+// light and dark themes.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createDeck, start } from './helpers.mjs';
+import { createSandbox } from './roll20-stub.mjs';
+
+const ICON = '/images/506991420/7OQwJKQXeUh95nIK-8v5dA/';
+
+const helpNotes = (api) =>
+  api
+    .ofType('handout')
+    .find((h) => h.get('name') === 'ActionDeck - Help')
+    .get('notes');
+
+test('the first start shows the welcome card once, and later starts show nothing', () => {
+  const api = createSandbox();
+  api.ready();
+  const welcome = api.allChat();
+  assert.match(welcome, /is installed/);
+  assert.match(welcome, /!actiondeck create/);
+  assert.match(welcome, /Show the ready message at load/);
+  assert.equal(api.deckState().notices.installed, true);
+  const again = createSandbox({ state: api.sandbox.state });
+  again.ready();
+  assert.doesNotMatch(again.allChat(), /is installed|is ready\./);
+});
+
+test('a game that already had ActionDeck does not see the welcome card', () => {
+  const api = createSandbox({ state: { ActionDeck: { settings: {}, decks: {} } } });
+  api.ready();
+  assert.doesNotMatch(api.allChat(), /is installed/);
+});
+
+test('the ready card shows at load when the setting is on, with Hide at load', () => {
+  const api = start();
+  api.command('!actiondeck set showReadyMessage on');
+  assert.equal(api.deckState().settings.showReadyMessage, true);
+  const again = createSandbox({ state: api.sandbox.state });
+  again.ready();
+  const card = again.allChat();
+  assert.match(card, /ActionDeck .* is ready\./);
+  assert.match(card, /http:\/\/journal\.roll20\.net\/handout\//);
+  assert.match(card, /!actiondeck set showReadyMessage off/);
+  again.command('!actiondeck set showReadyMessage off');
+  assert.equal(again.deckState().settings.showReadyMessage, false);
+  assert.equal(api.deckState().settings.showReadyMessage, false);
+});
+
+test('the setting shows in the settings card and the Help handout', () => {
+  const api = start();
+  api.command('!actiondeck settings');
+  assert.match(api.lastChat(), /Show the ready message at load/);
+  assert.match(
+    api.lastChat(),
+    /set showReadyMessage \?\{Show the ready message at load\|On,on\|Off,off\}/
+  );
+  assert.match(helpNotes(api), /showReadyMessage/);
+  api.command('!actiondeck set showReadyMessage maybe');
+  assert.match(api.lastChat(), /not a valid setting/);
+});
+
+test('One-Click checkboxes turn the ready message on, and an unticked box turns it off', () => {
+  const globalconfig = { actiondeck: { showReadyMessage: 'true' } };
+  const api = createSandbox({ globals: { globalconfig } });
+  api.ready();
+  assert.equal(api.deckState().settings.showReadyMessage, true);
+  globalconfig.actiondeck = { showReadyMessage: '' };
+  const again = createSandbox({ state: api.sandbox.state, globals: { globalconfig } });
+  again.ready();
+  assert.equal(again.deckState().settings.showReadyMessage, false);
+  // A change in chat is kept while the One-Click option stays the same.
+  again.command('!actiondeck set showReadyMessage on');
+  const third = createSandbox({ state: again.sandbox.state, globals: { globalconfig } });
+  third.ready();
+  assert.equal(third.deckState().settings.showReadyMessage, true);
+});
+
+test('every chat card shows the ActionDeck icon in its header', () => {
+  const api = start();
+  api.command('!actiondeck');
+  assert.match(
+    api.lastChat(),
+    new RegExp(`<img src="https://files\\.d20\\.io${ICON}thumb\\.webp"`)
+  );
+});
+
+test('the Languages table starts with the code, which switches the language', () => {
+  const api = start();
+  const notes = helpNotes(api);
+  const table = notes.slice(notes.lastIndexOf('<table'));
+  const headings = [...table.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]);
+  assert.deepEqual(headings, ['Code', 'Language', 'Own name']);
+  assert.match(
+    table,
+    /<td[^>]*><a href="!actiondeck set language fr"[^>]*><img[^>]*>fr<\/a><\/td><td[^>]*>French<\/td>/
+  );
+  assert.match(notes, /click a code to switch/);
+  api.command('!actiondeck set language fr');
+  assert.equal(api.deckState().settings.language, 'fr');
+  // The language in use has the primary look.
+  const after = helpNotes(api);
+  assert.match(after, /href="!actiondeck set language fr" style="background:#6a0dad/);
+  assert.match(after, /href="!actiondeck set language de" style="background:#26303c/);
+});
+
+test('every chat message and handout sets its own background and text colour (light and dark themes)', () => {
+  const api = start();
+  createDeck(api);
+  api.command('!actiondeck');
+  api.command('!actiondeck help');
+  api.command('!actiondeck settings');
+  api.command('!actiondeck deck kon');
+  api.command('!actiondeck add kon');
+  api.command('!actiondeck show kon');
+  api.command('!actiondeck shared');
+  api.command('!actiondeck pack list');
+  api.command('!actiondeck templates');
+  api.command('!actiondeck set nonsense x');
+  api.command('!actiondeck set showReadyMessage on');
+  const again = createSandbox({ state: api.sandbox.state });
+  again.ready();
+  const html = [...api.chat, ...again.chat]
+    .map((c) => c.text)
+    .filter((text) => /^\/w /.test(text) || /^<div/.test(text))
+    .map((text) => text.replace(/^\/w (gm|"[^"]*") /, ''));
+  for (const handout of api.ofType('handout')) {
+    html.push(handout.get('notes'));
+  }
+  assert.ok(html.length > 10);
+  for (const text of html) {
+    const first = /^\s*<(div|table)\b[^>]*style="([^"]*)"/.exec(text);
+    assert.ok(first, `starts with a styled box: ${text.slice(0, 80)}`);
+    assert.match(first[2], /background(-color)?:/, text.slice(0, 120));
+    assert.match(first[2], /(^|;)color:/, text.slice(0, 120));
+  }
+});

@@ -10,6 +10,7 @@ import {
   whisper,
 } from './chat.js';
 import {
+  BOOLEAN_SETTINGS,
   COMMAND,
   DEFAULT_SETTINGS,
   ENTRY_KIND,
@@ -626,11 +627,17 @@ export function showSettings(playerId) {
         packs[settings.pack]?.name || t('settings.pack.auto', lang),
         `${COMMAND} set pack ?{${label}|${options}}`
       );
-    } else if (SETTING_CHOICES[key]) {
+    } else if (SETTING_CHOICES[key] || BOOLEAN_SETTINGS.includes(key)) {
+      const flag = BOOLEAN_SETTINGS.includes(key);
+      const choices = flag ? ['on', 'off'] : SETTING_CHOICES[key];
+      let current = settings[key];
+      if (flag) {
+        current = settings[key] ? 'on' : 'off';
+      }
       const optionText = (c) => t(`settings.${key}.options.${c}`, lang);
-      const options = SETTING_CHOICES[key].map((c) => `${optionText(c)},${c}`).join('|');
+      const options = choices.map((c) => `${optionText(c)},${c}`).join('|');
       control = buildSecondaryButton(
-        t(`settings.${key}.options.${settings[key]}`, lang),
+        optionText(current),
         `${COMMAND} set ${key} ?{${label}|${options}}`
       );
     } else {

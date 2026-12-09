@@ -3,6 +3,7 @@
 // is kept here.
 
 import {
+  BOOLEAN_SETTINGS,
   DEFAULT_SETTINGS,
   ENTRY_KIND,
   ENTRY_MODE,
@@ -10,6 +11,7 @@ import {
   SCRIPT_VERSION,
   SETTING_CHOICES,
   STATE_KEY,
+  USEROPTION_KEYS,
 } from './constants.js';
 import { getLocale, normalizeLocale } from './i18n.js';
 import { isRecord, shortId, toText } from './utils.js';
@@ -54,6 +56,9 @@ export function createDefaultState() {
     converted: {},
     // Decks of command buttons that belong to no character, by ID.
     shared: {},
+    // installed: the welcome card was shown. useroptions: the One-Click
+    // options last applied, so a later change in chat is not undone at start.
+    notices: { installed: false, useroptions: {} },
   };
 }
 
@@ -204,6 +209,9 @@ export function migrateState(raw) {
   clean.shared = migrateShared(raw.shared);
   clean.converted = recordOf(raw.converted);
   clean.macros = listOf(raw.macros).filter((m) => isRecord(m) && toText(m.id));
+  // State that already exists comes from an earlier install, so the welcome
+  // card is not shown again.
+  clean.notices = { installed: true, useroptions: recordOf(recordOf(raw.notices).useroptions) };
   return clean;
 }
 
@@ -264,12 +272,70 @@ export function checkSetting(key, value) {
     const locale = normalizeLocale(text);
     return locale ? { ok: true, value: locale } : { ok: false };
   }
+  if (BOOLEAN_SETTINGS.includes(key)) {
+    const flag = readFlag(value);
+    return flag === null ? { ok: false } : { ok: true, value: flag };
+  }
   if (Object.hasOwn(TEXT_SETTINGS, key)) {
     return TEXT_SETTINGS[key](text) ? { ok: true, value: text } : { ok: false };
   }
   const choices = SETTING_CHOICES[key];
   const found = choices?.find((c) => c.toLowerCase() === text.toLowerCase());
   return found ? { ok: true, value: found } : { ok: false };
+}
+
+/**
+ * Reads an on/off value typed in chat or sent by a One-Click option.
+ *
+ * @param {*} value The value.
+ * @returns {boolean|null} The value, or null when it is not on or off.
+ */
+function readFlag(value) {
+  if (typeof value === 'boolean') {
+    return value;
+  }
+  const text = toText(value).toLowerCase();
+  if (['on', 'true', 'yes', '1'].includes(text)) {
+    return true;
+  }
+  return ['off', 'false', 'no', '0'].includes(text) ? false : null;
+}
+
+/**
+ * Turns a One-Click option into a setting value. Roll20 sends an unticked
+ * checkbox as an empty string, which means off.
+ *
+ * @param {string} key Setting name.
+ * @param {*} raw Option value.
+ * @returns {*} Value for setSetting.
+ */
+function useroptionValue(key, raw) {
+  return BOOLEAN_SETTINGS.includes(key) && toText(raw) === '' ? false : raw;
+}
+
+/**
+ * Applies One-Click install options that changed since they were last
+ * applied, so a GM's later chat changes are not overwritten at every start.
+ *
+ * @returns {void}
+ */
+export function applyGlobalConfig() {
+  if (typeof globalconfig === 'undefined' || !isRecord(globalconfig)) {
+    return;
+  }
+  const options = globalconfig[STATE_KEY.toLowerCase()] || globalconfig[STATE_KEY];
+  if (!isRecord(options)) {
+    return;
+  }
+  const s = getState();
+  const applied = { ...s.notices.useroptions };
+  for (const key of USEROPTION_KEYS.filter((k) => k in options)) {
+    if (applied[key] !== options[key]) {
+      setSetting(key, useroptionValue(key, options[key]));
+      applied[key] = options[key];
+    }
+  }
+  s.notices.useroptions = applied;
 }
 
 // Settings that hold free text, and what makes the text acceptable.

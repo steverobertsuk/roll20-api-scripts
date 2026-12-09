@@ -14,11 +14,20 @@ import { t } from './i18n.js';
 import { installHandouts } from './journals.js';
 import { removeMacrosFor } from './macros.js';
 import { watchForOutcome } from './outcome.js';
-import { packFor } from './packs.js';
+import { ensurePackIcons, packFor } from './packs.js';
 import { drawDeck, removeDeckHandout, scheduleDraw } from './render.js';
 import { dropAttr, noteAttr, parseRowAttr } from './sheet.js';
 import { drawShared } from './shared.js';
-import { dropDeck, getDeck, getLang, getSettings, getState, initialiseState } from './state.js';
+import { sendStartMessage } from './ready.js';
+import {
+  applyGlobalConfig,
+  dropDeck,
+  getDeck,
+  getLang,
+  getSettings,
+  getState,
+  initialiseState,
+} from './state.js';
 import { escapeForChat } from './utils.js';
 
 let started = false;
@@ -146,7 +155,8 @@ function start() {
     return;
   }
   started = true;
-  const { fresh } = initialiseState();
+  initialiseState();
+  applyGlobalConfig();
   on('chat:message', guarded('chat:message', handleChat));
   on('chat:message', guarded('outcome', watchForOutcome));
   on('change:attribute', guarded('change:attribute', handleAttribute));
@@ -184,18 +194,12 @@ function start() {
     }
   }
   installHandouts();
+  ensurePackIcons();
   Object.keys(getState().decks).forEach(guarded('draw', drawDeck));
   Object.keys(getState().shared).forEach(guarded('draw', drawShared));
 
   log(`-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] <=-`);
-  if (fresh) {
-    const lang = getLang();
-    whisper(
-      null,
-      t('titles.ready', lang),
-      `<div>${t('messages.readyHint', lang, { command: COMMAND })}</div>`
-    );
-  }
+  guarded('ready message', sendStartMessage)();
 }
 
 on('ready', start);

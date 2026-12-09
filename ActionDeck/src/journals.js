@@ -5,6 +5,10 @@ import {
   AUTHOR_LINKS,
   COLOR_ACCENT,
   COLOR_BORDER,
+  COLOR_BUTTON_ALT_BG,
+  COLOR_BUTTON_ALT_BORDER,
+  COLOR_BUTTON_BG,
+  COLOR_BUTTON_TEXT,
   COLOR_CARD_BG_BOTTOM,
   COLOR_HEADER_BG,
   COLOR_HEADER_TEXT,
@@ -38,7 +42,24 @@ const STYLE = {
   code: 'font-family:monospace;color:#d9c2ff;',
   link: `color:${COLOR_ACCENT};`,
   footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:16px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
+  btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};border:1px solid ${COLOR_BUTTON_BG};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
+  btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
 };
+
+/**
+ * Builds the code cell of a row of the Languages table: a button with the
+ * flag and code that switches to the language. The language in use has the
+ * primary look.
+ *
+ * @param {object} locale Locale metadata.
+ * @param {string} current Locale code in use.
+ * @returns {string} HTML anchor.
+ */
+export function buildLocaleButton(locale, current) {
+  const style = locale.code === current ? STYLE.btn : STYLE.btnDark;
+  const command = `${COMMAND} set language ${locale.code}`;
+  return `<a href="${escapeHtml(command)}" style="${style}white-space:nowrap;">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
+}
 
 /**
  * Builds a table.
@@ -94,9 +115,9 @@ export function buildHelpHtml(locale) {
     escapeHtml(t(`settings.${key}.help`, lang)),
   ]);
   const locales = LOCALE_DEFINITIONS.map((locale) => [
+    buildLocaleButton(locale, lang),
     escapeHtml(locale.name),
     escapeHtml(locale.nativeName || locale.name),
-    `${buildLocaleFlag(locale)}${code(locale.code)}`,
   ]);
   const { maintainer } = AUTHOR_LINKS;
 
@@ -121,7 +142,7 @@ export function buildHelpHtml(locale) {
     )}
     ${section('commands', `${p('commands.intro')}${table([t('handout.commands.colCommand', lang), t('handout.commands.colDesc', lang)], commands)}`)}
     ${section('settings', `${p('settings.intro')}${table([t('handout.settings.colKey', lang), t('handout.settings.colDesc', lang)], settings)}`)}
-    ${section('languages', `${p('languages.body')}${table([t('handout.languages.colLanguage', lang), t('handout.languages.colNative', lang), t('handout.languages.colCode', lang)], locales)}`)}
+    ${section('languages', `<p style="${STYLE.p}">${h('languages.body')} ${h('languages.switch')}</p>${table([t('handout.languages.colCode', lang), t('handout.languages.colLanguage', lang), t('handout.languages.colNative', lang)], locales)}`)}
     ${section(
       'credits',
       `<p style="${STYLE.p}">${h('credits.maintainer')} <a href="${escapeHtml(maintainer.profile)}" style="${STYLE.link}">${escapeHtml(maintainer.name)}</a> • <a href="${escapeHtml(maintainer.github)}" style="${STYLE.link}">GitHub</a></p>`

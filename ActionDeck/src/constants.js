@@ -129,7 +129,16 @@ export const DEFAULT_SETTINGS = {
   // empty until chosen), and how the name of a master row starts.
   templateCharacter: '',
   masterPrefix: 'Master',
+  // Whisper the GM a ready card with Menu, Help and Settings buttons each time
+  // the API sandbox starts (house pattern: off by default).
+  showReadyMessage: false,
 };
+
+// Settings that are on or off.
+export const BOOLEAN_SETTINGS = Object.freeze(['showReadyMessage']);
+
+// Settings that One-Click install options (script.json useroptions) can set.
+export const USEROPTION_KEYS = Object.freeze(['showReadyMessage']);
 
 // House colours shared by MidNiteShadow7's Mods: the dark slate card, border
 // and text, with ActionDeck's own purple as the accent and primary button.

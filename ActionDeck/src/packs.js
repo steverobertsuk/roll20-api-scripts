@@ -212,3 +212,19 @@ export function removePack(id) {
   delete packs[id];
   return true;
 }
+
+/**
+ * Gives pack handouts made by an older version the journal icon.
+ *
+ * @returns {void}
+ */
+export function ensurePackIcons() {
+  if (!HANDOUT_ICON) {
+    return;
+  }
+  for (const handout of findObjs({ _type: 'handout' })) {
+    if (String(handout.get('name') || '').startsWith(HANDOUT_PACK_PREFIX)) {
+      ensureIcon(handout, HANDOUT_ICON, HANDOUT_ICON_PATH);
+    }
+  }
+}

@@ -2,6 +2,13 @@
 // macro.prompt*, macro.kind*, settings.*.label and settings.*.options.*) must
 // not contain a comma, a vertical bar or a closing brace.
 export default {
+  welcome: {
+    body: 'ActionDeck {version} is installed. Select a token and press Create deck to give its character a deck of action buttons, or open the menu.',
+  },
+  ready: {
+    body: 'ActionDeck {version} is ready.',
+    hint: 'To see a card like this each time the API sandbox starts, turn on "{setting}" in the settings.',
+  },
   titles: {
     ready: 'ActionDeck is ready',
     deck: 'Deck: {character}',
@@ -53,6 +60,8 @@ export default {
     packLoadNew: 'Load another pack',
     templates: 'Row templates',
     newRow: 'New sheet row from a master',
+    menu: 'Menu',
+    hideReady: 'Hide at load',
   },
   menu: {
     selected: 'Selected tokens',
@@ -183,6 +192,11 @@ export default {
     masterPrefix: {
       label: 'Master row names start with',
       help: 'Row templates: a row on that character is listed as a master when its name starts with this. Leave empty to list every row.',
+    },
+    showReadyMessage: {
+      label: 'Show the ready message at load',
+      help: 'Whisper the GM a short card with Menu, Help and Settings buttons each time the API sandbox starts. Off by default.',
+      options: { on: 'On', off: 'Off' },
     },
     deckName: {
       label: 'Deck handout name',
@@ -515,6 +529,7 @@ export default {
       colLanguage: 'Language',
       colNative: 'Own name',
       colCode: 'Code',
+      switch: 'The GM can click a code to switch to that language.',
     },
     credits: {
       heading: 'Credits',
