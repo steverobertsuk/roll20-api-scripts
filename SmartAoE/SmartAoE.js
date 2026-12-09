@@ -89,31 +89,6 @@ const SmartAoE = (() => {
   let tableLineCounter = 0;
   let targetNum = 0;
 
-  // Shared working variables. Before 1.0.0 these were never declared, so they leaked into the
-  // shared Mod sandbox as globals (where another script could overwrite them). They are declared
-  // here, once, so they are still shared between SmartAoE's functions exactly as before, but
-  // private to SmartAoE, and the script can run in strict mode.
-  let c,
-    controlledby,
-    gmOutput,
-    newIndex,
-    newX,
-    newY,
-    originHeight,
-    originIndex,
-    originWidth,
-    originX,
-    originY,
-    pageGridIncrement,
-    pageScaleNumber,
-    path,
-    pathstring,
-    publicOutput,
-    returnString,
-    s,
-    success,
-    whisperString;
-
   // ————— OBSERVERS (PUBLIC HOOKS) —————
   //---------------------------------------------------------------------------------------
   // Handles registering token change events for other api scripts
@@ -1713,6 +1688,7 @@ const SmartAoE = (() => {
    * @returns {{x:number, y:number}} The same, rotated, point.
    */
   const rotatePoint = function (cX, cY, angle, p) {
+    let s, c, newX, newY;
     s = Math.sin(angle);
     c = Math.cos(angle);
 
@@ -3867,6 +3843,7 @@ const SmartAoE = (() => {
    * @returns {Promise<void>} Resolves once all paths have been created and state updated.
    */
   async function updateMapWithAoE(aoeLinks, recalcNearest = true, offsetX = 0, offsetY = 0) {
+    let pageScaleNumber, originIndex, pathstring, path;
     let pathLocations;
     let newPaths = [];
     let pageGridIncrement;
@@ -4195,6 +4172,7 @@ const SmartAoE = (() => {
    * @returns {Promise<void>}
    */
   async function smartAoE_handleTokenChange(obj, prev) {
+    let whisperString;
     //find all paths linked to token, returns an array of aoeLinks objects or undefined
     //aoeLinks object looks like {links:[{aoeType, originTokID, controlTokID, pathIDs[], pageID}], indices:[]}
 
@@ -4783,6 +4761,7 @@ const SmartAoE = (() => {
    * @returns {string} Summary such as "Applied 12 damage to Goblin" or "Healed Goblin by 5".
    */
   const applyDamage = function (tokID, name, bar, damageArr, zeroHPmarker, removeAtZero = false) {
+    let returnString;
     rememberZeroHPMarkers(zeroHPmarker); //before the marker is added, so observers can recognise it
     const tok = getObj('graphic', tokID);
     const currentHP = [];
@@ -5014,6 +4993,7 @@ const SmartAoE = (() => {
    * @param {object} aoeLink - AoE link from state.
    */
   const processFinalMessages = function (messages, damageRolls, tokenRolls, aoeLink) {
+    let success, publicOutput, gmOutput;
     //roll results arrive as arrays (one entry per inline roll in the line). Turn them into numbers before doing maths:
     //"[5] + 2" used to give "52", and a line with two rolls compared as NaN
     const lineTotal = (vals) => [].concat(vals).reduce((sum, v) => sum + (Number(v) || 0), 0);
@@ -5912,6 +5892,7 @@ const SmartAoE = (() => {
    * @returns {Promise<void>}
    */
   const handleRotateOriginCommand = async function (msg) {
+    let newIndex;
     let aoeLinks;
 
     const { whisperString } = getCaller(msg);
@@ -5981,6 +5962,7 @@ const SmartAoE = (() => {
    * @returns {Promise<void>}
    */
   const handleTriggerCommand = async function (msg) {
+    let pageGridIncrement;
     let tok;
     let pageID;
     let controlTok = {}; //hoist to top so we can set from within a callback function
@@ -6242,6 +6224,7 @@ const SmartAoE = (() => {
    * @returns {Promise<void>}
    */
   const handleCreateAoeCommand = async function (msg) {
+    let pageGridIncrement, pageScaleNumber, controlledby, originWidth, originHeight, originX, originY;
     let who;
     let whisperString;
     let whisperAll = false;
