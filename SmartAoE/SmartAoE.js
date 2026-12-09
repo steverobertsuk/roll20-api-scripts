@@ -5,7 +5,7 @@
  * Name: SmartAoE
  * Script: SmartAoE.js
  * Version: 1.1.0
- * Built: 2026-12-09T08:03:38.080Z
+ * Built: 2026-12-09T08:15:38.843Z
  */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 const SmartAoEMod = (() => {
@@ -14934,32 +14934,35 @@ const SmartAoEMod = (() => {
     const S = HANDOUT_STYLE;
     const tx = (key, vars) => t(`handout.${key}`, lang, vars);
     const p = (key) => `<p style="${S.p}">${handoutText(tx(key))}</p>`;
-    const list = (key, tag = 'ul') =>
-      `<${tag}>${(tRaw(`handout.${key}`, lang) || []).map((x) => `<li style="${S.li}">${handoutText(x)}</li>`).join('')}</${tag}>`;
-    const section = (key, body) => `<h2 style="${S.h2}">${escapeHandoutHtml(tx(`${key}.heading`))}</h2>${body}`;
+    const li = (x) => `<li style="${S.li}">${handoutText(x)}</li>`;
+    const list = (key, tag = 'ul') => {
+      const items = (tRaw('handout.' + key, lang) || []).map(li).join('');
+      return `<${tag}>${items}</${tag}>`;
+    };
+    const h3 = (text) => `<h3 style="${S.h3}">${escapeHandoutHtml(text)}</h3>`;
+    const section = (key, body) => `<h2 style="${S.h2}">${escapeHandoutHtml(tx(key + '.heading'))}</h2>${body}`;
     const pairs = (key) => tRaw(`handout.${key}`, lang) || [];
 
     const commands = handoutTable(
       [tx('commands.colCommand'), tx('commands.colDesc')],
-      HANDOUT_COMMANDS.map(([cmd, key]) => [handoutCode(cmd), handoutText(tx(`commands.${key}`))]),
+      HANDOUT_COMMANDS.map(([cmd, key]) => [handoutCode(cmd), handoutText(tx('commands.' + key))]),
     );
     const params =
       p('params.intro') +
       HANDOUT_PARAMS.map(
         ([group, rows]) =>
-          `<h3 style="${S.h3}">${escapeHandoutHtml(tx(`params.groups.${group}`))}</h3>` +
+          h3(tx('params.groups.' + group)) +
           handoutTable(
             [tx('params.colParameter'), tx('params.colValues'), tx('params.colDefault')],
             rows.map(([name, key]) => [
               handoutCode(name),
-              escapeHandoutHtml(tx(`params.rows.${key}.values`)),
-              escapeHandoutHtml(tx(`params.rows.${key}.def`)),
+              escapeHandoutHtml(tx('params.rows.' + key + '.values')),
+              escapeHandoutHtml(tx('params.rows.' + key + '.def')),
             ]),
           ),
       ).join('');
     const examples = HANDOUT_EXAMPLES.map(
-      ([key, macro]) =>
-        `<h3 style="${S.h3}">${escapeHandoutHtml(tx(`examples.${key}`))}</h3><pre style="${S.pre}">${escapeHandoutHtml(macro)}</pre>`,
+      ([key, macro]) => h3(tx('examples.' + key)) + `<pre style="${S.pre}">${escapeHandoutHtml(macro)}</pre>`,
     ).join('');
     const grid =
       p('grid.intro') +
@@ -17397,7 +17400,7 @@ const SmartAoEMod = (() => {
   const SPELL_MACRO_NAME = 'AoESpells';
 
   /** Lists the spell templates menu can show, besides a rules edition. */
-  const SPELL_LISTS = ['2014', '2024', 'tce', 'all'];
+  const SPELL_LISTS = new Set(['2014', '2024', 'tce', 'all']);
 
   /**
    * Sends a card to the caller of a command.
@@ -17563,7 +17566,7 @@ const SmartAoEMod = (() => {
   const sendSpellsMenu = function (msg, list) {
     const { whisperString } = getCaller(msg, '/w gm');
     const rules = getConfig().spellRules;
-    const chosen = SPELL_LISTS.includes(list) ? list : rules;
+    const chosen = SPELL_LISTS.has(list) ? list : rules;
     let spells;
     if (chosen === 'all') spells = SPELL_TEMPLATES;
     else if (chosen === 'tce') spells = SPELL_TEMPLATES.filter((s) => s.books.includes('tce'));
@@ -18634,7 +18637,7 @@ const SmartAoEMod = (() => {
     try {
       for (const { match, run } of COMMAND_HANDLERS) {
         if (match(content)) {
-          await run(msg);
+          await Promise.resolve(run(msg)); //some handlers are synchronous
           break; //one command per message
         }
       }

@@ -307,32 +307,35 @@ export const buildHandoutHtml = function (locale = getConfig().language) {
   const S = HANDOUT_STYLE;
   const tx = (key, vars) => t(`handout.${key}`, lang, vars);
   const p = (key) => `<p style="${S.p}">${handoutText(tx(key))}</p>`;
-  const list = (key, tag = 'ul') =>
-    `<${tag}>${(tRaw(`handout.${key}`, lang) || []).map((x) => `<li style="${S.li}">${handoutText(x)}</li>`).join('')}</${tag}>`;
-  const section = (key, body) => `<h2 style="${S.h2}">${escapeHandoutHtml(tx(`${key}.heading`))}</h2>${body}`;
+  const li = (x) => `<li style="${S.li}">${handoutText(x)}</li>`;
+  const list = (key, tag = 'ul') => {
+    const items = (tRaw('handout.' + key, lang) || []).map(li).join('');
+    return `<${tag}>${items}</${tag}>`;
+  };
+  const h3 = (text) => `<h3 style="${S.h3}">${escapeHandoutHtml(text)}</h3>`;
+  const section = (key, body) => `<h2 style="${S.h2}">${escapeHandoutHtml(tx(key + '.heading'))}</h2>${body}`;
   const pairs = (key) => tRaw(`handout.${key}`, lang) || [];
 
   const commands = handoutTable(
     [tx('commands.colCommand'), tx('commands.colDesc')],
-    HANDOUT_COMMANDS.map(([cmd, key]) => [handoutCode(cmd), handoutText(tx(`commands.${key}`))]),
+    HANDOUT_COMMANDS.map(([cmd, key]) => [handoutCode(cmd), handoutText(tx('commands.' + key))]),
   );
   const params =
     p('params.intro') +
     HANDOUT_PARAMS.map(
       ([group, rows]) =>
-        `<h3 style="${S.h3}">${escapeHandoutHtml(tx(`params.groups.${group}`))}</h3>` +
+        h3(tx('params.groups.' + group)) +
         handoutTable(
           [tx('params.colParameter'), tx('params.colValues'), tx('params.colDefault')],
           rows.map(([name, key]) => [
             handoutCode(name),
-            escapeHandoutHtml(tx(`params.rows.${key}.values`)),
-            escapeHandoutHtml(tx(`params.rows.${key}.def`)),
+            escapeHandoutHtml(tx('params.rows.' + key + '.values')),
+            escapeHandoutHtml(tx('params.rows.' + key + '.def')),
           ]),
         ),
     ).join('');
   const examples = HANDOUT_EXAMPLES.map(
-    ([key, macro]) =>
-      `<h3 style="${S.h3}">${escapeHandoutHtml(tx(`examples.${key}`))}</h3><pre style="${S.pre}">${escapeHandoutHtml(macro)}</pre>`,
+    ([key, macro]) => h3(tx('examples.' + key)) + `<pre style="${S.pre}">${escapeHandoutHtml(macro)}</pre>`,
   ).join('');
   const grid =
     p('grid.intro') +

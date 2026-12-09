@@ -6,17 +6,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const dir = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '..',
-  'src',
-  'locales',
-  'locale'
-);
-const load = async (code) =>
-  (await import(pathToFileURL(path.join(dir, `${code}.js`)).href)).default;
+const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'locales', 'locale');
+const load = async (code) => (await import(pathToFileURL(path.join(dir, `${code}.js`)).href)).default;
 const tokens = (s) =>
-  [...String(s).matchAll(/\{\w+\}|--[a-z-]+|!smartaoe|\*\*|\/ssr?\b/g)].map((m) => m[0]).sort();
+  [...String(s).matchAll(/\{\w+\}|--[a-z-]+|!smartaoe|\*\*|\/ssr?\b/g)]
+    .map((m) => m[0])
+    .sort((a, b) => a.localeCompare(b));
 
 const en = await load('en-US');
 const codes = process.argv.slice(2).length

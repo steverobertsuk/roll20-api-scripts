@@ -59,7 +59,7 @@ async function smartAoE_handleInput(msg) {
   try {
     for (const { match, run } of COMMAND_HANDLERS) {
       if (match(content)) {
-        await run(msg);
+        await Promise.resolve(run(msg)); //some handlers are synchronous
         break; //one command per message
       }
     }

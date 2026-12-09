@@ -37,7 +37,7 @@ import { escapeHtml, queryText, tr } from './text.js';
 export const SPELL_MACRO_NAME = 'AoESpells';
 
 /** Lists the spell templates menu can show, besides a rules edition. */
-const SPELL_LISTS = ['2014', '2024', 'tce', 'all'];
+const SPELL_LISTS = new Set(['2014', '2024', 'tce', 'all']);
 
 /**
  * Sends a card to the caller of a command.
@@ -203,7 +203,7 @@ const spellButton = function (spell, rules) {
 export const sendSpellsMenu = function (msg, list) {
   const { whisperString } = getCaller(msg, '/w gm');
   const rules = getConfig().spellRules;
-  const chosen = SPELL_LISTS.includes(list) ? list : rules;
+  const chosen = SPELL_LISTS.has(list) ? list : rules;
   let spells;
   if (chosen === 'all') spells = SPELL_TEMPLATES;
   else if (chosen === 'tce') spells = SPELL_TEMPLATES.filter((s) => s.books.includes('tce'));

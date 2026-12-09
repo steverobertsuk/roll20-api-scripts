@@ -87,10 +87,7 @@ function maskPlaceholders(text) {
  * @returns {string} Restored string with original placeholders reinserted.
  */
 function unmaskPlaceholders(text, placeholders) {
-  return text.replaceAll(
-    MASK_TOKEN_PATTERN,
-    (match, index) => placeholders[Number(index)] ?? match
-  );
+  return text.replaceAll(MASK_TOKEN_PATTERN, (match, index) => placeholders[Number(index)] ?? match);
 }
 
 /**
@@ -116,8 +113,7 @@ function hasTranslatableText(masked) {
 function placeholdersIntact(translated, placeholders) {
   return placeholders.every(
     (placeholder) =>
-      translated.split(placeholder).length - 1 >=
-      placeholders.filter((item) => item === placeholder).length
+      translated.split(placeholder).length - 1 >= placeholders.filter((item) => item === placeholder).length,
   );
 }
 
@@ -154,7 +150,7 @@ function fetchTranslatePayload(pathnameWithQuery, timeoutMs) {
             rejectPayload(error);
           }
         });
-      }
+      },
     );
 
     request.setTimeout(timeoutMs, () => {
@@ -199,14 +195,12 @@ async function translateSingle(text, targetLocale, cache, config, attempt = 0) {
 
   try {
     const payload = await fetchTranslatePayload(requestPath, config.timeoutMs);
-    const translatedMasked = Array.isArray(payload?.[0])
-      ? payload[0].map((part) => part?.[0] || '').join('')
-      : text;
+    const translatedMasked = Array.isArray(payload?.[0]) ? payload[0].map((part) => part?.[0] || '').join('') : text;
 
     const translated = unmaskPlaceholders(translatedMasked, placeholders);
     if (!placeholdersIntact(translated, placeholders)) {
       console.warn(
-        `[sync-locales] ${targetLocale}: placeholders were altered in translation; keeping English for "${text}"`
+        `[sync-locales] ${targetLocale}: placeholders were altered in translation; keeping English for "${text}"`,
       );
       cache.set(cacheKey, text);
       return text;
@@ -223,9 +217,7 @@ async function translateSingle(text, targetLocale, cache, config, attempt = 0) {
     }
 
     // Keep the English text without caching it; `--untranslated` or `--keys` can retry it later.
-    console.error(
-      `[sync-locales] Translation failed for ${targetLocale} after ${attempt} retries: ${error.message}`
-    );
+    console.error(`[sync-locales] Translation failed for ${targetLocale} after ${attempt} retries: ${error.message}`);
     return text;
   }
 }
@@ -316,9 +308,8 @@ function countTranslationNeeds(sourceValue, targetValue, policy, path = '') {
   if (Array.isArray(sourceValue)) {
     const targetArray = Array.isArray(targetValue) ? targetValue : [];
     return sourceValue.reduce(
-      (sum, item, index) =>
-        sum + countTranslationNeeds(item, targetArray[index], policy, joinPath(path, index)),
-      0
+      (sum, item, index) => sum + countTranslationNeeds(item, targetArray[index], policy, joinPath(path, index)),
+      0,
     );
   }
 
@@ -334,9 +325,9 @@ function countTranslationNeeds(sourceValue, targetValue, policy, path = '') {
           /** @type {Record<string, unknown>} */ (sourceValue)[key],
           targetObj[key],
           policy,
-          joinPath(path, key)
+          joinPath(path, key),
         ),
-      0
+      0,
     );
   }
 
@@ -385,15 +376,7 @@ function syncArray(sourceArray, targetValue, stats, translationTasks, path) {
       stats.missing += 1;
     }
 
-    synced.push(
-      syncValue(
-        sourceArray[index],
-        targetArray[index],
-        stats,
-        translationTasks,
-        joinPath(path, index)
-      )
-    );
+    synced.push(syncValue(sourceArray[index], targetArray[index], stats, translationTasks, joinPath(path, index)));
   }
 
   return synced;
@@ -422,13 +405,7 @@ function syncObject(sourceObject, targetValue, stats, translationTasks, path) {
       stats.missing += 1;
     }
 
-    synced[key] = syncValue(
-      sourceObject[key],
-      targetObject[key],
-      stats,
-      translationTasks,
-      joinPath(path, key)
-    );
+    synced[key] = syncValue(sourceObject[key], targetObject[key], stats, translationTasks, joinPath(path, key));
   }
 
   for (const key of Object.keys(targetObject)) {
@@ -464,13 +441,7 @@ function syncValue(sourceValue, targetValue, stats, translationTasks, path = '')
   }
 
   if (sourceValue && typeof sourceValue === 'object') {
-    return syncObject(
-      /** @type {Record<string, unknown>} */ (sourceValue),
-      targetValue,
-      stats,
-      translationTasks,
-      path
-    );
+    return syncObject(/** @type {Record<string, unknown>} */ (sourceValue), targetValue, stats, translationTasks, path);
   }
 
   return targetValue ?? sourceValue;
@@ -546,9 +517,7 @@ async function processLocale(localeCode, source, localeData, cache, config, poli
   if (dryRun) {
     const paths = translationTasks.map((task) => task.path).join(', ');
     const pathsNote = paths ? ' (' + paths + ')' : '';
-    console.info(
-      `[sync-locales] ${localeCode}: would translate ${stats.translated}${prunedNote}${pathsNote}`
-    );
+    console.info(`[sync-locales] ${localeCode}: would translate ${stats.translated}${prunedNote}${pathsNote}`);
     return;
   }
 
@@ -567,9 +536,7 @@ async function processLocale(localeCode, source, localeData, cache, config, poli
   const synced = finalizeValue(syncedDraft);
   await writeLocale(localeCode, synced);
 
-  console.info(
-    `[sync-locales] ${localeCode}: missing ${stats.missing}, translated ${stats.translated}${prunedNote}`
-  );
+  console.info(`[sync-locales] ${localeCode}: missing ${stats.missing}, translated ${stats.translated}${prunedNote}`);
 }
 
 /**
@@ -601,9 +568,7 @@ async function runWithConcurrency(items, limit, worker) {
  */
 function targetLocales(localeFilter) {
   if (localeFilter === SOURCE_LOCALE) {
-    console.error(
-      `[sync-locales] ${SOURCE_LOCALE} is the source locale and cannot be synchronized.`
-    );
+    console.error(`[sync-locales] ${SOURCE_LOCALE} is the source locale and cannot be synchronized.`);
     process.exitCode = 1;
     return null;
   }
@@ -653,7 +618,7 @@ export async function syncLocales({
       const [localeData, { mtimeMs }] = [await loadLocale(localeCode), statSync(filePath)];
       const needs = countTranslationNeeds(source, localeData, policy);
       return { localeCode, localeData, mtimeMs, needs };
-    })
+    }),
   );
 
   // Sort: most strings needing translation first, then oldest file as tiebreaker.
@@ -662,7 +627,7 @@ export async function syncLocales({
   const cache = new Map();
   const config = policy.all ? REGENERATE_CONFIG : SYNC_CONFIG;
   await runWithConcurrency(localeMetadata, concurrency, ({ localeCode, localeData }) =>
-    processLocale(localeCode, source, localeData, cache, config, policy, dryRun)
+    processLocale(localeCode, source, localeData, cache, config, policy, dryRun),
   );
 }
 
@@ -695,9 +660,7 @@ function flagValue(args, name) {
     return eq.slice(name.length + 3);
   }
   const index = args.indexOf(`--${name}`);
-  return index !== -1 && args[index + 1] && !args[index + 1].startsWith('-')
-    ? args[index + 1]
-    : undefined;
+  return index !== -1 && args[index + 1] && !args[index + 1].startsWith('-') ? args[index + 1] : undefined;
 }
 
 /** Flags that take a value, so their value is not mistaken for a positional locale. */
@@ -712,9 +675,7 @@ const VALUE_FLAGS = new Set(['--locale', '--keys', '--concurrency']);
  */
 function parseLocaleFilter(args) {
   const localeFlag = flagValue(args, 'locale');
-  const positional = args.find(
-    (arg, index) => !arg.startsWith('-') && !VALUE_FLAGS.has(args[index - 1])
-  );
+  const positional = args.find((arg, index) => !arg.startsWith('-') && !VALUE_FLAGS.has(args[index - 1]));
 
   if (args.includes('--locale') && !localeFlag) {
     console.error('[sync-locales] Missing locale value after --locale.');
@@ -724,9 +685,7 @@ function parseLocaleFilter(args) {
 
   const candidates = [...new Set([localeFlag, positional].filter(Boolean))];
   if (candidates.length > 1) {
-    console.error(
-      `[sync-locales] Conflicting locale values provided: ${candidates.join(', ')}. Use a single locale.`
-    );
+    console.error(`[sync-locales] Conflicting locale values provided: ${candidates.join(', ')}. Use a single locale.`);
     process.exitCode = 1;
     return undefined;
   }
@@ -766,7 +725,7 @@ async function estimateSync(localeFilter, policy, concurrency) {
     return null;
   }
   const counts = await Promise.all(
-    codes.map(async (code) => countTranslationNeeds(source, await loadLocale(code), policy))
+    codes.map(async (code) => countTranslationNeeds(source, await loadLocale(code), policy)),
   );
   const strings = counts.reduce((sum, n) => sum + n, 0);
   const locales = counts.filter((n) => n > 0).length;
@@ -789,9 +748,7 @@ async function confirmProceed(args, message) {
   }
 
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
-    console.warn(
-      '[sync-locales] Non-interactive terminal detected; proceeding without confirmation.'
-    );
+    console.warn('[sync-locales] Non-interactive terminal detected; proceeding without confirmation.');
     return true;
   }
 
@@ -859,7 +816,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!dryRun) {
     const shouldProceed = await confirmProceed(
       args,
-      `[sync-locales] ${estimate.strings} strings to translate in ${estimate.locales} locales, ${concurrency} at a time: about ${estimate.minutes} minute(s), longer if Google asks us to slow down.`
+      `[sync-locales] ${estimate.strings} strings to translate in ${estimate.locales} locales, ${concurrency} at a time: about ${estimate.minutes} minute(s), longer if Google asks us to slow down.`,
     );
     if (!shouldProceed) {
       console.info('[sync-locales] Cancelled by user.');
