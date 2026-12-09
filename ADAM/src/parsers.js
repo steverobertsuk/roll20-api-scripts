@@ -1,28 +1,4 @@
 /**
- * Parses a string value following a flag and validates it against an allowed list.
- *
- * @param {string} content Full command content.
- * @param {RegExp} flagRegex Regex for the flag name.
- * @param {string[]} allowedValues Allowed lower-case values.
- * @returns {{found:boolean, valid:boolean, value:(string|null)}} Parse result.
- */
-export function parseStringFlag(content, flagRegex, allowedValues) {
-  const match = new RegExp(String.raw`${flagRegex.source}\s+(\S+)`, 'i').exec(content);
-  if (!match) {
-    return { found: false, valid: false, value: null };
-  }
-  const normalized = match[1]
-    .trim()
-    .replace(/^(['"])(.*)\1$/, '$2')
-    .replace(/[.,;]+$/, '')
-    .toLowerCase();
-  if (allowedValues.includes(normalized)) {
-    return { found: true, valid: true, value: normalized };
-  }
-  return { found: true, valid: false, value: match[1] };
-}
-
-/**
  * Parses a free-form string value following a flag (supports quoted values).
  *
  * @param {string} content Full command content.
@@ -77,7 +53,7 @@ export function parseIntegerFlag(content, flagRegex, min, max) {
   if (!match) {
     return { found: false, valid: false, value: null };
   }
-  const value = parseInt(match[1], 10);
+  const value = Number.parseInt(match[1], 10);
   if (!Number.isNaN(value) && value >= min && value <= max) {
     return { found: true, valid: true, value };
   }

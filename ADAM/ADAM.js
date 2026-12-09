@@ -5,14 +5,14 @@
  * Name: ADAM
  * Script: ADAM.js
  * Version: 1.0.0
- * Built: 2026-12-09T11:57:54.569Z
+ * Built: 2026-12-09T12:13:12.781Z
  */
 const ADAMMod = (() => {
   'use strict';
 
   const SCRIPT_NAME = 'ADAM';
   const ADAM_VERSION = '1.0.0';
-  const ADAM_LAST_UPDATED = '2026-12-09T11:57:54.569Z';
+  const ADAM_LAST_UPDATED = '2026-12-09T12:13:12.781Z';
 
   const COLOR_BG_DARK = '#0A1210';
   const COLOR_TEXT_LIGHT = '#C8FFF0';
@@ -830,6 +830,20 @@ const ADAMMod = (() => {
    */
   function whisperGM(msg, header = '', align = 'center') {
     sendChat(SCRIPT_NAME, `/w GM ${generateStyledMessage(msg, align, header)}`);
+  }
+
+  /**
+   * Whispers a styled card to every GM without keeping it in the chat archive.
+   *
+   * @param {string} msg Message body as HTML.
+   * @param {string} [header=""] Optional header label.
+   * @param {"left"|"center"|"right"} [align="center"] Content alignment.
+   * @returns {void}
+   */
+  function whisperGMCard(msg, header = '', align = 'center') {
+    sendChat(SCRIPT_NAME, `/w GM ${generateStyledMessage(msg, align, header)}`, null, {
+      noarchive: true,
+    });
   }
 
   /**
@@ -6733,15 +6747,6 @@ const ADAMMod = (() => {
   }
 
   /**
-   * Parses a string value following a flag and validates it against an allowed list.
-   *
-   * @param {string} content Full command content.
-   * @param {RegExp} flagRegex Regex for the flag name.
-   * @param {string[]} allowedValues Allowed lower-case values.
-   * @returns {{found:boolean, valid:boolean, value:(string|null)}} Parse result.
-   */
-
-  /**
    * Parses a free-form string value following a flag (supports quoted values).
    *
    * @param {string} content Full command content.
@@ -6796,7 +6801,7 @@ const ADAMMod = (() => {
     if (!match) {
       return { found: false, valid: false, value: null };
     }
-    const value = parseInt(match[1], 10);
+    const value = Number.parseInt(match[1], 10);
     if (!Number.isNaN(value) && value >= min && value <= max) {
       return { found: true, valid: true, value };
     }
@@ -6975,369 +6980,110 @@ const ADAMMod = (() => {
     whisperSender(msg, t('easter.simonNoSays', 'en-US'));
   }
 
-  // ─── MOVE ────────────────────────────────────────────────────────────────────
-
   /**
-   * Handles !adam --move <direction>.
+   * Reads an integer setting value.
    *
-   * @param {object} msg Roll20 chat message object.
-   * @param {string} content Command content string.
-   * @returns {void}
+   * @param {RegExp} flag Regex for the option name.
+   * @param {number} min Lowest allowed value.
+   * @param {number} max Highest allowed value.
+   * @returns {function(string): {valid:boolean, value:*}} Value reader.
    */
-  function handleMove(msg, content) {
-    const { language } = getSettings();
-    const result = parseFreeStringFlag(content, FLAG_MOVE);
-    if (!result.found || !result.value) {
-      whisperSenderError(
-        msg,
-        t('errors.missingDirection', language),
-        t('titles.missingDirection', language)
-      );
-      return;
-    }
-
-    const direction = normalizeDirection(result.value);
-    if (!direction) {
-      whisperSenderError(
-        msg,
-        t('errors.invalidDirection', language, { value: escapeHtml(result.value) }),
-        t('titles.invalidDirection', language)
-      );
-      return;
-    }
-
-    const token = getSelectedToken(msg);
-    if (!token) return;
-
-    const { moved, moveHistory } = moveToken(token, direction);
-    if (!moved) {
-      whisperSenderError(msg, t('errors.moveFailed', language), t('titles.moveError', language));
-      return;
-    }
-
-    whisperMovementEasterEgg(msg, moveHistory);
+  function integerValue(flag, min, max) {
+    return (content) => parseIntegerFlag(content, flag, min, max);
   }
 
-  // ─── FACE ────────────────────────────────────────────────────────────────────
-
   /**
-   * Handles !adam --face <direction>.
+   * Reads an on/off setting value.
    *
-   * @param {object} msg Roll20 chat message object.
-   * @param {string} content Command content string.
-   * @returns {void}
+   * @param {RegExp} flag Regex for the option name.
+   * @returns {function(string): {valid:boolean, value:*}} Value reader.
    */
-  function handleFace(msg, content) {
-    const { language } = getSettings();
-    const result = parseFreeStringFlag(content, FLAG_FACE);
-    if (!result.found || !result.value) {
-      whisperSenderError(
-        msg,
-        t('errors.missingDirection', language),
-        t('titles.missingDirection', language)
-      );
-      return;
-    }
-
-    const direction = normalizeDirection(result.value);
-    if (!direction) {
-      whisperSenderError(
-        msg,
-        t('errors.invalidDirection', language, { value: escapeHtml(result.value) }),
-        t('titles.invalidDirection', language)
-      );
-      return;
-    }
-
-    const token = getSelectedToken(msg);
-    if (!token) return;
-
-    faceToken(token, direction);
-
-    const tokenName = getSafeTokenName(token, 'Token');
-    whisperSender(
-      msg,
-      t('confirm.facing', language, { token: tokenName, direction: direction.toUpperCase() })
-    );
+  function booleanValue(flag) {
+    return (content) => parseBooleanFlag(content, flag);
   }
 
-  // ─── STATE ───────────────────────────────────────────────────────────────────
-
   /**
-   * Handles !adam --state <state>.
+   * Reads a language code.
    *
-   * @param {object} msg Roll20 chat message object.
-   * @param {string} content Command content string.
-   * @returns {void}
+   * @param {string} content Command content.
+   * @returns {{valid:boolean, value:string}} Parse result.
    */
-  function handleState(msg, content) {
-    const { language } = getSettings();
-    const result = parseFreeStringFlag(content, FLAG_STATE);
-    if (!result.found || !result.value) {
-      whisperSenderError(
-        msg,
-        t('errors.missingState', language, { states: ALLOWED_STATES.join(', ') }),
-        t('titles.missingState', language)
-      );
-      return;
-    }
-
-    const normalized = result.value.trim().toLowerCase();
-    if (!ALLOWED_STATES.includes(normalized)) {
-      whisperSenderError(
-        msg,
-        t('errors.invalidState', language, {
-          value: escapeHtml(result.value),
-          states: ALLOWED_STATES.join(', '),
-        }),
-        t('titles.invalidState', language)
-      );
-      return;
-    }
-
-    const token = getSelectedToken(msg);
-    if (!token) return;
-
-    const tokenId = token.get('_id');
-    const updateResult = updateTokenState(tokenId, token, normalized);
-    const tokenName = getSafeTokenName(token, 'Token');
-
-    whisperSender(msg, t('confirm.stateSet', language, { token: tokenName, state: normalized }));
-    whisperStateEasterEgg(msg, normalized, updateResult);
+  function languageValue(content) {
+    const r = parseFreeStringFlag(content, /language\b/i);
+    const canonical = r.found && r.value ? normalizeLocale(r.value) : '';
+    return { valid: Boolean(canonical), value: canonical };
   }
 
-  // ─── ACTION ──────────────────────────────────────────────────────────────────
-
   /**
-   * Handles !adam --action <action>.
-   * Actions are aliases to states, resolved through ACTION_STATE_MAP.
+   * Reads a profile creation mode.
    *
-   * @param {object} msg Roll20 chat message object.
-   * @param {string} content Command content string.
-   * @returns {void}
+   * @param {string} content Command content.
+   * @returns {{valid:boolean, value:string}} Parse result.
    */
-  function handleAction(msg, content) {
-    const { language } = getSettings();
-    const result = parseFreeStringFlag(content, FLAG_ACTION);
-    if (!result.found || !result.value) {
-      whisperSenderError(
-        msg,
-        t('errors.missingAction', language),
-        t('titles.missingAction', language)
-      );
-      return;
-    }
-
-    const normalized = result.value.trim().toLowerCase();
-    const mappedState = ACTION_STATE_MAP[normalized];
-
-    if (!mappedState) {
-      whisperSenderError(
-        msg,
-        t('errors.invalidAction', language, {
-          value: escapeHtml(result.value),
-          actions: Object.keys(ACTION_STATE_MAP).join(', '),
-        }),
-        t('titles.invalidAction', language)
-      );
-      return;
-    }
-
-    const token = getSelectedToken(msg);
-    if (!token) return;
-
-    const tokenId = token.get('_id');
-    const updateResult = updateTokenState(tokenId, token, mappedState);
-    const tokenName = getSafeTokenName(token, 'Token');
-
-    whisperSender(
-      msg,
-      t('confirm.actionSet', language, { token: tokenName, action: normalized, state: mappedState })
-    );
-    whisperStateEasterEgg(msg, mappedState, updateResult);
+  function profileModeValue(content) {
+    const r = parseFreeStringFlag(content, /profile-creation-mode\b/i);
+    const value = r.found && r.value ? r.value.toLowerCase() : '';
+    return { valid: ALLOWED_PROFILE_CREATION_MODES.includes(value), value };
   }
 
-  // ─── MENU ────────────────────────────────────────────────────────────────────
-
   /**
-   * Handles !adam --menu.
-   *
-   * @param {object} msg Roll20 chat message object.
-   * @returns {void}
+   * The settings `!adam --config <option> <value>` can change, in the order they
+   * are applied: the option's flag, the settings key, how to read the value, and
+   * the error to whisper when the value is not valid.
    */
-  function handleMenu(msg) {
-    const token = getSelectedToken(msg);
-    if (!token) return;
-    showTokenMenu(msg, token);
-  }
+  const CONFIG_OPTIONS = [
+    {
+      flag: /--config\s+grid-size\b/i,
+      key: 'gridSize',
+      read: integerValue(/grid-size\b/i, 10, 1000),
+      error: ['errors.gridSizeInvalid', 'titles.invalidValue'],
+    },
+    {
+      flag: /--config\s+move-distance\b/i,
+      key: 'moveDistance',
+      read: integerValue(/move-distance\b/i, 1, 20),
+      error: ['errors.moveDistanceInvalid', 'titles.invalidValue'],
+    },
+    {
+      flag: /--config\s+auto-face\b/i,
+      key: 'autoFace',
+      read: booleanValue(/auto-face\b/i),
+      error: ['errors.autoFaceInvalid', 'titles.invalidValue'],
+    },
+    {
+      flag: /--config\s+humour\b/i,
+      key: 'humour',
+      read: booleanValue(/humour\b/i),
+      error: ['errors.humourInvalid', 'titles.invalidValue'],
+    },
+    {
+      flag: /--config\s+language\b/i,
+      key: 'language',
+      read: languageValue,
+      error: ['errors.langInvalid', 'titles.langInvalid'],
+    },
+    {
+      flag: /--config\s+profile-creation-mode\b/i,
+      key: 'profileCreationMode',
+      read: profileModeValue,
+      error: ['errors.profileCreationModeInvalid', 'titles.invalidValue'],
+    },
+  ];
 
-  // ─── CONFIG ──────────────────────────────────────────────────────────────────
-
-  const FLAG_CONFIG_GRID_SIZE = /--config\s+grid-size\b/i;
-  const FLAG_CONFIG_MOVE_DISTANCE = /--config\s+move-distance\b/i;
-  const FLAG_CONFIG_AUTO_FACE = /--config\s+auto-face\b/i;
-  const FLAG_CONFIG_HUMOUR = /--config\s+humour\b/i;
-  const FLAG_CONFIG_LANGUAGE = /--config\s+language\b/i;
-  const FLAG_CONFIG_PROFILE_MODE = /--config\s+profile-creation-mode\b/i;
   const FLAG_CONFIG_RESET = /--config\s+reset\b/i;
 
-  const CHANGE_FLAGS_PATTERN =
-    /--config\s+(grid-size|move-distance|auto-face|humour|language|profile-creation-mode|reset)\b/i;
-
   /**
-   * Handles !adam --config [...].
-   * Configuration changes are GM-only; viewing is open to all.
+   * Returns true when the command changes a setting (rather than showing them).
    *
-   * @param {object} msg Roll20 chat message object.
-   * @param {string} content Command content string.
-   * @param {boolean} isGM Whether the sender is the GM.
-   * @returns {void}
+   * @param {string} content Command content.
+   * @returns {boolean} True for a change.
    */
-  function handleConfig(msg, content, isGM) {
-    const { language } = getSettings();
-    const isChanging = CHANGE_FLAGS_PATTERN.test(content);
-
-    if (isChanging && !isGM) {
-      whisperSenderError(
-        msg,
-        t('errors.accessDeniedConfig', language),
-        t('titles.accessDenied', language)
-      );
-      return;
-    }
-
-    if (FLAG_CONFIG_RESET.test(content)) {
-      resetSettings();
-      // Language is now en-US after reset; use it for the confirmation.
-      const resetLang = getSettings().language;
-      whisperSenderSuccess(
-        msg,
-        t('confirm.settingsReset', resetLang),
-        t('titles.settingsReset', resetLang)
-      );
-      showSettingsCard(msg);
-      return;
-    }
-
-    const settings = getSettings();
-    let changed = false;
-
-    if (FLAG_CONFIG_GRID_SIZE.test(content)) {
-      const r = parseIntegerFlag(content, /grid-size\b/i, 10, 1000);
-      if (r.valid) {
-        settings.gridSize = r.value;
-        changed = true;
-      } else {
-        whisperSenderError(
-          msg,
-          t('errors.gridSizeInvalid', language),
-          t('titles.invalidValue', language)
-        );
-      }
-    }
-
-    if (FLAG_CONFIG_MOVE_DISTANCE.test(content)) {
-      const r = parseIntegerFlag(content, /move-distance\b/i, 1, 20);
-      if (r.valid) {
-        settings.moveDistance = r.value;
-        changed = true;
-      } else {
-        whisperSenderError(
-          msg,
-          t('errors.moveDistanceInvalid', language),
-          t('titles.invalidValue', language)
-        );
-      }
-    }
-
-    if (FLAG_CONFIG_AUTO_FACE.test(content)) {
-      const r = parseBooleanFlag(content, /auto-face\b/i);
-      if (r.valid) {
-        settings.autoFace = r.value;
-        changed = true;
-      } else {
-        whisperSenderError(
-          msg,
-          t('errors.autoFaceInvalid', language),
-          t('titles.invalidValue', language)
-        );
-      }
-    }
-
-    if (FLAG_CONFIG_HUMOUR.test(content)) {
-      const r = parseBooleanFlag(content, /humour\b/i);
-      if (r.valid) {
-        settings.humour = r.value;
-        changed = true;
-      } else {
-        whisperSenderError(
-          msg,
-          t('errors.humourInvalid', language),
-          t('titles.invalidValue', language)
-        );
-      }
-    }
-
-    if (FLAG_CONFIG_LANGUAGE.test(content)) {
-      const r = parseFreeStringFlag(content, /language\b/i);
-      if (r.found && r.value) {
-        const canonical = normalizeLocale(r.value);
-        if (canonical) {
-          settings.language = canonical;
-          changed = true;
-          // Confirm in the new language
-          whisperSenderSuccess(
-            msg,
-            t('confirm.langSet', canonical, { locale: canonical }),
-            t('titles.langSet', canonical)
-          );
-        } else {
-          whisperSenderError(
-            msg,
-            t('errors.langInvalid', language, { locales: SUPPORTED_LOCALE_LIST }),
-            t('titles.langInvalid', language)
-          );
-        }
-        // Settings card shown after language change uses the newly set language
-      } else {
-        whisperSenderError(
-          msg,
-          t('errors.langInvalid', language, { locales: SUPPORTED_LOCALE_LIST }),
-          t('titles.langInvalid', language)
-        );
-      }
-    }
-
-    if (FLAG_CONFIG_PROFILE_MODE.test(content)) {
-      const r = parseFreeStringFlag(content, /profile-creation-mode\b/i);
-      if (r.found && r.value && ALLOWED_PROFILE_CREATION_MODES.includes(r.value.toLowerCase())) {
-        settings.profileCreationMode = r.value.toLowerCase();
-        changed = true;
-      } else {
-        whisperSenderError(
-          msg,
-          t('errors.profileCreationModeInvalid', language),
-          t('titles.invalidValue', language)
-        );
-      }
-    }
-
-    if (changed) {
-      const newLang = getSettings().language;
-      if (!FLAG_CONFIG_LANGUAGE.test(content)) {
-        whisperSenderSuccess(
-          msg,
-          t('confirm.configUpdated', newLang),
-          t('titles.configuration', newLang)
-        );
-      }
-    }
-
-    showSettingsCard(msg);
+  function isConfigChange(content) {
+    return FLAG_CONFIG_RESET.test(content) || CONFIG_OPTIONS.some((o) => o.flag.test(content));
   }
 
   /**
-   * Whispers a summary of current settings to GM chat.
+   * Whispers a summary of the current settings to the sender.
    *
    * @param {object} msg Roll20 chat message object.
    * @returns {void}
@@ -7359,49 +7105,670 @@ const ADAMMod = (() => {
     whisperSender(msg, lines, t('titles.adamsSettings', lang), 'left');
   }
 
-  // ─── PROFILE ─────────────────────────────────────────────────────────────────
+  /**
+   * Resets every setting and confirms it (in the default language).
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @returns {void}
+   */
+  function resetAndConfirm(msg) {
+    resetSettings();
+    const resetLang = getSettings().language;
+    whisperSenderSuccess(
+      msg,
+      t('confirm.settingsReset', resetLang),
+      t('titles.settingsReset', resetLang)
+    );
+    showSettingsCard(msg);
+  }
+
+  /**
+   * Applies every option named in the command, whispering an error for each
+   * value that is not valid.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {string} content Command content.
+   * @returns {string[]} The settings keys that changed.
+   */
+  function applyOptions(msg, content) {
+    const settings = getSettings();
+    const { language } = settings;
+    const changed = [];
+    for (const option of CONFIG_OPTIONS) {
+      if (!option.flag.test(content)) continue;
+      const r = option.read(content);
+      if (r.valid) {
+        settings[option.key] = r.value;
+        changed.push(option.key);
+      } else {
+        const [errorKey, titleKey] = option.error;
+        whisperSenderError(
+          msg,
+          t(errorKey, language, { locales: SUPPORTED_LOCALE_LIST }),
+          t(titleKey, language)
+        );
+      }
+    }
+    return changed;
+  }
+
+  /**
+   * Handles !adam --config [...].
+   * Configuration changes are GM-only; viewing is open to all.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {string} content Command content string.
+   * @param {boolean} isGM Whether the sender is the GM.
+   * @returns {boolean} True unless the change was refused.
+   */
+  function handleConfig(msg, content, isGM) {
+    const { language } = getSettings();
+    if (!isConfigChange(content)) {
+      showSettingsCard(msg);
+      return true;
+    }
+    if (!isGM) {
+      whisperSenderError(
+        msg,
+        t('errors.accessDeniedConfig', language),
+        t('titles.accessDenied', language)
+      );
+      return false;
+    }
+    if (FLAG_CONFIG_RESET.test(content)) {
+      resetAndConfirm(msg);
+      return true;
+    }
+
+    const changed = applyOptions(msg, content);
+    const newLang = getSettings().language;
+    if (changed.includes('language')) {
+      // Confirm in the new language.
+      whisperSenderSuccess(
+        msg,
+        t('confirm.langSet', newLang, { locale: newLang }),
+        t('titles.langSet', newLang)
+      );
+    } else if (changed.length > 0) {
+      whisperSenderSuccess(
+        msg,
+        t('confirm.configUpdated', newLang),
+        t('titles.configuration', newLang)
+      );
+    }
+    showSettingsCard(msg);
+    return true;
+  }
 
   /**
    * Parses "!adam --profile <sub> <id> <rest...>" from command content.
-   * Returns {sub, id, rest} or null when the pattern does not match.
+   * Returns {sub, id, rest} or null when there is no subcommand.
    *
    * @param {string} content Full command content.
-   * @returns {{sub:string, id:string|null, rest:string}|null}
+   * @returns {{sub:string, id:string|null, rest:string}|null} Parsed arguments.
    */
   function parseProfileArgs(content) {
-    const m = /--profile\s+(\S+)(?:\s+(\S+)(?:\s+(.+))?)?/i.exec(content);
-    if (!m) return null;
+    const flag = /--profile\b/i.exec(content);
+    if (!flag) return null;
+    const words = content
+      .slice(flag.index + flag[0].length)
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (words.length === 0) return null;
     return {
-      sub: m[1].toLowerCase(),
-      id: m[2] ?? null,
-      rest: m[3]?.trim() ?? '',
+      sub: words[0].toLowerCase(),
+      id: words[1] ?? null,
+      rest: words.slice(2).join(' '),
     };
   }
 
   /**
-   * Notifies all online GMs that a draft is awaiting review.
+   * Parses the arguments of edit-side and draft-side:
+   * `<profileId> <state> <north|south> <number>`.
+   *
+   * @param {string} rest Words after the subcommand.
+   * @returns {{profileId:string, stateName:string, animSet:string, sideNumber:number}|null} Parsed arguments, or null on bad usage.
+   */
+  function parseSideArgs(rest) {
+    const [profileId, rawState, rawSet, rawSide] = rest.split(/\s+/);
+    const animSet = (rawSet ?? '').toLowerCase();
+    if (!profileId || !rawState || !/^\d+$/.test(rawSide ?? '')) return null;
+    if (animSet !== 'north' && animSet !== 'south') return null;
+    return {
+      profileId,
+      stateName: rawState.toLowerCase(),
+      animSet,
+      sideNumber: Number.parseInt(rawSide, 10),
+    };
+  }
+
+  /**
+   * Whispers an error card using the current language.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {string} errorKey Translation key of the message.
+   * @param {string} titleKey Translation key of the header.
+   * @param {object} [vars] Interpolation variables.
+   * @returns {false} Always false, so handlers can `return fail(...)`.
+   */
+  function fail(msg, errorKey, titleKey, vars) {
+    const { language } = getSettings();
+    whisperSenderError(msg, t(errorKey, language, vars), t(titleKey, language));
+    return false;
+  }
+
+  /**
+   * Whispers a success card using the current language.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {string} confirmKey Translation key of the message.
+   * @param {string} titleKey Translation key of the header.
+   * @param {object} [vars] Interpolation variables.
+   * @returns {true} Always true.
+   */
+  function succeed(msg, confirmKey, titleKey, vars) {
+    const { language } = getSettings();
+    whisperSenderSuccess(msg, t(confirmKey, language, vars), t(titleKey, language));
+    return true;
+  }
+
+  /**
+   * Returns a player's display name, or the fallback when the player is unknown.
+   *
+   * @param {string} playerId Roll20 player ID.
+   * @param {string} fallback Fallback text.
+   * @returns {string} Display name (not escaped).
+   */
+  function playerName(playerId, fallback) {
+    const player = playerId ? getObj('player', playerId) : null;
+    return player ? player.get('_displayname') : fallback;
+  }
+
+  /**
+   * Checks that a profile exists and the sender may change it, whispering the
+   * reason when not.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {string} id Profile ID.
+   * @param {boolean} isGM Whether the sender is a GM.
+   * @returns {object|null} The profile, or null when refused.
+   */
+  function requireModifiable(msg, id, isGM) {
+    const profile = getProfile(id);
+    if (!profile) {
+      fail(msg, 'errors.profileNotFound', 'titles.unknownProfile', { id: escapeHtml(id) });
+      return null;
+    }
+    if (!canModifyProfile(id, msg.playerid, isGM)) {
+      const key = isGlobalProfile(id) ? 'errors.profileGlobalReadOnly' : 'errors.profileNotOwned';
+      fail(msg, key, 'titles.accessDenied', { id: escapeHtml(id) });
+      return null;
+    }
+    return profile;
+  }
+
+  /**
+   * Checks a state name and side number from edit-side or draft-side.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {{stateName:string, sideNumber:number}} args Parsed side arguments.
+   * @returns {boolean} True when both are valid.
+   */
+  function validSide(msg, { stateName, sideNumber }) {
+    if (!ALLOWED_STATES.includes(stateName)) {
+      return fail(msg, 'errors.invalidState', 'titles.invalidState', {
+        value: escapeHtml(stateName),
+        states: ALLOWED_STATES.join(', '),
+      });
+    }
+    if (!Number.isInteger(sideNumber) || sideNumber < 1) {
+      return fail(msg, 'errors.invalidSideNumber', 'titles.invalidValue');
+    }
+    return true;
+  }
+
+  /**
+   * Stores a side number in a profile or draft record.
+   *
+   * @param {object} record Profile or draft.
+   * @param {{stateName:string, animSet:string, sideNumber:number}} args Parsed side arguments.
+   * @returns {void}
+   */
+  function setSide(record, { stateName, animSet, sideNumber }) {
+    record.states ??= {};
+    record.states[stateName] ??= {};
+    record.states[stateName][animSet] = sideNumber;
+  }
+
+  /**
+   * Whispers the confirmation for a side mapping.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {string} id Profile or draft ID.
+   * @param {{stateName:string, animSet:string, sideNumber:number}} args Parsed side arguments.
+   * @returns {true} Always true.
+   */
+  function confirmSide(msg, id, { stateName, animSet, sideNumber }) {
+    return succeed(msg, 'confirm.profileSideSet', 'titles.profileUpdated', {
+      id: escapeHtml(id),
+      state: escapeHtml(stateName),
+      animSet,
+      number: sideNumber,
+    });
+  }
+
+  // ─── READ-ONLY ───────────────────────────────────────────────────────────────
+
+  /**
+   * Lists every profile.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @returns {boolean} True.
+   */
+  function profileList(msg) {
+    const { language } = getSettings();
+    const profiles = listProfiles();
+    if (profiles.length === 0) {
+      whisperSender(msg, t('profiles.none', language), t('titles.profiles', language));
+      return true;
+    }
+    const items = profiles
+      .map((p) => {
+        const ownerTag = p.ownerId ? ` <em>(${t('profiles.personal', language)})</em>` : '';
+        return `&bull; <strong>${escapeHtml(p.id)}</strong> — ${escapeHtml(p.displayName)}${ownerTag}`;
+      })
+      .join('<br>');
+    whisperSender(msg, items, t('titles.profiles', language), 'left');
+    return true;
+  }
+
+  /**
+   * Shows the profile of the selected token.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @returns {boolean} True when a token was selected.
+   */
+  function profileShow(msg) {
+    const { language } = getSettings();
+    const token = getSelectedToken(msg);
+    if (!token) return false;
+    const tokenId = token.get('_id');
+    const profileId = getTokenProfileId(tokenId);
+    const profile = getTokenProfile(tokenId);
+    if (!profile) {
+      whisperSender(msg, t('profiles.noProfile', language), t('titles.tokenProfile', language));
+      return true;
+    }
+    const none = t('profiles.noneValue', language);
+    const stateList = Object.keys(profile.states || {})
+      .map(escapeHtml)
+      .join(', ');
+    const ownerLine = profile.ownerId
+      ? `<br><strong>${t('profiles.owner', language)}:</strong> ${escapeHtml(playerName(profile.ownerId, profile.ownerId))}`
+      : '';
+    whisperSender(
+      msg,
+      `<strong>${t('profiles.id', language)}:</strong> ${escapeHtml(profileId)}<br>` +
+        `<strong>${t('profiles.displayName', language)}:</strong> ${escapeHtml(profile.displayName) || none}<br>` +
+        `<strong>${t('profiles.mappedStates', language)}:</strong> ${stateList || none}${ownerLine}`,
+      t('titles.tokenProfile', language),
+      'left'
+    );
+    return true;
+  }
+
+  // ─── CREATE / EDIT / DELETE ──────────────────────────────────────────────────
+
+  /**
+   * Creates a profile.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {{id:string|null, rest:string, isGM:boolean}} args Parsed arguments.
+   * @returns {boolean} True when created.
+   */
+  function profileCreate(msg, { id, rest, isGM }) {
+    const { profileCreationMode } = getSettings();
+    if (!id) return fail(msg, 'errors.profileCreateUsage', 'titles.invalidUsage');
+    if (!PROFILE_ID_PATTERN.test(id)) {
+      return fail(msg, 'errors.profileIdInvalid', 'titles.invalidValue', { id: escapeHtml(id) });
+    }
+    if (!isGM && profileCreationMode === 'gm-only') {
+      return fail(msg, 'errors.profileGmOnly', 'titles.accessDenied');
+    }
+    if (!isGM && profileCreationMode === 'gm-approved') {
+      return fail(msg, 'errors.profileModeRequiresDraft', 'titles.accessDenied');
+    }
+    if (getProfile(id)) {
+      return fail(msg, 'errors.profileAlreadyExists', 'titles.invalidUsage', {
+        id: escapeHtml(id),
+      });
+    }
+    const profile = { displayName: rest || id, states: {} };
+    if (!isGM) profile.ownerId = msg.playerid;
+    saveProfile(id, profile);
+    return succeed(msg, 'confirm.profileCreated', 'titles.profileCreated', { id: escapeHtml(id) });
+  }
+
+  /**
+   * Maps a state and facing set to a token side in a profile.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {{rest:string, id:string|null, isGM:boolean}} args Parsed arguments.
+   * @returns {boolean} True when stored.
+   */
+  function profileEditSide(msg, { id, rest, isGM }) {
+    const side = parseSideArgs(`${id ?? ''} ${rest}`.trim());
+    if (!side) return fail(msg, 'errors.profileEditSideUsage', 'titles.invalidUsage');
+    if (!validSide(msg, side)) return false;
+    if (!PROFILE_ID_PATTERN.test(side.profileId)) {
+      return fail(msg, 'errors.profileIdInvalid', 'titles.invalidValue', {
+        id: escapeHtml(side.profileId),
+      });
+    }
+    const profile = requireModifiable(msg, side.profileId, isGM);
+    if (!profile) return false;
+    setSide(profile, side);
+    saveProfile(side.profileId, profile);
+    return confirmSide(msg, side.profileId, side);
+  }
+
+  /**
+   * Renames a profile.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {{id:string|null, rest:string, isGM:boolean}} args Parsed arguments.
+   * @returns {boolean} True when renamed.
+   */
+  function profileRename(msg, { id, rest, isGM }) {
+    if (!id || !rest) return fail(msg, 'errors.profileRenameUsage', 'titles.invalidUsage');
+    const profile = requireModifiable(msg, id, isGM);
+    if (!profile) return false;
+    saveProfile(id, { ...profile, displayName: rest });
+    return succeed(msg, 'confirm.profileRenamed', 'titles.profileRenamed', {
+      id: escapeHtml(id),
+      name: escapeHtml(rest),
+    });
+  }
+
+  /**
+   * Deletes a profile.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {{id:string|null, isGM:boolean}} args Parsed arguments.
+   * @returns {boolean} True when deleted.
+   */
+  function profileDelete(msg, { id, isGM }) {
+    if (!id) return fail(msg, 'errors.profileDeleteUsage', 'titles.invalidUsage');
+    if (!requireModifiable(msg, id, isGM)) return false;
+    deleteProfile(id);
+    return succeed(msg, 'confirm.profileDeleted', 'titles.profileDeleted', { id: escapeHtml(id) });
+  }
+
+  // ─── ASSIGN / REMOVE ─────────────────────────────────────────────────────────
+
+  /**
+   * Checks whether a player (not a GM) may assign a profile to a token.
+   *
+   * Players must control the token. In all-users mode they may assign their own
+   * profiles and global ones; in gm-only and gm-approved modes only their own.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {object} token Roll20 graphic token object.
+   * @param {string} id Profile ID.
+   * @returns {boolean} True when allowed.
+   */
+  function playerMayAssign(msg, token, id) {
+    const profile = getProfile(id);
+    if (!profile) {
+      return fail(msg, 'errors.profileUnknown', 'titles.unknownProfile', { id: escapeHtml(id) });
+    }
+    if (!playerControlsToken(token, msg.playerid)) {
+      return fail(msg, 'errors.profileAssignNoControl', 'titles.accessDenied');
+    }
+    if (profile.ownerId && profile.ownerId !== msg.playerid) {
+      return fail(msg, 'errors.profileAssignNotOwned', 'titles.accessDenied', {
+        id: escapeHtml(id),
+      });
+    }
+    if (!profile.ownerId && getSettings().profileCreationMode !== 'all-users') {
+      return fail(msg, 'errors.accessDeniedProfileAssign', 'titles.accessDenied');
+    }
+    return true;
+  }
+
+  /**
+   * Assigns a profile to the selected token.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {{id:string|null, isGM:boolean}} args Parsed arguments.
+   * @returns {boolean} True when assigned.
+   */
+  function profileAssign(msg, { id, isGM }) {
+    if (!id) return fail(msg, 'errors.profileAssignUsage', 'titles.invalidUsage');
+    const token = getSelectedToken(msg);
+    if (!token) return false;
+    if (!isGM && !playerMayAssign(msg, token, id)) return false;
+    if (!assignTokenProfile(token.get('_id'), id)) {
+      return fail(msg, 'errors.profileUnknown', 'titles.unknownProfile', { id: escapeHtml(id) });
+    }
+    return succeed(msg, 'confirm.profileAssigned', 'titles.profileAssigned', {
+      id: escapeHtml(id),
+      token: getSafeTokenName(token, 'Token'),
+    });
+  }
+
+  /**
+   * Removes the profile from the selected token.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {{isGM:boolean}} args Parsed arguments.
+   * @returns {boolean} True when removed.
+   */
+  function profileRemove(msg, { isGM }) {
+    const token = getSelectedToken(msg);
+    if (!token) return false;
+    if (!isGM && !playerControlsToken(token, msg.playerid)) {
+      return fail(msg, 'errors.accessDeniedProfileRemove', 'titles.accessDenied');
+    }
+    removeTokenProfile(token.get('_id'));
+    return succeed(msg, 'confirm.profileRemoved', 'titles.profileRemoved', {
+      token: getSafeTokenName(token, 'Token'),
+    });
+  }
+
+  // ─── DRAFT WORKFLOW (gm-approved) ────────────────────────────────────────────
+
+  /**
+   * Tells every GM that a draft is waiting for review.
    *
    * @param {string} profileId Profile ID of the submitted draft.
    * @param {string} submitterName Display name of the submitting player.
-   * @param {string} language Active locale code.
    * @returns {void}
    */
-  function notifyGmsOfDraft(profileId, submitterName, language) {
+  function notifyGmsOfDraft(profileId, submitterName) {
+    const { language } = getSettings();
     const body = [
       `<strong>${t('profiles.id', language)}:</strong> ${escapeHtml(profileId)}<br>`,
       `<strong>${t('profiles.submittedBy', language)}:</strong> ${escapeHtml(submitterName)}<br>`,
       `<em>${t('profiles.approveHint', language)}</em>`,
     ].join('');
-    sendChat(
-      'ADAM',
-      `/w GM ${
-        // Reuse the styled info card via a raw sendChat so we don't need msg here.
-        `<div style="background:#0A1210;color:#C8FFF0;border:1px solid #00C896;border-radius:4px;padding:6px;font-size:12px">` +
-        `<div style="color:#00C896;font-weight:bold;font-size:11px;text-transform:uppercase;margin-bottom:4px">` +
-        `${t('titles.draftNotification', language)}</div>${body}</div>`
-      }`
-    );
+    whisperGMCard(body, t('titles.draftNotification', language), 'left');
   }
+
+  /**
+   * Checks the mode and the ID of a new draft.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {string} id Profile ID.
+   * @param {boolean} isGM Whether the sender is a GM.
+   * @returns {boolean} True when a draft may be stored under this ID.
+   */
+  function mayDraft(msg, id, isGM) {
+    if (!PROFILE_ID_PATTERN.test(id)) {
+      return fail(msg, 'errors.profileIdInvalid', 'titles.invalidValue', { id: escapeHtml(id) });
+    }
+    if (getSettings().profileCreationMode !== 'gm-approved') {
+      return fail(msg, 'errors.profileDraftNotGmApproved', 'titles.accessDenied');
+    }
+    // GMs create profiles directly; they do not need the draft workflow.
+    if (isGM) return fail(msg, 'errors.profileGmOnly', 'titles.accessDenied');
+    if (getProfile(id)) {
+      return fail(msg, 'errors.profileAlreadyExists', 'titles.invalidUsage', {
+        id: escapeHtml(id),
+      });
+    }
+    const existing = getDraft(id);
+    if (existing && existing.submittedBy !== msg.playerid) {
+      return fail(msg, 'errors.profileDraftConflict', 'titles.invalidUsage', {
+        id: escapeHtml(id),
+      });
+    }
+    return true;
+  }
+
+  /**
+   * Submits (or updates) a profile draft for GM review.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {{id:string|null, rest:string, isGM:boolean}} args Parsed arguments.
+   * @returns {boolean} True when stored.
+   */
+  function profileDraft(msg, { id, rest, isGM }) {
+    if (!id) return fail(msg, 'errors.profileDraftUsage', 'titles.invalidUsage');
+    if (!mayDraft(msg, id, isGM)) return false;
+    const existing = getDraft(id);
+    saveDraft(id, {
+      ...existing,
+      displayName: rest || id,
+      states: existing?.states ?? {},
+      submittedBy: msg.playerid,
+      submittedAt: new Date().toISOString(),
+    });
+    notifyGmsOfDraft(id, playerName(msg.playerid, msg.who));
+    return succeed(msg, 'confirm.profileDraftSubmitted', 'titles.draftSubmitted', {
+      id: escapeHtml(id),
+    });
+  }
+
+  /**
+   * Maps a state and facing set to a token side in a draft.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {{id:string|null, rest:string, isGM:boolean}} args Parsed arguments.
+   * @returns {boolean} True when stored.
+   */
+  function profileDraftSide(msg, { id, rest, isGM }) {
+    if (getSettings().profileCreationMode !== 'gm-approved') {
+      return fail(msg, 'errors.profileDraftNotGmApproved', 'titles.accessDenied');
+    }
+    const side = parseSideArgs(`${id ?? ''} ${rest}`.trim());
+    if (!side) return fail(msg, 'errors.profileDraftSideUsage', 'titles.invalidUsage');
+    if (!validSide(msg, side)) return false;
+    const draft = getDraft(side.profileId);
+    if (!draft) {
+      return fail(msg, 'errors.profileDraftNotFound', 'titles.unknownProfile', {
+        id: escapeHtml(side.profileId),
+      });
+    }
+    // Only the submitter or a GM may add sides to a draft.
+    if (!isGM && draft.submittedBy !== msg.playerid) {
+      return fail(msg, 'errors.profileNotOwned', 'titles.accessDenied', {
+        id: escapeHtml(side.profileId),
+      });
+    }
+    setSide(draft, side);
+    saveDraft(side.profileId, draft);
+    return confirmSide(msg, side.profileId, side);
+  }
+
+  /**
+   * Lists the drafts waiting for review (GM only).
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {{isGM:boolean}} args Parsed arguments.
+   * @returns {boolean} True when listed.
+   */
+  function profileReview(msg, { isGM }) {
+    if (!isGM) return fail(msg, 'errors.profileReviewGmOnly', 'titles.accessDenied');
+    const { language } = getSettings();
+    const drafts = listDrafts();
+    if (drafts.length === 0) {
+      whisperSender(msg, t('errors.noDrafts', language), t('titles.pendingDrafts', language));
+      return true;
+    }
+    const items = drafts
+      .map(
+        (d) =>
+          `&bull; <strong>${escapeHtml(d.profileId)}</strong> — ${escapeHtml(d.displayName)}` +
+          ` <em>(${t('profiles.submittedBy', language)}: ${escapeHtml(playerName(d.submittedBy, d.submittedBy))})</em>`
+      )
+      .join('<br>');
+    whisperSender(msg, items, t('titles.pendingDrafts', language), 'left');
+    return true;
+  }
+
+  /**
+   * Approves a draft (GM only).
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {{id:string|null, isGM:boolean}} args Parsed arguments.
+   * @returns {boolean} True when approved.
+   */
+  function profileApprove(msg, { id, isGM }) {
+    if (!isGM) return fail(msg, 'errors.profileApproveGmOnly', 'titles.accessDenied');
+    if (!id) return fail(msg, 'errors.profileDraftUsage', 'titles.invalidUsage');
+    if (getProfile(id)) {
+      return fail(msg, 'errors.profileApproveConflict', 'titles.invalidUsage', {
+        id: escapeHtml(id),
+      });
+    }
+    if (!approveDraft(id)) {
+      return fail(msg, 'errors.profileDraftNotFound', 'titles.unknownProfile', {
+        id: escapeHtml(id),
+      });
+    }
+    return succeed(msg, 'confirm.profileDraftApproved', 'titles.draftApproved', {
+      id: escapeHtml(id),
+    });
+  }
+
+  /**
+   * Rejects a draft (GM only).
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {{id:string|null, isGM:boolean}} args Parsed arguments.
+   * @returns {boolean} True when rejected.
+   */
+  function profileReject(msg, { id, isGM }) {
+    if (!isGM) return fail(msg, 'errors.profileRejectGmOnly', 'titles.accessDenied');
+    if (!id) return fail(msg, 'errors.profileDraftUsage', 'titles.invalidUsage');
+    if (!getDraft(id)) {
+      return fail(msg, 'errors.profileDraftNotFound', 'titles.unknownProfile', {
+        id: escapeHtml(id),
+      });
+    }
+    deleteDraft(id);
+    return succeed(msg, 'confirm.profileDraftRejected', 'titles.draftRejected', {
+      id: escapeHtml(id),
+    });
+  }
+
+  const PROFILE_COMMANDS = new Map([
+    ['list', profileList],
+    ['show', profileShow],
+    ['create', profileCreate],
+    ['edit-side', profileEditSide],
+    ['rename', profileRename],
+    ['delete', profileDelete],
+    ['assign', profileAssign],
+    ['remove', profileRemove],
+    ['draft', profileDraft],
+    ['draft-side', profileDraftSide],
+    ['review', profileReview],
+    ['approve', profileApprove],
+    ['reject', profileReject],
+  ]);
 
   /**
    * Handles !adam --profile <subcommand> [...].
@@ -7417,641 +7784,219 @@ const ADAMMod = (() => {
    * @param {object} msg Roll20 chat message object.
    * @param {string} content Command content string.
    * @param {boolean} isGM Whether the sender is the GM.
-   * @returns {void}
+   * @returns {boolean} True when the subcommand succeeded.
    */
   function handleProfile(msg, content, isGM) {
-    const { language, profileCreationMode } = getSettings();
     const args = parseProfileArgs(content);
-    if (!args) {
+    if (!args) return fail(msg, 'errors.profileUsage', 'titles.invalidUsage');
+    const handler = PROFILE_COMMANDS.get(args.sub);
+    if (!handler) {
+      return fail(msg, 'errors.profileUnknownSub', 'titles.invalidUsage', {
+        sub: escapeHtml(args.sub),
+      });
+    }
+    return handler(msg, { ...args, isGM });
+  }
+
+  // ─── MOVE ────────────────────────────────────────────────────────────────────
+
+  /**
+   * Handles !adam --move <direction>.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {string} content Command content string.
+   * @returns {boolean} True when the command succeeded.
+   */
+  function handleMove(msg, content) {
+    const { language } = getSettings();
+    const result = parseFreeStringFlag(content, FLAG_MOVE);
+    if (!result.found || !result.value) {
       whisperSenderError(
         msg,
-        t('errors.profileUsage', language),
-        t('titles.invalidUsage', language)
+        t('errors.missingDirection', language),
+        t('titles.missingDirection', language)
       );
-      return;
+      return false;
     }
 
-    const { sub, id, rest } = args;
-
-    switch (sub) {
-      // ── READ-ONLY ──────────────────────────────────────────────────────────────
-
-      case 'list': {
-        const profiles = listProfiles();
-        if (profiles.length === 0) {
-          whisperSender(msg, t('profiles.none', language), t('titles.profiles', language));
-          return;
-        }
-        const items = profiles
-          .map((p) => {
-            const ownerTag = p.ownerId ? ` <em>(${t('profiles.personal', language)})</em>` : '';
-            return `&bull; <strong>${escapeHtml(p.id)}</strong> — ${escapeHtml(p.displayName)}${ownerTag}`;
-          })
-          .join('<br>');
-        whisperSender(msg, items, t('titles.profiles', language), 'left');
-        break;
-      }
-
-      case 'show': {
-        const token = getSelectedToken(msg);
-        if (!token) return;
-        const tokenId = token.get('_id');
-        const profileId = getTokenProfileId(tokenId);
-        const profile = getTokenProfile(tokenId);
-        if (!profile) {
-          whisperSender(msg, t('profiles.noProfile', language), t('titles.tokenProfile', language));
-          return;
-        }
-        const stateList =
-          Object.keys(profile.states || {})
-            .map(escapeHtml)
-            .join(', ') || t('profiles.noneValue', language);
-        const ownerLine = profile.ownerId
-          ? `<br><strong>${t('profiles.owner', language)}:</strong> ${escapeHtml(profile.ownerId)}`
-          : '';
-        whisperSender(
-          msg,
-          `<strong>${t('profiles.id', language)}:</strong> ${escapeHtml(profileId)}<br>` +
-            `<strong>${t('profiles.displayName', language)}:</strong> ${escapeHtml(profile.displayName) || t('profiles.noneValue', language)}<br>` +
-            `<strong>${t('profiles.mappedStates', language)}:</strong> ${stateList}${ownerLine}`,
-          t('titles.tokenProfile', language),
-          'left'
-        );
-        break;
-      }
-
-      // ── CREATE / EDIT / DELETE ─────────────────────────────────────────────────
-
-      case 'create': {
-        if (!id) {
-          whisperSenderError(
-            msg,
-            t('errors.profileCreateUsage', language),
-            t('titles.invalidUsage', language)
-          );
-          return;
-        }
-        if (!PROFILE_ID_PATTERN.test(id)) {
-          whisperSenderError(
-            msg,
-            t('errors.profileIdInvalid', language, { id: escapeHtml(id) }),
-            t('titles.invalidValue', language)
-          );
-          return;
-        }
-        // Permission checks
-        if (profileCreationMode === 'gm-only' && !isGM) {
-          whisperSenderError(
-            msg,
-            t('errors.profileGmOnly', language),
-            t('titles.accessDenied', language)
-          );
-          return;
-        }
-        if (profileCreationMode === 'gm-approved' && !isGM) {
-          whisperSenderError(
-            msg,
-            t('errors.profileModeRequiresDraft', language),
-            t('titles.accessDenied', language)
-          );
-          return;
-        }
-        if (getProfile(id)) {
-          whisperSenderError(
-            msg,
-            t('errors.profileAlreadyExists', language, { id: escapeHtml(id) }),
-            t('titles.invalidUsage', language)
-          );
-          return;
-        }
-        const displayName = rest || id;
-        const ownerId = isGM ? null : msg.playerid;
-        saveProfile(id, { displayName, states: {}, ...(ownerId ? { ownerId } : {}) });
-        whisperSenderSuccess(
-          msg,
-          t('confirm.profileCreated', language, { id: escapeHtml(id) }),
-          t('titles.profileCreated', language)
-        );
-        break;
-      }
-
-      case 'edit-side': {
-        // !adam --profile edit-side <profileId> <state> <north|south> <number>
-        const editMatch = /--profile\s+edit-side\s+(\S+)\s+(\S+)\s+(north|south)\s+(\d+)/i.exec(
-          content
-        );
-        if (!editMatch) {
-          whisperSenderError(
-            msg,
-            t('errors.profileEditSideUsage', language),
-            t('titles.invalidUsage', language)
-          );
-          return;
-        }
-        const [, profileId, rawStateName, animSet, sideStr] = editMatch;
-        const stateName = rawStateName.toLowerCase();
-        const sideNumber = parseInt(sideStr, 10);
-
-        if (!ALLOWED_STATES.includes(stateName)) {
-          whisperSenderError(
-            msg,
-            t('errors.invalidState', language, {
-              value: escapeHtml(stateName),
-              states: ALLOWED_STATES.join(', '),
-            }),
-            t('titles.invalidState', language)
-          );
-          return;
-        }
-        if (!PROFILE_ID_PATTERN.test(profileId)) {
-          whisperSenderError(
-            msg,
-            t('errors.profileIdInvalid', language, { id: escapeHtml(profileId) }),
-            t('titles.invalidValue', language)
-          );
-          return;
-        }
-        if (!Number.isInteger(sideNumber) || sideNumber < 1) {
-          whisperSenderError(
-            msg,
-            t('errors.invalidSideNumber', language),
-            t('titles.invalidValue', language)
-          );
-          return;
-        }
-        const targetProfile = getProfile(profileId);
-        if (!targetProfile) {
-          whisperSenderError(
-            msg,
-            t('errors.profileNotFound', language, { id: escapeHtml(profileId) }),
-            t('titles.unknownProfile', language)
-          );
-          return;
-        }
-        if (!canModifyProfile(profileId, msg.playerid, isGM)) {
-          whisperSenderError(
-            msg,
-            isGlobalProfile(profileId)
-              ? t('errors.profileGlobalReadOnly', language, { id: escapeHtml(profileId) })
-              : t('errors.profileNotOwned', language, { id: escapeHtml(profileId) }),
-            t('titles.accessDenied', language)
-          );
-          return;
-        }
-        if (!targetProfile.states) targetProfile.states = {};
-        if (!targetProfile.states[stateName]) targetProfile.states[stateName] = {};
-        targetProfile.states[stateName][animSet] = sideNumber;
-        saveProfile(profileId, targetProfile);
-        whisperSenderSuccess(
-          msg,
-          t('confirm.profileSideSet', language, {
-            id: escapeHtml(profileId),
-            state: escapeHtml(stateName),
-            animSet,
-            number: sideNumber,
-          }),
-          t('titles.profileUpdated', language)
-        );
-        break;
-      }
-
-      case 'rename': {
-        if (!id || !rest) {
-          whisperSenderError(
-            msg,
-            t('errors.profileRenameUsage', language),
-            t('titles.invalidUsage', language)
-          );
-          return;
-        }
-        const targetProfile = getProfile(id);
-        if (!targetProfile) {
-          whisperSenderError(
-            msg,
-            t('errors.profileNotFound', language, { id: escapeHtml(id) }),
-            t('titles.unknownProfile', language)
-          );
-          return;
-        }
-        if (!canModifyProfile(id, msg.playerid, isGM)) {
-          whisperSenderError(
-            msg,
-            isGlobalProfile(id)
-              ? t('errors.profileGlobalReadOnly', language, { id: escapeHtml(id) })
-              : t('errors.profileNotOwned', language, { id: escapeHtml(id) }),
-            t('titles.accessDenied', language)
-          );
-          return;
-        }
-        saveProfile(id, { ...targetProfile, displayName: rest });
-        whisperSenderSuccess(
-          msg,
-          t('confirm.profileRenamed', language, { id: escapeHtml(id), name: escapeHtml(rest) }),
-          t('titles.profileRenamed', language)
-        );
-        break;
-      }
-
-      case 'delete': {
-        if (!id) {
-          whisperSenderError(
-            msg,
-            t('errors.profileDeleteUsage', language),
-            t('titles.invalidUsage', language)
-          );
-          return;
-        }
-        if (!getProfile(id)) {
-          whisperSenderError(
-            msg,
-            t('errors.profileNotFound', language, { id: escapeHtml(id) }),
-            t('titles.unknownProfile', language)
-          );
-          return;
-        }
-        if (!canModifyProfile(id, msg.playerid, isGM)) {
-          whisperSenderError(
-            msg,
-            isGlobalProfile(id)
-              ? t('errors.profileGlobalReadOnly', language, { id: escapeHtml(id) })
-              : t('errors.profileNotOwned', language, { id: escapeHtml(id) }),
-            t('titles.accessDenied', language)
-          );
-          return;
-        }
-        deleteProfile(id);
-        whisperSenderSuccess(
-          msg,
-          t('confirm.profileDeleted', language, { id: escapeHtml(id) }),
-          t('titles.profileDeleted', language)
-        );
-        break;
-      }
-
-      // ── ASSIGN / REMOVE ────────────────────────────────────────────────────────
-
-      case 'assign': {
-        if (!id) {
-          whisperSenderError(
-            msg,
-            t('errors.profileAssignUsage', language),
-            t('titles.invalidUsage', language)
-          );
-          return;
-        }
-        const token = getSelectedToken(msg);
-        if (!token) return;
-
-        // Non-GMs must control the token they are assigning to.
-        // In all-users mode they may assign both their own personal profiles and
-        // global (GM-created) profiles. In gm-only and gm-approved modes they
-        // may only assign personal profiles they own.
-        if (!isGM) {
-          const profile = getProfile(id);
-          if (!profile) {
-            whisperSenderError(
-              msg,
-              t('errors.profileUnknown', language, { id: escapeHtml(id) }),
-              t('titles.unknownProfile', language)
-            );
-            return;
-          }
-          if (!playerControlsToken(token, msg.playerid)) {
-            whisperSenderError(
-              msg,
-              t('errors.profileAssignNoControl', language),
-              t('titles.accessDenied', language)
-            );
-            return;
-          }
-          if (profile.ownerId && profile.ownerId !== msg.playerid) {
-            whisperSenderError(
-              msg,
-              t('errors.profileAssignNotOwned', language, { id: escapeHtml(id) }),
-              t('titles.accessDenied', language)
-            );
-            return;
-          }
-          if (!profile.ownerId) {
-            // Global profile — only GMs may assign in gm-only / gm-approved modes.
-            if (profileCreationMode !== 'all-users') {
-              whisperSenderError(
-                msg,
-                t('errors.accessDeniedProfileAssign', language),
-                t('titles.accessDenied', language)
-              );
-              return;
-            }
-          }
-        }
-
-        const tokenId = token.get('_id');
-        if (!assignTokenProfile(tokenId, id)) {
-          whisperSenderError(
-            msg,
-            t('errors.profileUnknown', language, { id: escapeHtml(id) }),
-            t('titles.unknownProfile', language)
-          );
-          return;
-        }
-        const tokenName = getSafeTokenName(token, 'Token');
-        whisperSenderSuccess(
-          msg,
-          t('confirm.profileAssigned', language, { id: escapeHtml(id), token: tokenName }),
-          t('titles.profileAssigned', language)
-        );
-        break;
-      }
-
-      case 'remove': {
-        const token = getSelectedToken(msg);
-        if (!token) return;
-        if (!isGM && !playerControlsToken(token, msg.playerid)) {
-          whisperSenderError(
-            msg,
-            t('errors.accessDeniedProfileRemove', language),
-            t('titles.accessDenied', language)
-          );
-          return;
-        }
-        const tokenId = token.get('_id');
-        removeTokenProfile(tokenId);
-        const tokenName = getSafeTokenName(token, 'Token');
-        whisperSenderSuccess(
-          msg,
-          t('confirm.profileRemoved', language, { token: tokenName }),
-          t('titles.profileRemoved', language)
-        );
-        break;
-      }
-
-      // ── DRAFT WORKFLOW (gm-approved) ───────────────────────────────────────────
-
-      case 'draft': {
-        if (!id) {
-          whisperSenderError(
-            msg,
-            t('errors.profileDraftUsage', language),
-            t('titles.invalidUsage', language)
-          );
-          return;
-        }
-        if (!PROFILE_ID_PATTERN.test(id)) {
-          whisperSenderError(
-            msg,
-            t('errors.profileIdInvalid', language, { id: escapeHtml(id) }),
-            t('titles.invalidValue', language)
-          );
-          return;
-        }
-        // Fix 4: gate to gm-approved mode only.
-        if (profileCreationMode !== 'gm-approved') {
-          whisperSenderError(
-            msg,
-            t('errors.profileDraftNotGmApproved', language),
-            t('titles.accessDenied', language)
-          );
-          return;
-        }
-        if (isGM) {
-          // GMs can create profiles directly — no need to go through draft workflow.
-          whisperSenderError(
-            msg,
-            t('errors.profileGmOnly', language),
-            t('titles.accessDenied', language)
-          );
-          return;
-        }
-        // Fix 2a: block if an active profile already uses this ID.
-        if (getProfile(id)) {
-          whisperSenderError(
-            msg,
-            t('errors.profileAlreadyExists', language, { id: escapeHtml(id) }),
-            t('titles.invalidUsage', language)
-          );
-          return;
-        }
-        // Fix 2b: block if another player already owns the pending draft.
-        const existingDraft = getDraft(id);
-        if (existingDraft && existingDraft.submittedBy !== msg.playerid) {
-          whisperSenderError(
-            msg,
-            t('errors.profileDraftConflict', language, { id: escapeHtml(id) }),
-            t('titles.invalidUsage', language)
-          );
-          return;
-        }
-        const displayName = rest || id;
-        const draft = {
-          ...(existingDraft ?? {}),
-          displayName,
-          states: existingDraft?.states ?? {},
-          submittedBy: msg.playerid,
-          submittedAt: new Date().toISOString(),
-        };
-        saveDraft(id, draft);
-        const player = getObj('player', msg.playerid);
-        const playerName = player ? player.get('_displayname') : msg.who;
-        notifyGmsOfDraft(id, playerName, language);
-        whisperSenderSuccess(
-          msg,
-          t('confirm.profileDraftSubmitted', language, { id: escapeHtml(id) }),
-          t('titles.draftSubmitted', language)
-        );
-        break;
-      }
-
-      case 'draft-side': {
-        // Fix 4: gate to gm-approved mode only.
-        if (profileCreationMode !== 'gm-approved') {
-          whisperSenderError(
-            msg,
-            t('errors.profileDraftNotGmApproved', language),
-            t('titles.accessDenied', language)
-          );
-          return;
-        }
-        // !adam --profile draft-side <profileId> <state> <north|south> <number>
-        const draftSideMatch =
-          /--profile\s+draft-side\s+(\S+)\s+(\S+)\s+(north|south)\s+(\d+)/i.exec(content);
-        if (!draftSideMatch) {
-          whisperSenderError(
-            msg,
-            t('errors.profileDraftSideUsage', language),
-            t('titles.invalidUsage', language)
-          );
-          return;
-        }
-        const [, draftId, rawStateName, animSet, sideStr] = draftSideMatch;
-        const stateName = rawStateName.toLowerCase();
-        const sideNumber = parseInt(sideStr, 10);
-        if (!ALLOWED_STATES.includes(stateName)) {
-          whisperSenderError(
-            msg,
-            t('errors.invalidState', language, {
-              value: escapeHtml(stateName),
-              states: ALLOWED_STATES.join(', '),
-            }),
-            t('titles.invalidState', language)
-          );
-          return;
-        }
-        if (!Number.isInteger(sideNumber) || sideNumber < 1) {
-          whisperSenderError(
-            msg,
-            t('errors.invalidSideNumber', language),
-            t('titles.invalidValue', language)
-          );
-          return;
-        }
-        const draft = getDraft(draftId);
-        if (!draft) {
-          whisperSenderError(
-            msg,
-            t('errors.profileDraftNotFound', language, { id: escapeHtml(draftId) }),
-            t('titles.unknownProfile', language)
-          );
-          return;
-        }
-        // Only the submitter or a GM may add sides to a draft.
-        if (!isGM && draft.submittedBy !== msg.playerid) {
-          whisperSenderError(
-            msg,
-            t('errors.profileNotOwned', language, { id: escapeHtml(draftId) }),
-            t('titles.accessDenied', language)
-          );
-          return;
-        }
-        if (!draft.states) draft.states = {};
-        if (!draft.states[stateName]) draft.states[stateName] = {};
-        draft.states[stateName][animSet] = sideNumber;
-        saveDraft(draftId, draft);
-        whisperSenderSuccess(
-          msg,
-          t('confirm.profileSideSet', language, {
-            id: escapeHtml(draftId),
-            state: escapeHtml(stateName),
-            animSet,
-            number: sideNumber,
-          }),
-          t('titles.profileUpdated', language)
-        );
-        break;
-      }
-
-      case 'review': {
-        if (!isGM) {
-          whisperSenderError(
-            msg,
-            t('errors.profileReviewGmOnly', language),
-            t('titles.accessDenied', language)
-          );
-          return;
-        }
-        const drafts = listDrafts();
-        if (drafts.length === 0) {
-          whisperSender(msg, t('errors.noDrafts', language), t('titles.pendingDrafts', language));
-          return;
-        }
-        const draftItems = drafts
-          .map((d) => {
-            const submitter = getObj('player', d.submittedBy);
-            const submitterName = submitter ? submitter.get('_displayname') : d.submittedBy;
-            return (
-              `&bull; <strong>${escapeHtml(d.profileId)}</strong> — ${escapeHtml(d.displayName)}` +
-              ` <em>(${t('profiles.submittedBy', language)}: ${escapeHtml(submitterName)})</em>`
-            );
-          })
-          .join('<br>');
-        whisperSender(msg, draftItems, t('titles.pendingDrafts', language), 'left');
-        break;
-      }
-
-      case 'approve': {
-        if (!isGM) {
-          whisperSenderError(
-            msg,
-            t('errors.profileApproveGmOnly', language),
-            t('titles.accessDenied', language)
-          );
-          return;
-        }
-        if (!id) {
-          whisperSenderError(
-            msg,
-            t('errors.profileDraftUsage', language),
-            t('titles.invalidUsage', language)
-          );
-          return;
-        }
-        // Fix 3: block if an active profile already uses this ID.
-        if (getProfile(id)) {
-          whisperSenderError(
-            msg,
-            t('errors.profileApproveConflict', language, { id: escapeHtml(id) }),
-            t('titles.invalidUsage', language)
-          );
-          return;
-        }
-        const approved = approveDraft(id);
-        if (!approved) {
-          whisperSenderError(
-            msg,
-            t('errors.profileDraftNotFound', language, { id: escapeHtml(id) }),
-            t('titles.unknownProfile', language)
-          );
-          return;
-        }
-        whisperSenderSuccess(
-          msg,
-          t('confirm.profileDraftApproved', language, { id: escapeHtml(id) }),
-          t('titles.draftApproved', language)
-        );
-        break;
-      }
-
-      case 'reject': {
-        if (!isGM) {
-          whisperSenderError(
-            msg,
-            t('errors.profileRejectGmOnly', language),
-            t('titles.accessDenied', language)
-          );
-          return;
-        }
-        if (!id) {
-          whisperSenderError(
-            msg,
-            t('errors.profileDraftUsage', language),
-            t('titles.invalidUsage', language)
-          );
-          return;
-        }
-        const draft = getDraft(id);
-        if (!draft) {
-          whisperSenderError(
-            msg,
-            t('errors.profileDraftNotFound', language, { id: escapeHtml(id) }),
-            t('titles.unknownProfile', language)
-          );
-          return;
-        }
-        deleteDraft(id);
-        whisperSenderSuccess(
-          msg,
-          t('confirm.profileDraftRejected', language, { id: escapeHtml(id) }),
-          t('titles.draftRejected', language)
-        );
-        break;
-      }
-
-      default:
-        whisperSenderError(
-          msg,
-          t('errors.profileUnknownSub', language, { sub: escapeHtml(sub) }),
-          t('titles.invalidUsage', language)
-        );
+    const direction = normalizeDirection(result.value);
+    if (!direction) {
+      whisperSenderError(
+        msg,
+        t('errors.invalidDirection', language, { value: escapeHtml(result.value) }),
+        t('titles.invalidDirection', language)
+      );
+      return false;
     }
+
+    const token = getSelectedToken(msg);
+    if (!token) return false;
+
+    const { moved, moveHistory } = moveToken(token, direction);
+    if (!moved) {
+      whisperSenderError(msg, t('errors.moveFailed', language), t('titles.moveError', language));
+      return false;
+    }
+
+    whisperMovementEasterEgg(msg, moveHistory);
+    return true;
+  }
+
+  // ─── FACE ────────────────────────────────────────────────────────────────────
+
+  /**
+   * Handles !adam --face <direction>.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {string} content Command content string.
+   * @returns {boolean} True when the command succeeded.
+   */
+  function handleFace(msg, content) {
+    const { language } = getSettings();
+    const result = parseFreeStringFlag(content, FLAG_FACE);
+    if (!result.found || !result.value) {
+      whisperSenderError(
+        msg,
+        t('errors.missingDirection', language),
+        t('titles.missingDirection', language)
+      );
+      return false;
+    }
+
+    const direction = normalizeDirection(result.value);
+    if (!direction) {
+      whisperSenderError(
+        msg,
+        t('errors.invalidDirection', language, { value: escapeHtml(result.value) }),
+        t('titles.invalidDirection', language)
+      );
+      return false;
+    }
+
+    const token = getSelectedToken(msg);
+    if (!token) return false;
+
+    faceToken(token, direction);
+
+    const tokenName = getSafeTokenName(token, 'Token');
+    whisperSender(
+      msg,
+      t('confirm.facing', language, { token: tokenName, direction: direction.toUpperCase() })
+    );
+    return true;
+  }
+
+  // ─── STATE ───────────────────────────────────────────────────────────────────
+
+  /**
+   * Handles !adam --state <state>.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {string} content Command content string.
+   * @returns {boolean} True when the command succeeded.
+   */
+  function handleState(msg, content) {
+    const { language } = getSettings();
+    const result = parseFreeStringFlag(content, FLAG_STATE);
+    if (!result.found || !result.value) {
+      whisperSenderError(
+        msg,
+        t('errors.missingState', language, { states: ALLOWED_STATES.join(', ') }),
+        t('titles.missingState', language)
+      );
+      return false;
+    }
+
+    const normalized = result.value.trim().toLowerCase();
+    if (!ALLOWED_STATES.includes(normalized)) {
+      whisperSenderError(
+        msg,
+        t('errors.invalidState', language, {
+          value: escapeHtml(result.value),
+          states: ALLOWED_STATES.join(', '),
+        }),
+        t('titles.invalidState', language)
+      );
+      return false;
+    }
+
+    const token = getSelectedToken(msg);
+    if (!token) return false;
+
+    const tokenId = token.get('_id');
+    const updateResult = updateTokenState(tokenId, token, normalized);
+    const tokenName = getSafeTokenName(token, 'Token');
+
+    whisperSender(msg, t('confirm.stateSet', language, { token: tokenName, state: normalized }));
+    whisperStateEasterEgg(msg, normalized, updateResult);
+    return true;
+  }
+
+  // ─── ACTION ──────────────────────────────────────────────────────────────────
+
+  /**
+   * Handles !adam --action <action>.
+   * Actions are aliases to states, resolved through ACTION_STATE_MAP.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {string} content Command content string.
+   * @returns {boolean} True when the command succeeded.
+   */
+  function handleAction(msg, content) {
+    const { language } = getSettings();
+    const result = parseFreeStringFlag(content, FLAG_ACTION);
+    if (!result.found || !result.value) {
+      whisperSenderError(
+        msg,
+        t('errors.missingAction', language),
+        t('titles.missingAction', language)
+      );
+      return false;
+    }
+
+    const normalized = result.value.trim().toLowerCase();
+    const mappedState = ACTION_STATE_MAP[normalized];
+
+    if (!mappedState) {
+      whisperSenderError(
+        msg,
+        t('errors.invalidAction', language, {
+          value: escapeHtml(result.value),
+          actions: Object.keys(ACTION_STATE_MAP).join(', '),
+        }),
+        t('titles.invalidAction', language)
+      );
+      return false;
+    }
+
+    const token = getSelectedToken(msg);
+    if (!token) return false;
+
+    const tokenId = token.get('_id');
+    const updateResult = updateTokenState(tokenId, token, mappedState);
+    const tokenName = getSafeTokenName(token, 'Token');
+
+    whisperSender(
+      msg,
+      t('confirm.actionSet', language, { token: tokenName, action: normalized, state: mappedState })
+    );
+    whisperStateEasterEgg(msg, mappedState, updateResult);
+    return true;
+  }
+
+  // ─── MENU ────────────────────────────────────────────────────────────────────
+
+  /**
+   * Handles !adam --menu.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @returns {boolean} True when the command succeeded.
+   */
+  function handleMenu(msg) {
+    const token = getSelectedToken(msg);
+    if (!token) return false;
+    showTokenMenu(msg, token);
+    return true;
   }
 
   // ─── MACRO INSTALL ───────────────────────────────────────────────────────────
@@ -8060,10 +8005,19 @@ const ADAMMod = (() => {
    * Creates a shared ADAM-Menu macro visible to all players.
    *
    * @param {object} msg Roll20 chat message object.
-   * @returns {void}
+   * @param {boolean} isGM Whether the sender is a GM.
+   * @returns {boolean} True when the macro was created.
    */
-  function handleInstallMacro(msg) {
+  function handleInstallMacro(msg, isGM) {
     const { language } = getSettings();
+    if (!isGM) {
+      whisperSenderError(
+        msg,
+        t('errors.accessDeniedMacro', language),
+        t('titles.accessDenied', language)
+      );
+      return false;
+    }
     const macroName = 'ADAM-Menu';
     const existing = findObjs({ type: 'macro', name: macroName });
     if (existing.length > 0) {
@@ -8072,7 +8026,7 @@ const ADAMMod = (() => {
         t('errors.macroExists', language, { name: macroName }),
         t('titles.macroExists', language)
       );
-      return;
+      return false;
     }
     createObj('macro', {
       name: macroName,
@@ -8084,9 +8038,72 @@ const ADAMMod = (() => {
       t('confirm.macroInstalled', language, { name: macroName }),
       t('titles.macroInstalled', language)
     );
+    return true;
   }
 
   // ─── ADAM ROUTER ─────────────────────────────────────────────────────────────
+
+  /**
+   * Handles !adam --version: the version card, or now and then (with humour on)
+   * the SIMON easter egg instead.
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @returns {boolean} True.
+   */
+  function handleVersion(msg) {
+    if (Math.random() < VERSION_EASTER_EGG_CHANCE && getSettings().humour) {
+      whisperSender(msg, t('easter.versionEgg', 'en-US', { version: ADAM_VERSION }));
+    } else {
+      showVersion(msg);
+    }
+    return true;
+  }
+
+  /**
+   * Handles !adam --reset-settings (GM only).
+   *
+   * @param {object} msg Roll20 chat message object.
+   * @param {string} content Command content.
+   * @param {boolean} isGM Whether the sender is a GM.
+   * @returns {boolean} True when the settings were reset.
+   */
+  function handleResetSettings(msg, content, isGM) {
+    if (!isGM) {
+      const { language } = getSettings();
+      whisperSenderError(
+        msg,
+        t('errors.accessDeniedReset', language),
+        t('titles.accessDenied', language)
+      );
+      return false;
+    }
+    resetAndConfirm(msg);
+    return true;
+  }
+
+  /**
+   * The !adam flags, in the order they are checked: the first one found in the
+   * command wins. Each handler gets (msg, content, isGM).
+   */
+  const ROUTES = [
+    [FLAG_HELP, (msg) => showHelp(msg)],
+    [FLAG_VERSION, handleVersion],
+    [FLAG_CREDITS, (msg) => showCredits(msg)],
+    [FLAG_INSTALL_MACRO, (msg, content, isGM) => handleInstallMacro(msg, isGM)],
+    [FLAG_SHOW_SETTINGS, (msg) => showSettingsCard(msg)],
+    [
+      { test: (content) => FLAG_CONFIG.test(content) && !isConfigChange(content) },
+      showSettingsCard,
+    ],
+    [FLAG_RESET_SETTINGS, handleResetSettings],
+    [FLAG_MOVE, handleMove],
+    [FLAG_FACE, handleFace],
+    [FLAG_STATE, handleState],
+    [FLAG_ACTION, handleAction],
+    [FLAG_MENU, (msg) => handleMenu(msg)],
+    [FLAG_CONFIG, handleConfig],
+    [FLAG_PROFILE, handleProfile],
+  ];
 
   /**
    * Main command handler for !adam.
@@ -8099,92 +8116,13 @@ const ADAMMod = (() => {
     if (msg.type !== 'api' || !CMD_ADAM.test(msg.content)) return;
 
     const content = msg.content;
-    const isGM = playerIsGM(msg.playerid);
+    const route = ROUTES.find(([flag]) => flag.test(content));
+    if (route) {
+      route[1](msg, content, playerIsGM(msg.playerid));
+      return;
+    }
+
     const { language } = getSettings();
-
-    if (FLAG_HELP.test(content)) {
-      showHelp(msg);
-      return;
-    }
-    if (FLAG_VERSION.test(content)) {
-      if (Math.random() < VERSION_EASTER_EGG_CHANCE && getSettings().humour) {
-        whisperSender(msg, t('easter.versionEgg', 'en-US', { version: ADAM_VERSION }));
-      } else {
-        showVersion(msg);
-      }
-      return;
-    }
-    if (FLAG_CREDITS.test(content)) {
-      showCredits(msg);
-      return;
-    }
-    if (FLAG_INSTALL_MACRO.test(content)) {
-      if (!isGM) {
-        whisperSenderError(
-          msg,
-          t('errors.accessDeniedMacro', language),
-          t('titles.accessDenied', language)
-        );
-        return;
-      }
-      handleInstallMacro(msg);
-      return;
-    }
-    if (
-      FLAG_SHOW_SETTINGS.test(content) ||
-      (FLAG_CONFIG.test(content) && !CHANGE_FLAGS_PATTERN.test(content))
-    ) {
-      showSettingsCard(msg);
-      return;
-    }
-    if (FLAG_RESET_SETTINGS.test(content)) {
-      if (!isGM) {
-        whisperSenderError(
-          msg,
-          t('errors.accessDeniedReset', language),
-          t('titles.accessDenied', language)
-        );
-        return;
-      }
-      resetSettings();
-      const resetLang = getSettings().language;
-      whisperSenderSuccess(
-        msg,
-        t('confirm.settingsReset', resetLang),
-        t('titles.settingsReset', resetLang)
-      );
-      showSettingsCard(msg);
-      return;
-    }
-    if (FLAG_MOVE.test(content)) {
-      handleMove(msg, content);
-      return;
-    }
-    if (FLAG_FACE.test(content)) {
-      handleFace(msg, content);
-      return;
-    }
-    if (FLAG_STATE.test(content)) {
-      handleState(msg, content);
-      return;
-    }
-    if (FLAG_ACTION.test(content)) {
-      handleAction(msg, content);
-      return;
-    }
-    if (FLAG_MENU.test(content)) {
-      handleMenu(msg);
-      return;
-    }
-    if (FLAG_CONFIG.test(content)) {
-      handleConfig(msg, content, isGM);
-      return;
-    }
-    if (FLAG_PROFILE.test(content)) {
-      handleProfile(msg, content, isGM);
-      return;
-    }
-
     whisperSenderError(
       msg,
       t('errors.unknownCommand', language),
@@ -8193,6 +8131,26 @@ const ADAMMod = (() => {
   }
 
   // ─── SIMON ALIAS ─────────────────────────────────────────────────────────────
+
+  const SIMON_COMMANDS = new Map([
+    ['move', handleMove],
+    ['state', handleState],
+    ['action', handleAction],
+    ['face', handleFace],
+  ]);
+
+  /**
+   * Splits "!simon says <command> <value...>" into its words.
+   * Returns null when the second word is not "says" or nothing follows it.
+   *
+   * @param {string} content Message content.
+   * @returns {string[]|null} The words after "says", or null.
+   */
+  function parseSimonSays(content) {
+    const words = content.trim().split(/\s+/);
+    if (words.length < 3 || words[1].toLowerCase() !== 'says') return null;
+    return words.slice(2);
+  }
 
   /**
    * Handles !simon commands.
@@ -8205,46 +8163,28 @@ const ADAMMod = (() => {
   function handleSimon(msg) {
     if (msg.type !== 'api' || !CMD_SIMON.test(msg.content)) return;
 
-    const content = msg.content.trim();
-    const saysMatch = /^!simon\s+says\s+(.+)$/i.exec(content);
-
-    if (!saysMatch) {
+    const words = parseSimonSays(msg.content);
+    if (!words) {
       whisperSimonNoSays(msg);
       return;
     }
 
-    const rest = saysMatch[1].trim();
-
-    // Synthesize an equivalent !adam content string and route through the same handlers.
-    const fakeContent = `!adam --${rest}`;
-    const fakeMsgObj = { ...msg };
-
-    let handled = false;
-
-    if (/^move\s+\S+/i.test(rest)) {
-      handleMove(fakeMsgObj, fakeContent);
-      handled = true;
-    } else if (/^state\s+\S+/i.test(rest)) {
-      handleState(fakeMsgObj, fakeContent);
-      handled = true;
-    } else if (/^action\s+\S+/i.test(rest)) {
-      handleAction(fakeMsgObj, fakeContent);
-      handled = true;
-    } else if (/^face\s+\S+/i.test(rest)) {
-      handleFace(fakeMsgObj, fakeContent);
-      handled = true;
-    } else {
+    const rest = words.join(' ');
+    const handler = words.length > 1 ? SIMON_COMMANDS.get(words[0].toLowerCase()) : undefined;
+    if (!handler) {
       const { language } = getSettings();
       whisperSenderError(
         msg,
         t('errors.simonUnknown', language, { command: escapeHtml(rest) }),
         t('titles.unknownCommand', language)
       );
+      return;
     }
 
-    if (handled) {
-      whisperSimonResponse(msg);
-    }
+    // Synthesize an equivalent !adam content string and route through the same handler.
+    const fakeContent = `!adam --${rest}`;
+    handler({ ...msg, content: fakeContent }, fakeContent);
+    whisperSimonResponse(msg);
   }
 
   /**

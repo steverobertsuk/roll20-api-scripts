@@ -174,6 +174,20 @@ export function whisperGM(msg, header = '', align = 'center') {
 }
 
 /**
+ * Whispers a styled card to every GM without keeping it in the chat archive.
+ *
+ * @param {string} msg Message body as HTML.
+ * @param {string} [header=""] Optional header label.
+ * @param {"left"|"center"|"right"} [align="center"] Content alignment.
+ * @returns {void}
+ */
+export function whisperGMCard(msg, header = '', align = 'center') {
+  sendChat(SCRIPT_NAME, `/w GM ${generateStyledMessage(msg, align, header)}`, null, {
+    noarchive: true,
+  });
+}
+
+/**
  * Whispers a styled message card to the user that sent the command.
  *
  * @param {object} msgObj Roll20 chat message object.

@@ -189,3 +189,43 @@ test('menu shows the control deck', () => {
   assert.match(api.chatSince(n), /!adam --move n/);
   assert.match(api.chatSince(n), /!adam --state idle/);
 });
+
+test('profile usage errors and unknown subcommands', () => {
+  const api = game();
+  let n = api.chat.length;
+  api.command('!adam --profile');
+  assert.match(api.chatSince(n), /Usage: <code>!adam --profile/);
+  n = api.chat.length;
+  api.command('!adam --profile fly');
+  assert.match(api.chatSince(n), /Unknown profile subcommand: <strong>fly/);
+  n = api.chat.length;
+  api.command('!adam --profile edit-side hero walk up 3');
+  assert.match(api.chatSince(n), /edit-side &lt;profileId&gt;|edit-side <profileId>/);
+  n = api.chat.length;
+  api.command('!adam --profile edit-side nobody walk north 3');
+  assert.match(api.chatSince(n), /not found/);
+  n = api.chat.length;
+  api.command('!adam --profile approve ghost');
+  assert.match(api.chatSince(n), /No pending draft/);
+});
+
+test('invalid setting values are refused and others still apply', () => {
+  const api = game();
+  const n = api.chat.length;
+  api.command('!adam --config grid-size 5');
+  assert.match(api.chatSince(n), /between 10 and 1000/);
+  assert.equal(api.adam().settings.gridSize, 70);
+  api.command('!adam --config profile-creation-mode everyone');
+  assert.equal(api.adam().settings.profileCreationMode, 'gm-only');
+  const m = api.chat.length;
+  api.command('!adam --reset-settings', [], 'p1');
+  assert.match(api.chatSince(m), /restricted to the GM/);
+});
+
+test('simon says with an unknown command explains what to try', () => {
+  const api = game();
+  const n = api.chat.length;
+  api.command('!simon says dance');
+  assert.match(api.chatSince(n), /Simon doesn't know how to/);
+  assert.doesNotMatch(api.chatSince(n), /don't call me Simon/);
+});
