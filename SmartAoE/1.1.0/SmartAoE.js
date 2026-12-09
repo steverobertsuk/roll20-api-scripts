@@ -5,7 +5,7 @@
  * Name: SmartAoE
  * Script: SmartAoE.js
  * Version: 1.1.0
- * Built: 2026-12-09T06:34:40.372Z
+ * Built: 2026-12-09T07:44:04.327Z
  */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 const SmartAoEMod = (() => {
@@ -20,31 +20,33 @@ const SmartAoEMod = (() => {
 
   const tokenMarkerURLs = {};
 
+  //Default look of the results card: the house palette (dark slate, light text, SmartAoE's orange accent), so it reads
+  //the same in Roll20's light and dark themes. Every value can still be changed per AoE with --titleCardBackground etc.
   const defaultParameters = {
     leftmargin: '-42px',
-    tableborder: '2px solid #000000;',
-    tablebgcolor: '#EEEEEE',
-    tableborderradius: '6px;',
-    tableshadow: '5px 3px 3px 0px #aaa;',
+    tableborder: '1px solid #4f6276;',
+    tablebgcolor: '#19212b',
+    tableborderradius: '4px;',
+    tableshadow: '1px 1px 3px rgba(0,0,0,0.4);',
     title: 'SmartAoE',
-    titlecardbackground: 'linear-gradient(red, yellow)',
-    titlecardbottomborder: '2px solid #444444;',
-    titlefontface: 'Contrail One',
+    titlecardbackground: 'linear-gradient(135deg, #33414f, #1e2733)',
+    titlecardbottomborder: '2px solid #f4a261;',
+    titlefontface: 'Arial',
     titlefontsize: '1.2em',
     titlefontlineheight: '1.2em',
     descriptiontext: '',
     lineheight: 'normal',
-    titlefontcolor: '#EEEEEE',
+    titlefontcolor: '#eef3f8',
     subtitlefontsize: '13px',
     subtitlefontface: 'Tahoma',
-    subtitlefontcolor: '#333333',
+    subtitlefontcolor: '#a7b5c3',
     subtitleseperator: ' &' + '#x2666; ',
     bodyfontsize: '14px;',
     bodyfontface: 'Helvetica',
-    oddrowbackground: '#FFFFFF',
-    evenrowbackground: '#DDDDDD',
-    oddrowfontcolor: '#000000',
-    evenrowfontcolor: '#000000',
+    oddrowbackground: '#19212b',
+    evenrowbackground: '#222c38',
+    oddrowfontcolor: '#e7edf3',
+    evenrowfontcolor: '#e7edf3',
     leftsub: '',
     rightsub: '',
     debug: 0,
@@ -56,10 +58,10 @@ const SmartAoEMod = (() => {
     resizeinline: '1',
     dontcheckbuttonsforapi: '0',
     roundup: '0',
-    buttonbackground: '#1C6EA4',
+    buttonbackground: '#a8401f',
     buttontextcolor: '#FFFFFF',
-    buttonbordercolor: '#999999',
-    dicefontcolor: '#1C6EA4',
+    buttonbordercolor: '#5d7186',
+    dicefontcolor: '#f4a261',
     dicefontsize: '3.0em',
     usehollowdice: '0',
     allowplaintextinrolls: '0',
@@ -92,6 +94,1364 @@ const SmartAoEMod = (() => {
     cardCounters.rows = 0;
     cardCounters.targets = 0;
   };
+
+  // ————— HOUSE UI: COMMAND, SETTINGS, COLOURS —————
+
+  /** The chat command for the menu, settings, spell templates and creating AoEs. */
+  const COMMAND = '!smartaoe';
+
+  /** Name of the GM-only help handout SmartAoE creates and keeps up to date. */
+  const HANDOUT_HELP_NAME = 'SmartAoE — Help & Reference';
+  // Journal icon (the handout's avatar and the chat card icon): the plain SmartAoE icon in Roll20's file store.
+  const HANDOUT_ICON_PATH = '/images/506991622/UiyREC5ekQllPFSj4ul1EQ/';
+  const HANDOUT_ICON = `https://files.d20.io${HANDOUT_ICON_PATH}thumb.webp`;
+
+  const AUTHOR_LINKS = {
+    original: { name: 'David M. (djmoorehead)', profile: 'https://app.roll20.net/users/3987469' },
+    maintainer: {
+      name: 'MidNiteShadow7',
+      profile: 'https://app.roll20.net/users/16506286/midniteshadow7',
+      github: 'https://github.com/steverobertsuk',
+    },
+  };
+
+  /** Which edition's spell sizes and grid rule the spell templates use. */
+  const SPELL_RULES_OPTIONS = ['2024', '2014'];
+
+  /** Default settings for new installs (stored at state.SmartAoE.config). */
+  const DEFAULT_CONFIG = {
+    language: 'en-US',
+    spellRules: '2024',
+    showReadyMessage: false,
+  };
+
+  /** Settings the GM can change on the Mod's page in the API Scripts screen (One-Click useroptions). */
+  const USEROPTION_KEYS = ['language', 'spellRules', 'showReadyMessage'];
+
+  /** Settings shown in the settings menu and the Help handout, in order, with their kinds. */
+  const SETTINGS = [
+    ['language', 'locale'],
+    ['spellRules', SPELL_RULES_OPTIONS],
+    ['showReadyMessage', 'boolean'],
+  ];
+
+  // Colour palette for chat cards and handouts. The house layout shared by MidNiteShadow7's Mods: dark slate card
+  // and handout backgrounds with light text, so they read the same in Roll20's light and dark themes; SmartAoE keeps
+  // its own fiery orange accent.
+  const COLOR_HEADER_BG = '#1e2733';
+  const COLOR_HEADER_TEXT = '#eef3f8';
+  const COLOR_CARD_BG_TOP = '#33414f';
+  const COLOR_CARD_BG_BOTTOM = '#19212b';
+  const COLOR_BORDER = '#4f6276';
+  const COLOR_TEXT = '#e7edf3';
+  const COLOR_MUTED = '#a7b5c3';
+  const COLOR_ACCENT = '#f4a261';
+  const COLOR_BUTTON_BG = '#a8401f';
+  const COLOR_BUTTON_TEXT = '#ffffff';
+  const COLOR_BUTTON_ALT_BG = '#26303c';
+  const COLOR_BUTTON_ALT_BORDER = '#5d7186';
+  const COLOR_ERROR_BG = '#fee2e2';
+  const COLOR_ERROR_BORDER = '#991b1b';
+  const COLOR_ERROR_TEXT = '#991b1b';
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$n = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$m = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$l = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$k = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$j = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$i = {};
+
+  // English (US) text for SmartAoE: the source for every other language. Text in `backticks` is shown as code in
+  // the Help handout; **bold** is bold in chat. Keep {placeholders}, `code`, --parameters and commands unchanged.
+  const TRANSLATION$h = {
+    titles: {
+      menu: 'SmartAoE',
+      settings: 'SmartAoE Settings',
+      spells: 'Spell Templates',
+      spell: '{name}',
+      macro: 'Spell Templates Macro',
+    },
+    welcome: {
+      body: '**SmartAoE {version}** is ready. Select a caster’s token and pick a spell template, or open the Help handout for every option.',
+    },
+    ready: {
+      body: '**SmartAoE {version}** is ready.',
+      hint: 'To see a short ready card each time the API sandbox starts, turn on "{setting}" in Settings.',
+    },
+    buttons: {
+      menu: 'Menu',
+      help: 'Help',
+      settings: 'Settings',
+      hideReady: 'Hide at load',
+      spells: 'Spell templates',
+      generator: 'Shapes menu',
+      macro: 'Make macro',
+      clearCache: 'Clear AoE links',
+      allBooks: 'All books',
+      rules2014: '2014 list',
+      rules2024: '2024 list',
+    },
+    values: {
+      on: 'On',
+      off: 'Off',
+    },
+    menu: {
+      body: 'Select the caster’s token first, then choose what to draw.',
+      tools: 'Tools',
+      clearConfirm: 'Type YES to forget every AoE link',
+    },
+    settings: {
+      language: {
+        label: 'Language',
+        desc: 'Language for menus, messages, chat cards and the Help handout.',
+      },
+      spellRules: {
+        label: 'Spell rules',
+        desc: 'Which Player’s Handbook the spell templates follow: the spell list, sizes that changed, and the grid rule (2024: a square counts when at least half of it is covered; 2014: that rule on circular areas only).',
+        options: {
+          2014: '2014 rules',
+          2024: '2024 rules',
+        },
+      },
+      showReadyMessage: {
+        label: 'Show the ready message at load',
+        desc: 'Whisper the GM a short card with Menu, Help and Settings buttons each time the API sandbox starts.',
+      },
+    },
+    spells: {
+      intro:
+        'Select the caster’s token, then click a spell. Spells marked ⟳ last: trigger them for a creature with Trigger-Target.',
+      listFor: 'Showing: {list}.',
+      lists: {
+        2014: '2014 Player’s Handbook and Tasha’s',
+        2024: '2024 Player’s Handbook and Tasha’s',
+        all: 'every book',
+      },
+      extra: 'Add a save, damage and markers by putting --parameters after the name, for example: {example}',
+      unknown: 'There is no spell template called "{name}". Open the spell templates menu to see the list.',
+      macroMade:
+        'The {macro} macro is ready: it opens the spell templates menu. Tick "In Bar" on the macro to show it.',
+      macroUpdated: 'The {macro} macro was updated.',
+      shapes: {
+        sphere: '{size}-ft radius',
+        cube: '{size}-ft cube',
+        cone: '{size}-ft cone',
+        line: '{size}-ft line',
+        wideLine: '{size}-ft line, {width} ft wide',
+        emanation: '{size} ft around the caster',
+      },
+      books: {
+        2014: 'PHB 2014',
+        2024: 'PHB 2024',
+        tce: 'Tasha’s',
+      },
+    },
+    messages: {
+      helpLink: 'Open the SmartAoE help handout',
+      helpMissing: 'Could not create the help handout; see the API console.',
+      cacheCleared:
+        'The SmartAoE cache has been cleared and all AoEs have been unlinked. Any AoEs still on the map have to be deleted by hand.',
+      characterMade: 'SmartAoE made the character {name} (a default token and abilities) to use as the control token.',
+      macroMade:
+        'SmartAoE made the collection macro {name}. You may want to trim its options to suit your game system.',
+      macroFailed: 'SmartAoE could not make the collection macro {name}.',
+      damageApplied: 'Applied {amount} damage to {name}',
+      healed: 'Healed {name} by {amount}',
+      healedMax: 'Healed {name} by {amount} (at maximum)',
+      resourceSpentUp: '{alias}: {cost} used. Now {value} of {limit} used.',
+      resourceSpentDown: '{alias} reduced by {cost}. Current value = {value}',
+      coneWidth: 'Unable to work out the cone width, so a 90° cone is used.',
+      playerColour: 'Could not use the player colour for {key}, so the default colour is used.',
+      gridlessUnits:
+        'Units "u" on a gridless map: the radius is worked out in pixels and will probably be much smaller than expected.',
+      moveFirst: "Move the AoE's control token to draw the area before triggering it.",
+    },
+    errors: {
+      gmOnly: 'Only the GM can do that.',
+      badSetting: '"{value}" is not a value for the setting {key}.',
+      badSettingHint: 'Open Settings and pick a value from the list.',
+      selectToken: 'Select a token or give a token id to go on.',
+      selectCaster: 'Select the caster’s token, or give its id with --selectedID.',
+      selectTokenToPing: 'Select a token, or give its token id, to ping it.',
+      selectTokenToRotate: 'Select a token to go on.',
+      selectControlToken: 'Select an AoE control token (or its caster) to trigger, or give its token id.',
+      notAnAoE: 'That token is not part of a SmartAoE. Select an AoE control token (or its caster).',
+      noToken: 'There is no token with the id {id}.',
+      noTokenMaybeDeleted: 'There is no token with the id {id}. It may have been deleted, or the id is wrong.',
+      apiNeedsIds: 'When SmartAoE is called by another Mod, it must pass both --selectedID and --playerID.',
+      noOrigin:
+        'Could not find the caster from --selectedID. If a character id was passed, check which page the player ribbon is on.',
+      resourceMissing: 'Resource "{name}" was not found.',
+      resourceNotNumber: 'The current value of {name} is not a number ({value}).',
+      resourceLimit: 'The limit for {alias} ("{limit}") was not found or is not a number{shown}.',
+      resourceWrite:
+        'Could not update {alias} ("{name}") on the sheet, so the AoE was not made. The sheet may not let Mods change it.',
+      notEnoughUp: 'Not enough {alias}! {alias} used = {current} of {limit}, cost = {cost}',
+      notEnoughDown: 'Not enough {alias}! Current {alias} = {current}, cost = {cost}',
+      createFailed: 'Roll20 could not make the AoE drawing, so the AoE was not made.',
+      offMap: 'The --offset given would put the control token off the map.',
+      selfShape:
+        'Only a floating circle or square with a set radius can use --controlTokName|self (for example --aoeType|circle, float with --radius|15ft).',
+      noControlCharacter: 'The character "{name}" must be in the journal with a default token.',
+      noControlSide: 'The control token has no side {side} (it has {count}).',
+      noImage:
+        'Could not find the image of the default token of {name}. The image must be uploaded to your Roll20 library.',
+      unexpected: 'Something went wrong: {message}',
+      rollsFailed: 'Something went wrong while processing the rolls. Roll20 said: {message}',
+      jukebox: 'There is no jukebox track called {name} in this game.',
+      offsetNotNumber: 'The --offset is not a number. Write it as --offset|x,y in squares.',
+      offsetRange: 'The --offset is too far. Write it as --offset|x,y in squares (50 at most).',
+      resourceCost: 'The --resource cost is not a number ({value}).',
+      turnValue: 'The --turnorder value is not a number, so 0 is used.',
+      turnFormula: 'The --turnorder formula is not a number, so it is left out.',
+      blockedBy: 'Unknown --blockedBy value. Use walls, "walls, spread" or none.',
+      layer: 'Unknown --aoeLayer value. Use objects, token, gm or map.',
+      ignore: 'Write --ignore as --ignore|attributeName,value.',
+      unknownParameter: 'Unknown parameter: --{name}.',
+      inlineRoll:
+        'Inline roll {index} has no result. Another Mod probably sent this command on without its rolls, as SelectManager’s !forselected does. Write the roll as <<formula>> instead of [[formula]], for example --damageFormula1|<<8d6>>, so SmartAoE rolls it itself.',
+    },
+    card: {
+      target: 'Target',
+      roll: 'Roll',
+      passFail: 'P/F?',
+      damage: 'Dam.',
+      dmg: 'Dmg:',
+      pass: 'P',
+      fail: 'F',
+      unnamed: 'Target_{n}',
+    },
+    handout: {
+      versionLabel: 'Version',
+      subtitle: 'Help & Reference',
+      overview: {
+        heading: 'Overview',
+        body: 'SmartAoE draws areas of effect on gridded maps and decides consistently which squares and creatures are inside. It can roll saving throws, apply damage (with resistances, vulnerabilities and immunities), add condition markers and post a results card. This handout is GM-only and is rebuilt every time the Mod loads.',
+      },
+      quickStart: {
+        heading: 'Quick start',
+        steps: [
+          'Select the caster’s token and run `!smartaoe menu`, then pick a spell template (or run a `!smartaoe` macro of your own; the `AoEGenerator` macro whispers a menu of plain shapes).',
+          'Move the control token (the reticle) to aim; cones and lines run from the caster towards it.',
+          'Select the control token and run `!smarttrigger` (token action Trigger-ALL). Saves are rolled and a results card is posted.',
+          'With `--autoApply|true` damage and markers are applied at once; otherwise use the buttons on the card.',
+          'Delete the control token (or use `--instant|true`) to remove the AoE.',
+        ],
+      },
+      spells: {
+        heading: 'Spell templates',
+        intro:
+          'Ready-made shapes for common area spells and attacks from the 2014 and 2024 Player’s Handbooks and Tasha’s Cauldron of Everything. Only the name, shape and size are given: add the save, damage and markers your game needs as extra parameters. The Spell rules setting picks the list and the grid rule.',
+        usage: [
+          'Menu: `!smartaoe spells` (add `2014`, `2024`, `tce` or `all` for another list), or the AoESpells macro made by `!smartaoe spells macro`.',
+          'One spell: `!smartaoe spell fireball`, with your own parameters after it, for example `!smartaoe spell fireball --dc|15 --saveFormula|5eDEX --damageFormula1|[[8d6]] --damageType1|fire`.',
+          'Spells marked ⟳ make an area that lasts: trigger it for a creature that enters it or starts its turn in it with Trigger-Target (`!smartquery`). The others are removed once triggered.',
+          'Cubes and spheres float: move the control token to place them. Emanations move with the caster.',
+        ],
+        colSpell: 'Spell',
+        colShape: 'Shape',
+        colBooks: 'Books',
+        colCommand: 'Command',
+      },
+      commands: {
+        heading: 'Commands',
+        colCommand: 'Command',
+        colDesc: 'Description',
+        create: 'Create an AoE for the selected token (or --selectedID). See Parameters below.',
+        menu: 'Whisper the menu: spell templates, shapes, settings and help.',
+        spells:
+          'Whisper the spell templates menu; add 2014, 2024, tce or all for another list, or macro to make the AoESpells macro.',
+        spell: 'Create the AoE of one spell template for the selected token; extra parameters are added after it.',
+        set: 'Show the settings, or change one (GM only).',
+        help: 'Rebuild this help handout and whisper a link to it.',
+        trigger:
+          'Trigger the selected control token’s AoE (or the one whose id is given) on everything inside it. Selecting one of the AoE squares also works.',
+        query:
+          'Trigger only the AoEs that overlap a token’s square, e.g. `!smartquery @{target|Choose a Target|token_id}` for start/end-of-turn effects.',
+        rotate: 'Move a cone’s origin to the next corner or face of the caster.',
+        remove: 'Remove all AoEs and control tokens linked to the selected token.',
+        clearCache:
+          'Forget every stored AoE link in the game (tokens and drawings stay). Use only if links are corrupted.',
+        apply: 'Used by the chat card’s apply buttons. Not normally typed by hand.',
+      },
+      params: {
+        heading: '!smartaoe parameters',
+        intro: 'Parameters are case-insensitive. Yes/no options accept true/yes/1 and false/no/0.',
+        colParameter: 'Parameter',
+        colValues: 'Values',
+        colDefault: 'Default',
+        groups: {
+          shape: 'Shape and placement',
+          control: 'Control token and appearance',
+          saves: 'Saves, damage and markers',
+          card: 'Chat card',
+        },
+        rows: {
+          aoeType: {
+            values:
+              'line, square, circle, PFcircle, wall, cone[, angle], PFcone, 5econe; add ", float" to squares and circles to detach them',
+            def: 'line',
+          },
+          radius: { values: 'number with units (30ft, 6u), bare number = pixels, or variable', def: 'variable' },
+          width: { values: 'wall thickness (wall only)', def: '1 square' },
+          origin: { values: 'center, nearest, or "nearest, face"', def: 'center' },
+          offset: { values: 'x, y offset of the origin from the caster, in grid squares', def: '0, 0' },
+          forceIntersection: { values: 'snap the control token to grid intersections', def: 'auto' },
+          minArea: { values: 'fraction (0–1) of a square / token that must be covered', def: '0.01' },
+          instant: { values: 'delete the control token once triggered', def: 'false' },
+          affectsCaster: { values: 'the caster can be affected', def: 'false' },
+          blockedBy: {
+            values: 'walls (stop at walls and closed doors), "walls, spread" (also flow round corners) or none',
+            def: 'none',
+          },
+          aoeLayer: { values: 'objects/token, gm or map (map avoids the Jumpgate layering issue)', def: 'objects' },
+          ids: {
+            values: 'caster token id / controlling player id (for calls from other Mods)',
+            def: 'selection',
+          },
+          controlTokName: { values: 'character whose default token is used, or self', def: 'AoEControlToken' },
+          controlTokSize: { values: 'size in squares / side of a multi-sided token', def: '1 / default' },
+          isDrawing: { values: 'control token drawing flag / tooltip text', def: 'false / none' },
+          aoeColor: { values: '#RRGGBBAA fill / #RRGGBB outline, or player', def: '#ff000050 / #ff0000' },
+          gridColor: { values: 'grid-line colour (alpha 00 hides) / outline without fill', def: '#000000 / false' },
+          fx: { values: 'Roll20 effect <type>-<colour> on each affected square', def: 'none' },
+          sounds: { values: 'jukebox track names', def: 'none' },
+          turnorder: { values: 'name, value, formula, linked', def: 'linked' },
+          dc: { values: 'save DC / 5eSTR…5eCHA or a formula (<<…>> and a{…} roll per target)', def: '0 / none' },
+          noSave: {
+            values: 'no save (assumed when there is no --saveFormula) / attrName, value to leave characters out',
+            def: 'false / none',
+          },
+          damageFormula: { values: 'number or roll each; negative heals; formula 2 can be used alone', def: 'none' },
+          damageType: { values: 'damage type of each formula', def: 'none' },
+          damageSaveRule: { values: 'operation on a successful save', def: '*0.5' },
+          bar: { values: 'bar(s) to change, e.g. 3,1 / apply without the chat buttons', def: '1 / false' },
+          defences: {
+            values:
+              'attributes listing the target’s defences; AoEs count as magical, so types resisted only from nonmagical attacks are ignored',
+            def: 'npc_resistances …',
+          },
+          rules: { values: 'operation for resistance / vulnerability (immunity is *0)', def: '*0.5 / *2' },
+          resource: {
+            values:
+              'attrName, cost, alias, limit: a resource (e.g. a spell slot) the caster spends. It counts down to 0, or with a limit (a number, max or an attribute) counts up to it. 2024-sheet spell slots (lvlN_slots_expended) count up to lvlN_slots_total without a limit',
+            def: 'cost 1',
+          },
+          conditions: { values: 'marker(s) on a failed / passed save (@# adds a number)', def: 'none' },
+          zeroHP: { values: 'marker when the last bar reaches 0 / remove the token at 0', def: 'none / false' },
+          casterCondition: { values: 'marker on the caster, or "marker, onFail"', def: 'none' },
+          cardText: { values: 'card title, subtitles and description (%br% = line break)', def: 'SmartAoE' },
+          hideNames: { values: 'show targets as Target_1, Target_2…', def: 'false' },
+          whisper: { values: 'whisper the whole card / only the results', def: 'false' },
+          chatAvatars: { values: 'false if chat avatars are turned off', def: 'true' },
+          styling: {
+            values:
+              '--titleCardBackground, --titleFontFace/Color/Size, --bodyFontFace/Size, --tableBGColor, --evenRowBackground, …',
+            def: 'see README',
+          },
+        },
+      },
+      examples: {
+        heading: 'Examples',
+        cube: '20 ft cube that floats freely',
+        cone: '5e cone that turns round the caster',
+        fireball: 'Fireball: DEX save, half damage, 0 HP marker',
+        healing: 'Healing with no save',
+      },
+      grid: {
+        heading: 'Grid rules by game system',
+        intro:
+          'Two settings decide which squares and creatures an AoE hits: `--minGridArea` (how much of a square must be covered for it to count) and `--minTokArea` (how much of a token must be in the counted squares). Both default to `0.01`, so almost any overlap counts. Set them to match your game’s rules:',
+        colRules: 'Rules',
+        colSettings: 'Settings',
+        rows: [
+          [
+            'D&D 5e 2024: an area covering at least half a square affects the whole square',
+            '`--minGridArea|0.5`; cones with `--aoeType|5econe`',
+          ],
+          [
+            'D&D 5e 2014, DMG: the half-square rule is given for circular areas (spheres, cylinders)',
+            '`--minGridArea|0.5` on circles; the defaults on other shapes',
+          ],
+          [
+            'D&D 5e 2014, Xanathar’s template method: a square counts if any part of it is under the template',
+            'The defaults (`0.01` / `0.01`); cones with `5econe`',
+          ],
+          [
+            'Pathfinder 1e, D&D 3.5, Starfinder 1e: bursts and cones start at a grid intersection, every second diagonal counts double, and a square is in the area if its far edge is',
+            '`--aoeType|PFcircle, float` or `PFcone` with `--forceIntersection|1` (tests each square’s farthest corner)',
+          ],
+          [
+            'Pathfinder 2e, Starfinder 2e: bursts start at a grid corner and are measured like movement; a creature is hit if any square of its space is in the area',
+            '`PFcircle` with `--forceIntersection|1` for bursts, `PFcone` for cones, `line` for lines; keep `--minTokArea` at `0.01`. Emanations (from the sides of a creature’s space) aren’t modelled exactly: a `PFcircle` from a Medium creature’s centre is closest',
+          ],
+          ['Templates where any creature the template touches is affected', 'The defaults (`0.01` / `0.01`)'],
+          [
+            'A square counts only if its centre is in the area',
+            'No exact setting; `--minGridArea|0.5` is closest for circles',
+          ],
+        ],
+        ruling:
+          '**The drawn squares are the ruling.** SmartAoE works out how much of each square the shape covers and draws only the squares that count, so there is no template edge to judge by eye, whichever rule you use.',
+        size: '**Creature size.** Hits are decided by squares, not by how much of a creature the area covers. A token is hit when at least `--minTokArea` of it lies in counted squares. With the default `0.01`, a Tiny creature in a counted square is hit however small its token, and a token that straddles squares is hit if any part of it is in a counted square. Raise `--minTokArea` (e.g. `0.5`) only if your table wants most of a creature’s space to be inside.',
+        note: 'SmartAoE needs a gridded page. These are guides: check your rulebook, as tables often house-rule areas of effect.',
+      },
+      integration: {
+        heading: 'Other Mods',
+        body: 'Mods can react to SmartAoE’s token changes with `SmartAoE.ObserveTokenChange(fn)`, and read the 0 HP marker tags it has used with `SmartAoE.ZeroHPMarkers()`. HealthColors uses both.',
+      },
+      tips: {
+        heading: 'Tips and known limitations',
+        rows: [
+          [
+            'Jumpgate layering',
+            'In Jumpgate the AoE squares can cover tokens (a Roll20 issue). Add `--aoeLayer|map`, or refresh the browser. Clicking the control token may select a square instead; Trigger still works.',
+          ],
+          [
+            'Attached squares and circles',
+            'Fixed-radius squares and circles without `float` only fit one-square casters.',
+          ],
+          [
+            'Line lengths',
+            'Lines use true distance, so diagonals are shorter than 5e grid counting. Leave out `--radius` and place the token by hand for an exact count.',
+          ],
+          [
+            'Called from other Mods',
+            'Pass `--selectedID` and `--playerID`, or install SelectManager and run `!smconfig +playerid` once.',
+          ],
+          [
+            '!forselected and inline rolls',
+            'SelectManager’s `!forselected` drops inline rolls, so write rolls as `<<…>>` instead of `[[…]]`, e.g. `--damageFormula1|<<8d6>>`.',
+          ],
+          [
+            '2024 (Beacon) sheets',
+            'Use the Mod Script Sandbox v1.5. Saves, damage-type attributes, `--ignore` and `--resource` read the 2024 sheet; spell slots (`lvlN_slots_expended`) count up to `lvlN_slots_total`. Magic Resistance comes from a feature of that name.',
+          ],
+          ['Stale links', 'If AoEs stop matching the map (e.g. after copying pages), run `!smartclearcache`.'],
+        ],
+      },
+      settings: {
+        heading: 'Settings',
+        intro: 'Change these with `!smartaoe set`, or on the Mod’s page in the API Scripts screen.',
+        colKey: 'Setting',
+        colName: 'Name',
+        colDesc: 'Description',
+      },
+      languages: {
+        heading: 'Languages',
+        body: 'SmartAoE’s menus, messages, chat cards and this handout can be shown in these languages. Spell names and --parameters stay in English.',
+        switch: 'Click a code to switch to that language.',
+        colCode: 'Code',
+        colName: 'Language',
+        colNative: 'Native name',
+      },
+      credits: {
+        heading: 'Credits',
+        original: 'Original author:',
+        maintainer: 'Maintained by',
+      },
+      footer: 'Full documentation: wiki.roll20.net/SmartAoE',
+    },
+  };
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$g = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$f = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$e = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$d = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$c = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$b = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$a = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$9 = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$8 = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$7 = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$6 = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$5 = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$4 = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$3 = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$2 = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION$1 = {};
+
+  // Placeholder until translated: falls back to English.
+  const TRANSLATION = {};
+
+  const DEFAULT_LOCALE = 'en-US';
+
+  const LOCALE_DEFINITIONS = Object.freeze([
+    {
+      code: 'af',
+      name: 'Afrikaans',
+      direction: 'ltr',
+      translationFile: 'locale/af.js',
+      flag: '🇿🇦',
+      flagLabel: 'Flag of South Africa',
+    },
+    {
+      code: 'ca',
+      name: 'Catalan',
+      nativeName: 'Català',
+      direction: 'ltr',
+      translationFile: 'locale/ca.js',
+      flag: '🇪🇸',
+      flagLabel: 'Flag of Spain',
+    },
+    {
+      code: 'zh-TW',
+      name: 'Chinese (Traditional)',
+      nativeName: '正體中文',
+      direction: 'ltr',
+      translationFile: 'locale/zh-TW.js',
+      aliases: ['zh'],
+      flag: '🇹🇼',
+      flagLabel: 'Flag of Taiwan',
+    },
+    {
+      code: 'cs',
+      name: 'Czech',
+      nativeName: 'Čeština',
+      direction: 'ltr',
+      translationFile: 'locale/cs.js',
+      flag: '🇨🇿',
+      flagLabel: 'Flag of Czechia',
+    },
+    {
+      code: 'da',
+      name: 'Danish',
+      nativeName: 'Dansk',
+      direction: 'ltr',
+      translationFile: 'locale/da.js',
+      flag: '🇩🇰',
+      flagLabel: 'Flag of Denmark',
+    },
+    {
+      code: 'nl',
+      name: 'Dutch',
+      nativeName: 'Nederlands',
+      direction: 'ltr',
+      translationFile: 'locale/nl.js',
+      flag: '🇳🇱',
+      flagLabel: 'Flag of the Netherlands',
+    },
+    {
+      code: 'en-US',
+      name: 'English',
+      nativeName: 'English',
+      direction: 'ltr',
+      translationFile: 'locale/en-US.js',
+      aliases: ['en'],
+      flag: '🇺🇸',
+      flagLabel: 'Flag of the United States',
+    },
+    {
+      code: 'fi',
+      name: 'Finnish',
+      nativeName: 'Suomeksi',
+      direction: 'ltr',
+      translationFile: 'locale/fi.js',
+      flag: '🇫🇮',
+      flagLabel: 'Flag of Finland',
+    },
+    {
+      code: 'fr',
+      name: 'French',
+      nativeName: 'Français',
+      direction: 'ltr',
+      translationFile: 'locale/fr.js',
+      flag: '🇫🇷',
+      flagLabel: 'Flag of France',
+    },
+    {
+      code: 'de',
+      name: 'German',
+      nativeName: 'Deutsch',
+      direction: 'ltr',
+      translationFile: 'locale/de.js',
+      flag: '🇩🇪',
+      flagLabel: 'Flag of Germany',
+    },
+    {
+      code: 'el',
+      name: 'Greek',
+      nativeName: 'Ελληνικά',
+      direction: 'ltr',
+      translationFile: 'locale/el.js',
+      flag: '🇬🇷',
+      flagLabel: 'Flag of Greece',
+    },
+    {
+      code: 'he',
+      name: 'Hebrew',
+      nativeName: 'עברית',
+      direction: 'rtl',
+      translationFile: 'locale/he.js',
+      flag: '🇮🇱',
+      flagLabel: 'Flag of Israel',
+    },
+    {
+      code: 'hu',
+      name: 'Hungarian',
+      nativeName: 'Magyar',
+      direction: 'ltr',
+      translationFile: 'locale/hu.js',
+      flag: '🇭🇺',
+      flagLabel: 'Flag of Hungary',
+    },
+    {
+      code: 'it',
+      name: 'Italian',
+      nativeName: 'Italiano',
+      direction: 'ltr',
+      translationFile: 'locale/it.js',
+      flag: '🇮🇹',
+      flagLabel: 'Flag of Italy',
+    },
+    {
+      code: 'ja',
+      name: 'Japanese',
+      nativeName: '日本語',
+      direction: 'ltr',
+      translationFile: 'locale/ja.js',
+      flag: '🇯🇵',
+      flagLabel: 'Flag of Japan',
+    },
+    {
+      code: 'ko',
+      name: 'Korean',
+      nativeName: '한국어',
+      direction: 'ltr',
+      translationFile: 'locale/ko.js',
+      flag: '🇰🇷',
+      flagLabel: 'Flag of South Korea',
+    },
+    {
+      code: 'pl',
+      name: 'Polish',
+      nativeName: 'Polski',
+      direction: 'ltr',
+      translationFile: 'locale/pl.js',
+      flag: '🇵🇱',
+      flagLabel: 'Flag of Poland',
+    },
+    {
+      code: 'pt-PT',
+      name: 'Portuguese (Portugal)',
+      nativeName: 'Português - Portugal',
+      direction: 'ltr',
+      translationFile: 'locale/pt-PT.js',
+      aliases: ['pt'],
+      flag: '🇵🇹',
+      flagLabel: 'Flag of Portugal',
+    },
+    {
+      code: 'pt-BR',
+      name: 'Portuguese (Brazil)',
+      nativeName: 'Português - Brasil',
+      direction: 'ltr',
+      translationFile: 'locale/pt-BR.js',
+      flag: '🇧🇷',
+      flagLabel: 'Flag of Brazil',
+    },
+    {
+      code: 'ru',
+      name: 'Russian',
+      nativeName: 'Русский',
+      direction: 'ltr',
+      translationFile: 'locale/ru.js',
+      flag: '🇷🇺',
+      flagLabel: 'Flag of Russia',
+    },
+    {
+      code: 'es',
+      name: 'Spanish',
+      nativeName: 'Español',
+      direction: 'ltr',
+      translationFile: 'locale/es.js',
+      flag: '🇪🇸',
+      flagLabel: 'Flag of Spain',
+    },
+    {
+      code: 'sv',
+      name: 'Swedish',
+      nativeName: 'Svenska',
+      direction: 'ltr',
+      translationFile: 'locale/sv.js',
+      flag: '🇸🇪',
+      flagLabel: 'Flag of Sweden',
+    },
+    {
+      code: 'tr',
+      name: 'Turkish',
+      nativeName: 'Türkçe',
+      direction: 'ltr',
+      translationFile: 'locale/tr.js',
+      flag: '🇹🇷',
+      flagLabel: 'Flag of Turkey',
+    },
+    {
+      code: 'uk',
+      name: 'Ukrainian',
+      nativeName: 'Українська',
+      direction: 'ltr',
+      translationFile: 'locale/uk.js',
+      flag: '🇺🇦',
+      flagLabel: 'Flag of Ukraine',
+    },
+  ]);
+
+  const SUPPORTED_LOCALES = Object.freeze(LOCALE_DEFINITIONS.map(({ code }) => code));
+  const VALID_LOCALES = new Set(SUPPORTED_LOCALES);
+  const LOCALE_ALIASES = Object.freeze(
+    LOCALE_DEFINITIONS.reduce((aliases, locale) => {
+      for (const alias of locale.aliases || []) {
+        aliases[alias] = locale.code;
+      }
+      return aliases;
+    }, {}),
+  );
+  const LOCALE_LABELS = Object.freeze(
+    LOCALE_DEFINITIONS.reduce((labels, locale) => {
+      const displayName = locale.nativeName
+        ? `${locale.code} - ${locale.name} (${locale.nativeName})`
+        : `${locale.code} - ${locale.name}`;
+      labels[locale.code] = displayName;
+      return labels;
+    }, {}),
+  );
+  SUPPORTED_LOCALES.map((code) => LOCALE_LABELS[code]).join(' / ');
+
+  const TRANSLATIONS = {
+    af: TRANSLATION$n,
+    ca: TRANSLATION$m,
+    'zh-TW': TRANSLATION$l,
+    cs: TRANSLATION$k,
+    da: TRANSLATION$j,
+    nl: TRANSLATION$i,
+    'en-US': TRANSLATION$h,
+    fi: TRANSLATION$g,
+    fr: TRANSLATION$f,
+    de: TRANSLATION$e,
+    el: TRANSLATION$d,
+    he: TRANSLATION$c,
+    hu: TRANSLATION$b,
+    it: TRANSLATION$a,
+    ja: TRANSLATION$9,
+    ko: TRANSLATION$8,
+    pl: TRANSLATION$7,
+    'pt-PT': TRANSLATION$6,
+    'pt-BR': TRANSLATION$5,
+    ru: TRANSLATION$4,
+    es: TRANSLATION$3,
+    sv: TRANSLATION$2,
+    tr: TRANSLATION$1,
+    uk: TRANSLATION,
+  };
+
+  /**
+   * Returns the canonical locale for a supported locale string or alias.
+   * Matching is case-insensitive after exact matches are checked.
+   *
+   * @param {string} lang Locale string or alias (e.g. 'en', 'fr', 'zh-TW').
+   * @returns {string} Canonical locale code, or an empty string when unsupported.
+   */
+  function normalizeLocale(lang) {
+    const s = typeof lang === 'string' ? lang.trim() : '';
+    if (VALID_LOCALES.has(s)) {
+      return s;
+    }
+    if (LOCALE_ALIASES[s]) {
+      return LOCALE_ALIASES[s];
+    }
+    const normalized = s.toLowerCase();
+    const found = Array.from(VALID_LOCALES).find((locale) => locale.toLowerCase() === normalized);
+    return found || Object.entries(LOCALE_ALIASES).find(([alias]) => alias.toLowerCase() === normalized)?.[1] || '';
+  }
+
+  /**
+   * Returns a valid canonical locale, falling back to the default when unsupported.
+   *
+   * @param {string} lang Locale string to validate.
+   * @returns {string} Validated canonical locale.
+   */
+  function getLocale(lang) {
+    return normalizeLocale(lang) || DEFAULT_LOCALE;
+  }
+
+  /**
+   * Navigates a nested object following dot-separated key path segments.
+   *
+   * @param {object} obj Root object.
+   * @param {string[]} parts Key path segments.
+   * @returns {*} Value at the path, or undefined.
+   */
+  function getNestedValue(obj, parts) {
+    let current = obj;
+    for (const part of parts) {
+      if (current == null || typeof current !== 'object') {
+        return undefined;
+      }
+      current = current[part];
+    }
+    return current;
+  }
+
+  /**
+   * Returns the raw translated value (string, array or object) for a key,
+   * falling back to en-US when the key is missing in the requested locale.
+   *
+   * @param {string} key Dot-separated translation key.
+   * @param {string} locale Locale code.
+   * @returns {*} Raw value, or undefined when not found.
+   */
+  function tRaw(key, locale) {
+    const lang = getLocale(locale);
+    const parts = key.split('.');
+    const value = getNestedValue(TRANSLATIONS[lang], parts);
+    return value === undefined && lang !== DEFAULT_LOCALE ? getNestedValue(TRANSLATIONS[DEFAULT_LOCALE], parts) : value;
+  }
+
+  /**
+   * Returns the text direction CSS for a locale.
+   *
+   * @param {string} locale Locale code.
+   * @returns {string} CSS declarations, empty for left-to-right locales.
+   */
+  function getDirectionStyle(locale) {
+    const lang = getLocale(locale);
+    const def = LOCALE_DEFINITIONS.find((d) => d.code === lang);
+    return def?.direction === 'rtl' ? 'direction:rtl;text-align:right;' : '';
+  }
+
+  /**
+   * Returns the translated string for a dot-separated key, interpolating {placeholder} vars.
+   * Falls back to en-US when the key is missing in the requested locale.
+   * No HTML escaping is performed — callers must pre-escape HTML-unsafe values.
+   *
+   * @param {string} key Dot-separated translation key (e.g. 'errors.noTokensSelected').
+   * @param {string} locale Locale code.
+   * @param {object} [vars] Interpolation variables mapped to {placeholder} names.
+   * @returns {string} Translated and interpolated string. Returns the key when not found.
+   */
+  function t(key, locale, vars = {}) {
+    const lang = getLocale(locale);
+    const parts = key.split('.');
+    let value = getNestedValue(TRANSLATIONS[lang], parts);
+
+    if (value === undefined && lang !== DEFAULT_LOCALE) {
+      value = getNestedValue(TRANSLATIONS[DEFAULT_LOCALE], parts);
+    }
+
+    if (typeof value !== 'string') {
+      return key;
+    }
+
+    return value.replaceAll(/\{(\w+)\}/g, (_, k) => (k in vars ? String(vars[k]) : `{${k}}`));
+  }
+
+  // ————— SETTINGS AND NOTICES IN STATE —————
+  // state.SmartAoE holds the AoE links (links.js) plus the GM's settings (config) and one-off notices (notices).
+
+  /**
+   * Checks whether a value is a plain object.
+   *
+   * @param {*} value - Value to test.
+   * @returns {boolean} True for a non-null, non-array object.
+   */
+  const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+  /**
+   * Converts a value to trimmed text, treating null and undefined as empty.
+   *
+   * @param {*} value - Value to convert.
+   * @returns {string} Trimmed string.
+   */
+  const toText = (value) => (value === null || value === undefined ? '' : String(value).trim());
+
+  /**
+   * Parses an on/off style value.
+   *
+   * @param {*} raw - Raw input.
+   * @returns {boolean|null} The value, or null when it is not a yes/no word.
+   */
+  const parseBoolean = function (raw) {
+    if (typeof raw === 'boolean') return raw;
+    const text = toText(raw).toLowerCase();
+    if (['on', 'true', 'yes', '1'].includes(text)) return true;
+    if (['off', 'false', 'no', '0'].includes(text)) return false;
+    return null;
+  };
+
+  /**
+   * Checks a setting value.
+   *
+   * @param {string} key - Setting name.
+   * @param {*} raw - Value given.
+   * @returns {{ok: boolean, value?: *}} The checked value.
+   */
+  const validateConfigValue = function (key, raw) {
+    const entry = SETTINGS.find(([k]) => k === key);
+    if (!entry) return { ok: false };
+    const kind = entry[1];
+    if (kind === 'boolean') {
+      const b = parseBoolean(raw);
+      return b === null ? { ok: false } : { ok: true, value: b };
+    }
+    if (kind === 'locale') {
+      const locale = normalizeLocale(toText(raw));
+      return locale ? { ok: true, value: locale } : { ok: false };
+    }
+    const text = toText(raw).toLowerCase();
+    const found = kind.find((o) => o.toLowerCase() === text);
+    return found ? { ok: true, value: found } : { ok: false };
+  };
+
+  /**
+   * Fills in missing or broken settings with their defaults.
+   *
+   * @param {object} config - Stored settings.
+   * @returns {object} Settings.
+   */
+  const mergeConfig = function (config) {
+    const out = { ...DEFAULT_CONFIG };
+    if (isRecord(config)) {
+      for (const [key] of SETTINGS) {
+        if (key in config) {
+          const checked = validateConfigValue(key, config[key]);
+          if (checked.ok) out[key] = checked.value;
+        }
+      }
+    }
+    return out;
+  };
+
+  /**
+   * Returns SmartAoE's state, adding the settings and notices when they are missing. The AoE links are left to
+   * checkInstall (links.js), which owns their schema.
+   *
+   * @returns {object} state.SmartAoE.
+   */
+  const getState = function () {
+    if (!isRecord(state[scriptName])) state[scriptName] = { links: [] };
+    const s = state[scriptName];
+    if (!Array.isArray(s.links)) s.links = [];
+    s.config = mergeConfig(s.config);
+    if (!isRecord(s.notices)) s.notices = {};
+    return s;
+  };
+
+  /**
+   * Returns the settings.
+   *
+   * @returns {object} Settings.
+   */
+  const getConfig = () => getState().config;
+
+  /**
+   * Changes one setting.
+   *
+   * @param {string} key - Setting name.
+   * @param {*} raw - Value.
+   * @returns {{ok: boolean, value?: *}} The result.
+   */
+  const setConfigValue = function (key, raw) {
+    const checked = validateConfigValue(key, raw);
+    if (checked.ok) getConfig()[key] = checked.value;
+    return checked;
+  };
+
+  /** Puts every setting back to its default. */
+  const resetConfig = function () {
+    getState().config = { ...DEFAULT_CONFIG };
+  };
+
+  /**
+   * Reads a One-Click useroption: an unticked checkbox comes through as an empty value, which means off.
+   *
+   * @param {string} key - Setting name.
+   * @param {*} raw - Value from globalconfig.
+   * @returns {*} Value for setConfigValue.
+   */
+  const useroptionValue = function (key, raw) {
+    const entry = SETTINGS.find(([k]) => k === key);
+    return entry?.[1] === 'boolean' && toText(raw) === '' ? false : raw;
+  };
+
+  /**
+   * Applies the One-Click useroptions that changed since they were last applied, so a GM's later chat changes are not
+   * overwritten at every restart.
+   */
+  const applyGlobalConfig = function () {
+    if (typeof globalconfig === 'undefined' || !isRecord(globalconfig)) return;
+    const branch = globalconfig[scriptName.toLowerCase()] || globalconfig[scriptName];
+    if (!isRecord(branch)) return;
+    const options = isRecord(branch.useroptions) ? branch.useroptions : branch;
+    const s = getState();
+    const applied = isRecord(s.notices.useroptions) ? s.notices.useroptions : {};
+    for (const key of USEROPTION_KEYS) {
+      if (key in options && options[key] !== applied[key]) {
+        setConfigValue(key, useroptionValue(key, options[key]));
+        applied[key] = options[key];
+      }
+    }
+    s.notices.useroptions = applied;
+  };
+
+  // ————— TRANSLATED TEXT —————
+  // Text in the GM's chosen language (setting `language`), with helpers to escape it for chat and handouts.
+
+  /**
+   * Escapes HTML special characters.
+   *
+   * @param {*} text - Text to escape.
+   * @returns {string} Escaped text.
+   */
+  const escapeHtml = function (text) {
+    return String(text)
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#039;');
+  };
+
+  /**
+   * Returns translated text in the Mod's language.
+   *
+   * @param {string} key - Translation key.
+   * @param {object} [vars] - Values for {placeholders}.
+   * @returns {string} Text.
+   */
+  const tr = (key, vars = {}) => t(key, getConfig().language, vars);
+
+  /**
+   * Returns translated text as HTML: the values are escaped first, then **bold** becomes <strong>.
+   *
+   * @param {string} key - Translation key.
+   * @param {object} [vars] - Values.
+   * @returns {string} HTML.
+   */
+  const rich = function (key, vars = {}) {
+    const safe = Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, escapeHtml(v)]));
+    return escapeHtml(tr(key, safe))
+      .replaceAll('&amp;', '&')
+      .replaceAll(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  };
+
+  /**
+   * Makes text safe inside a Roll20 query (?{Label|…}): drops the characters that end or split one.
+   *
+   * @param {*} text - Text.
+   * @returns {string} Query-safe text.
+   */
+  const queryText = (text) =>
+    String(text ?? '')
+      .replaceAll(/[|,{}]/g, ' ')
+      .replaceAll(/\s+/g, ' ')
+      .trim();
+
+  // ————— CHAT CARDS AND MESSAGES (house style) —————
+  // The same layout as MidNiteShadow7's other Mods (reference: GMEyesOnly src/chat.js), with SmartAoE's accent.
+
+  const CHAT_CARD_STYLE = [
+    'width:100%',
+    'border-radius:4px',
+    'box-shadow:1px 1px 3px rgba(0,0,0,0.4)',
+    'text-align:left',
+    'margin:2px auto',
+    `border:1px solid ${COLOR_BORDER}`,
+    `color:${COLOR_TEXT}`,
+    `background-image:-webkit-linear-gradient(135deg,${COLOR_CARD_BG_TOP} 0%,${COLOR_CARD_BG_BOTTOM} 100%)`,
+    `background-color:${COLOR_CARD_BG_BOTTOM}`,
+    'overflow:hidden',
+  ].join(';');
+
+  const CHAT_HEADER_STYLE = [
+    `background:${COLOR_HEADER_BG}`,
+    `color:${COLOR_HEADER_TEXT}`,
+    'padding:4px 8px',
+    `border-bottom:2px solid ${COLOR_ACCENT}`,
+    'font-variant:small-caps',
+    'font-weight:bold',
+    'font-size:1.05em',
+    'text-align:center',
+    'letter-spacing:0.05em',
+  ].join(';');
+
+  const CHAT_CONTENT_STYLE = 'padding:5px 8px;line-height:1.5';
+
+  // The Mod's icon at the left of every card header (house style).
+  const CHAT_ICON_STYLE =
+    'width:18px;height:18px;vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px';
+
+  // A one-line message (a GM extras line, a player's confirmation, the ready
+  // line): a small card with its own background and text colour, so it reads
+  // the same in Roll20's light and dark themes.
+  const LINE_STYLE = [
+    `border:1px solid ${COLOR_BORDER}`,
+    `border-left:3px solid ${COLOR_ACCENT}`,
+    'border-radius:3px',
+    'padding:3px 6px',
+    'margin:2px 0',
+    `background:${COLOR_CARD_BG_BOTTOM}`,
+    `color:${COLOR_TEXT}`,
+    'font-size:0.92em',
+  ].join(';');
+
+  // How a button sits in a line of text, and how it fills a cell of a button grid.
+  const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
+  const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
+
+  const BUTTON_STYLE = [
+    `background:${COLOR_BUTTON_BG}`,
+    `color:${COLOR_BUTTON_TEXT}`,
+    // Same width of border as the secondary button, so both are the same height.
+    `border:1px solid ${COLOR_BUTTON_BG}`,
+    'padding:2px 7px',
+    'border-radius:3px',
+    'text-decoration:none',
+    'font-size:0.9em',
+    BUTTON_INLINE_LAYOUT,
+  ].join(';');
+
+  const BUTTON_SECONDARY_STYLE = [
+    `background:${COLOR_BUTTON_ALT_BG}`,
+    `color:${COLOR_TEXT}`,
+    `border:1px solid ${COLOR_BUTTON_ALT_BORDER}`,
+    'padding:2px 7px',
+    'border-radius:3px',
+    'text-decoration:none',
+    'font-size:0.9em',
+    BUTTON_INLINE_LAYOUT,
+  ].join(';');
+
+  // Matches the section headings of the Help and Command Deck handouts.
+  const SECTION_LABEL_STYLE = [
+    `background:${COLOR_HEADER_BG}`,
+    `color:${COLOR_ACCENT}`,
+    `border-left:3px solid ${COLOR_ACCENT}`,
+    'padding:2px 8px',
+    'font-variant:small-caps',
+    'font-weight:bold',
+    'letter-spacing:0.05em',
+    'margin:8px 0 3px 0',
+  ].join(';');
+
+  // Small print under an item or at the foot of a card.
+  const NOTE_STYLE = `color:${COLOR_MUTED};font-size:0.85em;line-height:1.35;margin:2px 0`;
+
+  /**
+   * Builds a styled chat card.
+   *
+   * @param {string} title Header text (escaped).
+   * @param {string} body Body HTML (trusted).
+   * @returns {string} HTML string.
+   */
+  function buildCard(title, body) {
+    const icon = HANDOUT_ICON ? `<img src="${HANDOUT_ICON}" alt="" style="${CHAT_ICON_STYLE}">` : '';
+    return [
+      `<div style="${CHAT_CARD_STYLE}">`,
+      `<div style="${CHAT_HEADER_STYLE}">${icon}${escapeHtml(title)}</div>`,
+      `<div style="${CHAT_CONTENT_STYLE}">${body}</div>`,
+      '</div>',
+    ].join('');
+  }
+
+  /**
+   * Builds a one-line message: a small box with its own colours, for a line
+   * that does not need a whole card.
+   *
+   * @param {string} html Trusted HTML.
+   * @param {string} [extraStyle=''] More CSS, such as 'font-style:italic'.
+   * @returns {string} HTML string.
+   */
+  function buildLine(html, extraStyle = '') {
+    const style = extraStyle ? `${LINE_STYLE};${extraStyle}` : LINE_STYLE;
+    return `<div style="${style}">${html}</div>`;
+  }
+
+  /**
+   * Builds a primary action button.
+   *
+   * @param {string} label Button label.
+   * @param {string} command Chat command the button runs.
+   * @returns {string} HTML anchor.
+   */
+  function buildButton(label, command) {
+    return `<a href="${escapeHtml(command)}" style="${BUTTON_STYLE}">${escapeHtml(label)}</a>`;
+  }
+
+  /**
+   * Builds a secondary action button.
+   *
+   * @param {string} label Button label.
+   * @param {string} command Chat command the button runs.
+   * @returns {string} HTML anchor.
+   */
+  function buildSecondaryButton(label, command) {
+    return `<a href="${escapeHtml(command)}" style="${BUTTON_SECONDARY_STYLE}">${escapeHtml(label)}</a>`;
+  }
+
+  /**
+   * Lays buttons out in equal columns, each button filling its cell, so a set
+   * of buttons lines up instead of wrapping wherever the labels happen to end.
+   * A button left over on the last row takes the whole row.
+   *
+   * @param {string[]} buttons Button HTML from buildButton or buildSecondaryButton; empty items are skipped.
+   * @param {number} [columns=2] Buttons per row.
+   * @returns {string} HTML table, or an empty string when there are no buttons.
+   */
+  function buildButtonGrid(buttons, columns = 2) {
+    const list = buttons.filter(Boolean);
+    if (list.length === 0) {
+      return '';
+    }
+    const width = Math.floor(100 / columns);
+    const rows = [];
+    for (let i = 0; i < list.length; i += columns) {
+      const row = list.slice(i, i + columns);
+      const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
+      rows.push(
+        `<tr>${row
+          .map(
+            (button) =>
+              `<td${span} style="width:${span ? 100 : width}%;padding:2px">${button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT)}</td>`,
+          )
+          .join('')}</tr>`,
+      );
+    }
+    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+  }
+
+  /**
+   * Builds a line of small print.
+   *
+   * @param {string} text Text (escaped).
+   * @returns {string} HTML string.
+   */
+  function buildNote(text) {
+    return `<div style="${NOTE_STYLE}">${escapeHtml(text)}</div>`;
+  }
+
+  /**
+   * Builds a section label.
+   *
+   * @param {string} text Label text.
+   * @returns {string} HTML string.
+   */
+  function buildSectionLabel(text) {
+    return `<div style="${SECTION_LABEL_STYLE}">${escapeHtml(text)}</div>`;
+  }
+
+  /**
+   * Builds a label/value row. The value may be trusted HTML (e.g. a button).
+   *
+   * @param {string} label Label text (escaped).
+   * @param {string} valueHtml Value HTML.
+   * @param {boolean} [keepTogether=false] Keeps the value on one line and lets the label take what is left, for a button whose words should not wrap.
+   * @returns {string} HTML string.
+   */
+  function buildRow(label, valueHtml, keepTogether = false) {
+    const labelWidth = keepTogether ? '' : 'width:50%;';
+    const valueWidth = keepTogether ? 'white-space:nowrap;' : 'width:50%;';
+    return [
+      '<table style="width:100%;border-collapse:collapse;margin:2px 0"><tr>',
+      `<td style="color:${COLOR_MUTED};${labelWidth}font-size:0.9em;vertical-align:middle">${escapeHtml(label)}</td>`,
+      `<td style="text-align:right;${valueWidth}vertical-align:middle">${valueHtml}</td>`,
+      '</tr></table>',
+    ].join('');
+  }
+
+  /**
+   * Escapes text for a chat message: HTML characters, plus square brackets, because sendChat would try to roll a
+   * literal [[formula]] and crash the sandbox.
+   *
+   * @param {*} text - Text.
+   * @returns {string} Safe HTML text.
+   */
+  function chatText(text) {
+    return escapeHtml(text).replaceAll('[', '&#91;').replaceAll(']', '&#93;');
+  }
+
+  /**
+   * Builds an error box: light red with dark text, so it reads in both themes.
+   *
+   * @param {string} message - What went wrong (plain text).
+   * @returns {string} HTML.
+   */
+  function buildErrorBox(message) {
+    const style = [
+      `background:${COLOR_ERROR_BG}`,
+      `color:${COLOR_ERROR_TEXT}`,
+      `border:1px solid ${COLOR_ERROR_BORDER}`,
+      'padding:4px 8px',
+      'border-radius:4px',
+      'font-size:0.95em',
+    ].join(';');
+    return `<div style="${style}">${chatText(message)}</div>`;
+  }
+
+  /**
+   * Sends a one-line message to the caller of a command: whispered when whisperString is a /w prefix, public when it
+   * is empty (as the command's other output).
+   *
+   * @param {string} whisperString - '/w "name"', '/w gm' or ''.
+   * @param {string} text - Plain text.
+   * @returns {void}
+   */
+  function sayLine(whisperString, text) {
+    sendChat(scriptName, `${whisperString} ${buildLine(chatText(text))}`.trim(), null, { noarchive: true });
+  }
+
+  /**
+   * Sends an error box to the caller of a command (see sayLine).
+   *
+   * @param {string} whisperString - '/w "name"', '/w gm' or ''.
+   * @param {string} text - Plain text.
+   * @returns {void}
+   */
+  function sayError(whisperString, text) {
+    sendChat(scriptName, `${whisperString} ${buildErrorBox(text)}`.trim(), null, { noarchive: true });
+  }
 
   // ————— OBSERVERS (PUBLIC HOOKS) —————
   //---------------------------------------------------------------------------------------
@@ -242,14 +1602,14 @@ const SmartAoEMod = (() => {
 
     if (damage >= 0) {
       newHP = damageBars(currentHP, damage, bar.length);
-      returnString = `Applied ${damage} damage to ${name}`;
+      returnString = tr('messages.damageApplied', { amount: damage, name });
     } else {
       const healed = healBars(currentHP, maxHP, Math.abs(damage));
       newHP = healed.newHP;
       //newHP and maxHP are arrays, so compare bar by bar (newHP===maxHP was never true)
       const atMax = newHP.every((hp, idx) => hp >= maxHP[idx]);
       const amount = healed.amountHealed;
-      returnString = atMax ? `Healed ${name} by ${amount} (@Max)` : `Healed ${name} by ${amount}`;
+      returnString = tr(atMax ? 'messages.healedMax' : 'messages.healed', { name, amount });
     }
 
     if (zeroHPmarker && newHP[bar.length - 1] === 0) {
@@ -1764,14 +3124,18 @@ const SmartAoEMod = (() => {
   };
 
   /**
-   * Empties SmartAoE's state: every AoE in the campaign is unlinked (paths and control tokens are left on the board).
+   * Empties SmartAoE's links: every AoE in the campaign is unlinked (paths and control tokens are left on the board).
    * Used on first install, when the stored schema is unknown, and by !smartclearcache.
    */
   const resetLinks = function () {
+    const old = state[scriptName] || {};
     state[scriptName] = {
       version: schemaVersion,
       links: [],
     };
+    //the GM's settings and one-off notices are not part of the links, so they survive a reset
+    if (old.config) state[scriptName].config = old.config;
+    if (old.notices) state[scriptName].notices = old.notices;
   };
 
   /**
@@ -1983,10 +3347,7 @@ const SmartAoEMod = (() => {
       : Number.parseInt(currentSideNew) - 1;
     //set the current side, if it exists (was "> 0 ||", which let any number through and failed on a missing side)
     if (side < 0 || side > sidesArr.length - 1) {
-      sendChat(
-        scriptName,
-        `${whisperString} Error: the control token has no side ${side + 1} (it has ${sidesArr.length}).`,
-      );
+      sayError(whisperString, tr('errors.noControlSide', { side: side + 1, count: sidesArr.length }));
       return false;
     }
     baseObj['currentSide'] = side;
@@ -2054,10 +3415,7 @@ const SmartAoEMod = (() => {
 
       //image must exist in personal Roll20 image library
       if (baseObj.imgsrc === undefined) {
-        sendChat(
-          scriptName,
-          `${whisperString} Unable to find imgsrc for default token of (${baseObj.name})<br> You must use an image file that has been uploaded to your Roll20 Library.`,
-        );
+        sayError(whisperString, tr('errors.noImage', { name: baseObj.name }));
         return;
       }
 
@@ -2073,7 +3431,7 @@ const SmartAoEMod = (() => {
       }
       return controlToks;
     } catch (err) {
-      sendChat(scriptName, `${whisperString} Unhandled exception: ${err.message}`);
+      sayError(whisperString, tr('errors.unexpected', { message: err.message }));
     }
   };
 
@@ -3231,7 +4589,7 @@ const SmartAoEMod = (() => {
       track.set('softstop', false);
       track.set('playing', true);
     } else {
-      sendChat(scriptName, `${whisperString} Error: Jukebox track ${trackname} not found in game`);
+      sayError(whisperString, tr('errors.jukebox', { name: trackname }));
     }
   };
 
@@ -3462,249 +4820,600 @@ const SmartAoEMod = (() => {
     deleteAoELinksAndControlToks(obj);
   };
 
-  // ————— HELP HANDOUT —————
+  // ————— SPELL TEMPLATES —————
+  // Ready-made AoE shapes for common area spells and attacks from the D&D 5e Player's Handbooks (2014 and 2024) and
+  // Tasha's Cauldron of Everything. Only names, shapes and sizes are stored, never rules text: the GM adds the save,
+  // damage and markers for their own game with extra --parameters (see the Help handout).
 
-  /** Name of the GM-only help handout SmartAoE creates and keeps up to date. */
-  const HANDOUT_NAME = `${scriptName} — Help & Reference`;
-  // Journal icon (the handout's avatar): the plain SmartAoE icon in Roll20's file store.
-  // Roll20 keeps it as `.../max.webp?<number>`, so it is matched on its image path.
-  // Only the webp files exist (thumb.png is a 404).
-  const HANDOUT_ICON_PATH = '/images/506991622/UiyREC5ekQllPFSj4ul1EQ/';
-  const HANDOUT_ICON = `https://files.d20.io${HANDOUT_ICON_PATH}thumb.webp`;
-
-  /** Chat commands for the help handout: [command, description]. Keep in step with COMMAND_HANDLERS and the README. */
-  const HANDOUT_COMMANDS = [
-    [
-      '!smartaoe {{ --param|value … }}',
-      'Create an AoE for the selected token (or --selectedID). See Parameters below.',
-    ],
-    [
-      '!smarttrigger [controlTokenID]',
-      'Trigger the selected control token’s AoE (or the one whose id is given) on everything inside it. Selecting one of the AoE squares also works.',
-    ],
-    [
-      '!smartquery <tokenID>',
-      'Trigger only the AoEs that overlap a token’s square, e.g. !smartquery @{target|Choose a Target|token_id} for start/end-of-turn effects.',
-    ],
-    ['!smartrotateorigin cw|ccw', 'Move a cone’s origin to the next corner/face of the caster.'],
-    ['!smartremove', 'Remove all AoEs and control tokens linked to the selected token.'],
-    [
-      '!smartclearcache',
-      'Forget every stored AoE link in the game (tokens and drawings stay). Use only if links are corrupted.',
-    ],
-    ['!smarthelp', 'Rebuild this help handout and whisper a link to it.'],
-    ['!smartapply --args|…', 'Used by the chat card’s apply buttons. Not normally typed by hand.'],
+  /**
+   * The templates. `size` is in feet: a number, or { 2014, 2024 } when the editions differ. `lasting` marks an area
+   * that stays and affects creatures that enter it or start their turn in it (trigger it with Trigger-Target);
+   * other templates are removed once triggered. `fx` is a Roll20 effect drawn on each square.
+   */
+  const SPELL_TEMPLATES = [
+    // Cantrips and traits
+    { key: 'swordBurst', name: 'Sword Burst', books: ['tce'], shape: 'emanation', size: 5, fx: 'burst-magic' },
+    { key: 'wordOfRadiance', name: 'Word of Radiance', books: ['2024'], shape: 'emanation', size: 5, fx: 'burst-holy' },
+    {
+      key: 'breathCone',
+      name: 'Dragonborn Breath Weapon (cone)',
+      books: ['2014', '2024'],
+      shape: 'cone',
+      size: 15,
+      fx: 'burn-fire',
+    },
+    {
+      key: 'breathLine',
+      name: 'Dragonborn Breath Weapon (line)',
+      books: ['2014', '2024'],
+      shape: 'line',
+      size: 30,
+      fx: 'burn-fire',
+    },
+    // Level 1
+    { key: 'burningHands', name: 'Burning Hands', books: ['2014', '2024'], shape: 'cone', size: 15, fx: 'burn-fire' },
+    { key: 'colorSpray', name: 'Color Spray', books: ['2014', '2024'], shape: 'cone', size: 15, fx: 'burst-magic' },
+    { key: 'thunderwave', name: 'Thunderwave', books: ['2014', '2024'], shape: 'cube', size: 15, fx: 'burst-smoke' },
+    { key: 'faerieFire', name: 'Faerie Fire', books: ['2014', '2024'], shape: 'cube', size: 20, fx: 'glow-magic' },
+    {
+      key: 'entangle',
+      name: 'Entangle',
+      books: ['2014', '2024'],
+      shape: 'cube',
+      size: 20,
+      fx: 'burst-slime',
+      lasting: true,
+    },
+    {
+      key: 'grease',
+      name: 'Grease',
+      books: ['2014', '2024'],
+      shape: 'cube',
+      size: 10,
+      fx: 'burst-slime',
+      lasting: true,
+    },
+    {
+      key: 'fogCloud',
+      name: 'Fog Cloud',
+      books: ['2014', '2024'],
+      shape: 'sphere',
+      size: 20,
+      fx: 'burst-smoke',
+      lasting: true,
+    },
+    {
+      key: 'sleep',
+      name: 'Sleep',
+      books: ['2014', '2024'],
+      shape: 'sphere',
+      size: { 2014: 20, 2024: 5 },
+      fx: 'glow-charm',
+    },
+    {
+      key: 'armsOfHadar',
+      name: 'Arms of Hadar',
+      books: ['2014', '2024'],
+      shape: 'emanation',
+      size: 10,
+      fx: 'burst-death',
+    },
+    // Level 2
+    { key: 'shatter', name: 'Shatter', books: ['2014', '2024'], shape: 'sphere', size: 10, fx: 'explode-magic' },
+    {
+      key: 'darkness',
+      name: 'Darkness',
+      books: ['2014', '2024'],
+      shape: 'sphere',
+      size: 15,
+      fx: 'burst-smoke',
+      lasting: true,
+    },
+    {
+      key: 'silence',
+      name: 'Silence',
+      books: ['2014', '2024'],
+      shape: 'sphere',
+      size: 20,
+      fx: 'glow-magic',
+      lasting: true,
+    },
+    {
+      key: 'spikeGrowth',
+      name: 'Spike Growth',
+      books: ['2014', '2024'],
+      shape: 'sphere',
+      size: 20,
+      fx: 'burst-blood',
+      lasting: true,
+    },
+    { key: 'web', name: 'Web', books: ['2014', '2024'], shape: 'cube', size: 20, fx: 'burst-smoke', lasting: true },
+    {
+      key: 'cloudOfDaggers',
+      name: 'Cloud of Daggers',
+      books: ['2014', '2024'],
+      shape: 'cube',
+      size: 5,
+      fx: 'burst-blood',
+      lasting: true,
+    },
+    {
+      key: 'moonbeam',
+      name: 'Moonbeam',
+      books: ['2014', '2024'],
+      shape: 'sphere',
+      size: 5,
+      fx: 'glow-holy',
+      lasting: true,
+    },
+    {
+      key: 'gustOfWind',
+      name: 'Gust of Wind',
+      books: ['2014', '2024'],
+      shape: 'wideLine',
+      size: 60,
+      width: 10,
+      fx: 'burst-smoke',
+      lasting: true,
+    },
+    {
+      key: 'calmEmotions',
+      name: 'Calm Emotions',
+      books: ['2014', '2024'],
+      shape: 'sphere',
+      size: 20,
+      fx: 'glow-charm',
+    },
+    { key: 'dragonsBreath', name: "Dragon's Breath", books: ['2024'], shape: 'cone', size: 15, fx: 'burn-fire' },
+    {
+      key: 'causticBrew',
+      name: "Tasha's Caustic Brew",
+      books: ['tce'],
+      shape: 'line',
+      size: 30,
+      fx: 'burn-acid',
+    },
+    // Level 3
+    { key: 'fireball', name: 'Fireball', books: ['2014', '2024'], shape: 'sphere', size: 20, fx: 'burst-fire' },
+    {
+      key: 'lightningBolt',
+      name: 'Lightning Bolt',
+      books: ['2014', '2024'],
+      shape: 'line',
+      size: 100,
+      fx: 'burn-holy',
+    },
+    {
+      key: 'hypnoticPattern',
+      name: 'Hypnotic Pattern',
+      books: ['2014', '2024'],
+      shape: 'cube',
+      size: 30,
+      fx: 'glow-charm',
+    },
+    { key: 'fear', name: 'Fear', books: ['2014', '2024'], shape: 'cone', size: 30, fx: 'burst-death' },
+    { key: 'slow', name: 'Slow', books: ['2014', '2024'], shape: 'cube', size: 40, fx: 'glow-magic' },
+    {
+      key: 'stinkingCloud',
+      name: 'Stinking Cloud',
+      books: ['2014', '2024'],
+      shape: 'sphere',
+      size: 20,
+      fx: 'burst-slime',
+      lasting: true,
+    },
+    {
+      key: 'spiritGuardians',
+      name: 'Spirit Guardians',
+      books: ['2014', '2024'],
+      shape: 'emanation',
+      size: 15,
+      fx: 'glow-holy',
+      lasting: true,
+    },
+    {
+      key: 'sleetStorm',
+      name: 'Sleet Storm',
+      books: ['2014', '2024'],
+      shape: 'sphere',
+      size: 40,
+      fx: 'burst-frost',
+      lasting: true,
+    },
+    {
+      key: 'hungerOfHadar',
+      name: 'Hunger of Hadar',
+      books: ['2014', '2024'],
+      shape: 'sphere',
+      size: 20,
+      fx: 'burst-death',
+      lasting: true,
+    },
+    {
+      key: 'callLightning',
+      name: 'Call Lightning',
+      books: ['2014'],
+      shape: 'sphere',
+      size: 5,
+      fx: 'burst-holy',
+      lasting: true,
+    },
+    { key: 'conjureBarrage', name: 'Conjure Barrage', books: ['2014'], shape: 'cone', size: 60, fx: 'burst-blood' },
+    {
+      key: 'spiritShroud',
+      name: 'Spirit Shroud',
+      books: ['tce'],
+      shape: 'emanation',
+      size: 10,
+      fx: 'glow-death',
+      lasting: true,
+    },
+    {
+      key: 'eldritchCannonFlame',
+      name: 'Eldritch Cannon: Flamethrower',
+      books: ['tce'],
+      shape: 'cone',
+      size: 15,
+      fx: 'burn-fire',
+    },
+    {
+      key: 'eldritchCannonDetonate',
+      name: 'Explosive Cannon: Detonate',
+      books: ['tce'],
+      shape: 'sphere',
+      size: 20,
+      fx: 'explode-fire',
+    },
+    // Level 4
+    { key: 'iceStorm', name: 'Ice Storm', books: ['2014', '2024'], shape: 'sphere', size: 20, fx: 'burst-frost' },
+    {
+      key: 'blackTentacles',
+      name: "Evard's Black Tentacles",
+      books: ['2014', '2024'],
+      shape: 'cube',
+      size: 20,
+      fx: 'burst-death',
+      lasting: true,
+    },
+    { key: 'confusion', name: 'Confusion', books: ['2014', '2024'], shape: 'sphere', size: 10, fx: 'glow-charm' },
+    { key: 'vitriolicSphere', name: 'Vitriolic Sphere', books: ['2024'], shape: 'sphere', size: 20, fx: 'burst-acid' },
+    { key: 'synapticStatic', name: 'Synaptic Static', books: ['2024'], shape: 'sphere', size: 20, fx: 'explode-magic' },
+    // Level 5
+    {
+      key: 'cloudkill',
+      name: 'Cloudkill',
+      books: ['2014', '2024'],
+      shape: 'sphere',
+      size: 20,
+      fx: 'burst-slime',
+      lasting: true,
+    },
+    { key: 'coneOfCold', name: 'Cone of Cold', books: ['2014', '2024'], shape: 'cone', size: 60, fx: 'burn-frost' },
+    {
+      key: 'insectPlague',
+      name: 'Insect Plague',
+      books: ['2014', '2024'],
+      shape: 'sphere',
+      size: 20,
+      fx: 'burst-blood',
+      lasting: true,
+    },
+    {
+      key: 'flameStrike',
+      name: 'Flame Strike',
+      books: ['2014', '2024'],
+      shape: 'sphere',
+      size: 10,
+      fx: 'explode-fire',
+    },
+    {
+      key: 'massCureWounds',
+      name: 'Mass Cure Wounds',
+      books: ['2014', '2024'],
+      shape: 'sphere',
+      size: 30,
+      fx: 'glow-holy',
+    },
+    {
+      key: 'destructiveWave',
+      name: 'Destructive Wave',
+      books: ['2014', '2024'],
+      shape: 'emanation',
+      size: 30,
+      fx: 'nova-holy',
+    },
+    { key: 'conjureVolley', name: 'Conjure Volley', books: ['2014'], shape: 'sphere', size: 40, fx: 'burst-blood' },
+    {
+      key: 'jallarzisStorm',
+      name: "Jallarzi's Storm of Radiance",
+      books: ['2024'],
+      shape: 'sphere',
+      size: 10,
+      fx: 'glow-holy',
+      lasting: true,
+    },
+    {
+      key: 'yolandesPresence',
+      name: "Yolande's Regal Presence",
+      books: ['2024'],
+      shape: 'emanation',
+      size: 10,
+      fx: 'glow-charm',
+      lasting: true,
+    },
+    // Level 6 and higher
+    {
+      key: 'circleOfDeath',
+      name: 'Circle of Death',
+      books: ['2014', '2024'],
+      shape: 'sphere',
+      size: 60,
+      fx: 'burst-death',
+    },
+    { key: 'sunbeam', name: 'Sunbeam', books: ['2014', '2024'], shape: 'line', size: 60, fx: 'burn-holy' },
+    {
+      key: 'prismaticSpray',
+      name: 'Prismatic Spray',
+      books: ['2014', '2024'],
+      shape: 'cone',
+      size: 60,
+      fx: 'burst-magic',
+    },
+    {
+      key: 'incendiaryCloud',
+      name: 'Incendiary Cloud',
+      books: ['2014', '2024'],
+      shape: 'sphere',
+      size: 20,
+      fx: 'burst-fire',
+      lasting: true,
+    },
+    { key: 'sunburst', name: 'Sunburst', books: ['2014', '2024'], shape: 'sphere', size: 60, fx: 'nova-holy' },
+    {
+      key: 'earthquake',
+      name: 'Earthquake',
+      books: ['2014', '2024'],
+      shape: 'sphere',
+      size: 100,
+      fx: 'burst-smoke',
+      lasting: true,
+    },
+    {
+      key: 'meteorSwarm',
+      name: 'Meteor Swarm',
+      books: ['2014', '2024'],
+      shape: 'sphere',
+      size: 40,
+      fx: 'explode-fire',
+    },
   ];
 
-  /** `!smartaoe` parameters for the help handout, grouped: [group, [[parameter, values, default], …]]. */
+  /**
+   * Finds a template by its key (case-insensitive), or by its name with spaces and punctuation ignored.
+   *
+   * @param {string} text - Key or name.
+   * @returns {object|undefined} The template.
+   */
+  const findSpellTemplate = function (text) {
+    const plain = (s) =>
+      String(s ?? '')
+        .toLowerCase()
+        .replaceAll(/[^a-z0-9]/g, '');
+    const wanted = plain(text);
+    if (!wanted) return undefined;
+    return SPELL_TEMPLATES.find((s) => plain(s.key) === wanted || plain(s.name) === wanted);
+  };
+
+  /**
+   * The templates a rules edition offers: those in its Player's Handbook, plus Tasha's.
+   *
+   * @param {string} rules - '2014' or '2024'.
+   * @returns {object[]} Templates, in list order.
+   */
+  const spellsForRules = (rules) => SPELL_TEMPLATES.filter((s) => s.books.includes(rules) || s.books.includes('tce'));
+
+  /**
+   * A template's size in feet under a rules edition.
+   *
+   * @param {object} spell - Template.
+   * @param {string} rules - '2014' or '2024'.
+   * @returns {number} Size in feet.
+   */
+  const spellSize = (spell, rules) =>
+    typeof spell.size === 'number' ? spell.size : (spell.size[rules] ?? spell.size['2024']);
+
+  /**
+   * The grid rule for a shape: 2024 rules count a square that is at least half covered; the 2014 DMG gives that rule
+   * for circular areas only, so other 2014 shapes keep SmartAoE's default.
+   *
+   * @param {string} shape - Template shape.
+   * @param {string} rules - '2014' or '2024'.
+   * @returns {string[]} `--minGridArea` lines (none for the default).
+   */
+  const gridRuleLines = function (shape, rules) {
+    const round = shape === 'sphere' || shape === 'emanation';
+    return rules === '2024' || round ? ['--minGridArea|0.5'] : [];
+  };
+
+  /** The `!smartaoe` lines that draw each shape, before the grid rule and effect. */
+  const SHAPE_LINES = {
+    sphere: (size) => ['--aoeType|circle, float', `--radius|${size}ft`],
+    cube: (size) => ['--aoeType|square, float', `--radius|${size / 2}ft`],
+    cone: (size) => ['--aoeType|5econe', `--radius|${size}ft`, '--origin|nearest, face'],
+    line: (size) => ['--aoeType|line', `--radius|${size}ft`],
+    wideLine: (size, spell) => ['--aoeType|wall', `--width|${spell.width}ft`],
+    emanation: (size) => [
+      '--aoeType|circle, float',
+      '--controlTokName|self',
+      `--radius|${size}ft`,
+      '--forceIntersection|0',
+    ],
+  };
+
+  /**
+   * Builds the `!smartaoe` parameter lines for a template: shape, size, grid rule, effect, card title, and
+   * `--instant` for an area that does not last.
+   *
+   * @param {object} spell - Template.
+   * @param {string} rules - '2014' or '2024'.
+   * @returns {string[]} Parameter lines such as '--radius|20ft'.
+   */
+  const spellParameterLines = function (spell, rules) {
+    const size = spellSize(spell, rules);
+    return [
+      ...SHAPE_LINES[spell.shape](size, spell),
+      ...gridRuleLines(spell.shape, rules),
+      `--fx|${spell.fx}`,
+      `--title|${spell.name}`,
+      ...(spell.lasting ? [] : ['--instant|true']),
+    ];
+  };
+
+  /**
+   * Builds the full `!smartaoe {{ … }}` command for a template, with the GM's extra parameters after it (later
+   * parameters win, so an extra --radius or --fx replaces the template's).
+   *
+   * @param {object} spell - Template.
+   * @param {string} rules - '2014' or '2024'.
+   * @param {string} [extra=''] - More parameters, such as '--dc|15 --saveFormula|5eDEX'.
+   * @returns {string} The command.
+   */
+  const spellCommand = function (spell, rules, extra = '') {
+    const lines = spellParameterLines(spell, rules).map((l) => `  ${l}`);
+    const more = String(extra).trim();
+    return ['!smartaoe {{', ...lines, ...(more ? [`  ${more}`] : []), '}}'].join('\n');
+  };
+
+  // ————— HELP HANDOUT —————
+  // The GM-only Help & Reference handout, in the house style (reference: GMEyesOnly src/handouts.js and
+  // src/journals.js) and the GM's language.
+
+  const HANDOUT_NAME = HANDOUT_HELP_NAME;
+
+  /** Chat commands for the help handout: [command, text key]. Keep in step with COMMAND_HANDLERS and the README. */
+  const HANDOUT_COMMANDS = [
+    [`${COMMAND} {{ --param|value … }}`, 'create'],
+    [`${COMMAND} menu`, 'menu'],
+    [`${COMMAND} spells [2014|2024|tce|all|macro]`, 'spells'],
+    [`${COMMAND} spell <name> [--param|value …]`, 'spell'],
+    [`${COMMAND} set [<setting> <value>]`, 'set'],
+    [`${COMMAND} help`, 'help'],
+    ['!smarttrigger [controlTokenID]', 'trigger'],
+    ['!smartquery <tokenID>', 'query'],
+    ['!smartrotateorigin cw|ccw', 'rotate'],
+    ['!smartremove', 'remove'],
+    ['!smartclearcache', 'clearCache'],
+    ['!smarthelp', 'help'],
+    ['!smartapply --args|…', 'apply'],
+  ];
+
+  /** `!smartaoe` parameters for the help handout, grouped: [group key, [[parameter, text key], …]]. */
   const HANDOUT_PARAMS = [
     [
-      'Shape and placement',
+      'shape',
       [
-        [
-          '--aoeType',
-          'line, square, circle, PFcircle, wall, cone[, angle], PFcone, 5econe; add ", float" to squares/circles to detach them',
-          'line',
-        ],
-        ['--radius', 'number with units (30ft, 6u), bare number = pixels, or variable', 'variable'],
-        ['--width', 'wall thickness (wall only)', '1 square'],
-        ['--origin', 'center, nearest, or "nearest, face"', 'center'],
-        ['--offset', 'x, y offset of the origin from the caster, in grid squares', '0, 0'],
-        ['--forceIntersection', 'snap the control token to grid intersections', 'auto'],
-        ['--minGridArea / --minTokArea', 'fraction (0–1) of a square / token that must be covered', '0.01'],
-        ['--instant', 'delete the control token once triggered', 'false'],
-        ['--affectsCaster', 'the caster can be affected', 'false'],
-        [
-          '--blockedBy',
-          'walls (stop at walls and closed doors), "walls, spread" (also flow round corners) or none',
-          'none',
-        ],
-        ['--aoeLayer', 'objects/token, gm or map (map avoids the Jumpgate layering issue)', 'objects'],
-        [
-          '--selectedID / --playerID',
-          'caster token id / controlling player id (for calls from other scripts)',
-          'selection',
-        ],
+        ['--aoeType', 'aoeType'],
+        ['--radius', 'radius'],
+        ['--width', 'width'],
+        ['--origin', 'origin'],
+        ['--offset', 'offset'],
+        ['--forceIntersection', 'forceIntersection'],
+        ['--minGridArea / --minTokArea', 'minArea'],
+        ['--instant', 'instant'],
+        ['--affectsCaster', 'affectsCaster'],
+        ['--blockedBy', 'blockedBy'],
+        ['--aoeLayer', 'aoeLayer'],
+        ['--selectedID / --playerID', 'ids'],
       ],
     ],
     [
-      'Control token & appearance',
+      'control',
       [
-        ['--controlTokName', 'character whose default token is used, or self', 'AoEControlToken'],
-        ['--controlTokSize / --controlTokSide', 'size in squares / side of a multi-sided token', '1 / default'],
-        ['--isDrawing / --tooltip', 'control token drawing flag / tooltip text', 'false / none'],
-        ['--aoeColor / --aoeOutlineColor', '#RRGGBBAA fill / #RRGGBB outline, or player', '#ff000050 / #ff0000'],
-        ['--gridColor / --outlineOnly', 'grid-line colour (alpha 00 hides) / outline without fill', '#000000 / false'],
-        ['--fx', 'Roll20 effect <type>-<colour> on each affected square', 'none'],
-        ['--spawnSound / --moveSound / --triggerSound / --deleteSound', 'jukebox track names', 'none'],
-        ['--turnorder', 'name, value, formula, linked', 'linked'],
+        ['--controlTokName', 'controlTokName'],
+        ['--controlTokSize / --controlTokSide', 'controlTokSize'],
+        ['--isDrawing / --tooltip', 'isDrawing'],
+        ['--aoeColor / --aoeOutlineColor', 'aoeColor'],
+        ['--gridColor / --outlineOnly', 'gridColor'],
+        ['--fx', 'fx'],
+        ['--spawnSound / --moveSound / --triggerSound / --deleteSound', 'sounds'],
+        ['--turnorder', 'turnorder'],
       ],
     ],
     [
-      'Saves, damage & markers',
+      'saves',
       [
-        ['--dc / --saveFormula', 'save DC / 5eSTR…5eCHA or a formula (<<…>> and a{…} roll per target)', '0 / none'],
-        [
-          '--noSave / --ignore',
-          'no save (assumed when there is no --saveFormula) / attrName, value to leave characters out',
-          'false / none',
-        ],
-        [
-          '--damageFormula1 / --damageFormula2',
-          'number or roll each; negative heals; formula 2 can be used alone',
-          'none',
-        ],
-        ['--damageType1 / --damageType2', 'damage type of each formula', 'none'],
-        ['--damageSaveRule', 'operation on a successful save', '*0.5'],
-        ['--bar / --autoApply', 'bar(s) to change, e.g. 3,1 / apply without the chat buttons', '1 / false'],
-        [
-          '--resistAttr / --vulnerableAttr / --immunityAttr',
-          'attributes listing the target’s defences; AoEs count as magical, so types resisted only from nonmagical attacks are ignored',
-          'npc_resistances …',
-        ],
-        [
-          '--resistanceRule / --vulnerableRule',
-          'operation for resistance / vulnerability (immunity is *0)',
-          '*0.5 / *2',
-        ],
-        [
-          '--resource',
-          'attrName, cost, alias, limit — resource (e.g. spell slot) spent by the caster: counts down to 0, or with a limit (number, max or an attribute) counts up to it. 2024-sheet spell slots (lvlN_slots_expended) count up to lvlN_slots_total without a limit',
-          'cost 1',
-        ],
-        ['--conditionFail / --conditionPass', 'marker(s) on a failed / passed save (@# adds a number)', 'none'],
-        [
-          '--zeroHPmarker / --removeAtZero',
-          'marker when the last bar reaches 0 / remove the token at 0',
-          'none / false',
-        ],
-        ['--casterCondition', 'marker on the caster, or "marker, onFail"', 'none'],
+        ['--dc / --saveFormula', 'dc'],
+        ['--noSave / --ignore', 'noSave'],
+        ['--damageFormula1 / --damageFormula2', 'damageFormula'],
+        ['--damageType1 / --damageType2', 'damageType'],
+        ['--damageSaveRule', 'damageSaveRule'],
+        ['--bar / --autoApply', 'bar'],
+        ['--resistAttr / --vulnerableAttr / --immunityAttr', 'defences'],
+        ['--resistanceRule / --vulnerableRule', 'rules'],
+        ['--resource', 'resource'],
+        ['--conditionFail / --conditionPass', 'conditions'],
+        ['--zeroHPmarker / --removeAtZero', 'zeroHP'],
+        ['--casterCondition', 'casterCondition'],
       ],
     ],
     [
-      'Chat card',
+      'card',
       [
-        [
-          '--title / --leftSub / --rightSub / --desc',
-          'card title, subtitles and description (%br% = line break)',
-          'SmartAoE',
-        ],
-        ['--hideNames', 'show targets as Target_1, Target_2…', 'false'],
-        ['--whisperAll / --whisperResults', 'whisper the whole card / only the results', 'false'],
-        ['--chatAvatarsEnabled', 'false if chat avatars are turned off', 'true'],
-        [
-          'Styling',
-          '--titleCardBackground, --titleFontFace/Color/Size, --bodyFontFace/Size, --tableBGColor, --evenRowBackground, …',
-          'see README',
-        ],
+        ['--title / --leftSub / --rightSub / --desc', 'cardText'],
+        ['--hideNames', 'hideNames'],
+        ['--whisperAll / --whisperResults', 'whisper'],
+        ['--chatAvatarsEnabled', 'chatAvatars'],
+        ['--titleCardBackground …', 'styling'],
       ],
     ],
   ];
 
-  /** Example macros for the help handout: [title, macro text]. */
+  /** Example macros for the help handout: [title key, macro text]. */
   const HANDOUT_EXAMPLES = [
-    ['20 ft cube that floats freely', '!smartaoe {{\n  --aoeType|square, float\n  --radius|10ft\n}}'],
+    ['cube', '!smartaoe {{\n  --aoeType|square, float\n  --radius|10ft\n}}'],
+    ['cone', '!smartaoe {{\n  --aoeType|5econe\n  --radius|30ft\n  --minGridArea|0.25\n  --origin|nearest, face\n}}'],
     [
-      '5e cone that rotates around the caster',
-      '!smartaoe {{\n  --aoeType|5econe\n  --radius|30ft\n  --minGridArea|0.25\n  --origin|nearest, face\n}}',
-    ],
-    [
-      'Fireball: DEX save, half damage, 0 HP marker',
+      'fireball',
       '!smartaoe {{\n  --aoeType|circle, float\n  --radius|20ft\n  --dc|@{selected|spell_save_dc}\n  --saveFormula|5eDEX\n  --damageFormula1|[[8d6]]\n  --damageType1|fire\n  --zeroHPmarker|dead\n  --fx|burst-fire\n}}',
     ],
     [
-      'Healing with no save',
+      'healing',
       '!smartaoe {{\n  --aoeType|circle, float\n  --radius|15ft\n  --noSave|true\n  --damageFormula1|-10\n  --autoApply|true\n}}',
     ],
   ];
 
-  /** Tips for the help handout: [title, text]. Mirrors the README. Text in `backticks` is shown as code. */
-  const HANDOUT_TIPS = [
-    [
-      'Jumpgate layering',
-      'In Jumpgate the AoE squares can cover tokens (a Roll20 issue). Add `--aoeLayer|map`, or refresh the browser. Clicking the control token may select a square instead; Trigger still works.',
-    ],
-    ['Attached squares and circles', 'Fixed-radius squares/circles without `float` only fit one-square casters.'],
-    [
-      'Line lengths',
-      'Lines use true distance, so diagonals are shorter than 5e grid counting. Leave out `--radius` and place the token by hand for an exact count.',
-    ],
-    [
-      'Called from other scripts',
-      'Pass `--selectedID` and `--playerID`, or install SelectManager and run `!smconfig +playerid` once.',
-    ],
-    [
-      '!forselected and inline rolls',
-      "SelectManager's `!forselected` drops inline rolls, so write rolls as `<<…>>` instead of `[[…]]`, e.g. `--damageFormula1|<<8d6>>`.",
-    ],
-    [
-      '2024 (Beacon) sheets',
-      'Use the Mod Script Sandbox v1.5. Saves, damage-type attributes, `--ignore` and `--resource` read the 2024 sheet; spell slots (`lvlN_slots_expended`) count up to `lvlN_slots_total`. Magic Resistance comes from a feature of that name.',
-    ],
-    ['Stale links', 'If AoEs stop matching the map (e.g. after copying pages), run `!smartclearcache`.'],
-  ];
-
   /**
-   * Grid rules for the help handout: [rules, settings]. Mirrors the README's "Grid rules by game system". Text in
-   * `backticks` is shown as code.
-   */
-  const HANDOUT_GRID_RULES = [
-    [
-      'D&D 5e 2024: an area covering at least half a square affects the whole square',
-      '`--minGridArea|0.5`; cones with `--aoeType|5econe`',
-    ],
-    [
-      'D&D 5e 2014, DMG: the half-square rule is given for circular areas (spheres, cylinders)',
-      '`--minGridArea|0.5` on circles; the defaults on other shapes',
-    ],
-    [
-      "D&D 5e 2014, Xanathar's template method: a square counts if any part of it is under the template",
-      'The defaults (`0.01` / `0.01`); cones with `5econe`',
-    ],
-    [
-      'Pathfinder 1e, D&D 3.5, Starfinder 1e: bursts and cones start at a grid intersection, every second diagonal counts double, and a square is in the area if its far edge is',
-      "`--aoeType|PFcircle, float` or `PFcone` with `--forceIntersection|1` (tests each square's farthest corner)",
-    ],
-    [
-      'Pathfinder 2e, Starfinder 2e: bursts start at a grid corner and are measured like movement; a creature is hit if any square of its space is in the area',
-      "`PFcircle` with `--forceIntersection|1` for bursts, `PFcone` for cones, `line` for lines; keep `--minTokArea` at `0.01`. Emanations (from the sides of a creature's space) aren't modelled exactly: a `PFcircle` from a Medium creature's centre is closest",
-    ],
-    ['Templates where any creature the template touches is affected', 'The defaults (`0.01` / `0.01`)'],
-    [
-      'A square counts only if its centre is in the area',
-      'No exact setting; `--minGridArea|0.5` is closest for circles',
-    ],
-  ];
-
-  /**
-   * Inline styles for the help handout. Roll20 strips <style> blocks, so there is no dark-mode media query: body text
-   * inherits the theme's colour, accents are mid-tones that read on light and dark backgrounds, and tints are
-   * semi-transparent grey.
+   * Inline styles for the help handout (house layout: dark slate with light text, so it reads the same in Roll20's
+   * light and dark themes; SmartAoE's orange accent). Roll20 strips <style> blocks, so every element sets its own.
    */
   const HANDOUT_STYLE = {
-    outer: 'font-family:Arial,sans-serif;font-size:13px;',
-    header: 'background-color:#8b1e1e;color:#fff;padding:10px 12px;border-radius:6px;',
-    h1: 'margin:0;font-size:20px;color:#fff;',
-    subtitle: 'margin:4px 0 0 0;font-size:12px;color:#f3d9c9;',
-    h2: 'margin:18px 0 6px 0;font-size:16px;color:#cc5a32;border-bottom:2px solid #e0a35b;padding-bottom:2px;',
-    h3: 'margin:12px 0 4px 0;font-size:14px;color:#cc5a32;',
-    p: 'margin:4px 0 8px 0;line-height:1.4;',
-    table: 'width:100%;border-collapse:collapse;margin:4px 0 10px 0;',
-    th: 'background-color:#a8401f;color:#fff;text-align:left;padding:4px 6px;',
-    td: 'padding:4px 6px;border-bottom:1px solid rgba(128,128,128,0.35);vertical-align:top;',
-    code: 'font-family:monospace;background-color:rgba(128,128,128,0.2);border:1px solid rgba(128,128,128,0.35);border-radius:3px;padding:0 3px;',
-    pre: 'font-family:monospace;background-color:rgba(128,128,128,0.12);border:1px solid rgba(128,128,128,0.35);padding:6px;white-space:pre-wrap;margin:4px 0 10px 0;',
-    footer: 'margin-top:16px;font-size:11px;opacity:0.75;',
+    outer: `background:${COLOR_CARD_BG_BOTTOM};color:${COLOR_TEXT};padding:14px 18px;border:1px solid ${COLOR_BORDER};border-radius:6px;font-family:Arial,sans-serif;font-size:13px;line-height:1.5;`,
+    header: `background:${COLOR_HEADER_BG};padding:12px;border-radius:4px;text-align:center;border-bottom:3px solid ${COLOR_ACCENT};margin-bottom:12px;`,
+    h1: `color:${COLOR_HEADER_TEXT};margin:0;font-size:1.8em;letter-spacing:0.05em;`,
+    subtitle: `color:${COLOR_MUTED};margin:4px 0 0 0;font-size:0.9em;`,
+    h2: `color:${COLOR_ACCENT};border-bottom:1px solid ${COLOR_BORDER};padding-bottom:3px;margin:18px 0 8px 0;font-size:1.25em;`,
+    h3: `color:${COLOR_ACCENT};margin:12px 0 4px 0;font-size:1.05em;`,
+    p: `color:${COLOR_TEXT};margin:6px 0;`,
+    li: `color:${COLOR_TEXT};margin:3px 0;`,
+    table: 'width:100%;border-collapse:collapse;margin:6px 0;font-size:0.92em;',
+    th: `background:${COLOR_HEADER_BG};color:${COLOR_HEADER_TEXT};padding:5px 8px;text-align:left;border:1px solid ${COLOR_BORDER};`,
+    td: `padding:5px 8px;border:1px solid ${COLOR_BORDER};vertical-align:top;color:${COLOR_TEXT};`,
+    code: 'font-family:monospace;color:#ffd58a;',
+    pre: `font-family:monospace;color:#ffd58a;background:${COLOR_HEADER_BG};border:1px solid ${COLOR_BORDER};padding:6px;white-space:pre-wrap;margin:4px 0 10px 0;`,
+    link: `color:${COLOR_ACCENT};`,
+    footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:16px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
+    btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
+    btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
   };
 
   /**
-   * Escapes text for handout HTML.
+   * Escapes text for handout HTML, including the characters Roll20 reads as attribute, ability and query syntax.
    *
    * @param {*} text - Value to escape.
    * @returns {string} HTML-safe text.
    */
   const escapeHandoutHtml = function (text) {
-    return String(text ?? '').replace(
+    return String(text ?? '').replaceAll(
       /[&<>"'{}|@]/g,
       (ch) =>
         ({
@@ -3722,15 +5431,15 @@ const SmartAoEMod = (() => {
   };
 
   /**
-   * Builds a handout table from rows of already-escaped HTML cells.
+   * Builds a handout table.
    *
-   * @param {string[]}   headings - Column headings.
+   * @param {string[]}   headings - Column headings (plain text).
    * @param {string[][]} rows     - Cell HTML per row.
    * @returns {string} Table HTML.
    */
   const handoutTable = function (headings, rows) {
     const S = HANDOUT_STYLE;
-    const head = headings.map((h) => `<th style="${S.th}">${h}</th>`).join('');
+    const head = headings.map((h) => `<th style="${S.th}">${escapeHandoutHtml(h)}</th>`).join('');
     const cell = (c) => `<td style="${S.td}">${c}</td>`;
     const body = rows.map((cells) => `<tr>${cells.map(cell).join('')}</tr>`).join('');
     return `<table style="${S.table}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
@@ -3748,7 +5457,7 @@ const SmartAoEMod = (() => {
 
   /**
    * Escapes text for the handout, showing the parts in `backticks` as inline code that doesn't break across lines
-   * (e.g. after the "--" of a parameter).
+   * and **bold** as bold.
    *
    * @param {string} text - Plain text with optional `code` spans.
    * @returns {string} HTML.
@@ -3759,101 +5468,193 @@ const SmartAoEMod = (() => {
       .map((part, i) =>
         i % 2 === 1
           ? `<span style="${HANDOUT_STYLE.code}white-space:nowrap;">${escapeHandoutHtml(part)}</span>`
-          : escapeHandoutHtml(part),
+          : escapeHandoutHtml(part).replaceAll(/\*\*([^*]+)\*\*/g, '<b>$1</b>'),
       )
       .join('');
   };
 
   /**
-   * Generates the help handout HTML.
+   * Builds the handout's header: the title and a line of small print. The Mod's icon is the handout's journal avatar,
+   * which Roll20 shows above the notes and in the Journal list, so the header does not repeat it.
    *
-   * @returns {string} Handout notes HTML.
+   * @param {string} title - Title text.
+   * @param {string} subtitle - Small print.
+   * @returns {string} HTML.
    */
-  const buildHandoutHtml = function () {
+  const handoutHeader = function (title, subtitle) {
     const S = HANDOUT_STYLE;
-    const p = (html) => `<p style="${S.p}">${html}</p>`;
-    const overview =
-      `<h2 style="${S.h2}">Overview</h2>` +
-      p(
-        'SmartAoE draws areas of effect on gridded maps and decides consistently which squares and creatures are inside. ' +
-          'It can roll saving throws, apply damage (with resistances, vulnerabilities and immunities), add condition markers and post a results card. ' +
-          'This handout is GM-only and is rebuilt every time the script loads.',
-      );
-    const quickStart =
-      `<h2 style="${S.h2}">Quick start</h2><ol style="${S.p}">` +
-      [
-        `Select the caster’s token and run a ${handoutCode('!smartaoe')} macro (the ${handoutCode('AoEGenerator')} macro whispers a menu of ready-made AoEs).`,
-        'Move the control token (the reticle) to aim; cones and lines run from the caster towards it.',
-        `Select the control token and run ${handoutCode('!smarttrigger')} (token action Trigger-ALL). Saves are rolled and a results card is posted.`,
-        `With ${handoutCode('--autoApply|true')} damage and markers are applied at once; otherwise use the buttons on the card.`,
-        `Delete the control token (or use ${handoutCode('--instant')}) to remove the AoE.`,
-      ]
-        .map((li) => `<li>${li}</li>`)
-        .join('') +
-      '</ol>';
-    const commands =
-      `<h2 style="${S.h2}">Commands</h2>` +
-      handoutTable(
-        ['Command', 'Description'],
-        HANDOUT_COMMANDS.map(([cmd, desc]) => [handoutCode(cmd), escapeHandoutHtml(desc)]),
-      );
-    const params =
-      `<h2 style="${S.h2}">!smartaoe parameters</h2>` +
-      p('Parameters are case-insensitive. Yes/no options accept true/yes/1 and false/no/0.') +
-      HANDOUT_PARAMS.map(
-        ([group, rows]) =>
-          `<h3 style="${S.h3}">${escapeHandoutHtml(group)}</h3>` +
-          handoutTable(
-            ['Parameter', 'Values', 'Default'],
-            rows.map(([name, values, def]) => [handoutCode(name), escapeHandoutHtml(values), escapeHandoutHtml(def)]),
-          ),
-      ).join('');
-    const examples =
-      `<h2 style="${S.h2}">Examples</h2>` +
-      HANDOUT_EXAMPLES.map(
-        ([title, macro]) =>
-          `<h3 style="${S.h3}">${escapeHandoutHtml(title)}</h3><pre style="${S.pre}">${escapeHandoutHtml(macro)}</pre>`,
-      ).join('');
-    const gridRules =
-      `<h2 style="${S.h2}">Grid rules by game system</h2>` +
-      p(
-        `Two settings decide which squares and creatures an AoE hits: ${handoutCode('--minGridArea')} (how much of a square must be covered for it to count) and ${handoutCode('--minTokArea')} (how much of a token must be in the counted squares). Both default to ${handoutCode('0.01')}, so almost any overlap counts. Set them to match your game’s rules:`,
-      ) +
-      handoutTable(
-        ['Rules', 'Settings'],
-        HANDOUT_GRID_RULES.map(([rules, settings]) => [escapeHandoutHtml(rules), handoutText(settings)]),
-      ) +
-      p(
-        '<b>The drawn squares are the ruling.</b> SmartAoE works out how much of each square the shape covers and draws only the squares that count, so there is no template edge to judge by eye, whichever rule you use.',
-      ) +
-      p(
-        `<b>Creature size.</b> Hits are decided by squares, not by how much of a creature the area covers. A token is hit when at least ${handoutCode('--minTokArea')} of it lies in counted squares. With the default ${handoutCode('0.01')}, a Tiny creature in a counted square is hit however small its token, and a token that straddles squares is hit if any part of it is in a counted square. Raise ${handoutCode('--minTokArea')} (e.g. ${handoutCode('0.5')}) only if your table wants most of a creature’s space to be inside.`,
-      ) +
-      p(
-        'SmartAoE needs a gridded page. These are guides: check your rulebook, as tables often house-rule areas of effect.',
-      );
-    const integration =
-      `<h2 style="${S.h2}">Other scripts</h2>` +
-      p(
-        `Scripts can react to SmartAoE’s token changes with ${handoutCode('SmartAoE.ObserveTokenChange(fn)')}, and read the 0 HP marker tags it has used with ${handoutCode('SmartAoE.ZeroHPMarkers()')}. HealthColors uses both.`,
-      );
-    const tips =
-      `<h2 style="${S.h2}">Tips &amp; known limitations</h2><ul style="${S.p}">` +
-      HANDOUT_TIPS.map(
-        ([t, x]) => `<li style="margin-bottom:4px;"><b>${escapeHandoutHtml(t)}:</b> ${handoutText(x)}</li>`,
-      ).join('') +
-      '</ul>';
-    const footer = `<p style="${S.footer}">${scriptName} v${version} · Author David M. (djmoorehead) · Full documentation: wiki.roll20.net/SmartAoE</p>`;
+    return `<div style="${S.header}"><h1 style="${S.h1}">${escapeHandoutHtml(title)}</h1><p style="${S.subtitle}">${escapeHandoutHtml(subtitle)}</p></div>`;
+  };
+
+  /**
+   * Builds a flag image for a locale (Roll20 on Windows shows emoji flags as letter pairs).
+   *
+   * @param {object} locale - Locale metadata.
+   * @returns {string} HTML.
+   */
+  const buildLocaleFlag = function (locale) {
+    const codepoints = Array.from(String(locale.flag || '').trim())
+      .map((c) => c.codePointAt(0).toString(16))
+      .join('-');
+    if (!codepoints) return '';
+    const label = escapeHandoutHtml(locale.flagLabel || locale.name);
+    return `<img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/${codepoints}.svg" alt="${label}" title="${label}" style="width:1.1em;height:1.1em;vertical-align:-0.15em;margin-right:4px;" />`;
+  };
+
+  /**
+   * Builds the first cell of a Languages table row: the flag and code as a button that switches the Mod to that
+   * language. The language in use is a primary button; the others are secondary ones.
+   *
+   * @param {object} locale - Locale metadata.
+   * @param {string} current - Locale code in use.
+   * @returns {string} HTML anchor.
+   */
+  const buildLocaleButton = function (locale, current) {
+    const style = locale.code === current ? HANDOUT_STYLE.btn : HANDOUT_STYLE.btnDark;
+    const command = `${COMMAND} set language ${locale.code}`;
+    return `<a href="${escapeHandoutHtml(command)}" style="${style}white-space:nowrap;">${buildLocaleFlag(locale)}${escapeHandoutHtml(locale.code)}</a>`;
+  };
+
+  /**
+   * A spell template's shape in words, such as "20-ft radius".
+   *
+   * @param {object} spell - Template.
+   * @param {string} rules - '2014' or '2024'.
+   * @param {string} lang - Locale.
+   * @returns {string} Text.
+   */
+  const spellShapeText = (spell, rules, lang) =>
+    t(`spells.shapes.${spell.shape}`, lang, { size: spellSize(spell, rules), width: spell.width ?? '' });
+
+  /**
+   * Builds the spell templates section: how to use them, the command one template makes, and a table of every
+   * template.
+   *
+   * @param {string} lang - Locale.
+   * @param {string} rules - The spellRules setting.
+   * @returns {string} HTML.
+   */
+  const buildSpellsSection = function (lang, rules) {
+    const S = HANDOUT_STYLE;
+    const usage = (tRaw('handout.spells.usage', lang) || []).map((x) => `<li style="${S.li}">${handoutText(x)}</li>`);
+    const rows = SPELL_TEMPLATES.map((spell) => {
+      const sizes = typeof spell.size === 'number' ? '' : ` (2014: ${spell.size['2014']} ft)`;
+      return [
+        `${escapeHandoutHtml(spell.name)}${spell.lasting ? ' ⟳' : ''}`,
+        escapeHandoutHtml(spellShapeText(spell, '2024', lang) + sizes),
+        escapeHandoutHtml(spell.books.map((b) => t(`spells.books.${b}`, lang)).join(', ')),
+        handoutCode(`${COMMAND} spell ${spell.key}`),
+      ];
+    });
     return (
-      `<div style="${S.outer}"><div style="${S.header}"><h1 style="${S.h1}">${scriptName}</h1>` +
-      `<p style="${S.subtitle}">Version ${version} · Help &amp; Reference</p></div>` +
-      `${overview}${quickStart}${commands}${params}${examples}${gridRules}${integration}${tips}${footer}</div>`
+      `<p style="${S.p}">${handoutText(t('handout.spells.intro', lang))}</p>` +
+      `<ul>${usage.join('')}</ul>` +
+      `<pre style="${S.pre}">${escapeHandoutHtml(spellCommand(findSpellTemplate('fireball'), rules))}</pre>` +
+      handoutTable(
+        ['colSpell', 'colShape', 'colBooks', 'colCommand'].map((k) => t(`handout.spells.${k}`, lang)),
+        rows,
+      )
     );
   };
 
   /**
-   * Creates the GM-only help handout, or rewrites its notes when it already exists.
-   * Extra handouts with the same name are left alone (only the first is updated).
+   * Generates the help handout HTML.
+   *
+   * @param {string} [locale] - Locale code (default: the language setting).
+   * @returns {string} Handout notes HTML.
+   */
+  const buildHandoutHtml = function (locale = getConfig().language) {
+    const lang = getLocale(locale);
+    const S = HANDOUT_STYLE;
+    const tx = (key, vars) => t(`handout.${key}`, lang, vars);
+    const p = (key) => `<p style="${S.p}">${handoutText(tx(key))}</p>`;
+    const list = (key, tag = 'ul') =>
+      `<${tag}>${(tRaw(`handout.${key}`, lang) || []).map((x) => `<li style="${S.li}">${handoutText(x)}</li>`).join('')}</${tag}>`;
+    const section = (key, body) => `<h2 style="${S.h2}">${escapeHandoutHtml(tx(`${key}.heading`))}</h2>${body}`;
+    const pairs = (key) => tRaw(`handout.${key}`, lang) || [];
+
+    const commands = handoutTable(
+      [tx('commands.colCommand'), tx('commands.colDesc')],
+      HANDOUT_COMMANDS.map(([cmd, key]) => [handoutCode(cmd), handoutText(tx(`commands.${key}`))]),
+    );
+    const params =
+      p('params.intro') +
+      HANDOUT_PARAMS.map(
+        ([group, rows]) =>
+          `<h3 style="${S.h3}">${escapeHandoutHtml(tx(`params.groups.${group}`))}</h3>` +
+          handoutTable(
+            [tx('params.colParameter'), tx('params.colValues'), tx('params.colDefault')],
+            rows.map(([name, key]) => [
+              handoutCode(name),
+              escapeHandoutHtml(tx(`params.rows.${key}.values`)),
+              escapeHandoutHtml(tx(`params.rows.${key}.def`)),
+            ]),
+          ),
+      ).join('');
+    const examples = HANDOUT_EXAMPLES.map(
+      ([key, macro]) =>
+        `<h3 style="${S.h3}">${escapeHandoutHtml(tx(`examples.${key}`))}</h3><pre style="${S.pre}">${escapeHandoutHtml(macro)}</pre>`,
+    ).join('');
+    const grid =
+      p('grid.intro') +
+      handoutTable(
+        [tx('grid.colRules'), tx('grid.colSettings')],
+        pairs('grid.rows').map(([rules, settings]) => [handoutText(rules), handoutText(settings)]),
+      ) +
+      p('grid.ruling') +
+      p('grid.size') +
+      p('grid.note');
+    const tips = `<ul>${pairs('tips.rows')
+      .map(([title, text]) => `<li style="${S.li}"><b>${escapeHandoutHtml(title)}:</b> ${handoutText(text)}</li>`)
+      .join('')}</ul>`;
+    const settings =
+      p('settings.intro') +
+      handoutTable(
+        [tx('settings.colKey'), tx('settings.colName'), tx('settings.colDesc')],
+        SETTINGS.map(([key]) => [
+          handoutCode(key),
+          escapeHandoutHtml(t(`settings.${key}.label`, lang)),
+          escapeHandoutHtml(t(`settings.${key}.desc`, lang)),
+        ]),
+      );
+    const languages =
+      `<p style="${S.p}">${handoutText(tx('languages.body'))} ${handoutText(tx('languages.switch'))}</p>` +
+      handoutTable(
+        [tx('languages.colCode'), tx('languages.colName'), tx('languages.colNative')],
+        LOCALE_DEFINITIONS.map((l) => [
+          buildLocaleButton(l, lang),
+          escapeHandoutHtml(l.name),
+          escapeHandoutHtml(l.nativeName || l.name),
+        ]),
+      );
+    const { original, maintainer } = AUTHOR_LINKS;
+    const credits =
+      `<p style="${S.p}">${escapeHandoutHtml(tx('credits.original'))} <a href="${original.profile}" style="${S.link}">${escapeHandoutHtml(original.name)}</a></p>` +
+      `<p style="${S.p}">${escapeHandoutHtml(tx('credits.maintainer'))} <a href="${maintainer.profile}" style="${S.link}">${maintainer.name}</a> • <a href="${maintainer.github}" style="${S.link}">GitHub</a></p>`;
+
+    return [
+      `<div style="${S.outer}${getDirectionStyle(lang)}">`,
+      handoutHeader(scriptName, `${tx('versionLabel')} ${version} • ${tx('subtitle')}`),
+      section('overview', p('overview.body')),
+      section('quickStart', list('quickStart.steps', 'ol')),
+      section('spells', buildSpellsSection(lang, getConfig().spellRules)),
+      section('commands', commands),
+      section('params', params),
+      section('examples', examples),
+      section('grid', grid),
+      section('integration', p('integration.body')),
+      section('tips', tips),
+      section('settings', settings),
+      section('languages', languages),
+      section('credits', credits),
+      `<div style="${S.footer}">${scriptName} ${version} • ${escapeHandoutHtml(tx('footer'))}</div>`,
+      '</div>',
+    ].join('');
+  };
+
+  /**
+   * Creates the GM-only help handout, or rewrites its notes when it already exists. It keeps the Mod's icon as its
+   * journal avatar. Extra handouts with the same name are left alone (only the first is updated).
    *
    * @returns {object|undefined} The Roll20 handout, or undefined if it could not be written.
    */
@@ -3865,11 +5666,11 @@ const SmartAoEMod = (() => {
           name: HANDOUT_NAME,
           inplayerjournals: '',
           controlledby: '',
-          avatar: HANDOUT_ICON,
+          ...(HANDOUT_ICON ? { avatar: HANDOUT_ICON } : {}),
         });
       if (!handout) return undefined;
       handout.set({ inplayerjournals: '', controlledby: '' });
-      if (!String(handout.get('avatar') || '').includes(HANDOUT_ICON_PATH)) {
+      if (HANDOUT_ICON && !String(handout.get('avatar') || '').includes(HANDOUT_ICON_PATH)) {
         handout.set('avatar', HANDOUT_ICON);
       }
       handout.set('notes', buildHandoutHtml());
@@ -3891,21 +5692,6 @@ const SmartAoEMod = (() => {
     const player = getObj('player', msg.playerid);
     const who = player ? player.get('_displayname') : undefined;
     return { who, whisperString: who === undefined ? fallback : `/w "${who}"` };
-  };
-
-  /**
-   * Handles `!smarthelp`: rebuilds the help handout and whispers the caller a link to it.
-   *
-   * @param {object} msg - Roll20 chat message.
-   * @returns {Promise<void>}
-   */
-  const handleHelpCommand = async function (msg) {
-    const { whisperString } = getCaller(msg, '/w gm');
-    const handout = installHandout();
-    const link = handout
-      ? `[Open the SmartAoE help handout](http://journal.roll20.net/handout/${handout.id})`
-      : 'Could not create the help handout; see the API console.';
-    sendChat(scriptName, `${whisperString} ${link}`, null, { noarchive: true });
   };
 
   // ————— CHAT COMMANDS —————
@@ -3944,26 +5730,6 @@ const SmartAoEMod = (() => {
   };
 
   /**
-   * Handles `!smartclearcache`. Resets SmartAoE's state, unlinking every AoE in the campaign (existing paths and
-   * control tokens are left on the board), and whispers a confirmation to the caller.
-   *
-   * @param {object} msg - Roll20 chat message.
-   * @returns {Promise<void>}
-   */
-  const handleClearCacheCommand = async function (msg) {
-    const { whisperString } = getCaller(msg);
-    resetLinks();
-    sendChat(
-      scriptName,
-      `${whisperString} The SmartAoE cache has been cleared and all AoEs have been unlinked!<br>Any active AoEs in the campaign will have to be deleted manually.`,
-      null,
-      {
-        noarchive: true,
-      },
-    );
-  };
-
-  /**
    * Handles `!smartremove [tokenID]`. Deletes the AoE links, paths and control tokens for the given token, or the
    * first selected token if no ID is passed; whispers an error if neither is available.
    *
@@ -3983,20 +5749,13 @@ const SmartAoEMod = (() => {
     } else if (msg.selected) {
       tokID = msg.selected[0]._id;
     } else {
-      sendChat(
-        scriptName,
-        `${whisperString} You must have a token selected or pass a valid token_id in order to proceed`,
-        null,
-        {
-          noarchive: true,
-        },
-      );
+      sayError(whisperString, tr('errors.selectToken'));
       return;
     }
 
     tok = getObj('graphic', tokID);
     if (!tok) {
-      sendChat(scriptName, `${whisperString} Unable to find a token with id = ${tokID}`, null, { noarchive: true });
+      sayError(whisperString, tr('errors.noToken', { id: tokID }));
       return;
     }
     deleteAoELinksAndControlToks(tok);
@@ -4021,14 +5780,7 @@ const SmartAoEMod = (() => {
     } else if (msg.selected && msg.selected.length > 0) {
       targetTokID = msg.selected[0]._id;
     } else {
-      sendChat(
-        scriptName,
-        `${whisperString} You must have a token selected or pass a valid token_id in order to proceed`,
-        null,
-        {
-          noarchive: true,
-        },
-      );
+      sayError(whisperString, tr('errors.selectToken'));
       return;
     }
     targetTok = getObj('graphic', targetTokID);
@@ -4042,9 +5794,7 @@ const SmartAoEMod = (() => {
         });
       }
     } else {
-      sendChat(scriptName, `${whisperString} Unable to find a token with id = ${targetTokID}`, null, {
-        noarchive: true,
-      });
+      sayError(whisperString, tr('errors.noToken', { id: targetTokID }));
     }
   };
 
@@ -4081,24 +5831,13 @@ const SmartAoEMod = (() => {
     if (token) {
       damageMsg = applyDamage(tokenID, name, bar, damageArr, zeroHPmarker, removeAtZero);
 
-      if (gmWhisper) {
-        sendChat(scriptName, `/w gm ${damageMsg}`);
-      } else {
-        sendChat(scriptName, `${whisperString} ${damageMsg}`);
-      }
+      sayLine(gmWhisper ? '/w gm' : whisperString, damageMsg);
 
       if (marker) {
         addStatusMarkers(tokenID, marker);
       }
     } else {
-      sendChat(
-        scriptName,
-        `${whisperString} TokenID ${tokenID} does not seem to exist. Perhaps it was deleted or the id is incorrect.`,
-        null,
-        {
-          noarchive: true,
-        },
-      );
+      sayError(whisperString, tr('errors.noTokenMaybeDeleted', { id: tokenID }));
     }
   };
 
@@ -4116,9 +5855,7 @@ const SmartAoEMod = (() => {
     //the chat card buttons pass the token id; typed by hand, the selected token is pinged
     const tokenID = args[1] || msg.selected?.[0]?._id;
     if (tokenID === undefined) {
-      sendChat(scriptName, `${whisperString} Select a token, or give its token id, to ping it.`, null, {
-        noarchive: true,
-      });
+      sayError(whisperString, tr('errors.selectTokenToPing'));
       return;
     }
 
@@ -4131,14 +5868,7 @@ const SmartAoEMod = (() => {
         sendPing(token.get('left'), token.get('top'), page.get('_id'), msg.playerid, true, msg.playerid);
       }
     } else {
-      sendChat(
-        scriptName,
-        `${whisperString} TokenID ${tokenID} does not exist. Perhaps it was deleted or the id is incorrect.`,
-        null,
-        {
-          noarchive: true,
-        },
-      );
+      sayError(whisperString, tr('errors.noTokenMaybeDeleted', { id: tokenID }));
     }
   };
 
@@ -4158,7 +5888,7 @@ const SmartAoEMod = (() => {
     }
     const tok = msg.selected?.[0] ? getObj('graphic', msg.selected[0]._id) : undefined;
     if (!tok) {
-      sendChat(scriptName, `${whisperString} You must select a token to proceed`);
+      sayError(whisperString, tr('errors.selectTokenToRotate'));
       return;
     }
     //"ccw" rotates the originPt counter-clockwise; anything else clockwise
@@ -4489,11 +6219,7 @@ const SmartAoEMod = (() => {
       index = inline.replace(/\$\[\[/, '').replace(/\]\]/, '');
       if (parsedInlines[index]?.total === undefined) {
         //Square brackets are sent as entities: sendChat would try to roll a literal [[formula]] and crash the sandbox
-        throw new ChatError(
-          ` Error: Inline roll ${Number(index) + 1} has no result. Another Mod probably sent this command on without ` +
-            `its rolls, as SelectManager's !forselected does. Write the roll as &lt;&lt;formula&gt;&gt; instead of ` +
-            `&#91;&#91;formula&#93;&#93;, for example --damageFormula1|&lt;&lt;8d6&gt;&gt;, so SmartAoE rolls it itself.`,
-        );
+        throw new ChatError(tr('errors.inlineRoll', { index: Number(index) + 1 }));
       }
       str = str.replace(inline, parsedInlines[index].total);
       inlineArr.push(parsedInlines[index]);
@@ -5013,7 +6739,7 @@ const SmartAoEMod = (() => {
       //a plain "cone" is a 90deg cone; only a width that is given but unreadable is worth a warning
       o.coneWidth = tempType.length > 1 && tempType[1] !== '' ? Number.parseFloat(tempType[1]) : 90;
       if (!isNumber(o.coneWidth)) {
-        sendChat(scriptName, `${ctx.whisperString} Unable to determine cone width. 90deg cone will be used.`);
+        sayLine(ctx.whisperString, tr('messages.coneWidth'));
         o.coneWidth = 90;
       }
     }
@@ -5066,10 +6792,7 @@ const SmartAoEMod = (() => {
         //player was obtained from msg.playerid. Will fail when called from API
         o[key] = ctx.player.get('color') + '50';
       } else {
-        sendChat(
-          scriptName,
-          `${ctx.whisperString} Error attempting to set ${key} to player color, so default color will be used`,
-        );
+        sayLine(ctx.whisperString, tr('messages.playerColour', { key }));
       }
     } else if ('API' === ctx.msg.playerid) {
       //attempt to get player color later in the script (after all args have been parsed - user should have passed a playerID)
@@ -5104,7 +6827,7 @@ const SmartAoEMod = (() => {
     if (r.length > 1) {
       o.resourceCost = Number.parseFloat(r[1].trim());
       if (!isNumber(o.resourceCost)) {
-        ctx.errors.push('Non-numeric resource cost detected (' + r[1] + ').');
+        ctx.errors.push(tr('errors.resourceCost', { value: r[1] }));
       }
     } else {
       o.resourceCost = 1;
@@ -5120,14 +6843,14 @@ const SmartAoEMod = (() => {
     o.turnName = t[0];
     if (t.length > 1) {
       if (Number.isNaN(Number.parseInt(t[1]))) {
-        ctx.errors.push('Error: Non-numeric value detected in the turnOrder command. Value will be set to 0.');
+        ctx.errors.push(tr('errors.turnValue'));
       } else {
         o.turnValue = Number.parseInt(t[1]);
       }
     }
     if (t.length > 2) {
       if (Number.isNaN(Number.parseInt(t[2]))) {
-        ctx.errors.push('Error: Non-numeric formula detected in the turnOrder command. Formula will be ignored.');
+        ctx.errors.push(tr('errors.turnFormula'));
       } else {
         o.turnFormula = Number.parseInt(t[2]);
       }
@@ -5145,7 +6868,7 @@ const SmartAoEMod = (() => {
     } else if (words[0].startsWith('wall')) {
       o.blockedBy = words.includes('spread') ? 'spread' : 'line';
     } else {
-      ctx.errors.push('Invalid --blockedBy value. Use "walls", "walls, spread" or "none"');
+      ctx.errors.push(tr('errors.blockedBy'));
     }
   };
 
@@ -5158,7 +6881,7 @@ const SmartAoEMod = (() => {
     } else if (/map/i.test(param)) {
       o.aoeLayer = 'map';
     } else {
-      ctx.errors.push('Invalid layer requested. Valid layers are "object(s)", "token", "tok", "gm","map"');
+      ctx.errors.push(tr('errors.layer'));
     }
   };
 
@@ -5245,7 +6968,7 @@ const SmartAoEMod = (() => {
         o.gridColor = toFullColor(param.split('#')[1]);
       }
     },
-    instant: onlyYes('instant'),
+    instant: yesNo('instant'),
     isdrawing: (o, param) => {
       if (o.aoeFloat || isYes(param)) {
         o.isDrawing = true;
@@ -5254,7 +6977,7 @@ const SmartAoEMod = (() => {
     ignore: (o, param) => {
       const ig = nameList(param);
       if (ig.length < 2) {
-        throw new ChatError('Invalid argument syntax.<br>Structure is --ignore|attrName,value');
+        throw new ChatError(tr('errors.ignore'));
       }
       o.ignoreAttr = ig[0];
       o.ignoreVal = ig[1];
@@ -5351,7 +7074,7 @@ const SmartAoEMod = (() => {
       if (reader) {
         reader(options, arg.params.trim(), { ...ctx, inlines: arg.inlines, errors });
       } else {
-        errors.push('Unexpected argument identifier (' + option + ').');
+        errors.push(tr('errors.unknownParameter', { name: option }));
       }
     }
     return { options, errors };
@@ -5386,16 +7109,13 @@ const SmartAoEMod = (() => {
   const findOrigin = function (msg, o, caller) {
     const { who, whisperString } = caller;
     if (o.selectedID === undefined && msg.selected === undefined) {
-      sendChat(scriptName, `${whisperString} You must either select a token or pass the tokenID via --selectedID`);
+      sayError(whisperString, tr('errors.selectCaster'));
       return undefined;
     }
     if ('API' === msg.playerid) {
       //SmartAoE WAS CALLED BY ANOTHER API SCRIPT
       if (o.playerID === undefined || o.selectedID === undefined) {
-        sendChat(
-          scriptName,
-          'When SmartAoE is called by another script, it must pass both the selected token ID and the playerID',
-        );
+        sayError('', tr('errors.apiNeedsIds'));
         return undefined;
       }
       const p = getObj('player', o.playerID);
@@ -5416,10 +7136,7 @@ const SmartAoEMod = (() => {
       //may have passed the character_id instead of token_id. Attempt to get oTok from the player page
       oTok = findObjs({ _pageid: Campaign().get('playerpageid'), _type: 'graphic', represents: o.selectedID })[0];
       if (oTok === undefined) {
-        sendChat(
-          scriptName,
-          'Unable to find the origin token from the selectedID<br>If a characterID was passed, check the player ribbon page.',
-        );
+        sayError('', tr('errors.noOrigin'));
         return undefined;
       }
     }
@@ -5471,7 +7188,7 @@ const SmartAoEMod = (() => {
     const limit = Number.parseFloat(rawLimit);
     if (!isNumber(limit)) {
       const shown = rawLimit ? ` (${rawLimit})` : '';
-      whisperResource(`The limit for ${o.resourceAlias} ('${resourceLimit}') is not found or not a number${shown}.`);
+      whisperResource(tr('errors.resourceLimit', { alias: o.resourceAlias, limit: resourceLimit, shown }), true);
       return { ok: false, limit: undefined };
     }
     return { ok: true, limit };
@@ -5496,9 +7213,7 @@ const SmartAoEMod = (() => {
       await setSheetItem(charID, resource.sheetName, newVal, 'current', { allowThrow: true });
       return true;
     } catch (err) {
-      whisperResource(
-        `Could not update ${o.resourceAlias} ('${o.resourceName}') on the sheet, so the AoE was not created. The sheet may not allow scripts to change it.`,
-      );
+      whisperResource(tr('errors.resourceWrite', { alias: o.resourceAlias, name: o.resourceName }), true);
       log(`${scriptName}: setSheetItem failed for ${o.resourceName}: ${err?.message ? err.message : err}`);
       return false;
     }
@@ -5522,16 +7237,16 @@ const SmartAoEMod = (() => {
       return true;
     }
     const charID = oChar.get('_id');
-    const whisperResource = (msgText) => sendChat(scriptName, `${whisperString} ${msgText}`, null, { noarchive: true });
+    const whisperResource = (msgText, isError = false) => (isError ? sayError : sayLine)(whisperString, msgText);
     //legacy attribute object, or a sheet item on Beacon sheets (e.g. D&D 2024)
     const resource = await readCharacterValue(charID, o.resourceName);
     if (!resource) {
-      whisperResource(`Resource '${o.resourceName}' is not found.`);
+      whisperResource(tr('errors.resourceMissing', { name: o.resourceName }), true);
       return false;
     }
     const current = Number.parseFloat(resource.raw);
     if (!isNumber(current)) {
-      whisperResource(`Non-numeric current resource value detected (${o.resourceName} = ${resource.raw})`);
+      whisperResource(tr('errors.resourceNotNumber', { name: o.resourceName, value: resource.raw }), true);
       return false;
     }
     const { ok, limit } = await readResourceLimit(charID, resource, o, whisperResource);
@@ -5543,11 +7258,11 @@ const SmartAoEMod = (() => {
     const countsUp = limit !== undefined;
     const newVal = countsUp ? current + o.resourceCost : current - o.resourceCost;
     if (countsUp && newVal > limit) {
-      whisperResource(`Not enough ${alias}! <br> ${alias} used = ${current} of ${limit}, Cost = ${o.resourceCost}`);
+      whisperResource(tr('errors.notEnoughUp', { alias, current, limit, cost: o.resourceCost }), true);
       return false;
     }
     if (!countsUp && newVal < 0) {
-      whisperResource(`Not enough ${alias}! <br> Current ${alias} = ${current}, Cost = ${o.resourceCost}`);
+      whisperResource(tr('errors.notEnoughDown', { alias, current, cost: o.resourceCost }), true);
       return false;
     }
     if (!(await writeResource(charID, resource, newVal, o, whisperResource))) {
@@ -5555,8 +7270,8 @@ const SmartAoEMod = (() => {
     }
     whisperResource(
       countsUp
-        ? `${alias}: ${o.resourceCost} used. Now ${newVal} of ${limit} used.`
-        : `${alias} reduced by ${o.resourceCost}. Current value = ${newVal}`,
+        ? tr('messages.resourceSpentUp', { alias, cost: o.resourceCost, value: newVal, limit })
+        : tr('messages.resourceSpentDown', { alias, cost: o.resourceCost, value: newVal }),
     );
     return true;
   };
@@ -5580,10 +7295,7 @@ const SmartAoEMod = (() => {
     }
     //gridless map, only use page settings
     if (unit === 'u') {
-      sendChat(
-        scriptName,
-        `${whisperString} Warning: Units "u" selected on a gridless map. radius will be calculated in pixels and will probably be much smaller than expected`,
-      );
+      sayLine(whisperString, tr('messages.gridlessUnits'));
       return value;
     }
     return (value * 70) / scale;
@@ -5669,7 +7381,7 @@ const SmartAoEMod = (() => {
     }
     const path = drawFirstSquare([controlTok], oTok, o, ctx.pageID, ctx.gridIncrement);
     if (!path) {
-      sendChat(scriptName, `${ctx.whisperString} Unknown error. createObj failed. AoE path not created.`);
+      sayError(ctx.whisperString, tr('errors.createFailed'));
       return;
     }
     makeAoELink({
@@ -5732,7 +7444,7 @@ const SmartAoEMod = (() => {
 
     const path = drawFirstSquare(controlToks, origin.oTok, o, ctx.pageID, ctx.gridIncrement);
     if (!path) {
-      sendChat(scriptName, `${ctx.whisperString} Unknown error. createObj failed. AoE path not created.`);
+      sayError(ctx.whisperString, tr('errors.createFailed'));
       return;
     }
     //a wall's origin is the second control token spawned
@@ -5758,10 +7470,10 @@ const SmartAoEMod = (() => {
    */
   const checkOptions = function (o, errors) {
     if (Number.isNaN(o.offsetX) || Number.isNaN(o.offsetY)) {
-      errors.push('Non-numeric offset detected. Format is "--offset|#,#" in Squares');
+      errors.push(tr('errors.offsetNotNumber'));
     } else if (o.offsetX > 50 * 70 || o.offsetY > 50 * 70) {
       //In case the offset was entered in pixels
-      errors.push('Offset out of range. Format is "--offset|#,#" in Squares (Max 50)');
+      errors.push(tr('errors.offsetRange'));
     }
     if (!o.noSave && o.saveFormula === '') {
       o.noSave = true;
@@ -5815,7 +7527,7 @@ const SmartAoEMod = (() => {
     const spawnX = oTok.get('left') + offsetToPixels(o.offsetX, oTok.get('width'), gridIncrement);
     const spawnY = oTok.get('top') + offsetToPixels(o.offsetY, oTok.get('height'), gridIncrement);
     if (offPage(thePage, spawnX, spawnY)) {
-      sendChat(scriptName, `${whisperString} Error: The provided offsets would spawn the controlToken off the map!`);
+      sayError(whisperString, tr('errors.offMap'));
       return false;
     }
 
@@ -5825,10 +7537,7 @@ const SmartAoEMod = (() => {
 
     const isSelf = o.controlTokName.toLowerCase() === 'self';
     if (isSelf && !selfAllowed(o)) {
-      sendChat(
-        scriptName,
-        `${whisperString} Config Error: Only AoE's of circle/square, with the float keyword, and with an explicit radius can use --controlTokName|self`,
-      );
+      sayError(whisperString, tr('errors.selfShape'));
       return false;
     }
 
@@ -5844,10 +7553,7 @@ const SmartAoEMod = (() => {
     } else {
       const spawnObj = getCharacterFromName(o.controlTokName);
       if (spawnObj === undefined) {
-        sendChat(
-          scriptName,
-          `${whisperString} Error: Character "${o.controlTokName}" must be in the journal with a default token `,
-        );
+        sayError(whisperString, tr('errors.noControlCharacter', { name: o.controlTokName }));
         return false;
       }
       spawnObj.get('_defaulttoken', (defaultToken) => spawnControlAoE(defaultToken, origin, o, ctx));
@@ -5877,7 +7583,7 @@ const SmartAoEMod = (() => {
     const { oTok } = origin;
     checkOptions(o, errors);
     if (errors.length > 0) {
-      sendChat(scriptName, `${whisperString} ${errors}`);
+      sayError(whisperString, errors.join(' '));
       return;
     }
 
@@ -6195,12 +7901,49 @@ const SmartAoEMod = (() => {
         });
 
         log(`====> From ${scriptName}: Character (${charName}) was created.`);
-        sendChat(
-          scriptName,
-          `/w gm \`\`SmartAoE has generated character (${charName}) with default token and abilities, for use as a control token.\`\``,
-        );
+        sayLine('/w gm', tr('messages.characterMade', { name: charName }));
       }
     }
+  };
+
+  /**
+   * The AoE Generator macro's text: a whispered menu of plain shapes (squares, circles, lines and cones of set sizes)
+   * that run the AoEControlToken character's abilities.
+   *
+   * @returns {string} Macro action text.
+   */
+  const buildGeneratorMacroText = function () {
+    const arrow = `🏹`;
+    const explosion = `💥`;
+    return (
+      `/w gm &{template:default}{{name=AoE Generator}} {{${arrow}${arrow}&nbsp;***CAST AT RANGE*** ${arrow}${arrow}&nbsp;\n` +
+      `**_____Square / Cube______**&nbsp;\n` +
+      `[5ft](~AoEControlToken|5ft-Square) [10ft](~AoEControlToken|10ft-Square) [20ft](~AoEControlToken|20ft-Square) [30ft](~AoEControlToken|30ft-Square) [40ft](~AoEControlToken|40ft-Square)\n` +
+      `**_____Circle / Sphere______**&nbsp;\n` +
+      `[5ft](~AoEControlToken|5ft-Circle) [10ft](~AoEControlToken|10ft-Circle) [20ft](~AoEControlToken|20ft-Circle) [30ft](~AoEControlToken|30ft-Circle) [40ft](~AoEControlToken|40ft-Circle)\n` +
+      `**____PF Circle / Sphere____**&nbsp;\n` +
+      `[5ft](~AoEControlToken|5ft-PF-Circle) [10ft](~AoEControlToken|10ft-PF-Circle) [20ft](~AoEControlToken|20ft-PF-Circle) [30ft](~AoEControlToken|30ft-PF-Circle) [40ft](~AoEControlToken|40ft-PF-Circle)\n` +
+      `------------------------------------------\n` +
+      `((${explosion})) ***FROM CASTER*** ((${explosion}))&nbsp;&nbsp;\n` +
+      `**_____Square / Cube______**&nbsp;\n` +
+      `[5ft](~AoEControlToken|5ft-Square-Caster) [10ft](~AoEControlToken|10ft-Square-Caster) [15ft](~AoEControlToken|15ft-Square-Caster) [20ft](~AoEControlToken|20ft-Square-Caster) [30ft](~AoEControlToken|30ft-Square-Caster)\n` +
+      `[40ft](~AoEControlToken|40ft-Square-Caster) [Variable](~AoEControlToken|Variable-Square)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
+      `**_____Circle / Sphere______**&nbsp;\n` +
+      `[5ft](~AoEControlToken|5ft-Circle-Caster) [10ft](~AoEControlToken|10ft-Circle-Caster) [15ft](~AoEControlToken|15ft-Circle-Caster) [20ft](~AoEControlToken|20ft-Circle-Caster) [30ft](~AoEControlToken|30ft-Circle-Caster)\n` +
+      `[40ft](~AoEControlToken|40ft-Circle-Caster) [Variable](~AoEControlToken|Variable-Circle)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
+      `**____PF Circle / Sphere____**&nbsp;\n` +
+      `[5ft](~AoEControlToken|5ft-PF-Circle-Caster) [10ft](~AoEControlToken|10ft-PF-Circle-Caster) [15ft](~AoEControlToken|15ft-PF-Circle-Caster) [20ft](~AoEControlToken|20ft-PF-Circle-Caster) [30ft](~AoEControlToken|30ft-PF-Circle-Caster)\n` +
+      `[40ft](~AoEControlToken|40ft-PF-Circle-Caster) [Variable](~AoEControlToken|Variable-PF-Circle)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
+      `**__________Line__________**&nbsp;\n` +
+      `[30ft](~AoEControlToken|30ft-Line) [60ft](~AoEControlToken|60ft-Line) [100ft](~AoEControlToken|100ft-Line) [Variable](~AoEControlToken|Variable-Line)\n` +
+      `**_______Cone (Query)______**\n` +
+      `[15ft](~AoEControlToken|15ft-Cone) [30ft](~AoEControlToken|30ft-Cone) [60ft](~AoEControlToken|60ft-Cone) [Variable](~AoEControlToken|Variable-Cone)\n` +
+      `**_________5e-Cone________**\n` +
+      `[15ft](~AoEControlToken|15ft-5eCone) [30ft](~AoEControlToken|30ft-5eCone) [60ft](~AoEControlToken|60ft-5eCone) [Variable](~AoEControlToken|Variable-5eCone)\n` +
+      `**_________PF-Cone________**\n` +
+      `[15ft](~AoEControlToken|15ft-PFCone) [30ft](~AoEControlToken|30ft-PFCone) [60ft](~AoEControlToken|60ft-PFCone) [Variable](~AoEControlToken|Variable-PFCone)\n` +
+      `}}`
+    );
   };
 
   /**
@@ -6221,37 +7964,7 @@ const SmartAoEMod = (() => {
     if (menuMacros.length === 0) {
       log(`====> From ${scriptName}: Creating collections macro: ${macroName}`);
 
-      const arrow = `🏹`;
-      const explosion = `💥`;
-
-      const actionText =
-        `/w gm &{template:default}{{name=AoE Generator}} {{${arrow}${arrow}&nbsp;***CAST AT RANGE*** ${arrow}${arrow}&nbsp;\n` +
-        `**_____Square / Cube______**&nbsp;\n` +
-        `[5ft](~AoEControlToken|5ft-Square) [10ft](~AoEControlToken|10ft-Square) [20ft](~AoEControlToken|20ft-Square) [30ft](~AoEControlToken|30ft-Square) [40ft](~AoEControlToken|40ft-Square)\n` +
-        `**_____Circle / Sphere______**&nbsp;\n` +
-        `[5ft](~AoEControlToken|5ft-Circle) [10ft](~AoEControlToken|10ft-Circle) [20ft](~AoEControlToken|20ft-Circle) [30ft](~AoEControlToken|30ft-Circle) [40ft](~AoEControlToken|40ft-Circle)\n` +
-        `**____PF Circle / Sphere____**&nbsp;\n` +
-        `[5ft](~AoEControlToken|5ft-PF-Circle) [10ft](~AoEControlToken|10ft-PF-Circle) [20ft](~AoEControlToken|20ft-PF-Circle) [30ft](~AoEControlToken|30ft-PF-Circle) [40ft](~AoEControlToken|40ft-PF-Circle)\n` +
-        `------------------------------------------\n` +
-        `((${explosion})) ***FROM CASTER*** ((${explosion}))&nbsp;&nbsp;\n` +
-        `**_____Square / Cube______**&nbsp;\n` +
-        `[5ft](~AoEControlToken|5ft-Square-Caster) [10ft](~AoEControlToken|10ft-Square-Caster) [15ft](~AoEControlToken|15ft-Square-Caster) [20ft](~AoEControlToken|20ft-Square-Caster) [30ft](~AoEControlToken|30ft-Square-Caster)\n` +
-        `[40ft](~AoEControlToken|40ft-Square-Caster) [Variable](~AoEControlToken|Variable-Square)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
-        `**_____Circle / Sphere______**&nbsp;\n` +
-        `[5ft](~AoEControlToken|5ft-Circle-Caster) [10ft](~AoEControlToken|10ft-Circle-Caster) [15ft](~AoEControlToken|15ft-Circle-Caster) [20ft](~AoEControlToken|20ft-Circle-Caster) [30ft](~AoEControlToken|30ft-Circle-Caster)\n` +
-        `[40ft](~AoEControlToken|40ft-Circle-Caster) [Variable](~AoEControlToken|Variable-Circle)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
-        `**____PF Circle / Sphere____**&nbsp;\n` +
-        `[5ft](~AoEControlToken|5ft-PF-Circle-Caster) [10ft](~AoEControlToken|10ft-PF-Circle-Caster) [15ft](~AoEControlToken|15ft-PF-Circle-Caster) [20ft](~AoEControlToken|20ft-PF-Circle-Caster) [30ft](~AoEControlToken|30ft-PF-Circle-Caster)\n` +
-        `[40ft](~AoEControlToken|40ft-PF-Circle-Caster) [Variable](~AoEControlToken|Variable-PF-Circle)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
-        `**__________Line__________**&nbsp;\n` +
-        `[30ft](~AoEControlToken|30ft-Line) [60ft](~AoEControlToken|60ft-Line) [100ft](~AoEControlToken|100ft-Line) [Variable](~AoEControlToken|Variable-Line)\n` +
-        `**_______Cone (Query)______**\n` +
-        `[15ft](~AoEControlToken|15ft-Cone) [30ft](~AoEControlToken|30ft-Cone) [60ft](~AoEControlToken|60ft-Cone) [Variable](~AoEControlToken|Variable-Cone)\n` +
-        `**_________5e-Cone________**\n` +
-        `[15ft](~AoEControlToken|15ft-5eCone) [30ft](~AoEControlToken|30ft-5eCone) [60ft](~AoEControlToken|60ft-5eCone) [Variable](~AoEControlToken|Variable-5eCone)\n` +
-        `**_________PF-Cone________**\n` +
-        `[15ft](~AoEControlToken|15ft-PFCone) [30ft](~AoEControlToken|30ft-PFCone) [60ft](~AoEControlToken|60ft-PFCone) [Variable](~AoEControlToken|Variable-PFCone)\n` +
-        `}}`;
+      const actionText = buildGeneratorMacroText();
 
       const players = findObjs({ _type: 'player' }).filter((p) => playerIsGM(p.get('_id')));
       if (players.length === 0) {
@@ -6264,13 +7977,10 @@ const SmartAoEMod = (() => {
 
       if (macro) {
         log(`====> From ${scriptName}: Collections macro (${macroName}) was created.`);
-        sendChat(
-          scriptName,
-          `/w gm \`\`SmartAoE has created a collections macro named (${macroName}). You may want to trim down the options depending on your game system of choice. \`\``,
-        );
+        sayLine('/w gm', tr('messages.macroMade', { name: macroName }));
       } else {
         log(`====> From ${scriptName}: Failed to create collections macro (${macroName}).`);
-        sendChat(scriptName, `/w gm \`\`SmartAoE failed to create a collections macro named (${macroName}) \`\``);
+        sayError('/w gm', tr('messages.macroFailed', { name: macroName }));
       }
     }
   };
@@ -6313,6 +8023,405 @@ const SmartAoEMod = (() => {
     }
   }
 
+  // ————— MENU, SETTINGS, SPELL TEMPLATES AND HELP COMMANDS —————
+  // `!smartaoe menu | spells | spell | set | help` (and `!smarthelp`). A `!smartaoe` with --parameters still creates
+  // an AoE (create.js).
+
+  /** Name of the GM macro that opens the spell templates menu. */
+  const SPELL_MACRO_NAME = 'AoESpells';
+
+  /** Lists the spell templates menu can show, besides a rules edition. */
+  const SPELL_LISTS = ['2014', '2024', 'tce', 'all'];
+
+  /**
+   * Sends a card to the caller of a command.
+   *
+   * @param {string} whisperString - '/w "name"', '/w gm' or ''.
+   * @param {string} title - Card title.
+   * @param {string[]} parts - Body HTML parts.
+   * @returns {void}
+   */
+  const sayCard = function (whisperString, title, parts) {
+    sendChat(scriptName, `${whisperString} ${buildCard(title, parts.join(''))}`.trim(), null, { noarchive: true });
+  };
+
+  /**
+   * Whether the command came from a GM (or from another Mod).
+   *
+   * @param {object} msg - Roll20 chat message.
+   * @returns {boolean} True for a GM or the API.
+   */
+  const fromGM = (msg) => msg.playerid === 'API' || playerIsGM(msg.playerid);
+
+  /**
+   * The words after `!smartaoe` (or another command word).
+   *
+   * @param {object} msg - Roll20 chat message.
+   * @returns {string[]} Words, the sub-command first.
+   */
+  const commandWords = (msg) => msg.content.trim().split(/\s+/).slice(1);
+
+  /**
+   * A button that opens the Help handout, or runs `help` when the handout is missing.
+   *
+   * @returns {string} HTML anchor.
+   */
+  const helpButton = function () {
+    const handout = findObjs({ _type: 'handout', name: HANDOUT_HELP_NAME })[0];
+    const target = handout ? `http://journal.roll20.net/handout/${handout.id}` : `${COMMAND} help`;
+    return buildSecondaryButton(tr('buttons.help'), target);
+  };
+
+  /**
+   * Sends the main menu: spell templates, the plain shapes macro, settings and help.
+   *
+   * @param {object} msg - Roll20 chat message.
+   * @returns {void}
+   */
+  const sendMainMenu = function (msg) {
+    const { whisperString } = getCaller(msg, '/w gm');
+    const gm = fromGM(msg);
+    const parts = [
+      `<div>${chatText(tr('menu.body'))}</div>`,
+      buildButtonGrid(
+        [
+          buildButton(tr('buttons.spells'), `${COMMAND} spells`),
+          buildSecondaryButton(tr('buttons.generator'), `${COMMAND} shapes`),
+          helpButton(),
+          gm ? buildSecondaryButton(tr('buttons.settings'), `${COMMAND} set`) : '',
+        ],
+        2,
+      ),
+    ];
+    if (gm) {
+      parts.push(
+        buildSectionLabel(tr('menu.tools')),
+        buildButtonGrid(
+          [
+            buildSecondaryButton(tr('buttons.macro'), `${COMMAND} spells macro`),
+            buildSecondaryButton(
+              tr('buttons.clearCache'),
+              `!smartclearcache ?{${queryText(tr('menu.clearConfirm'))}|NO}`,
+            ),
+          ],
+          2,
+        ),
+      );
+    }
+    sayCard(whisperString, tr('titles.menu'), parts);
+  };
+
+  /**
+   * Sends the settings menu (GM only).
+   *
+   * @param {object} msg - Roll20 chat message.
+   * @returns {void}
+   */
+  const sendSettingsMenu = function (msg) {
+    const { whisperString } = getCaller(msg, '/w gm');
+    const config = getConfig();
+    const rows = SETTINGS.map(([key, kind]) => {
+      const value = config[key];
+      const label = tr(`settings.${key}.label`);
+      const ask = (choices) => `${COMMAND} set ${key} ?{${queryText(label)}|${choices}}`;
+      let control;
+      if (kind === 'boolean') {
+        control = buildSecondaryButton(
+          tr(value ? 'values.on' : 'values.off'),
+          `${COMMAND} set ${key} ${value ? 'off' : 'on'}`,
+        );
+      } else if (kind === 'locale') {
+        const options = LOCALE_DEFINITIONS.map((l) => `${queryText(l.nativeName || l.name)},${l.code}`).join('|');
+        control = buildSecondaryButton(value, ask(options));
+      } else {
+        const optionLabel = (o) => tr(`settings.${key}.options.${o}`);
+        const options = kind.map((o) => `${queryText(optionLabel(o))},${o}`).join('|');
+        control = buildSecondaryButton(optionLabel(value), ask(options));
+      }
+      return buildRow(label, control, true);
+    });
+    sayCard(whisperString, tr('titles.settings'), [
+      ...rows,
+      buildButtonGrid([buildButton(tr('buttons.menu'), `${COMMAND} menu`), helpButton()], 2),
+    ]);
+  };
+
+  /**
+   * Handles `!smartaoe set [<setting> <value>]` (GM only): shows the settings, or changes one and shows them again.
+   * Changing the language or the spell rules rebuilds the Help handout.
+   *
+   * @param {object} msg - Roll20 chat message.
+   * @returns {void}
+   */
+  const handleSetCommand = function (msg) {
+    const { whisperString } = getCaller(msg, '/w gm');
+    if (!fromGM(msg)) {
+      sayError(whisperString, tr('errors.gmOnly'));
+      return;
+    }
+    const [, key, ...rest] = commandWords(msg);
+    if (key === 'reset') {
+      resetConfig();
+      installHandout();
+    } else if (key) {
+      const value = rest.join(' ');
+      if (!setConfigValue(key, value).ok) {
+        sayError(whisperString, `${tr('errors.badSetting', { key, value })} ${tr('errors.badSettingHint')}`);
+        return;
+      }
+      if (key === 'language' || key === 'spellRules') installHandout();
+    }
+    sendSettingsMenu(msg);
+  };
+
+  /**
+   * Builds one spell template's button for the menu: its name (⟳ when it lasts) and its shape as the tooltip.
+   *
+   * @param {object} spell - Template.
+   * @param {string} rules - '2014' or '2024'.
+   * @returns {string} HTML anchor.
+   */
+  const spellButton = function (spell, rules) {
+    const html = buildSecondaryButton(`${spell.name}${spell.lasting ? ' ⟳' : ''}`, `${COMMAND} spell ${spell.key}`);
+    return html.replace('<a ', `<a title="${escapeHtml(spellShapeText(spell, rules, getConfig().language))}" `);
+  };
+
+  /**
+   * Sends the spell templates menu for a list: a rules edition (its Player's Handbook and Tasha's), Tasha's alone, or
+   * every book.
+   *
+   * @param {object} msg - Roll20 chat message.
+   * @param {string} [list] - '2014', '2024', 'tce' or 'all' (default: the spellRules setting).
+   * @returns {void}
+   */
+  const sendSpellsMenu = function (msg, list) {
+    const { whisperString } = getCaller(msg, '/w gm');
+    const rules = getConfig().spellRules;
+    const chosen = SPELL_LISTS.includes(list) ? list : rules;
+    let spells;
+    if (chosen === 'all') spells = SPELL_TEMPLATES;
+    else if (chosen === 'tce') spells = SPELL_TEMPLATES.filter((s) => s.books.includes('tce'));
+    else spells = spellsForRules(chosen);
+    const shownRules = SPELL_RULES_OPTIONS.includes(chosen) ? chosen : rules;
+    const listName = chosen === 'tce' ? tr('spells.books.tce') : tr(`spells.lists.${chosen}`);
+    sayCard(whisperString, tr('titles.spells'), [
+      `<div>${chatText(tr('spells.intro'))}</div>`,
+      buildNote(tr('spells.listFor', { list: listName })),
+      buildButtonGrid(
+        spells.map((s) => spellButton(s, shownRules)),
+        2,
+      ),
+      buildButtonGrid(
+        [
+          buildSecondaryButton(tr('buttons.rules2024'), `${COMMAND} spells 2024`),
+          buildSecondaryButton(tr('buttons.rules2014'), `${COMMAND} spells 2014`),
+          buildSecondaryButton(tr('spells.books.tce'), `${COMMAND} spells tce`),
+          buildSecondaryButton(tr('buttons.allBooks'), `${COMMAND} spells all`),
+        ],
+        4,
+      ),
+    ]);
+  };
+
+  /**
+   * Creates or updates the GM's AoESpells macro, which opens the spell templates menu.
+   *
+   * @param {object} msg - Roll20 chat message.
+   * @returns {void}
+   */
+  const makeSpellMacro = function (msg) {
+    const { whisperString } = getCaller(msg, '/w gm');
+    if (!fromGM(msg)) {
+      sayError(whisperString, tr('errors.gmOnly'));
+      return;
+    }
+    const action = `${COMMAND} spells`;
+    const existing = findObjs({ _type: 'macro', name: SPELL_MACRO_NAME })[0];
+    if (existing) {
+      existing.set('action', action);
+      sayLine(whisperString, tr('spells.macroUpdated', { macro: SPELL_MACRO_NAME }));
+      return;
+    }
+    const playerid =
+      msg.playerid === 'API' ? findObjs({ _type: 'player' }).find((p) => playerIsGM(p.id))?.id : msg.playerid;
+    if (!playerid) return;
+    createObj('macro', { playerid, name: SPELL_MACRO_NAME, visibleto: playerid, action, istokenaction: true });
+    sayLine(whisperString, tr('spells.macroMade', { macro: SPELL_MACRO_NAME }));
+  };
+
+  /**
+   * Handles `!smartaoe spells [2014|2024|tce|all|macro]`.
+   *
+   * @param {object} msg - Roll20 chat message.
+   * @returns {void}
+   */
+  const handleSpellsCommand = function (msg) {
+    const [, list] = commandWords(msg);
+    if (list?.toLowerCase() === 'macro') {
+      makeSpellMacro(msg);
+      return;
+    }
+    sendSpellsMenu(msg, list?.toLowerCase());
+  };
+
+  /**
+   * Handles `!smartaoe spell <name> [--param|value …]`: creates the template's AoE for the selected token, with the
+   * extra parameters after the template's own (so they can replace them).
+   *
+   * @param {object} msg - Roll20 chat message.
+   * @returns {Promise<void>}
+   */
+  const handleSpellCommand = async function (msg) {
+    const { whisperString } = getCaller(msg);
+    const rest = msg.content.trim().replace(/^\S+\s+spell\s*/i, '');
+    const flag = rest.indexOf('--');
+    const name = (flag === -1 ? rest : rest.slice(0, flag)).trim();
+    const extra = flag === -1 ? '' : rest.slice(flag);
+    const spell = findSpellTemplate(name);
+    if (!spell) {
+      sayError(whisperString, tr('spells.unknown', { name }));
+      return;
+    }
+    //one line: the parser only unwraps {{ }} that has no line breaks inside
+    const params = spellParameterLines(spell, getConfig().spellRules).join(' ');
+    await handleCreateAoeCommand({ ...msg, content: `${COMMAND} ${params} ${extra}`.trim() });
+  };
+
+  /**
+   * Handles `!smartaoe help` and `!smarthelp`: rebuilds the help handout and whispers the caller a link to it.
+   *
+   * @param {object} msg - Roll20 chat message.
+   * @returns {void}
+   */
+  const handleHelpCommand = function (msg) {
+    const { whisperString } = getCaller(msg, '/w gm');
+    const handout = installHandout();
+    if (!handout) {
+      sayError(whisperString, tr('messages.helpMissing'));
+      return;
+    }
+    const link = `<a href="http://journal.roll20.net/handout/${handout.id}" style="color:${COLOR_ACCENT};background:${COLOR_CARD_BG_BOTTOM}">${chatText(tr('messages.helpLink'))}</a>`;
+    sendChat(scriptName, `${whisperString} ${buildLine(link)}`.trim(), null, { noarchive: true });
+  };
+
+  /**
+   * Handles `!smartclearcache`. Resets SmartAoE's links, unlinking every AoE in the campaign (existing paths and control
+   * tokens are left on the board), and tells the caller. From the menu's button the GM must type YES first.
+   *
+   * @param {object} msg - Roll20 chat message.
+   * @returns {void}
+   */
+  const handleClearCacheCommand = function (msg) {
+    const { whisperString } = getCaller(msg);
+    const [answer] = commandWords(msg);
+    if (answer !== undefined && answer.toUpperCase() !== 'YES') return;
+    resetLinks();
+    sayLine(whisperString, tr('messages.cacheCleared'));
+  };
+
+  /**
+   * Handles `!smartaoe shapes`: whispers the AoE Generator menu of plain shapes (the same as the AoEGenerator macro).
+   *
+   * @param {object} msg - Roll20 chat message.
+   * @returns {void}
+   */
+  const sendShapesMenu = function (msg) {
+    const { whisperString } = getCaller(msg, '/w gm');
+    sendChat(scriptName, buildGeneratorMacroText().replace(/^\/w gm/, whisperString || '/w gm'), null, {
+      noarchive: true,
+    });
+  };
+
+  /** Sub-commands of `!smartaoe`, matched on the first word after it. */
+  const SUB_COMMANDS = {
+    menu: sendMainMenu,
+    shapes: sendShapesMenu,
+    spells: handleSpellsCommand,
+    spell: handleSpellCommand,
+    set: handleSetCommand,
+    settings: handleSetCommand,
+    help: handleHelpCommand,
+  };
+
+  /**
+   * The `!smartaoe` sub-command a message asks for, if any.
+   *
+   * @param {string} content - Lower-cased message text.
+   * @returns {Function|undefined} Its handler.
+   */
+  const findSubCommand = function (content) {
+    const m = /^!smartaoe\s+([a-z]+)(?:\s|$)/.exec(content);
+    return m && Object.hasOwn(SUB_COMMANDS, m[1]) ? SUB_COMMANDS[m[1]] : undefined;
+  };
+
+  // ————— WELCOME AND READY CARDS —————
+  // The welcome card (first install) and the ready card (each sandbox start, when the GM turns on "Show the ready
+  // message at load"). House pattern for every Mod (reference: GMEyesOnly src/ready.js): off by default; Menu, Help,
+  // Settings and Hide-at-load buttons.
+
+  /**
+   * Builds the ready card's body.
+   *
+   * @returns {string} HTML.
+   */
+  const buildReadyBody = function () {
+    return [
+      `<div>${rich('ready.body', { version })}</div>`,
+      buildButtonGrid(
+        [
+          buildButton(tr('buttons.menu'), `${COMMAND} menu`),
+          helpButton(),
+          buildSecondaryButton(tr('buttons.settings'), `${COMMAND} set`),
+          buildSecondaryButton(tr('buttons.hideReady'), `${COMMAND} set showReadyMessage off`),
+        ],
+        2,
+      ),
+    ].join('');
+  };
+
+  /**
+   * Builds the welcome card's body (first install only).
+   *
+   * @returns {string} HTML.
+   */
+  const buildWelcomeBody = function () {
+    return [
+      `<div>${rich('welcome.body', { version })}</div>`,
+      buildButtonGrid(
+        [
+          buildButton(tr('buttons.menu'), `${COMMAND} menu`),
+          buildButton(tr('buttons.spells'), `${COMMAND} spells`),
+          helpButton(),
+          buildSecondaryButton(tr('buttons.settings'), `${COMMAND} set`),
+        ],
+        2,
+      ),
+      buildNote(tr('ready.hint', { setting: tr('settings.showReadyMessage.label') })),
+    ].join('');
+  };
+
+  /**
+   * Whispers the GM the welcome card on first install, or the ready card when the setting is on. Call once from the
+   * ready handler, after the Help handout is made (so the Help button can open it).
+   *
+   * @returns {'welcome'|'ready'|''} Which card was sent.
+   */
+  const sendStartMessage = function () {
+    const s = getState();
+    let body = '';
+    let sent = '';
+    if (!s.notices.installed) {
+      s.notices.installed = true;
+      body = buildWelcomeBody();
+      sent = 'welcome';
+    } else if (getConfig().showReadyMessage) {
+      body = buildReadyBody();
+      sent = 'ready';
+    }
+    if (body) sendChat(scriptName, `/w gm ${buildCard(scriptName, body)}`, null, { noarchive: true });
+    return sent;
+  };
+
   // ————— CHAT CARD OUTPUT —————
 
   /**
@@ -6336,13 +8445,16 @@ const SmartAoEMod = (() => {
       subtitle = cardParameters.rightsub;
     }
 
+    const icon = HANDOUT_ICON
+      ? `<img src="${HANDOUT_ICON}" alt="" style="width:18px;height:18px;vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px">`
+      : '';
     let output =
-      `<div style="margin-left:!{leftmargin}">` +
+      `<div style="margin-left:!{leftmargin};width:272px;background:!{tablebgcolor};color:!{oddrowfontcolor};border-radius:!{tableborderradius}">` +
       `<div style="display: table; border: !{tableborder}; background-color: !{tablebgcolor}; width: 270px; text-align: left; border-radius: !{tableborderradius}; border-collapse: separate; box-shadow: !{tableshadow}">` +
       `<div style="display: table-header-group; background-image: !{titlecardbackground}; border-bottom: !{titlecardbottomborder};">` +
       `<div style="display: table-row;">` +
-      `<div style="display: table-cell; padding: 2px 2px; text-align: center; border-bottom: 2px solid #444444;border-top-left-radius: !{tableborderradius};border-top-right-radius: !{tableborderradius};">` +
-      `<span style="font-family: !{titlefontface}; font-style:normal; font-size: !{titlefontsize}; line-height: !{titlefontlineheight}; font-weight: bold; color: !{titlefontcolor}; text-shadow: -1px 1px 0 #000, 1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;">${cardParameters.title}</span>` +
+      `<div style="display: table-cell; padding: 2px 2px; text-align: center; border-bottom: !{titlecardbottomborder}border-top-left-radius: !{tableborderradius};border-top-right-radius: !{tableborderradius};">` +
+      `<span style="font-family: !{titlefontface}; font-style:normal; font-size: !{titlefontsize}; line-height: !{titlefontlineheight}; font-weight: bold; color: !{titlefontcolor}; text-shadow: -1px 1px 0 #000, 1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;">${icon}${cardParameters.title}</span>` +
       `<br><span style="font-family: !{subtitlefontface}; font-variant: normal; font-size: !{subtitlefontsize}; font-style:normal; font-weight: bold; color: !{subtitlefontcolor}; ">${subtitle}</span>` +
       `</div>` +
       `</div>` +
@@ -6406,7 +8518,7 @@ const SmartAoEMod = (() => {
   const buildDamageRow = function (cardParameters, damRoll1, damType1, damRoll2 = '', damType2 = '') {
     const damageCell = (roll, type) =>
       `<td style="width:270px;padding:3px;line-height: !{lineheight};width:100%;vertical-align:middle;text-align:center;font-weight:bold; font-size:!{bodyfontsize}; font-family: !{bodyfontface}">` +
-      `<span>Dmg:</span>` +
+      `<span>${escapeHtml(tr('card.dmg'))}</span>` +
       `${roll}` +
       `<span>${type}</span>` +
       `</td>`;
@@ -6417,7 +8529,7 @@ const SmartAoEMod = (() => {
     }
 
     let output =
-      `<table style="width:270px; border-collapse:collapse; table-layout:fixed; width 270px; font-size:!{bodyfontsize}; font-family: !{bodyfontface}; border-bottom: 2px solid #444444;">` +
+      `<table style="width:270px; border-collapse:collapse; table-layout:fixed; width 270px; font-size:!{bodyfontsize}; font-family: !{bodyfontface}; border-bottom: 1px solid #4f6276;">` +
       `<tr style="background: !{tablebgcolor}; text-align:center">${rowData}</tr>` +
       `</table>`;
 
@@ -6449,11 +8561,11 @@ const SmartAoEMod = (() => {
     const { rowBackground, fontColor } = nextRowColors(cardParameters);
 
     let output =
-      `<tr style="background: ${rowBackground}; color:${fontColor}; text-align:center;border-bottom: 1px solid #444444;">` +
-      `<td style="width:150px;padding:3px;width:85%;vertical-align:middle;text-align:left;font-weight:bolder;">Target</td>` +
-      `<td style="width:30px;text-align:center;font-weight:bold;padding: 2px 2px">Roll</td>` +
-      `<td style="width:40px;text-align:center; font-weight:bold; padding: 2px 2px">P/F?</td>` +
-      `<td style="width:50px;font-weight:bold; padding: 2px 2px">Dam.</td>` +
+      `<tr style="background: ${rowBackground}; color:${fontColor}; text-align:center;border-bottom: 1px solid #4f6276;">` +
+      `<td style="width:150px;padding:3px;width:85%;vertical-align:middle;text-align:left;font-weight:bolder;">${escapeHtml(tr('card.target'))}</td>` +
+      `<td style="width:30px;text-align:center;font-weight:bold;padding: 2px 2px">${escapeHtml(tr('card.roll'))}</td>` +
+      `<td style="width:40px;text-align:center; font-weight:bold; padding: 2px 2px">${escapeHtml(tr('card.passFail'))}</td>` +
+      `<td style="width:50px;font-weight:bold; padding: 2px 2px">${escapeHtml(tr('card.damage'))}</td>` +
       `</tr>`;
     output = replaceStyleInformation(output, cardParameters);
     return output;
@@ -6469,7 +8581,7 @@ const SmartAoEMod = (() => {
    */
   const buildGMOutput = function (saveRows, cardParameters) {
     let output =
-      `<div style="margin-left:!{leftmargin}">` +
+      `<div style="margin-left:!{leftmargin};width:272px;background:!{tablebgcolor};color:!{oddrowfontcolor};border:!{tableborder}border-radius:!{tableborderradius}">` +
       `<table style="width:270px; border-collapse:collapse; table-layout:fixed; font-size:!{bodyfontsize}; font-family: !{bodyfontface}">` +
       `<tr>` +
       `<td style="width:150px;padding:3px;width:85%;vertical-align:middle;text-align:left;font-weight:bolder;"></td>` +
@@ -6557,7 +8669,7 @@ const SmartAoEMod = (() => {
     const { rowBackground, fontColor } = nextRowColors(cardParameters);
 
     //P/F badge: green "P" for a pass, red "F" for a fail; a button for !smartapply unless damage was auto-applied
-    const result = `<td style="text-align:center"><a style="font-weight:bold;color:#ffffff;background:${success ? '#3FB315' : '#b50e0c'};border:1px solid black;padding:2px;cursor:pointer"${applyDamLink}>${success ? 'P' : 'F'}</a></td>`;
+    const result = `<td style="text-align:center"><a style="font-weight:bold;color:#ffffff;background:${success ? '#3FB315' : '#b50e0c'};border:1px solid #4f6276;padding:2px;cursor:pointer"${applyDamLink}>${escapeHtml(tr(success ? 'card.pass' : 'card.fail'))}</a></td>`;
 
     //ping-pull for tokens on gm layer will only be visible to gm. Otherwise, all players see ping-pull
     const pingCmd = layer === 'gmlayer' ? '!smartpinggm' : '!smartpingall';
@@ -6596,7 +8708,7 @@ const SmartAoEMod = (() => {
     let output =
       `<desc style="background: !{tablebgcolor}; border-bottom-left-radius: !{tableborderradius};border-bottom-right-radius: !{tableborderradius};">` +
       `<td colspan="4">` +
-      `<div style="text-align:justify;text-justify:inter-word; margin:2px 2px 2px 2px;border-top: 1px solid #444444;">${descText}</div>` +
+      `<div style="text-align:justify;text-justify:inter-word; margin:2px 2px 2px 2px;border-top: 1px solid #4f6276;">${descText}</div>` +
       `</td>` +
       `</desc>`;
 
@@ -6635,6 +8747,7 @@ const SmartAoEMod = (() => {
       'dicefontsize',
       'descriptiontext',
       'leftmargin',
+      'oddrowfontcolor',
     ];
 
     for (const style of styleList) {
@@ -6732,7 +8845,7 @@ const SmartAoEMod = (() => {
     let name = o.name; //override for ApplyDamage function
     if (aoeLink.hideNames) {
       cardCounters.targets += 1;
-      name = `Target_${cardCounters.targets}`;
+      name = tr('card.unnamed', { n: cardCounters.targets });
     }
 
     if (aoeLink.autoApply) {
@@ -6797,7 +8910,7 @@ const SmartAoEMod = (() => {
     //public output
     sendChat(scriptName, `${whisperString} ${publicOutput}`);
     if (out.publicDamage.length > 0) {
-      sendChat(scriptName, `${whisperString} <br>${out.publicDamage.join('<br>')}`);
+      sendChat(scriptName, `${whisperString} ${damageLines(out.publicDamage)}`.trim());
     }
 
     //GM output
@@ -6805,7 +8918,7 @@ const SmartAoEMod = (() => {
       sendChat(scriptName, `/w gm ${buildGMOutput(gmSaveRolls, aoeLink.cardParameters)}`);
     }
     if (out.gmDamage.length > 0) {
-      sendChat(scriptName, '/w gm <br>' + out.gmDamage.join('<br>'));
+      sendChat(scriptName, `/w gm ${damageLines(out.gmDamage)}`);
     }
   };
 
@@ -6815,9 +8928,7 @@ const SmartAoEMod = (() => {
    * @param {*} err - Error or message from the failed roll promise.
    */
   const sendErrorMessage = function (err) {
-    const errorMessage =
-      'Something went wrong when processing rolls.<br>' + `The error message generated by Roll20 is:<br>${err}`;
-    sendChat('SmartAoE', errorMessage);
+    sayError('', tr('errors.rollsFailed', { message: err?.message ?? err }));
   };
 
   /**
@@ -6865,6 +8976,14 @@ const SmartAoEMod = (() => {
     }
   };
 
+  /**
+   * Builds the damage and healing lines posted after a results card as one-line messages.
+   *
+   * @param {string[]} lines - Plain-text lines.
+   * @returns {string} HTML.
+   */
+  const damageLines = (lines) => buildLine(lines.map(chatText).join('<br>'));
+
   // ————— !smarttrigger —————
 
   /**
@@ -6873,8 +8992,7 @@ const SmartAoEMod = (() => {
    * @param {string} whisperString - Whisper prefix for the caller.
    * @param {string} text - The notice.
    */
-  const whisperNotice = (whisperString, text) =>
-    sendChat(scriptName, `${whisperString} ${text}`, null, { noarchive: true });
+  const whisperNotice = (whisperString, text) => sayError(whisperString, text);
 
   /**
    * Reads `!smarttrigger [controlTokenID] [targetTokenID]`: the AoE's token (selected, or by id) and, for a single
@@ -6897,14 +9015,14 @@ const SmartAoEMod = (() => {
         //target id passed, this is a trigger for a single target (e.g. effect that happens on the targets turn rather than one a caster's turn)
         targetTok = getObj('graphic', args[2]);
         if (!targetTok) {
-          whisperNotice(whisperString, `Unable to find a target token with id = ${args[2]}`);
+          whisperNotice(whisperString, tr('errors.noToken', { id: args[2] }));
           return undefined;
         }
       }
       //"!smarttrigger <controlTokenID>" with no target triggers everything in range (it used to crash)
     }
     if (!tok) {
-      whisperNotice(whisperString, 'Select an AoE control token (or its caster) to trigger, or pass its token id.');
+      whisperNotice(whisperString, tr('errors.selectControlToken'));
       return undefined;
     }
     return { tok, targetTok };
@@ -7044,7 +9162,7 @@ const SmartAoEMod = (() => {
   const triggerLink = async function (link, candidates, ctx) {
     //an AoE whose control token hasn't moved yet has no squares (or bounding box) to test against
     if (!link.boundingBox || link.boundingBox.length === 0) {
-      whisperNotice(ctx.whisperString, "Move the AoE's control token to draw the area before triggering it.");
+      whisperNotice(ctx.whisperString, tr('messages.moveFirst'));
       return false;
     }
     const toks = await tokensInRange(candidates, link);
@@ -7082,10 +9200,7 @@ const SmartAoEMod = (() => {
     //find links associated with the aoeControlToken
     const aoeLinks = getAoELinks(tok.get('id'));
     if (!aoeLinks) {
-      whisperNotice(
-        whisperString,
-        'That token is not part of a SmartAoE. Select an AoE control token (or its caster).',
-      );
+      whisperNotice(whisperString, tr('errors.notAnAoE'));
       return;
     }
     if (aoeLinks.indices.length === 0) {
@@ -7132,6 +9247,10 @@ const SmartAoEMod = (() => {
     { match: (content) => /^!smartping(gm|all)\b/.test(content), run: handlePingCommand },
     { match: (content) => content.indexOf('!smartrotateorigin') === 0, run: handleRotateOriginCommand },
     { match: (content) => content.indexOf('!smarttrigger') === 0, run: handleTriggerCommand },
+    {
+      match: (content) => findSubCommand(content) !== undefined,
+      run: (msg) => findSubCommand(msg.content.toLowerCase())(msg),
+    },
     { match: (content) => content.indexOf('!smartaoe') === 0, run: handleCreateAoeCommand },
   ];
 
@@ -7156,11 +9275,11 @@ const SmartAoEMod = (() => {
     } catch (err) {
       const { whisperString } = getCaller(msg);
       if (err instanceof ChatError) {
-        sendChat(scriptName, whisperString + err.message); //a message for the caller, thrown on purpose
+        sayError(whisperString, err.message); //a message for the caller, thrown on purpose
       } else if (err.message === undefined) {
-        sendChat(scriptName, whisperString + err); //sent err code via throw
+        sayError(whisperString, String(err)); //sent err code via throw
       } else {
-        sendChat(scriptName, whisperString + 'Error: ' + err.message);
+        sayError(whisperString, tr('errors.unexpected', { message: err.message }));
         log(`${scriptName} error: ${err.stack || err.message}`); //stack trace in the API console for diagnosis
       }
     }
@@ -7192,9 +9311,12 @@ const SmartAoEMod = (() => {
 
   on('ready', () => {
     checkInstall();
+    getState();
+    applyGlobalConfig();
     installHandout();
     registerEventHandlers();
     populateTokenMarkerURLs();
+    sendStartMessage();
   });
 
   // Public API for other Mods, published as globalThis.SmartAoE (the bundle itself is SmartAoEMod)

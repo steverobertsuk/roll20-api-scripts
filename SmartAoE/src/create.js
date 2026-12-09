@@ -1,5 +1,7 @@
 // ————— !smartaoe —————
 
+import { sayError, sayLine } from './chat.js';
+import { tr } from './text.js';
 import { scriptName } from './constants.js';
 import { addStatusMarkers } from './damage.js';
 import { smartAoE_handleTokenChange } from './events.js';
@@ -38,16 +40,13 @@ export const offsetToPixels = function (offset, size, gridIncrement) {
 const findOrigin = function (msg, o, caller) {
   const { who, whisperString } = caller;
   if (o.selectedID === undefined && msg.selected === undefined) {
-    sendChat(scriptName, `${whisperString} You must either select a token or pass the tokenID via --selectedID`);
+    sayError(whisperString, tr('errors.selectCaster'));
     return undefined;
   }
   if ('API' === msg.playerid) {
     //SmartAoE WAS CALLED BY ANOTHER API SCRIPT
     if (o.playerID === undefined || o.selectedID === undefined) {
-      sendChat(
-        scriptName,
-        'When SmartAoE is called by another script, it must pass both the selected token ID and the playerID',
-      );
+      sayError('', tr('errors.apiNeedsIds'));
       return undefined;
     }
     const p = getObj('player', o.playerID);
@@ -68,10 +67,7 @@ const findOrigin = function (msg, o, caller) {
     //may have passed the character_id instead of token_id. Attempt to get oTok from the player page
     oTok = findObjs({ _pageid: Campaign().get('playerpageid'), _type: 'graphic', represents: o.selectedID })[0];
     if (oTok === undefined) {
-      sendChat(
-        scriptName,
-        'Unable to find the origin token from the selectedID<br>If a characterID was passed, check the player ribbon page.',
-      );
+      sayError('', tr('errors.noOrigin'));
       return undefined;
     }
   }
@@ -123,7 +119,7 @@ const readResourceLimit = async function (charID, resource, o, whisperResource) 
   const limit = Number.parseFloat(rawLimit);
   if (!isNumber(limit)) {
     const shown = rawLimit ? ` (${rawLimit})` : '';
-    whisperResource(`The limit for ${o.resourceAlias} ('${resourceLimit}') is not found or not a number${shown}.`);
+    whisperResource(tr('errors.resourceLimit', { alias: o.resourceAlias, limit: resourceLimit, shown }), true);
     return { ok: false, limit: undefined };
   }
   return { ok: true, limit };
@@ -148,9 +144,7 @@ const writeResource = async function (charID, resource, newVal, o, whisperResour
     await setSheetItem(charID, resource.sheetName, newVal, 'current', { allowThrow: true });
     return true;
   } catch (err) {
-    whisperResource(
-      `Could not update ${o.resourceAlias} ('${o.resourceName}') on the sheet, so the AoE was not created. The sheet may not allow scripts to change it.`,
-    );
+    whisperResource(tr('errors.resourceWrite', { alias: o.resourceAlias, name: o.resourceName }), true);
     log(`${scriptName}: setSheetItem failed for ${o.resourceName}: ${err?.message ? err.message : err}`);
     return false;
   }
@@ -174,16 +168,16 @@ const spendResource = async function (oTok, o, whisperString) {
     return true;
   }
   const charID = oChar.get('_id');
-  const whisperResource = (msgText) => sendChat(scriptName, `${whisperString} ${msgText}`, null, { noarchive: true });
+  const whisperResource = (msgText, isError = false) => (isError ? sayError : sayLine)(whisperString, msgText);
   //legacy attribute object, or a sheet item on Beacon sheets (e.g. D&D 2024)
   const resource = await readCharacterValue(charID, o.resourceName);
   if (!resource) {
-    whisperResource(`Resource '${o.resourceName}' is not found.`);
+    whisperResource(tr('errors.resourceMissing', { name: o.resourceName }), true);
     return false;
   }
   const current = Number.parseFloat(resource.raw);
   if (!isNumber(current)) {
-    whisperResource(`Non-numeric current resource value detected (${o.resourceName} = ${resource.raw})`);
+    whisperResource(tr('errors.resourceNotNumber', { name: o.resourceName, value: resource.raw }), true);
     return false;
   }
   const { ok, limit } = await readResourceLimit(charID, resource, o, whisperResource);
@@ -195,11 +189,11 @@ const spendResource = async function (oTok, o, whisperString) {
   const countsUp = limit !== undefined;
   const newVal = countsUp ? current + o.resourceCost : current - o.resourceCost;
   if (countsUp && newVal > limit) {
-    whisperResource(`Not enough ${alias}! <br> ${alias} used = ${current} of ${limit}, Cost = ${o.resourceCost}`);
+    whisperResource(tr('errors.notEnoughUp', { alias, current, limit, cost: o.resourceCost }), true);
     return false;
   }
   if (!countsUp && newVal < 0) {
-    whisperResource(`Not enough ${alias}! <br> Current ${alias} = ${current}, Cost = ${o.resourceCost}`);
+    whisperResource(tr('errors.notEnoughDown', { alias, current, cost: o.resourceCost }), true);
     return false;
   }
   if (!(await writeResource(charID, resource, newVal, o, whisperResource))) {
@@ -207,8 +201,8 @@ const spendResource = async function (oTok, o, whisperString) {
   }
   whisperResource(
     countsUp
-      ? `${alias}: ${o.resourceCost} used. Now ${newVal} of ${limit} used.`
-      : `${alias} reduced by ${o.resourceCost}. Current value = ${newVal}`,
+      ? tr('messages.resourceSpentUp', { alias, cost: o.resourceCost, value: newVal, limit })
+      : tr('messages.resourceSpentDown', { alias, cost: o.resourceCost, value: newVal }),
   );
   return true;
 };
@@ -232,10 +226,7 @@ const toPixels = function (value, unit, gridIncrement, scale, whisperString) {
   }
   //gridless map, only use page settings
   if (unit === 'u') {
-    sendChat(
-      scriptName,
-      `${whisperString} Warning: Units "u" selected on a gridless map. radius will be calculated in pixels and will probably be much smaller than expected`,
-    );
+    sayLine(whisperString, tr('messages.gridlessUnits'));
     return value;
   }
   return (value * 70) / scale;
@@ -321,7 +312,7 @@ const createSelfAoE = function (oTok, o, ctx) {
   }
   const path = drawFirstSquare([controlTok], oTok, o, ctx.pageID, ctx.gridIncrement);
   if (!path) {
-    sendChat(scriptName, `${ctx.whisperString} Unknown error. createObj failed. AoE path not created.`);
+    sayError(ctx.whisperString, tr('errors.createFailed'));
     return;
   }
   makeAoELink({
@@ -384,7 +375,7 @@ const spawnControlAoE = async function (defaultToken, origin, o, ctx) {
 
   const path = drawFirstSquare(controlToks, origin.oTok, o, ctx.pageID, ctx.gridIncrement);
   if (!path) {
-    sendChat(scriptName, `${ctx.whisperString} Unknown error. createObj failed. AoE path not created.`);
+    sayError(ctx.whisperString, tr('errors.createFailed'));
     return;
   }
   //a wall's origin is the second control token spawned
@@ -410,10 +401,10 @@ const spawnControlAoE = async function (defaultToken, origin, o, ctx) {
  */
 const checkOptions = function (o, errors) {
   if (Number.isNaN(o.offsetX) || Number.isNaN(o.offsetY)) {
-    errors.push('Non-numeric offset detected. Format is "--offset|#,#" in Squares');
+    errors.push(tr('errors.offsetNotNumber'));
   } else if (o.offsetX > 50 * 70 || o.offsetY > 50 * 70) {
     //In case the offset was entered in pixels
-    errors.push('Offset out of range. Format is "--offset|#,#" in Squares (Max 50)');
+    errors.push(tr('errors.offsetRange'));
   }
   if (!o.noSave && o.saveFormula === '') {
     o.noSave = true;
@@ -467,7 +458,7 @@ const placeAoE = function (origin, o, whisperString) {
   const spawnX = oTok.get('left') + offsetToPixels(o.offsetX, oTok.get('width'), gridIncrement);
   const spawnY = oTok.get('top') + offsetToPixels(o.offsetY, oTok.get('height'), gridIncrement);
   if (offPage(thePage, spawnX, spawnY)) {
-    sendChat(scriptName, `${whisperString} Error: The provided offsets would spawn the controlToken off the map!`);
+    sayError(whisperString, tr('errors.offMap'));
     return false;
   }
 
@@ -477,10 +468,7 @@ const placeAoE = function (origin, o, whisperString) {
 
   const isSelf = o.controlTokName.toLowerCase() === 'self';
   if (isSelf && !selfAllowed(o)) {
-    sendChat(
-      scriptName,
-      `${whisperString} Config Error: Only AoE's of circle/square, with the float keyword, and with an explicit radius can use --controlTokName|self`,
-    );
+    sayError(whisperString, tr('errors.selfShape'));
     return false;
   }
 
@@ -496,10 +484,7 @@ const placeAoE = function (origin, o, whisperString) {
   } else {
     const spawnObj = getCharacterFromName(o.controlTokName);
     if (spawnObj === undefined) {
-      sendChat(
-        scriptName,
-        `${whisperString} Error: Character "${o.controlTokName}" must be in the journal with a default token `,
-      );
+      sayError(whisperString, tr('errors.noControlCharacter', { name: o.controlTokName }));
       return false;
     }
     spawnObj.get('_defaulttoken', (defaultToken) => spawnControlAoE(defaultToken, origin, o, ctx));
@@ -529,7 +514,7 @@ export const handleCreateAoeCommand = async function (msg) {
   const { oTok } = origin;
   checkOptions(o, errors);
   if (errors.length > 0) {
-    sendChat(scriptName, `${whisperString} ${errors}`);
+    sayError(whisperString, errors.join(' '));
     return;
   }
 

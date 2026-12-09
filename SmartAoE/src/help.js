@@ -1,234 +1,158 @@
 // ————— HELP HANDOUT —————
+// The GM-only Help & Reference handout, in the house style (reference: GMEyesOnly src/handouts.js and
+// src/journals.js) and the GM's language.
 
-import { scriptName, version } from './constants.js';
+import {
+  AUTHOR_LINKS,
+  COLOR_ACCENT,
+  COLOR_BORDER,
+  COLOR_BUTTON_ALT_BG,
+  COLOR_BUTTON_ALT_BORDER,
+  COLOR_BUTTON_BG,
+  COLOR_BUTTON_TEXT,
+  COLOR_CARD_BG_BOTTOM,
+  COLOR_HEADER_BG,
+  COLOR_HEADER_TEXT,
+  COLOR_MUTED,
+  COLOR_TEXT,
+  COMMAND,
+  HANDOUT_HELP_NAME,
+  HANDOUT_ICON,
+  HANDOUT_ICON_PATH,
+  scriptName,
+  SETTINGS,
+  version,
+} from './constants.js';
+import { getDirectionStyle, getLocale, LOCALE_DEFINITIONS, t, tRaw } from './i18n.js';
+import { findSpellTemplate, SPELL_TEMPLATES, spellCommand, spellSize } from './spells.js';
+import { getConfig } from './state.js';
 
-/** Name of the GM-only help handout SmartAoE creates and keeps up to date. */
-export const HANDOUT_NAME = `${scriptName} — Help & Reference`;
-// Journal icon (the handout's avatar): the plain SmartAoE icon in Roll20's file store.
-// Roll20 keeps it as `.../max.webp?<number>`, so it is matched on its image path.
-// Only the webp files exist (thumb.png is a 404).
-export const HANDOUT_ICON_PATH = '/images/506991622/UiyREC5ekQllPFSj4ul1EQ/';
-export const HANDOUT_ICON = `https://files.d20.io${HANDOUT_ICON_PATH}thumb.webp`;
+export const HANDOUT_NAME = HANDOUT_HELP_NAME;
 
-/** Chat commands for the help handout: [command, description]. Keep in step with COMMAND_HANDLERS and the README. */
+/** Chat commands for the help handout: [command, text key]. Keep in step with COMMAND_HANDLERS and the README. */
 export const HANDOUT_COMMANDS = [
-  ['!smartaoe {{ --param|value … }}', 'Create an AoE for the selected token (or --selectedID). See Parameters below.'],
-  [
-    '!smarttrigger [controlTokenID]',
-    'Trigger the selected control token’s AoE (or the one whose id is given) on everything inside it. Selecting one of the AoE squares also works.',
-  ],
-  [
-    '!smartquery <tokenID>',
-    'Trigger only the AoEs that overlap a token’s square, e.g. !smartquery @{target|Choose a Target|token_id} for start/end-of-turn effects.',
-  ],
-  ['!smartrotateorigin cw|ccw', 'Move a cone’s origin to the next corner/face of the caster.'],
-  ['!smartremove', 'Remove all AoEs and control tokens linked to the selected token.'],
-  [
-    '!smartclearcache',
-    'Forget every stored AoE link in the game (tokens and drawings stay). Use only if links are corrupted.',
-  ],
-  ['!smarthelp', 'Rebuild this help handout and whisper a link to it.'],
-  ['!smartapply --args|…', 'Used by the chat card’s apply buttons. Not normally typed by hand.'],
+  [`${COMMAND} {{ --param|value … }}`, 'create'],
+  [`${COMMAND} menu`, 'menu'],
+  [`${COMMAND} spells [2014|2024|tce|all|macro]`, 'spells'],
+  [`${COMMAND} spell <name> [--param|value …]`, 'spell'],
+  [`${COMMAND} set [<setting> <value>]`, 'set'],
+  [`${COMMAND} help`, 'help'],
+  ['!smarttrigger [controlTokenID]', 'trigger'],
+  ['!smartquery <tokenID>', 'query'],
+  ['!smartrotateorigin cw|ccw', 'rotate'],
+  ['!smartremove', 'remove'],
+  ['!smartclearcache', 'clearCache'],
+  ['!smarthelp', 'help'],
+  ['!smartapply --args|…', 'apply'],
 ];
 
-/** `!smartaoe` parameters for the help handout, grouped: [group, [[parameter, values, default], …]]. */
+/** `!smartaoe` parameters for the help handout, grouped: [group key, [[parameter, text key], …]]. */
 export const HANDOUT_PARAMS = [
   [
-    'Shape and placement',
+    'shape',
     [
-      [
-        '--aoeType',
-        'line, square, circle, PFcircle, wall, cone[, angle], PFcone, 5econe; add ", float" to squares/circles to detach them',
-        'line',
-      ],
-      ['--radius', 'number with units (30ft, 6u), bare number = pixels, or variable', 'variable'],
-      ['--width', 'wall thickness (wall only)', '1 square'],
-      ['--origin', 'center, nearest, or "nearest, face"', 'center'],
-      ['--offset', 'x, y offset of the origin from the caster, in grid squares', '0, 0'],
-      ['--forceIntersection', 'snap the control token to grid intersections', 'auto'],
-      ['--minGridArea / --minTokArea', 'fraction (0–1) of a square / token that must be covered', '0.01'],
-      ['--instant', 'delete the control token once triggered', 'false'],
-      ['--affectsCaster', 'the caster can be affected', 'false'],
-      [
-        '--blockedBy',
-        'walls (stop at walls and closed doors), "walls, spread" (also flow round corners) or none',
-        'none',
-      ],
-      ['--aoeLayer', 'objects/token, gm or map (map avoids the Jumpgate layering issue)', 'objects'],
-      [
-        '--selectedID / --playerID',
-        'caster token id / controlling player id (for calls from other scripts)',
-        'selection',
-      ],
+      ['--aoeType', 'aoeType'],
+      ['--radius', 'radius'],
+      ['--width', 'width'],
+      ['--origin', 'origin'],
+      ['--offset', 'offset'],
+      ['--forceIntersection', 'forceIntersection'],
+      ['--minGridArea / --minTokArea', 'minArea'],
+      ['--instant', 'instant'],
+      ['--affectsCaster', 'affectsCaster'],
+      ['--blockedBy', 'blockedBy'],
+      ['--aoeLayer', 'aoeLayer'],
+      ['--selectedID / --playerID', 'ids'],
     ],
   ],
   [
-    'Control token & appearance',
+    'control',
     [
-      ['--controlTokName', 'character whose default token is used, or self', 'AoEControlToken'],
-      ['--controlTokSize / --controlTokSide', 'size in squares / side of a multi-sided token', '1 / default'],
-      ['--isDrawing / --tooltip', 'control token drawing flag / tooltip text', 'false / none'],
-      ['--aoeColor / --aoeOutlineColor', '#RRGGBBAA fill / #RRGGBB outline, or player', '#ff000050 / #ff0000'],
-      ['--gridColor / --outlineOnly', 'grid-line colour (alpha 00 hides) / outline without fill', '#000000 / false'],
-      ['--fx', 'Roll20 effect <type>-<colour> on each affected square', 'none'],
-      ['--spawnSound / --moveSound / --triggerSound / --deleteSound', 'jukebox track names', 'none'],
-      ['--turnorder', 'name, value, formula, linked', 'linked'],
+      ['--controlTokName', 'controlTokName'],
+      ['--controlTokSize / --controlTokSide', 'controlTokSize'],
+      ['--isDrawing / --tooltip', 'isDrawing'],
+      ['--aoeColor / --aoeOutlineColor', 'aoeColor'],
+      ['--gridColor / --outlineOnly', 'gridColor'],
+      ['--fx', 'fx'],
+      ['--spawnSound / --moveSound / --triggerSound / --deleteSound', 'sounds'],
+      ['--turnorder', 'turnorder'],
     ],
   ],
   [
-    'Saves, damage & markers',
+    'saves',
     [
-      ['--dc / --saveFormula', 'save DC / 5eSTR…5eCHA or a formula (<<…>> and a{…} roll per target)', '0 / none'],
-      [
-        '--noSave / --ignore',
-        'no save (assumed when there is no --saveFormula) / attrName, value to leave characters out',
-        'false / none',
-      ],
-      [
-        '--damageFormula1 / --damageFormula2',
-        'number or roll each; negative heals; formula 2 can be used alone',
-        'none',
-      ],
-      ['--damageType1 / --damageType2', 'damage type of each formula', 'none'],
-      ['--damageSaveRule', 'operation on a successful save', '*0.5'],
-      ['--bar / --autoApply', 'bar(s) to change, e.g. 3,1 / apply without the chat buttons', '1 / false'],
-      [
-        '--resistAttr / --vulnerableAttr / --immunityAttr',
-        'attributes listing the target’s defences; AoEs count as magical, so types resisted only from nonmagical attacks are ignored',
-        'npc_resistances …',
-      ],
-      ['--resistanceRule / --vulnerableRule', 'operation for resistance / vulnerability (immunity is *0)', '*0.5 / *2'],
-      [
-        '--resource',
-        'attrName, cost, alias, limit — resource (e.g. spell slot) spent by the caster: counts down to 0, or with a limit (number, max or an attribute) counts up to it. 2024-sheet spell slots (lvlN_slots_expended) count up to lvlN_slots_total without a limit',
-        'cost 1',
-      ],
-      ['--conditionFail / --conditionPass', 'marker(s) on a failed / passed save (@# adds a number)', 'none'],
-      ['--zeroHPmarker / --removeAtZero', 'marker when the last bar reaches 0 / remove the token at 0', 'none / false'],
-      ['--casterCondition', 'marker on the caster, or "marker, onFail"', 'none'],
+      ['--dc / --saveFormula', 'dc'],
+      ['--noSave / --ignore', 'noSave'],
+      ['--damageFormula1 / --damageFormula2', 'damageFormula'],
+      ['--damageType1 / --damageType2', 'damageType'],
+      ['--damageSaveRule', 'damageSaveRule'],
+      ['--bar / --autoApply', 'bar'],
+      ['--resistAttr / --vulnerableAttr / --immunityAttr', 'defences'],
+      ['--resistanceRule / --vulnerableRule', 'rules'],
+      ['--resource', 'resource'],
+      ['--conditionFail / --conditionPass', 'conditions'],
+      ['--zeroHPmarker / --removeAtZero', 'zeroHP'],
+      ['--casterCondition', 'casterCondition'],
     ],
   ],
   [
-    'Chat card',
+    'card',
     [
-      [
-        '--title / --leftSub / --rightSub / --desc',
-        'card title, subtitles and description (%br% = line break)',
-        'SmartAoE',
-      ],
-      ['--hideNames', 'show targets as Target_1, Target_2…', 'false'],
-      ['--whisperAll / --whisperResults', 'whisper the whole card / only the results', 'false'],
-      ['--chatAvatarsEnabled', 'false if chat avatars are turned off', 'true'],
-      [
-        'Styling',
-        '--titleCardBackground, --titleFontFace/Color/Size, --bodyFontFace/Size, --tableBGColor, --evenRowBackground, …',
-        'see README',
-      ],
+      ['--title / --leftSub / --rightSub / --desc', 'cardText'],
+      ['--hideNames', 'hideNames'],
+      ['--whisperAll / --whisperResults', 'whisper'],
+      ['--chatAvatarsEnabled', 'chatAvatars'],
+      ['--titleCardBackground …', 'styling'],
     ],
   ],
 ];
 
-/** Example macros for the help handout: [title, macro text]. */
+/** Example macros for the help handout: [title key, macro text]. */
 export const HANDOUT_EXAMPLES = [
-  ['20 ft cube that floats freely', '!smartaoe {{\n  --aoeType|square, float\n  --radius|10ft\n}}'],
+  ['cube', '!smartaoe {{\n  --aoeType|square, float\n  --radius|10ft\n}}'],
+  ['cone', '!smartaoe {{\n  --aoeType|5econe\n  --radius|30ft\n  --minGridArea|0.25\n  --origin|nearest, face\n}}'],
   [
-    '5e cone that rotates around the caster',
-    '!smartaoe {{\n  --aoeType|5econe\n  --radius|30ft\n  --minGridArea|0.25\n  --origin|nearest, face\n}}',
-  ],
-  [
-    'Fireball: DEX save, half damage, 0 HP marker',
+    'fireball',
     '!smartaoe {{\n  --aoeType|circle, float\n  --radius|20ft\n  --dc|@{selected|spell_save_dc}\n  --saveFormula|5eDEX\n  --damageFormula1|[[8d6]]\n  --damageType1|fire\n  --zeroHPmarker|dead\n  --fx|burst-fire\n}}',
   ],
   [
-    'Healing with no save',
+    'healing',
     '!smartaoe {{\n  --aoeType|circle, float\n  --radius|15ft\n  --noSave|true\n  --damageFormula1|-10\n  --autoApply|true\n}}',
   ],
 ];
 
-/** Tips for the help handout: [title, text]. Mirrors the README. Text in `backticks` is shown as code. */
-export const HANDOUT_TIPS = [
-  [
-    'Jumpgate layering',
-    'In Jumpgate the AoE squares can cover tokens (a Roll20 issue). Add `--aoeLayer|map`, or refresh the browser. Clicking the control token may select a square instead; Trigger still works.',
-  ],
-  ['Attached squares and circles', 'Fixed-radius squares/circles without `float` only fit one-square casters.'],
-  [
-    'Line lengths',
-    'Lines use true distance, so diagonals are shorter than 5e grid counting. Leave out `--radius` and place the token by hand for an exact count.',
-  ],
-  [
-    'Called from other scripts',
-    'Pass `--selectedID` and `--playerID`, or install SelectManager and run `!smconfig +playerid` once.',
-  ],
-  [
-    '!forselected and inline rolls',
-    "SelectManager's `!forselected` drops inline rolls, so write rolls as `<<…>>` instead of `[[…]]`, e.g. `--damageFormula1|<<8d6>>`.",
-  ],
-  [
-    '2024 (Beacon) sheets',
-    'Use the Mod Script Sandbox v1.5. Saves, damage-type attributes, `--ignore` and `--resource` read the 2024 sheet; spell slots (`lvlN_slots_expended`) count up to `lvlN_slots_total`. Magic Resistance comes from a feature of that name.',
-  ],
-  ['Stale links', 'If AoEs stop matching the map (e.g. after copying pages), run `!smartclearcache`.'],
-];
-
 /**
- * Grid rules for the help handout: [rules, settings]. Mirrors the README's "Grid rules by game system". Text in
- * `backticks` is shown as code.
- */
-export const HANDOUT_GRID_RULES = [
-  [
-    'D&D 5e 2024: an area covering at least half a square affects the whole square',
-    '`--minGridArea|0.5`; cones with `--aoeType|5econe`',
-  ],
-  [
-    'D&D 5e 2014, DMG: the half-square rule is given for circular areas (spheres, cylinders)',
-    '`--minGridArea|0.5` on circles; the defaults on other shapes',
-  ],
-  [
-    "D&D 5e 2014, Xanathar's template method: a square counts if any part of it is under the template",
-    'The defaults (`0.01` / `0.01`); cones with `5econe`',
-  ],
-  [
-    'Pathfinder 1e, D&D 3.5, Starfinder 1e: bursts and cones start at a grid intersection, every second diagonal counts double, and a square is in the area if its far edge is',
-    "`--aoeType|PFcircle, float` or `PFcone` with `--forceIntersection|1` (tests each square's farthest corner)",
-  ],
-  [
-    'Pathfinder 2e, Starfinder 2e: bursts start at a grid corner and are measured like movement; a creature is hit if any square of its space is in the area',
-    "`PFcircle` with `--forceIntersection|1` for bursts, `PFcone` for cones, `line` for lines; keep `--minTokArea` at `0.01`. Emanations (from the sides of a creature's space) aren't modelled exactly: a `PFcircle` from a Medium creature's centre is closest",
-  ],
-  ['Templates where any creature the template touches is affected', 'The defaults (`0.01` / `0.01`)'],
-  ['A square counts only if its centre is in the area', 'No exact setting; `--minGridArea|0.5` is closest for circles'],
-];
-
-/**
- * Inline styles for the help handout. Roll20 strips <style> blocks, so there is no dark-mode media query: body text
- * inherits the theme's colour, accents are mid-tones that read on light and dark backgrounds, and tints are
- * semi-transparent grey.
+ * Inline styles for the help handout (house layout: dark slate with light text, so it reads the same in Roll20's
+ * light and dark themes; SmartAoE's orange accent). Roll20 strips <style> blocks, so every element sets its own.
  */
 export const HANDOUT_STYLE = {
-  outer: 'font-family:Arial,sans-serif;font-size:13px;',
-  header: 'background-color:#8b1e1e;color:#fff;padding:10px 12px;border-radius:6px;',
-  h1: 'margin:0;font-size:20px;color:#fff;',
-  subtitle: 'margin:4px 0 0 0;font-size:12px;color:#f3d9c9;',
-  h2: 'margin:18px 0 6px 0;font-size:16px;color:#cc5a32;border-bottom:2px solid #e0a35b;padding-bottom:2px;',
-  h3: 'margin:12px 0 4px 0;font-size:14px;color:#cc5a32;',
-  p: 'margin:4px 0 8px 0;line-height:1.4;',
-  table: 'width:100%;border-collapse:collapse;margin:4px 0 10px 0;',
-  th: 'background-color:#a8401f;color:#fff;text-align:left;padding:4px 6px;',
-  td: 'padding:4px 6px;border-bottom:1px solid rgba(128,128,128,0.35);vertical-align:top;',
-  code: 'font-family:monospace;background-color:rgba(128,128,128,0.2);border:1px solid rgba(128,128,128,0.35);border-radius:3px;padding:0 3px;',
-  pre: 'font-family:monospace;background-color:rgba(128,128,128,0.12);border:1px solid rgba(128,128,128,0.35);padding:6px;white-space:pre-wrap;margin:4px 0 10px 0;',
-  footer: 'margin-top:16px;font-size:11px;opacity:0.75;',
+  outer: `background:${COLOR_CARD_BG_BOTTOM};color:${COLOR_TEXT};padding:14px 18px;border:1px solid ${COLOR_BORDER};border-radius:6px;font-family:Arial,sans-serif;font-size:13px;line-height:1.5;`,
+  header: `background:${COLOR_HEADER_BG};padding:12px;border-radius:4px;text-align:center;border-bottom:3px solid ${COLOR_ACCENT};margin-bottom:12px;`,
+  h1: `color:${COLOR_HEADER_TEXT};margin:0;font-size:1.8em;letter-spacing:0.05em;`,
+  subtitle: `color:${COLOR_MUTED};margin:4px 0 0 0;font-size:0.9em;`,
+  h2: `color:${COLOR_ACCENT};border-bottom:1px solid ${COLOR_BORDER};padding-bottom:3px;margin:18px 0 8px 0;font-size:1.25em;`,
+  h3: `color:${COLOR_ACCENT};margin:12px 0 4px 0;font-size:1.05em;`,
+  p: `color:${COLOR_TEXT};margin:6px 0;`,
+  li: `color:${COLOR_TEXT};margin:3px 0;`,
+  table: 'width:100%;border-collapse:collapse;margin:6px 0;font-size:0.92em;',
+  th: `background:${COLOR_HEADER_BG};color:${COLOR_HEADER_TEXT};padding:5px 8px;text-align:left;border:1px solid ${COLOR_BORDER};`,
+  td: `padding:5px 8px;border:1px solid ${COLOR_BORDER};vertical-align:top;color:${COLOR_TEXT};`,
+  code: 'font-family:monospace;color:#ffd58a;',
+  pre: `font-family:monospace;color:#ffd58a;background:${COLOR_HEADER_BG};border:1px solid ${COLOR_BORDER};padding:6px;white-space:pre-wrap;margin:4px 0 10px 0;`,
+  link: `color:${COLOR_ACCENT};`,
+  footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:16px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
+  btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
+  btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
 };
 
 /**
- * Escapes text for handout HTML.
+ * Escapes text for handout HTML, including the characters Roll20 reads as attribute, ability and query syntax.
  *
  * @param {*} text - Value to escape.
  * @returns {string} HTML-safe text.
  */
 export const escapeHandoutHtml = function (text) {
-  return String(text ?? '').replace(
+  return String(text ?? '').replaceAll(
     /[&<>"'{}|@]/g,
     (ch) =>
       ({
@@ -246,15 +170,15 @@ export const escapeHandoutHtml = function (text) {
 };
 
 /**
- * Builds a handout table from rows of already-escaped HTML cells.
+ * Builds a handout table.
  *
- * @param {string[]}   headings - Column headings.
+ * @param {string[]}   headings - Column headings (plain text).
  * @param {string[][]} rows     - Cell HTML per row.
  * @returns {string} Table HTML.
  */
 export const handoutTable = function (headings, rows) {
   const S = HANDOUT_STYLE;
-  const head = headings.map((h) => `<th style="${S.th}">${h}</th>`).join('');
+  const head = headings.map((h) => `<th style="${S.th}">${escapeHandoutHtml(h)}</th>`).join('');
   const cell = (c) => `<td style="${S.td}">${c}</td>`;
   const body = rows.map((cells) => `<tr>${cells.map(cell).join('')}</tr>`).join('');
   return `<table style="${S.table}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
@@ -272,7 +196,7 @@ export const handoutCode = function (text) {
 
 /**
  * Escapes text for the handout, showing the parts in `backticks` as inline code that doesn't break across lines
- * (e.g. after the "--" of a parameter).
+ * and **bold** as bold.
  *
  * @param {string} text - Plain text with optional `code` spans.
  * @returns {string} HTML.
@@ -283,101 +207,193 @@ export const handoutText = function (text) {
     .map((part, i) =>
       i % 2 === 1
         ? `<span style="${HANDOUT_STYLE.code}white-space:nowrap;">${escapeHandoutHtml(part)}</span>`
-        : escapeHandoutHtml(part),
+        : escapeHandoutHtml(part).replaceAll(/\*\*([^*]+)\*\*/g, '<b>$1</b>'),
     )
     .join('');
 };
 
 /**
- * Generates the help handout HTML.
+ * Builds the handout's header: the title and a line of small print. The Mod's icon is the handout's journal avatar,
+ * which Roll20 shows above the notes and in the Journal list, so the header does not repeat it.
  *
- * @returns {string} Handout notes HTML.
+ * @param {string} title - Title text.
+ * @param {string} subtitle - Small print.
+ * @returns {string} HTML.
  */
-export const buildHandoutHtml = function () {
+export const handoutHeader = function (title, subtitle) {
   const S = HANDOUT_STYLE;
-  const p = (html) => `<p style="${S.p}">${html}</p>`;
-  const overview =
-    `<h2 style="${S.h2}">Overview</h2>` +
-    p(
-      'SmartAoE draws areas of effect on gridded maps and decides consistently which squares and creatures are inside. ' +
-        'It can roll saving throws, apply damage (with resistances, vulnerabilities and immunities), add condition markers and post a results card. ' +
-        'This handout is GM-only and is rebuilt every time the script loads.',
-    );
-  const quickStart =
-    `<h2 style="${S.h2}">Quick start</h2><ol style="${S.p}">` +
-    [
-      `Select the caster’s token and run a ${handoutCode('!smartaoe')} macro (the ${handoutCode('AoEGenerator')} macro whispers a menu of ready-made AoEs).`,
-      'Move the control token (the reticle) to aim; cones and lines run from the caster towards it.',
-      `Select the control token and run ${handoutCode('!smarttrigger')} (token action Trigger-ALL). Saves are rolled and a results card is posted.`,
-      `With ${handoutCode('--autoApply|true')} damage and markers are applied at once; otherwise use the buttons on the card.`,
-      `Delete the control token (or use ${handoutCode('--instant')}) to remove the AoE.`,
-    ]
-      .map((li) => `<li>${li}</li>`)
-      .join('') +
-    '</ol>';
-  const commands =
-    `<h2 style="${S.h2}">Commands</h2>` +
-    handoutTable(
-      ['Command', 'Description'],
-      HANDOUT_COMMANDS.map(([cmd, desc]) => [handoutCode(cmd), escapeHandoutHtml(desc)]),
-    );
-  const params =
-    `<h2 style="${S.h2}">!smartaoe parameters</h2>` +
-    p('Parameters are case-insensitive. Yes/no options accept true/yes/1 and false/no/0.') +
-    HANDOUT_PARAMS.map(
-      ([group, rows]) =>
-        `<h3 style="${S.h3}">${escapeHandoutHtml(group)}</h3>` +
-        handoutTable(
-          ['Parameter', 'Values', 'Default'],
-          rows.map(([name, values, def]) => [handoutCode(name), escapeHandoutHtml(values), escapeHandoutHtml(def)]),
-        ),
-    ).join('');
-  const examples =
-    `<h2 style="${S.h2}">Examples</h2>` +
-    HANDOUT_EXAMPLES.map(
-      ([title, macro]) =>
-        `<h3 style="${S.h3}">${escapeHandoutHtml(title)}</h3><pre style="${S.pre}">${escapeHandoutHtml(macro)}</pre>`,
-    ).join('');
-  const gridRules =
-    `<h2 style="${S.h2}">Grid rules by game system</h2>` +
-    p(
-      `Two settings decide which squares and creatures an AoE hits: ${handoutCode('--minGridArea')} (how much of a square must be covered for it to count) and ${handoutCode('--minTokArea')} (how much of a token must be in the counted squares). Both default to ${handoutCode('0.01')}, so almost any overlap counts. Set them to match your game’s rules:`,
-    ) +
-    handoutTable(
-      ['Rules', 'Settings'],
-      HANDOUT_GRID_RULES.map(([rules, settings]) => [escapeHandoutHtml(rules), handoutText(settings)]),
-    ) +
-    p(
-      '<b>The drawn squares are the ruling.</b> SmartAoE works out how much of each square the shape covers and draws only the squares that count, so there is no template edge to judge by eye, whichever rule you use.',
-    ) +
-    p(
-      `<b>Creature size.</b> Hits are decided by squares, not by how much of a creature the area covers. A token is hit when at least ${handoutCode('--minTokArea')} of it lies in counted squares. With the default ${handoutCode('0.01')}, a Tiny creature in a counted square is hit however small its token, and a token that straddles squares is hit if any part of it is in a counted square. Raise ${handoutCode('--minTokArea')} (e.g. ${handoutCode('0.5')}) only if your table wants most of a creature’s space to be inside.`,
-    ) +
-    p(
-      'SmartAoE needs a gridded page. These are guides: check your rulebook, as tables often house-rule areas of effect.',
-    );
-  const integration =
-    `<h2 style="${S.h2}">Other scripts</h2>` +
-    p(
-      `Scripts can react to SmartAoE’s token changes with ${handoutCode('SmartAoE.ObserveTokenChange(fn)')}, and read the 0 HP marker tags it has used with ${handoutCode('SmartAoE.ZeroHPMarkers()')}. HealthColors uses both.`,
-    );
-  const tips =
-    `<h2 style="${S.h2}">Tips &amp; known limitations</h2><ul style="${S.p}">` +
-    HANDOUT_TIPS.map(
-      ([t, x]) => `<li style="margin-bottom:4px;"><b>${escapeHandoutHtml(t)}:</b> ${handoutText(x)}</li>`,
-    ).join('') +
-    '</ul>';
-  const footer = `<p style="${S.footer}">${scriptName} v${version} · Author David M. (djmoorehead) · Full documentation: wiki.roll20.net/SmartAoE</p>`;
+  return `<div style="${S.header}"><h1 style="${S.h1}">${escapeHandoutHtml(title)}</h1><p style="${S.subtitle}">${escapeHandoutHtml(subtitle)}</p></div>`;
+};
+
+/**
+ * Builds a flag image for a locale (Roll20 on Windows shows emoji flags as letter pairs).
+ *
+ * @param {object} locale - Locale metadata.
+ * @returns {string} HTML.
+ */
+const buildLocaleFlag = function (locale) {
+  const codepoints = Array.from(String(locale.flag || '').trim())
+    .map((c) => c.codePointAt(0).toString(16))
+    .join('-');
+  if (!codepoints) return '';
+  const label = escapeHandoutHtml(locale.flagLabel || locale.name);
+  return `<img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/${codepoints}.svg" alt="${label}" title="${label}" style="width:1.1em;height:1.1em;vertical-align:-0.15em;margin-right:4px;" />`;
+};
+
+/**
+ * Builds the first cell of a Languages table row: the flag and code as a button that switches the Mod to that
+ * language. The language in use is a primary button; the others are secondary ones.
+ *
+ * @param {object} locale - Locale metadata.
+ * @param {string} current - Locale code in use.
+ * @returns {string} HTML anchor.
+ */
+export const buildLocaleButton = function (locale, current) {
+  const style = locale.code === current ? HANDOUT_STYLE.btn : HANDOUT_STYLE.btnDark;
+  const command = `${COMMAND} set language ${locale.code}`;
+  return `<a href="${escapeHandoutHtml(command)}" style="${style}white-space:nowrap;">${buildLocaleFlag(locale)}${escapeHandoutHtml(locale.code)}</a>`;
+};
+
+/**
+ * A spell template's shape in words, such as "20-ft radius".
+ *
+ * @param {object} spell - Template.
+ * @param {string} rules - '2014' or '2024'.
+ * @param {string} lang - Locale.
+ * @returns {string} Text.
+ */
+export const spellShapeText = (spell, rules, lang) =>
+  t(`spells.shapes.${spell.shape}`, lang, { size: spellSize(spell, rules), width: spell.width ?? '' });
+
+/**
+ * Builds the spell templates section: how to use them, the command one template makes, and a table of every
+ * template.
+ *
+ * @param {string} lang - Locale.
+ * @param {string} rules - The spellRules setting.
+ * @returns {string} HTML.
+ */
+const buildSpellsSection = function (lang, rules) {
+  const S = HANDOUT_STYLE;
+  const usage = (tRaw('handout.spells.usage', lang) || []).map((x) => `<li style="${S.li}">${handoutText(x)}</li>`);
+  const rows = SPELL_TEMPLATES.map((spell) => {
+    const sizes = typeof spell.size === 'number' ? '' : ` (2014: ${spell.size['2014']} ft)`;
+    return [
+      `${escapeHandoutHtml(spell.name)}${spell.lasting ? ' ⟳' : ''}`,
+      escapeHandoutHtml(spellShapeText(spell, '2024', lang) + sizes),
+      escapeHandoutHtml(spell.books.map((b) => t(`spells.books.${b}`, lang)).join(', ')),
+      handoutCode(`${COMMAND} spell ${spell.key}`),
+    ];
+  });
   return (
-    `<div style="${S.outer}"><div style="${S.header}"><h1 style="${S.h1}">${scriptName}</h1>` +
-    `<p style="${S.subtitle}">Version ${version} · Help &amp; Reference</p></div>` +
-    `${overview}${quickStart}${commands}${params}${examples}${gridRules}${integration}${tips}${footer}</div>`
+    `<p style="${S.p}">${handoutText(t('handout.spells.intro', lang))}</p>` +
+    `<ul>${usage.join('')}</ul>` +
+    `<pre style="${S.pre}">${escapeHandoutHtml(spellCommand(findSpellTemplate('fireball'), rules))}</pre>` +
+    handoutTable(
+      ['colSpell', 'colShape', 'colBooks', 'colCommand'].map((k) => t(`handout.spells.${k}`, lang)),
+      rows,
+    )
   );
 };
 
 /**
- * Creates the GM-only help handout, or rewrites its notes when it already exists.
- * Extra handouts with the same name are left alone (only the first is updated).
+ * Generates the help handout HTML.
+ *
+ * @param {string} [locale] - Locale code (default: the language setting).
+ * @returns {string} Handout notes HTML.
+ */
+export const buildHandoutHtml = function (locale = getConfig().language) {
+  const lang = getLocale(locale);
+  const S = HANDOUT_STYLE;
+  const tx = (key, vars) => t(`handout.${key}`, lang, vars);
+  const p = (key) => `<p style="${S.p}">${handoutText(tx(key))}</p>`;
+  const list = (key, tag = 'ul') =>
+    `<${tag}>${(tRaw(`handout.${key}`, lang) || []).map((x) => `<li style="${S.li}">${handoutText(x)}</li>`).join('')}</${tag}>`;
+  const section = (key, body) => `<h2 style="${S.h2}">${escapeHandoutHtml(tx(`${key}.heading`))}</h2>${body}`;
+  const pairs = (key) => tRaw(`handout.${key}`, lang) || [];
+
+  const commands = handoutTable(
+    [tx('commands.colCommand'), tx('commands.colDesc')],
+    HANDOUT_COMMANDS.map(([cmd, key]) => [handoutCode(cmd), handoutText(tx(`commands.${key}`))]),
+  );
+  const params =
+    p('params.intro') +
+    HANDOUT_PARAMS.map(
+      ([group, rows]) =>
+        `<h3 style="${S.h3}">${escapeHandoutHtml(tx(`params.groups.${group}`))}</h3>` +
+        handoutTable(
+          [tx('params.colParameter'), tx('params.colValues'), tx('params.colDefault')],
+          rows.map(([name, key]) => [
+            handoutCode(name),
+            escapeHandoutHtml(tx(`params.rows.${key}.values`)),
+            escapeHandoutHtml(tx(`params.rows.${key}.def`)),
+          ]),
+        ),
+    ).join('');
+  const examples = HANDOUT_EXAMPLES.map(
+    ([key, macro]) =>
+      `<h3 style="${S.h3}">${escapeHandoutHtml(tx(`examples.${key}`))}</h3><pre style="${S.pre}">${escapeHandoutHtml(macro)}</pre>`,
+  ).join('');
+  const grid =
+    p('grid.intro') +
+    handoutTable(
+      [tx('grid.colRules'), tx('grid.colSettings')],
+      pairs('grid.rows').map(([rules, settings]) => [handoutText(rules), handoutText(settings)]),
+    ) +
+    p('grid.ruling') +
+    p('grid.size') +
+    p('grid.note');
+  const tips = `<ul>${pairs('tips.rows')
+    .map(([title, text]) => `<li style="${S.li}"><b>${escapeHandoutHtml(title)}:</b> ${handoutText(text)}</li>`)
+    .join('')}</ul>`;
+  const settings =
+    p('settings.intro') +
+    handoutTable(
+      [tx('settings.colKey'), tx('settings.colName'), tx('settings.colDesc')],
+      SETTINGS.map(([key]) => [
+        handoutCode(key),
+        escapeHandoutHtml(t(`settings.${key}.label`, lang)),
+        escapeHandoutHtml(t(`settings.${key}.desc`, lang)),
+      ]),
+    );
+  const languages =
+    `<p style="${S.p}">${handoutText(tx('languages.body'))} ${handoutText(tx('languages.switch'))}</p>` +
+    handoutTable(
+      [tx('languages.colCode'), tx('languages.colName'), tx('languages.colNative')],
+      LOCALE_DEFINITIONS.map((l) => [
+        buildLocaleButton(l, lang),
+        escapeHandoutHtml(l.name),
+        escapeHandoutHtml(l.nativeName || l.name),
+      ]),
+    );
+  const { original, maintainer } = AUTHOR_LINKS;
+  const credits =
+    `<p style="${S.p}">${escapeHandoutHtml(tx('credits.original'))} <a href="${original.profile}" style="${S.link}">${escapeHandoutHtml(original.name)}</a></p>` +
+    `<p style="${S.p}">${escapeHandoutHtml(tx('credits.maintainer'))} <a href="${maintainer.profile}" style="${S.link}">${maintainer.name}</a> • <a href="${maintainer.github}" style="${S.link}">GitHub</a></p>`;
+
+  return [
+    `<div style="${S.outer}${getDirectionStyle(lang)}">`,
+    handoutHeader(scriptName, `${tx('versionLabel')} ${version} • ${tx('subtitle')}`),
+    section('overview', p('overview.body')),
+    section('quickStart', list('quickStart.steps', 'ol')),
+    section('spells', buildSpellsSection(lang, getConfig().spellRules)),
+    section('commands', commands),
+    section('params', params),
+    section('examples', examples),
+    section('grid', grid),
+    section('integration', p('integration.body')),
+    section('tips', tips),
+    section('settings', settings),
+    section('languages', languages),
+    section('credits', credits),
+    `<div style="${S.footer}">${scriptName} ${version} • ${escapeHandoutHtml(tx('footer'))}</div>`,
+    '</div>',
+  ].join('');
+};
+
+/**
+ * Creates the GM-only help handout, or rewrites its notes when it already exists. It keeps the Mod's icon as its
+ * journal avatar. Extra handouts with the same name are left alone (only the first is updated).
  *
  * @returns {object|undefined} The Roll20 handout, or undefined if it could not be written.
  */
@@ -389,11 +405,11 @@ export const installHandout = function () {
         name: HANDOUT_NAME,
         inplayerjournals: '',
         controlledby: '',
-        avatar: HANDOUT_ICON,
+        ...(HANDOUT_ICON ? { avatar: HANDOUT_ICON } : {}),
       });
     if (!handout) return undefined;
     handout.set({ inplayerjournals: '', controlledby: '' });
-    if (!String(handout.get('avatar') || '').includes(HANDOUT_ICON_PATH)) {
+    if (HANDOUT_ICON && !String(handout.get('avatar') || '').includes(HANDOUT_ICON_PATH)) {
       handout.set('avatar', HANDOUT_ICON);
     }
     handout.set('notes', buildHandoutHtml());
@@ -415,19 +431,4 @@ export const getCaller = function (msg, fallback = '') {
   const player = getObj('player', msg.playerid);
   const who = player ? player.get('_displayname') : undefined;
   return { who, whisperString: who === undefined ? fallback : `/w "${who}"` };
-};
-
-/**
- * Handles `!smarthelp`: rebuilds the help handout and whispers the caller a link to it.
- *
- * @param {object} msg - Roll20 chat message.
- * @returns {Promise<void>}
- */
-export const handleHelpCommand = async function (msg) {
-  const { whisperString } = getCaller(msg, '/w gm');
-  const handout = installHandout();
-  const link = handout
-    ? `[Open the SmartAoE help handout](http://journal.roll20.net/handout/${handout.id})`
-    : 'Could not create the help handout; see the API console.';
-  sendChat(scriptName, `${whisperString} ${link}`, null, { noarchive: true });
 };

@@ -7,31 +7,33 @@ export const schemaVersion = '0.1';
 
 export const tokenMarkerURLs = {};
 
+//Default look of the results card: the house palette (dark slate, light text, SmartAoE's orange accent), so it reads
+//the same in Roll20's light and dark themes. Every value can still be changed per AoE with --titleCardBackground etc.
 export const defaultParameters = {
   leftmargin: '-42px',
-  tableborder: '2px solid #000000;',
-  tablebgcolor: '#EEEEEE',
-  tableborderradius: '6px;',
-  tableshadow: '5px 3px 3px 0px #aaa;',
+  tableborder: '1px solid #4f6276;',
+  tablebgcolor: '#19212b',
+  tableborderradius: '4px;',
+  tableshadow: '1px 1px 3px rgba(0,0,0,0.4);',
   title: 'SmartAoE',
-  titlecardbackground: 'linear-gradient(red, yellow)',
-  titlecardbottomborder: '2px solid #444444;',
-  titlefontface: 'Contrail One',
+  titlecardbackground: 'linear-gradient(135deg, #33414f, #1e2733)',
+  titlecardbottomborder: '2px solid #f4a261;',
+  titlefontface: 'Arial',
   titlefontsize: '1.2em',
   titlefontlineheight: '1.2em',
   descriptiontext: '',
   lineheight: 'normal',
-  titlefontcolor: '#EEEEEE',
+  titlefontcolor: '#eef3f8',
   subtitlefontsize: '13px',
   subtitlefontface: 'Tahoma',
-  subtitlefontcolor: '#333333',
+  subtitlefontcolor: '#a7b5c3',
   subtitleseperator: ' &' + '#x2666; ',
   bodyfontsize: '14px;',
   bodyfontface: 'Helvetica',
-  oddrowbackground: '#FFFFFF',
-  evenrowbackground: '#DDDDDD',
-  oddrowfontcolor: '#000000',
-  evenrowfontcolor: '#000000',
+  oddrowbackground: '#19212b',
+  evenrowbackground: '#222c38',
+  oddrowfontcolor: '#e7edf3',
+  evenrowfontcolor: '#e7edf3',
   leftsub: '',
   rightsub: '',
   debug: 0,
@@ -43,10 +45,10 @@ export const defaultParameters = {
   resizeinline: '1',
   dontcheckbuttonsforapi: '0',
   roundup: '0',
-  buttonbackground: '#1C6EA4',
+  buttonbackground: '#a8401f',
   buttontextcolor: '#FFFFFF',
-  buttonbordercolor: '#999999',
-  dicefontcolor: '#1C6EA4',
+  buttonbordercolor: '#5d7186',
+  dicefontcolor: '#f4a261',
   dicefontsize: '3.0em',
   usehollowdice: '0',
   allowplaintextinrolls: '0',
@@ -79,3 +81,68 @@ export const resetCardCounters = function () {
   cardCounters.rows = 0;
   cardCounters.targets = 0;
 };
+
+// ————— HOUSE UI: COMMAND, SETTINGS, COLOURS —————
+
+/** The chat command for the menu, settings, spell templates and creating AoEs. */
+export const COMMAND = '!smartaoe';
+
+/** Name of the GM-only help handout SmartAoE creates and keeps up to date. */
+export const HANDOUT_HELP_NAME = 'SmartAoE — Help & Reference';
+// Journal icon (the handout's avatar and the chat card icon): the plain SmartAoE icon in Roll20's file store.
+export const HANDOUT_ICON_PATH = '/images/506991622/UiyREC5ekQllPFSj4ul1EQ/';
+export const HANDOUT_ICON = HANDOUT_ICON_PATH ? `https://files.d20.io${HANDOUT_ICON_PATH}thumb.webp` : '';
+
+export const AUTHOR_LINKS = {
+  original: { name: 'David M. (djmoorehead)', profile: 'https://app.roll20.net/users/3987469' },
+  maintainer: {
+    name: 'MidNiteShadow7',
+    profile: 'https://app.roll20.net/users/16506286/midniteshadow7',
+    github: 'https://github.com/steverobertsuk',
+  },
+};
+
+/** Which edition's spell sizes and grid rule the spell templates use. */
+export const SPELL_RULES_OPTIONS = ['2024', '2014'];
+
+/** Default settings for new installs (stored at state.SmartAoE.config). */
+export const DEFAULT_CONFIG = {
+  language: 'en-US',
+  spellRules: '2024',
+  showReadyMessage: false,
+};
+
+/** Settings the GM can change on the Mod's page in the API Scripts screen (One-Click useroptions). */
+export const USEROPTION_KEYS = ['language', 'spellRules', 'showReadyMessage'];
+
+/** Settings shown in the settings menu and the Help handout, in order, with their kinds. */
+export const SETTINGS = [
+  ['language', 'locale'],
+  ['spellRules', SPELL_RULES_OPTIONS],
+  ['showReadyMessage', 'boolean'],
+];
+
+// Colour palette for chat cards and handouts. The house layout shared by MidNiteShadow7's Mods: dark slate card
+// and handout backgrounds with light text, so they read the same in Roll20's light and dark themes; SmartAoE keeps
+// its own fiery orange accent.
+export const COLOR_HEADER_BG = '#1e2733';
+export const COLOR_HEADER_TEXT = '#eef3f8';
+export const COLOR_CARD_BG_TOP = '#33414f';
+export const COLOR_CARD_BG_BOTTOM = '#19212b';
+export const COLOR_BORDER = '#4f6276';
+export const COLOR_TEXT = '#e7edf3';
+export const COLOR_MUTED = '#a7b5c3';
+export const COLOR_ACCENT = '#f4a261';
+export const COLOR_BUTTON_BG = '#a8401f';
+export const COLOR_BUTTON_TEXT = '#ffffff';
+export const COLOR_BUTTON_ALT_BG = '#26303c';
+export const COLOR_BUTTON_ALT_BORDER = '#5d7186';
+export const COLOR_ROW_ALT_BG = '#222c38';
+export const COLOR_SUCCESS = '#2f8f3a';
+export const COLOR_FAILURE = '#b3261e';
+export const COLOR_WARNING_BG = '#fef3c7';
+export const COLOR_WARNING_BORDER = '#92400e';
+export const COLOR_WARNING_TEXT = '#92400e';
+export const COLOR_ERROR_BG = '#fee2e2';
+export const COLOR_ERROR_BORDER = '#991b1b';
+export const COLOR_ERROR_TEXT = '#991b1b';

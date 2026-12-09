@@ -1,8 +1,10 @@
 // ————— !smarttrigger —————
 
+import { sayError } from './chat.js';
+import { tr } from './text.js';
 import { baseDamageFormula } from './cards.js';
 import { findTriggerToken } from './commands.js';
-import { resetCardCounters, scriptName } from './constants.js';
+import { resetCardCounters } from './constants.js';
 import { deleteAoELinksAndControlToks } from './events.js';
 import { calcRectangleOverlapArea, getCellCoords, rectanglesOverlap, sortPathsByDistanceToOrigin } from './geometry.js';
 import { getCaller } from './help.js';
@@ -18,8 +20,7 @@ import { playJukeboxTrack } from './utils.js';
  * @param {string} whisperString - Whisper prefix for the caller.
  * @param {string} text - The notice.
  */
-const whisperNotice = (whisperString, text) =>
-  sendChat(scriptName, `${whisperString} ${text}`, null, { noarchive: true });
+const whisperNotice = (whisperString, text) => sayError(whisperString, text);
 
 /**
  * Reads `!smarttrigger [controlTokenID] [targetTokenID]`: the AoE's token (selected, or by id) and, for a single
@@ -42,14 +43,14 @@ const readTriggerTokens = function (msg, whisperString) {
       //target id passed, this is a trigger for a single target (e.g. effect that happens on the targets turn rather than one a caster's turn)
       targetTok = getObj('graphic', args[2]);
       if (!targetTok) {
-        whisperNotice(whisperString, `Unable to find a target token with id = ${args[2]}`);
+        whisperNotice(whisperString, tr('errors.noToken', { id: args[2] }));
         return undefined;
       }
     }
     //"!smarttrigger <controlTokenID>" with no target triggers everything in range (it used to crash)
   }
   if (!tok) {
-    whisperNotice(whisperString, 'Select an AoE control token (or its caster) to trigger, or pass its token id.');
+    whisperNotice(whisperString, tr('errors.selectControlToken'));
     return undefined;
   }
   return { tok, targetTok };
@@ -189,7 +190,7 @@ const rollTargets = async function (toks, link) {
 const triggerLink = async function (link, candidates, ctx) {
   //an AoE whose control token hasn't moved yet has no squares (or bounding box) to test against
   if (!link.boundingBox || link.boundingBox.length === 0) {
-    whisperNotice(ctx.whisperString, "Move the AoE's control token to draw the area before triggering it.");
+    whisperNotice(ctx.whisperString, tr('messages.moveFirst'));
     return false;
   }
   const toks = await tokensInRange(candidates, link);
@@ -227,7 +228,7 @@ export const handleTriggerCommand = async function (msg) {
   //find links associated with the aoeControlToken
   const aoeLinks = getAoELinks(tok.get('id'));
   if (!aoeLinks) {
-    whisperNotice(whisperString, 'That token is not part of a SmartAoE. Select an AoE control token (or its caster).');
+    whisperNotice(whisperString, tr('errors.notAnAoE'));
     return;
   }
   if (aoeLinks.indices.length === 0) {

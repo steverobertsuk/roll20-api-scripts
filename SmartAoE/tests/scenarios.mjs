@@ -39,8 +39,9 @@ function stateSummary(state) {
   return {
     ...rest,
     links: links.map((l) => {
-      const { aoeType, originTokID, controlTokID, pathIDs = [], ...more } = l;
-      return `${aoeType} ${originTokID} ${controlTokID} [${pathIDs.join(' ')}] #${hash(JSON.stringify(more))}`;
+      const { aoeType, originTokID, controlTokID, pathIDs = [], cardParameters, ...more } = l;
+      //the chat card style is hashed on its own, so a change of look shows apart from a change of behaviour
+      return `${aoeType} ${originTokID} ${controlTokID} [${pathIDs.join(' ')}] #${hash(JSON.stringify(more))} card#${hash(JSON.stringify(cardParameters))}`;
     }),
   };
 }

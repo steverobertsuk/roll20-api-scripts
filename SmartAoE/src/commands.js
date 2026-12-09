@@ -3,11 +3,13 @@
 //control token, so clicking it may select one of the squares instead: map a selected AoE square back to
 //its link's control token. Returns undefined when nothing usable is selected.
 
+import { sayError, sayLine } from './chat.js';
+import { tr } from './text.js';
 import { scriptName } from './constants.js';
 import { addStatusMarkers, applyDamage } from './damage.js';
 import { deleteAoELinksAndControlToks } from './events.js';
 import { getCaller } from './help.js';
-import { getAoELinks, resetLinks } from './links.js';
+import { getAoELinks } from './links.js';
 import { updateMapWithAoE } from './map.js';
 import { splitBeforeFlag } from './utils.js';
 
@@ -42,26 +44,6 @@ export const findTriggerToken = function (selected) {
 };
 
 /**
- * Handles `!smartclearcache`. Resets SmartAoE's state, unlinking every AoE in the campaign (existing paths and
- * control tokens are left on the board), and whispers a confirmation to the caller.
- *
- * @param {object} msg - Roll20 chat message.
- * @returns {Promise<void>}
- */
-export const handleClearCacheCommand = async function (msg) {
-  const { whisperString } = getCaller(msg);
-  resetLinks();
-  sendChat(
-    scriptName,
-    `${whisperString} The SmartAoE cache has been cleared and all AoEs have been unlinked!<br>Any active AoEs in the campaign will have to be deleted manually.`,
-    null,
-    {
-      noarchive: true,
-    },
-  );
-};
-
-/**
  * Handles `!smartremove [tokenID]`. Deletes the AoE links, paths and control tokens for the given token, or the
  * first selected token if no ID is passed; whispers an error if neither is available.
  *
@@ -81,20 +63,13 @@ export const handleRemoveCommand = async function (msg) {
   } else if (msg.selected) {
     tokID = msg.selected[0]._id;
   } else {
-    sendChat(
-      scriptName,
-      `${whisperString} You must have a token selected or pass a valid token_id in order to proceed`,
-      null,
-      {
-        noarchive: true,
-      },
-    );
+    sayError(whisperString, tr('errors.selectToken'));
     return;
   }
 
   tok = getObj('graphic', tokID);
   if (!tok) {
-    sendChat(scriptName, `${whisperString} Unable to find a token with id = ${tokID}`, null, { noarchive: true });
+    sayError(whisperString, tr('errors.noToken', { id: tokID }));
     return;
   }
   deleteAoELinksAndControlToks(tok);
@@ -119,14 +94,7 @@ export const handleQueryCommand = async function (msg) {
   } else if (msg.selected && msg.selected.length > 0) {
     targetTokID = msg.selected[0]._id;
   } else {
-    sendChat(
-      scriptName,
-      `${whisperString} You must have a token selected or pass a valid token_id in order to proceed`,
-      null,
-      {
-        noarchive: true,
-      },
-    );
+    sayError(whisperString, tr('errors.selectToken'));
     return;
   }
   targetTok = getObj('graphic', targetTokID);
@@ -140,9 +108,7 @@ export const handleQueryCommand = async function (msg) {
       });
     }
   } else {
-    sendChat(scriptName, `${whisperString} Unable to find a token with id = ${targetTokID}`, null, {
-      noarchive: true,
-    });
+    sayError(whisperString, tr('errors.noToken', { id: targetTokID }));
   }
 };
 
@@ -179,24 +145,13 @@ export const handleApplyCommand = async function (msg) {
   if (token) {
     damageMsg = applyDamage(tokenID, name, bar, damageArr, zeroHPmarker, removeAtZero);
 
-    if (gmWhisper) {
-      sendChat(scriptName, `/w gm ${damageMsg}`);
-    } else {
-      sendChat(scriptName, `${whisperString} ${damageMsg}`);
-    }
+    sayLine(gmWhisper ? '/w gm' : whisperString, damageMsg);
 
     if (marker) {
       addStatusMarkers(tokenID, marker);
     }
   } else {
-    sendChat(
-      scriptName,
-      `${whisperString} TokenID ${tokenID} does not seem to exist. Perhaps it was deleted or the id is incorrect.`,
-      null,
-      {
-        noarchive: true,
-      },
-    );
+    sayError(whisperString, tr('errors.noTokenMaybeDeleted', { id: tokenID }));
   }
 };
 
@@ -214,9 +169,7 @@ export const handlePingCommand = async function (msg) {
   //the chat card buttons pass the token id; typed by hand, the selected token is pinged
   const tokenID = args[1] || msg.selected?.[0]?._id;
   if (tokenID === undefined) {
-    sendChat(scriptName, `${whisperString} Select a token, or give its token id, to ping it.`, null, {
-      noarchive: true,
-    });
+    sayError(whisperString, tr('errors.selectTokenToPing'));
     return;
   }
 
@@ -229,14 +182,7 @@ export const handlePingCommand = async function (msg) {
       sendPing(token.get('left'), token.get('top'), page.get('_id'), msg.playerid, true, msg.playerid);
     }
   } else {
-    sendChat(
-      scriptName,
-      `${whisperString} TokenID ${tokenID} does not exist. Perhaps it was deleted or the id is incorrect.`,
-      null,
-      {
-        noarchive: true,
-      },
-    );
+    sayError(whisperString, tr('errors.noTokenMaybeDeleted', { id: tokenID }));
   }
 };
 
@@ -256,7 +202,7 @@ export const handleRotateOriginCommand = async function (msg) {
   }
   const tok = msg.selected?.[0] ? getObj('graphic', msg.selected[0]._id) : undefined;
   if (!tok) {
-    sendChat(scriptName, `${whisperString} You must select a token to proceed`);
+    sayError(whisperString, tr('errors.selectTokenToRotate'));
     return;
   }
   //"ccw" rotates the originPt counter-clockwise; anything else clockwise

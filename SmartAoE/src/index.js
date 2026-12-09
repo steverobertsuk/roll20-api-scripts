@@ -4,9 +4,10 @@
 //  - David M. (djmoorehead): https://app.roll20.net/users/3987469 (original author, 0.x)
 //  - MidNiteShadow7: https://app.roll20.net/users/16506286/midniteshadow7 (1.x fixes and refactor)
 
+import { sayError } from './chat.js';
+import { tr } from './text.js';
 import {
   handleApplyCommand,
-  handleClearCacheCommand,
   handlePingCommand,
   handleQueryCommand,
   handleRemoveCommand,
@@ -16,8 +17,11 @@ import { scriptName, tokenMarkerURLs } from './constants.js';
 import { handleCreateAoeCommand } from './create.js';
 import { knownZeroHPMarkers } from './damage.js';
 import { smartAoE_handleRemoveToken, smartAoE_handleTokenChange } from './events.js';
-import { getCaller, handleHelpCommand, installHandout } from './help.js';
+import { getCaller, installHandout } from './help.js';
 import { checkInstall } from './install.js';
+import { findSubCommand, handleClearCacheCommand, handleHelpCommand } from './menu.js';
+import { sendStartMessage } from './ready.js';
+import { applyGlobalConfig, getState } from './state.js';
 import { observeTokenChange } from './observers.js';
 import { handleTriggerCommand } from './trigger.js';
 import { ChatError } from './utils.js';
@@ -34,6 +38,10 @@ const COMMAND_HANDLERS = [
   { match: (content) => /^!smartping(gm|all)\b/.test(content), run: handlePingCommand },
   { match: (content) => content.indexOf('!smartrotateorigin') === 0, run: handleRotateOriginCommand },
   { match: (content) => content.indexOf('!smarttrigger') === 0, run: handleTriggerCommand },
+  {
+    match: (content) => findSubCommand(content) !== undefined,
+    run: (msg) => findSubCommand(msg.content.toLowerCase())(msg),
+  },
   { match: (content) => content.indexOf('!smartaoe') === 0, run: handleCreateAoeCommand },
 ];
 
@@ -58,11 +66,11 @@ async function smartAoE_handleInput(msg) {
   } catch (err) {
     const { whisperString } = getCaller(msg);
     if (err instanceof ChatError) {
-      sendChat(scriptName, whisperString + err.message); //a message for the caller, thrown on purpose
+      sayError(whisperString, err.message); //a message for the caller, thrown on purpose
     } else if (err.message === undefined) {
-      sendChat(scriptName, whisperString + err); //sent err code via throw
+      sayError(whisperString, String(err)); //sent err code via throw
     } else {
-      sendChat(scriptName, whisperString + 'Error: ' + err.message);
+      sayError(whisperString, tr('errors.unexpected', { message: err.message }));
       log(`${scriptName} error: ${err.stack || err.message}`); //stack trace in the API console for diagnosis
     }
   }
@@ -94,9 +102,12 @@ const registerEventHandlers = function () {
 
 on('ready', () => {
   checkInstall();
+  getState();
+  applyGlobalConfig();
   installHandout();
   registerEventHandlers();
   populateTokenMarkerURLs();
+  sendStartMessage();
 });
 
 // Public API for other Mods, published as globalThis.SmartAoE (the bundle itself is SmartAoEMod)

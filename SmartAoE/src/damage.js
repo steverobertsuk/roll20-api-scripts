@@ -1,5 +1,6 @@
 // ————— DAMAGE & MARKERS —————
 
+import { tr } from './text.js';
 import { notifyObservers, tokenSnapshot } from './observers.js';
 
 /**
@@ -98,14 +99,14 @@ export const applyDamage = function (tokID, name, bar, damageArr, zeroHPmarker, 
 
   if (damage >= 0) {
     newHP = damageBars(currentHP, damage, bar.length);
-    returnString = `Applied ${damage} damage to ${name}`;
+    returnString = tr('messages.damageApplied', { amount: damage, name });
   } else {
     const healed = healBars(currentHP, maxHP, Math.abs(damage));
     newHP = healed.newHP;
     //newHP and maxHP are arrays, so compare bar by bar (newHP===maxHP was never true)
     const atMax = newHP.every((hp, idx) => hp >= maxHP[idx]);
     const amount = healed.amountHealed;
-    returnString = atMax ? `Healed ${name} by ${amount} (@Max)` : `Healed ${name} by ${amount}`;
+    returnString = tr(atMax ? 'messages.healedMax' : 'messages.healed', { name, amount });
   }
 
   if (zeroHPmarker && newHP[bar.length - 1] === 0) {

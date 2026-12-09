@@ -1,5 +1,7 @@
 // ————— INSTALL —————
 
+import { sayError, sayLine } from './chat.js';
+import { tr } from './text.js';
 import { schemaVersion, scriptName, version } from './constants.js';
 import { resetLinks } from './links.js';
 import { getCleanImgsrc } from './points.js';
@@ -299,12 +301,49 @@ const ensureControlTokenCharacter = function (charName) {
       });
 
       log(`====> From ${scriptName}: Character (${charName}) was created.`);
-      sendChat(
-        scriptName,
-        `/w gm \`\`SmartAoE has generated character (${charName}) with default token and abilities, for use as a control token.\`\``,
-      );
+      sayLine('/w gm', tr('messages.characterMade', { name: charName }));
     }
   }
+};
+
+/**
+ * The AoE Generator macro's text: a whispered menu of plain shapes (squares, circles, lines and cones of set sizes)
+ * that run the AoEControlToken character's abilities.
+ *
+ * @returns {string} Macro action text.
+ */
+export const buildGeneratorMacroText = function () {
+  const arrow = `🏹`;
+  const explosion = `💥`;
+  return (
+    `/w gm &{template:default}{{name=AoE Generator}} {{${arrow}${arrow}&nbsp;***CAST AT RANGE*** ${arrow}${arrow}&nbsp;\n` +
+    `**_____Square / Cube______**&nbsp;\n` +
+    `[5ft](~AoEControlToken|5ft-Square) [10ft](~AoEControlToken|10ft-Square) [20ft](~AoEControlToken|20ft-Square) [30ft](~AoEControlToken|30ft-Square) [40ft](~AoEControlToken|40ft-Square)\n` +
+    `**_____Circle / Sphere______**&nbsp;\n` +
+    `[5ft](~AoEControlToken|5ft-Circle) [10ft](~AoEControlToken|10ft-Circle) [20ft](~AoEControlToken|20ft-Circle) [30ft](~AoEControlToken|30ft-Circle) [40ft](~AoEControlToken|40ft-Circle)\n` +
+    `**____PF Circle / Sphere____**&nbsp;\n` +
+    `[5ft](~AoEControlToken|5ft-PF-Circle) [10ft](~AoEControlToken|10ft-PF-Circle) [20ft](~AoEControlToken|20ft-PF-Circle) [30ft](~AoEControlToken|30ft-PF-Circle) [40ft](~AoEControlToken|40ft-PF-Circle)\n` +
+    `------------------------------------------\n` +
+    `((${explosion})) ***FROM CASTER*** ((${explosion}))&nbsp;&nbsp;\n` +
+    `**_____Square / Cube______**&nbsp;\n` +
+    `[5ft](~AoEControlToken|5ft-Square-Caster) [10ft](~AoEControlToken|10ft-Square-Caster) [15ft](~AoEControlToken|15ft-Square-Caster) [20ft](~AoEControlToken|20ft-Square-Caster) [30ft](~AoEControlToken|30ft-Square-Caster)\n` +
+    `[40ft](~AoEControlToken|40ft-Square-Caster) [Variable](~AoEControlToken|Variable-Square)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
+    `**_____Circle / Sphere______**&nbsp;\n` +
+    `[5ft](~AoEControlToken|5ft-Circle-Caster) [10ft](~AoEControlToken|10ft-Circle-Caster) [15ft](~AoEControlToken|15ft-Circle-Caster) [20ft](~AoEControlToken|20ft-Circle-Caster) [30ft](~AoEControlToken|30ft-Circle-Caster)\n` +
+    `[40ft](~AoEControlToken|40ft-Circle-Caster) [Variable](~AoEControlToken|Variable-Circle)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
+    `**____PF Circle / Sphere____**&nbsp;\n` +
+    `[5ft](~AoEControlToken|5ft-PF-Circle-Caster) [10ft](~AoEControlToken|10ft-PF-Circle-Caster) [15ft](~AoEControlToken|15ft-PF-Circle-Caster) [20ft](~AoEControlToken|20ft-PF-Circle-Caster) [30ft](~AoEControlToken|30ft-PF-Circle-Caster)\n` +
+    `[40ft](~AoEControlToken|40ft-PF-Circle-Caster) [Variable](~AoEControlToken|Variable-PF-Circle)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
+    `**__________Line__________**&nbsp;\n` +
+    `[30ft](~AoEControlToken|30ft-Line) [60ft](~AoEControlToken|60ft-Line) [100ft](~AoEControlToken|100ft-Line) [Variable](~AoEControlToken|Variable-Line)\n` +
+    `**_______Cone (Query)______**\n` +
+    `[15ft](~AoEControlToken|15ft-Cone) [30ft](~AoEControlToken|30ft-Cone) [60ft](~AoEControlToken|60ft-Cone) [Variable](~AoEControlToken|Variable-Cone)\n` +
+    `**_________5e-Cone________**\n` +
+    `[15ft](~AoEControlToken|15ft-5eCone) [30ft](~AoEControlToken|30ft-5eCone) [60ft](~AoEControlToken|60ft-5eCone) [Variable](~AoEControlToken|Variable-5eCone)\n` +
+    `**_________PF-Cone________**\n` +
+    `[15ft](~AoEControlToken|15ft-PFCone) [30ft](~AoEControlToken|30ft-PFCone) [60ft](~AoEControlToken|60ft-PFCone) [Variable](~AoEControlToken|Variable-PFCone)\n` +
+    `}}`
+  );
 };
 
 /**
@@ -325,37 +364,7 @@ const ensureGeneratorMacro = function (macroName) {
   if (menuMacros.length === 0) {
     log(`====> From ${scriptName}: Creating collections macro: ${macroName}`);
 
-    const arrow = `🏹`;
-    const explosion = `💥`;
-
-    const actionText =
-      `/w gm &{template:default}{{name=AoE Generator}} {{${arrow}${arrow}&nbsp;***CAST AT RANGE*** ${arrow}${arrow}&nbsp;\n` +
-      `**_____Square / Cube______**&nbsp;\n` +
-      `[5ft](~AoEControlToken|5ft-Square) [10ft](~AoEControlToken|10ft-Square) [20ft](~AoEControlToken|20ft-Square) [30ft](~AoEControlToken|30ft-Square) [40ft](~AoEControlToken|40ft-Square)\n` +
-      `**_____Circle / Sphere______**&nbsp;\n` +
-      `[5ft](~AoEControlToken|5ft-Circle) [10ft](~AoEControlToken|10ft-Circle) [20ft](~AoEControlToken|20ft-Circle) [30ft](~AoEControlToken|30ft-Circle) [40ft](~AoEControlToken|40ft-Circle)\n` +
-      `**____PF Circle / Sphere____**&nbsp;\n` +
-      `[5ft](~AoEControlToken|5ft-PF-Circle) [10ft](~AoEControlToken|10ft-PF-Circle) [20ft](~AoEControlToken|20ft-PF-Circle) [30ft](~AoEControlToken|30ft-PF-Circle) [40ft](~AoEControlToken|40ft-PF-Circle)\n` +
-      `------------------------------------------\n` +
-      `((${explosion})) ***FROM CASTER*** ((${explosion}))&nbsp;&nbsp;\n` +
-      `**_____Square / Cube______**&nbsp;\n` +
-      `[5ft](~AoEControlToken|5ft-Square-Caster) [10ft](~AoEControlToken|10ft-Square-Caster) [15ft](~AoEControlToken|15ft-Square-Caster) [20ft](~AoEControlToken|20ft-Square-Caster) [30ft](~AoEControlToken|30ft-Square-Caster)\n` +
-      `[40ft](~AoEControlToken|40ft-Square-Caster) [Variable](~AoEControlToken|Variable-Square)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
-      `**_____Circle / Sphere______**&nbsp;\n` +
-      `[5ft](~AoEControlToken|5ft-Circle-Caster) [10ft](~AoEControlToken|10ft-Circle-Caster) [15ft](~AoEControlToken|15ft-Circle-Caster) [20ft](~AoEControlToken|20ft-Circle-Caster) [30ft](~AoEControlToken|30ft-Circle-Caster)\n` +
-      `[40ft](~AoEControlToken|40ft-Circle-Caster) [Variable](~AoEControlToken|Variable-Circle)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
-      `**____PF Circle / Sphere____**&nbsp;\n` +
-      `[5ft](~AoEControlToken|5ft-PF-Circle-Caster) [10ft](~AoEControlToken|10ft-PF-Circle-Caster) [15ft](~AoEControlToken|15ft-PF-Circle-Caster) [20ft](~AoEControlToken|20ft-PF-Circle-Caster) [30ft](~AoEControlToken|30ft-PF-Circle-Caster)\n` +
-      `[40ft](~AoEControlToken|40ft-PF-Circle-Caster) [Variable](~AoEControlToken|Variable-PF-Circle)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
-      `**__________Line__________**&nbsp;\n` +
-      `[30ft](~AoEControlToken|30ft-Line) [60ft](~AoEControlToken|60ft-Line) [100ft](~AoEControlToken|100ft-Line) [Variable](~AoEControlToken|Variable-Line)\n` +
-      `**_______Cone (Query)______**\n` +
-      `[15ft](~AoEControlToken|15ft-Cone) [30ft](~AoEControlToken|30ft-Cone) [60ft](~AoEControlToken|60ft-Cone) [Variable](~AoEControlToken|Variable-Cone)\n` +
-      `**_________5e-Cone________**\n` +
-      `[15ft](~AoEControlToken|15ft-5eCone) [30ft](~AoEControlToken|30ft-5eCone) [60ft](~AoEControlToken|60ft-5eCone) [Variable](~AoEControlToken|Variable-5eCone)\n` +
-      `**_________PF-Cone________**\n` +
-      `[15ft](~AoEControlToken|15ft-PFCone) [30ft](~AoEControlToken|30ft-PFCone) [60ft](~AoEControlToken|60ft-PFCone) [Variable](~AoEControlToken|Variable-PFCone)\n` +
-      `}}`;
+    const actionText = buildGeneratorMacroText();
 
     const players = findObjs({ _type: 'player' }).filter((p) => playerIsGM(p.get('_id')));
     if (players.length === 0) {
@@ -368,13 +377,10 @@ const ensureGeneratorMacro = function (macroName) {
 
     if (macro) {
       log(`====> From ${scriptName}: Collections macro (${macroName}) was created.`);
-      sendChat(
-        scriptName,
-        `/w gm \`\`SmartAoE has created a collections macro named (${macroName}). You may want to trim down the options depending on your game system of choice. \`\``,
-      );
+      sayLine('/w gm', tr('messages.macroMade', { name: macroName }));
     } else {
       log(`====> From ${scriptName}: Failed to create collections macro (${macroName}).`);
-      sendChat(scriptName, `/w gm \`\`SmartAoE failed to create a collections macro named (${macroName}) \`\``);
+      sayError('/w gm', tr('messages.macroFailed', { name: macroName }));
     }
   }
 };

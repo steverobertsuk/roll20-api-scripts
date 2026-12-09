@@ -1,6 +1,7 @@
 // ————— ROLL PARSING —————
 //returns character object for given name
 
+import { tr } from './text.js';
 import { makeInlineroll } from './rolls.js';
 import { ChatError, splitBeforeFlag, unwrapDoubleBraces } from './utils.js';
 
@@ -69,11 +70,7 @@ export const substituteInlineRolls = function (str, parsedInlines) {
     index = inline.replace(/\$\[\[/, '').replace(/\]\]/, '');
     if (parsedInlines[index]?.total === undefined) {
       //Square brackets are sent as entities: sendChat would try to roll a literal [[formula]] and crash the sandbox
-      throw new ChatError(
-        ` Error: Inline roll ${Number(index) + 1} has no result. Another Mod probably sent this command on without ` +
-          `its rolls, as SelectManager's !forselected does. Write the roll as &lt;&lt;formula&gt;&gt; instead of ` +
-          `&#91;&#91;formula&#93;&#93;, for example --damageFormula1|&lt;&lt;8d6&gt;&gt;, so SmartAoE rolls it itself.`,
-      );
+      throw new ChatError(tr('errors.inlineRoll', { index: Number(index) + 1 }));
     }
     str = str.replace(inline, parsedInlines[index].total);
     inlineArr.push(parsedInlines[index]);

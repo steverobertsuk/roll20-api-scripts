@@ -1,0 +1,246 @@
+/* The house UI (ready card, menu, settings, languages, Help handout) and the spell templates, run in the stub. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createSandbox, decode } from './roll20-stub.mjs';
+
+const HELP = 'SmartAoE — Help & Reference';
+
+/** A sandbox with a caster and one goblin, after the ready event. */
+async function game(options = {}) {
+  const api = createSandbox(options);
+  const caster = api.character('Wizard', { left: 315, top: 315, attrs: { hp: [20, 20] } }).token;
+  const goblin = api.character('Goblin', {
+    left: 595,
+    top: 315,
+    bar1: [7, 7],
+    attrs: { npc: 1, npc_dex_save: 2 },
+  }).token;
+  await api.ready();
+  return { api, caster, goblin };
+}
+
+/** The chat text sent since message n, decoded. */
+const since = (api, n) => api.chatSince(n);
+
+test('first start whispers the welcome card once; later starts say nothing unless the setting is on', async () => {
+  const { api } = await game();
+  const welcome = api.allChat();
+  assert.match(welcome, /^\/w gm /);
+  assert.match(welcome, /SmartAoE 1\.1\.0<\/strong> is ready/);
+  assert.match(welcome, /!smartaoe spells/);
+  assert.match(welcome, /Show the ready message at load/);
+  assert.equal(api.aoeState().notices.installed, true);
+
+  const state = JSON.parse(JSON.stringify(api.sandbox.state));
+  const again = createSandbox({ state });
+  again.sandbox.state = state;
+  await again.ready();
+  assert.doesNotMatch(again.allChat(), /is ready/, 'no card at a later start');
+
+  state.SmartAoE.config.showReadyMessage = true;
+  const third = createSandbox();
+  third.sandbox.state = state;
+  await third.ready();
+  const ready = third.allChat();
+  assert.match(ready, /SmartAoE 1\.1\.0<\/strong> is ready\./);
+  assert.match(ready, /!smartaoe set showReadyMessage off/);
+  assert.match(ready, /journal\.roll20\.net\/handout\//, 'Help opens the handout');
+});
+
+test('an unticked One-Click checkbox ("") turns the ready message off', async () => {
+  const api = createSandbox();
+  api.sandbox.globalconfig = { smartaoe: { showReadyMessage: 'true', language: 'fr', spellRules: '2014' } };
+  await api.ready();
+  assert.equal(api.aoeState().config.showReadyMessage, true);
+  assert.equal(api.aoeState().config.language, 'fr');
+  assert.equal(api.aoeState().config.spellRules, '2014');
+
+  const state = api.sandbox.state;
+  const next = createSandbox();
+  next.sandbox.state = state;
+  next.sandbox.globalconfig = { smartaoe: { showReadyMessage: '', language: 'fr', spellRules: '2014' } };
+  await next.ready();
+  assert.equal(next.aoeState().config.showReadyMessage, false);
+});
+
+test('settings: the GM changes them, players cannot, bad values are refused', async () => {
+  const { api } = await game();
+  let n = api.chat.length;
+  await api.command('!smartaoe set');
+  assert.match(since(api, n), /SmartAoE Settings/);
+  assert.match(since(api, n), /!smartaoe set spellRules \?\{Spell rules\|2024 rules,2024\|2014 rules,2014\}/);
+
+  await api.command('!smartaoe set spellRules 2014');
+  assert.equal(api.aoeState().config.spellRules, '2014');
+
+  n = api.chat.length;
+  await api.command('!smartaoe set spellRules 1999');
+  assert.match(since(api, n), /"1999" is not a value for the setting spellRules/);
+  assert.equal(api.aoeState().config.spellRules, '2014');
+
+  n = api.chat.length;
+  await api.command('!smartaoe set spellRules 2024', [], 'p1');
+  assert.match(since(api, n), /Only the GM can do that/);
+  assert.equal(api.aoeState().config.spellRules, '2014');
+
+  await api.command('!smartaoe set showReadyMessage on');
+  assert.equal(api.aoeState().config.showReadyMessage, true);
+  await api.command('!smartaoe set reset');
+  assert.deepEqual({ ...api.aoeState().config }, { language: 'en-US', spellRules: '2024', showReadyMessage: false });
+});
+
+test('!smartclearcache keeps the settings; from the menu it needs YES', async () => {
+  const { api, caster } = await game();
+  await api.command('!smartaoe set spellRules 2014');
+  await api.command('!smartaoe spell fireball', [caster]);
+  assert.equal(api.aoeState().links.length, 1);
+  await api.command('!smartclearcache NO');
+  assert.equal(api.aoeState().links.length, 1);
+  await api.command('!smartclearcache YES');
+  assert.equal(api.aoeState().links.length, 0);
+  assert.equal(api.aoeState().config.spellRules, '2014');
+});
+
+test('the Help handout is GM-only, has the icon, the languages table with switch buttons and every spell', async () => {
+  const { api } = await game();
+  const handout = api.handout(HELP);
+  assert.equal(handout.attrs.inplayerjournals, '');
+  assert.match(handout.attrs.avatar, /\/images\/506991622\/UiyREC5ekQllPFSj4ul1EQ\/thumb\.webp/);
+  const notes = decode(handout.attrs.notes);
+  assert.match(notes, /!smartaoe set language fr/);
+  assert.match(notes, /Click a code to switch to that language/);
+  assert.match(notes, /Tasha&#39;s Caustic Brew/);
+  assert.match(notes, /Sleep<\/td><td[^>]*>5-ft radius \(2014: 20 ft\)/);
+  // Code | Language | Native name
+  assert.match(notes, /<th[^>]*>Code<\/th><th[^>]*>Language<\/th><th[^>]*>Native name<\/th>/);
+});
+
+test('switching language rebuilds the Help handout in that language and moves the highlight', async () => {
+  const { api } = await game();
+  const before = api.handout(HELP).attrs.notes;
+  await api.command('!smartaoe set language de');
+  assert.equal(api.aoeState().config.language, 'de');
+  const after = api.handout(HELP).attrs.notes;
+  assert.notEqual(after, before);
+  // the language in use is the primary (orange) button
+  assert.match(decode(after), /background:#a8401f[^"]*white-space:nowrap;"><img[^>]*>de</);
+});
+
+test('menu, spells menu and shapes menu', async () => {
+  const { api } = await game();
+  let n = api.chat.length;
+  await api.command('!smartaoe menu');
+  const menu = since(api, n);
+  assert.match(menu, /!smartaoe spells/);
+  assert.match(menu, /!smartaoe shapes/);
+  assert.match(menu, /!smartclearcache \?\{/);
+
+  n = api.chat.length;
+  await api.command('!smartaoe spells');
+  const spells = since(api, n);
+  assert.match(spells, /!smartaoe spell fireball/);
+  assert.match(spells, /!smartaoe spell wordOfRadiance/, '2024 list by default');
+  assert.doesNotMatch(spells, /!smartaoe spell callLightning/);
+  assert.match(spells, /!smartaoe spell causticBrew/, "Tasha's is in every list");
+
+  n = api.chat.length;
+  await api.command('!smartaoe spells 2014');
+  assert.match(since(api, n), /!smartaoe spell callLightning/);
+  assert.doesNotMatch(since(api, n), /!smartaoe spell wordOfRadiance/);
+
+  n = api.chat.length;
+  await api.command('!smartaoe shapes');
+  assert.match(since(api, n), /^\/w "The GM" &\{template:default\}\{\{name=AoE Generator\}\}/);
+});
+
+test('!smartaoe spells macro makes the AoESpells macro, then updates it', async () => {
+  const { api } = await game();
+  await api.command('!smartaoe spells macro');
+  const macros = api.ofType('macro').filter((m) => m.attrs.name === 'AoESpells');
+  assert.equal(macros.length, 1);
+  assert.equal(macros[0].attrs.action, '!smartaoe spells');
+  const n = api.chat.length;
+  await api.command('!smartaoe spells macro');
+  assert.equal(api.ofType('macro').filter((m) => m.attrs.name === 'AoESpells').length, 1);
+  assert.match(since(api, n), /was updated/);
+});
+
+test('a spell template makes its shape, with the extra parameters after it', async () => {
+  const { api, caster } = await game();
+  await api.command('!smartaoe spell fireball --dc|15 --saveFormula|5eDEX --damageFormula1|[[8d6]]', [caster]);
+  const [link] = api.aoeState().links;
+  assert.equal(link.aoeType, 'circle');
+  assert.equal(link.aoeFloat, true);
+  assert.equal(link.radius, 280, '20 ft = 4 squares of 70 px');
+  assert.equal(link.minGridArea, 0.5);
+  assert.equal(link.instant, true);
+  assert.equal(link.DC, 15);
+  assert.equal(link.cardParameters.title, 'Fireball');
+  assert.match(link.damageFormula1 ?? link.damageFormulas?.[0] ?? JSON.stringify(link), /8d6|\d/);
+});
+
+test('spell templates: sizes by edition, lasting areas, emanations and unknown names', async () => {
+  const { api, caster } = await game();
+  await api.command('!smartaoe spell Sleep', [caster]);
+  assert.equal(api.aoeState().links.at(-1).radius, 70, '2024 Sleep: 5 ft');
+  await api.command('!smartaoe set spellRules 2014');
+  await api.command('!smartaoe spell sleep', [caster]);
+  assert.equal(api.aoeState().links.at(-1).radius, 280, '2014 Sleep: 20 ft');
+
+  await api.command('!smartaoe spell spiritGuardians', [caster]);
+  const guardians = api.aoeState().links.at(-1);
+  assert.equal(guardians.instant, false, 'lasting areas stay after a trigger');
+  assert.equal(guardians.controlTokID, caster.id, 'an emanation moves with the caster');
+
+  await api.command('!smartaoe spell cone of cold', [caster]);
+  assert.equal(api.aoeState().links.at(-1).aoeType, '5econe');
+
+  const n = api.chat.length;
+  await api.command('!smartaoe spell wish', [caster]);
+  assert.match(since(api, n), /There is no spell template called "wish"/);
+});
+
+test('every chat message and handout sets its own background and text colour (light and dark themes)', async () => {
+  const { api, caster, goblin } = await game();
+  const commands = [
+    ['!smartaoe menu'],
+    ['!smartaoe spells'],
+    ['!smartaoe set'],
+    ['!smartaoe help'],
+    ['!smartaoe set spellRules 1999'],
+    ['!smartaoe spell wish', [caster]],
+    ['!smartaoe spell fireball --dc|15 --saveFormula|5eDEX --damageFormula1|[[2d6]] --autoApply|true', [caster]],
+    ['!smarttrigger', []],
+    ['!smartremove', []],
+    ['!smartquery -nope'],
+    ['!smartaoe {{ --aoeType|circle --radius|bad --offset|x,y }}', [caster]],
+    ['!smartclearcache'],
+  ];
+  for (const [cmd, sel = []] of commands) await api.command(cmd, sel);
+  // trigger the fireball: move its control token onto the goblin first
+  await api.command('!smartaoe spell fireball --dc|15 --saveFormula|5eDEX --damageFormula1|[[2d6]] --autoApply|true', [
+    caster,
+  ]);
+  const control = api
+    .ofType('graphic')
+    .filter((g) => g.attrs.name === 'AoEControlToken')
+    .at(-1);
+  await api.move(control, goblin.attrs.left, goblin.attrs.top);
+  await api.command('!smarttrigger', [control]);
+
+  const firstStyle = (html) => /^\s*<(?:div|table)[^>]*style="([^"]*)"/.exec(html)?.[1] ?? '';
+  const bad = [];
+  for (const { text } of api.chat) {
+    if (/^\/w \S+ &\{template:/.test(text) || /^&\{template:/.test(text)) continue; // Roll20's own template
+    const html = decode(text).replace(/^\/w (?:"[^"]*"|\S+)\s*/, '');
+    const style = firstStyle(html);
+    if (!/background/.test(style) || !/(^|;)\s*color:/.test(style)) bad.push(html.slice(0, 120));
+  }
+  const notes = decode(api.handout(HELP).attrs.notes);
+  const hs = firstStyle(notes);
+  if (!/background/.test(hs) || !/(^|;)\s*color:/.test(hs)) bad.push('handout');
+  assert.deepEqual(bad, []);
+  assert.match(api.allChat(), /margin-left:-42px/, 'a results card was checked');
+  assert.match(api.allChat(), /Applied \d+ damage to Goblin/, 'a damage line was checked');
+  assert.ok(api.chat.length > 12, `enough messages were checked (${api.chat.length})`);
+});

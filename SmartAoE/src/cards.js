@@ -1,6 +1,7 @@
 // ————— CHAT CARD OUTPUT —————
 
-import { cardCounters } from './constants.js';
+import { cardCounters, HANDOUT_ICON } from './constants.js';
+import { escapeHtml, tr } from './text.js';
 
 /**
  * Builds the opening HTML of the chat card: the outer container and the title/subtitle header.
@@ -23,13 +24,16 @@ export const buildTitle = function (cardParameters) {
     subtitle = cardParameters.rightsub;
   }
 
+  const icon = HANDOUT_ICON
+    ? `<img src="${HANDOUT_ICON}" alt="" style="width:18px;height:18px;vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px">`
+    : '';
   let output =
-    `<div style="margin-left:!{leftmargin}">` +
+    `<div style="margin-left:!{leftmargin};width:272px;background:!{tablebgcolor};color:!{oddrowfontcolor};border-radius:!{tableborderradius}">` +
     `<div style="display: table; border: !{tableborder}; background-color: !{tablebgcolor}; width: 270px; text-align: left; border-radius: !{tableborderradius}; border-collapse: separate; box-shadow: !{tableshadow}">` +
     `<div style="display: table-header-group; background-image: !{titlecardbackground}; border-bottom: !{titlecardbottomborder};">` +
     `<div style="display: table-row;">` +
-    `<div style="display: table-cell; padding: 2px 2px; text-align: center; border-bottom: 2px solid #444444;border-top-left-radius: !{tableborderradius};border-top-right-radius: !{tableborderradius};">` +
-    `<span style="font-family: !{titlefontface}; font-style:normal; font-size: !{titlefontsize}; line-height: !{titlefontlineheight}; font-weight: bold; color: !{titlefontcolor}; text-shadow: -1px 1px 0 #000, 1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;">${cardParameters.title}</span>` +
+    `<div style="display: table-cell; padding: 2px 2px; text-align: center; border-bottom: !{titlecardbottomborder}border-top-left-radius: !{tableborderradius};border-top-right-radius: !{tableborderradius};">` +
+    `<span style="font-family: !{titlefontface}; font-style:normal; font-size: !{titlefontsize}; line-height: !{titlefontlineheight}; font-weight: bold; color: !{titlefontcolor}; text-shadow: -1px 1px 0 #000, 1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;">${icon}${cardParameters.title}</span>` +
     `<br><span style="font-family: !{subtitlefontface}; font-variant: normal; font-size: !{subtitlefontsize}; font-style:normal; font-weight: bold; color: !{subtitlefontcolor}; ">${subtitle}</span>` +
     `</div>` +
     `</div>` +
@@ -93,7 +97,7 @@ export const buildDamageRows = function (damageRolls, aoeLink) {
 export const buildDamageRow = function (cardParameters, damRoll1, damType1, damRoll2 = '', damType2 = '') {
   const damageCell = (roll, type) =>
     `<td style="width:270px;padding:3px;line-height: !{lineheight};width:100%;vertical-align:middle;text-align:center;font-weight:bold; font-size:!{bodyfontsize}; font-family: !{bodyfontface}">` +
-    `<span>Dmg:</span>` +
+    `<span>${escapeHtml(tr('card.dmg'))}</span>` +
     `${roll}` +
     `<span>${type}</span>` +
     `</td>`;
@@ -104,7 +108,7 @@ export const buildDamageRow = function (cardParameters, damRoll1, damType1, damR
   }
 
   let output =
-    `<table style="width:270px; border-collapse:collapse; table-layout:fixed; width 270px; font-size:!{bodyfontsize}; font-family: !{bodyfontface}; border-bottom: 2px solid #444444;">` +
+    `<table style="width:270px; border-collapse:collapse; table-layout:fixed; width 270px; font-size:!{bodyfontsize}; font-family: !{bodyfontface}; border-bottom: 1px solid #4f6276;">` +
     `<tr style="background: !{tablebgcolor}; text-align:center">${rowData}</tr>` +
     `</table>`;
 
@@ -136,11 +140,11 @@ export const buildSaveHeaderRow = function (cardParameters) {
   const { rowBackground, fontColor } = nextRowColors(cardParameters);
 
   let output =
-    `<tr style="background: ${rowBackground}; color:${fontColor}; text-align:center;border-bottom: 1px solid #444444;">` +
-    `<td style="width:150px;padding:3px;width:85%;vertical-align:middle;text-align:left;font-weight:bolder;">Target</td>` +
-    `<td style="width:30px;text-align:center;font-weight:bold;padding: 2px 2px">Roll</td>` +
-    `<td style="width:40px;text-align:center; font-weight:bold; padding: 2px 2px">P/F?</td>` +
-    `<td style="width:50px;font-weight:bold; padding: 2px 2px">Dam.</td>` +
+    `<tr style="background: ${rowBackground}; color:${fontColor}; text-align:center;border-bottom: 1px solid #4f6276;">` +
+    `<td style="width:150px;padding:3px;width:85%;vertical-align:middle;text-align:left;font-weight:bolder;">${escapeHtml(tr('card.target'))}</td>` +
+    `<td style="width:30px;text-align:center;font-weight:bold;padding: 2px 2px">${escapeHtml(tr('card.roll'))}</td>` +
+    `<td style="width:40px;text-align:center; font-weight:bold; padding: 2px 2px">${escapeHtml(tr('card.passFail'))}</td>` +
+    `<td style="width:50px;font-weight:bold; padding: 2px 2px">${escapeHtml(tr('card.damage'))}</td>` +
     `</tr>`;
   output = replaceStyleInformation(output, cardParameters);
   return output;
@@ -156,7 +160,7 @@ export const buildSaveHeaderRow = function (cardParameters) {
  */
 export const buildGMOutput = function (saveRows, cardParameters) {
   let output =
-    `<div style="margin-left:!{leftmargin}">` +
+    `<div style="margin-left:!{leftmargin};width:272px;background:!{tablebgcolor};color:!{oddrowfontcolor};border:!{tableborder}border-radius:!{tableborderradius}">` +
     `<table style="width:270px; border-collapse:collapse; table-layout:fixed; font-size:!{bodyfontsize}; font-family: !{bodyfontface}">` +
     `<tr>` +
     `<td style="width:150px;padding:3px;width:85%;vertical-align:middle;text-align:left;font-weight:bolder;"></td>` +
@@ -244,7 +248,7 @@ export const buildSaveRow = function (target, row, aoeLink, whisperString) {
   const { rowBackground, fontColor } = nextRowColors(cardParameters);
 
   //P/F badge: green "P" for a pass, red "F" for a fail; a button for !smartapply unless damage was auto-applied
-  const result = `<td style="text-align:center"><a style="font-weight:bold;color:#ffffff;background:${success ? '#3FB315' : '#b50e0c'};border:1px solid black;padding:2px;cursor:pointer"${applyDamLink}>${success ? 'P' : 'F'}</a></td>`;
+  const result = `<td style="text-align:center"><a style="font-weight:bold;color:#ffffff;background:${success ? '#3FB315' : '#b50e0c'};border:1px solid #4f6276;padding:2px;cursor:pointer"${applyDamLink}>${escapeHtml(tr(success ? 'card.pass' : 'card.fail'))}</a></td>`;
 
   //ping-pull for tokens on gm layer will only be visible to gm. Otherwise, all players see ping-pull
   const pingCmd = layer === 'gmlayer' ? '!smartpinggm' : '!smartpingall';
@@ -283,7 +287,7 @@ export const buildDescRow = function (descText, cardParameters) {
   let output =
     `<desc style="background: !{tablebgcolor}; border-bottom-left-radius: !{tableborderradius};border-bottom-right-radius: !{tableborderradius};">` +
     `<td colspan="4">` +
-    `<div style="text-align:justify;text-justify:inter-word; margin:2px 2px 2px 2px;border-top: 1px solid #444444;">${descText}</div>` +
+    `<div style="text-align:justify;text-justify:inter-word; margin:2px 2px 2px 2px;border-top: 1px solid #4f6276;">${descText}</div>` +
     `</td>` +
     `</desc>`;
 
@@ -322,6 +326,7 @@ export const replaceStyleInformation = function (outputLine, cardParmeters) {
     'dicefontsize',
     'descriptiontext',
     'leftmargin',
+    'oddrowfontcolor',
   ];
 
   for (const style of styleList) {

@@ -1,6 +1,7 @@
 // ————— TOKENS & PATHS —————
 
-import { scriptName } from './constants.js';
+import { sayError } from './chat.js';
+import { tr } from './text.js';
 import { distBetweenPts, get5eConePathPt, getAngle2ControlToken, normalizeTo360deg } from './geometry.js';
 import { getCleanImgsrc, pt } from './points.js';
 
@@ -27,10 +28,7 @@ const chooseSide = function (baseObj, currentSideNew, whisperString) {
     : Number.parseInt(currentSideNew) - 1;
   //set the current side, if it exists (was "> 0 ||", which let any number through and failed on a missing side)
   if (side < 0 || side > sidesArr.length - 1) {
-    sendChat(
-      scriptName,
-      `${whisperString} Error: the control token has no side ${side + 1} (it has ${sidesArr.length}).`,
-    );
+    sayError(whisperString, tr('errors.noControlSide', { side: side + 1, count: sidesArr.length }));
     return false;
   }
   baseObj['currentSide'] = side;
@@ -98,10 +96,7 @@ export const spawnTokenAtXY = async function ({
 
     //image must exist in personal Roll20 image library
     if (baseObj.imgsrc === undefined) {
-      sendChat(
-        scriptName,
-        `${whisperString} Unable to find imgsrc for default token of (${baseObj.name})<br> You must use an image file that has been uploaded to your Roll20 Library.`,
-      );
+      sayError(whisperString, tr('errors.noImage', { name: baseObj.name }));
       return;
     }
 
@@ -117,7 +112,7 @@ export const spawnTokenAtXY = async function ({
     }
     return controlToks;
   } catch (err) {
-    sendChat(scriptName, `${whisperString} Unhandled exception: ${err.message}`);
+    sayError(whisperString, tr('errors.unexpected', { message: err.message }));
   }
 };
 

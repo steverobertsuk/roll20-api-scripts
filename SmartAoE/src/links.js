@@ -28,14 +28,18 @@ export const toFullColor = function (htmlstring, defaultAlpha = 'ff') {
 };
 
 /**
- * Empties SmartAoE's state: every AoE in the campaign is unlinked (paths and control tokens are left on the board).
+ * Empties SmartAoE's links: every AoE in the campaign is unlinked (paths and control tokens are left on the board).
  * Used on first install, when the stored schema is unknown, and by !smartclearcache.
  */
 export const resetLinks = function () {
+  const old = state[scriptName] || {};
   state[scriptName] = {
     version: schemaVersion,
     links: [],
   };
+  //the GM's settings and one-off notices are not part of the links, so they survive a reset
+  if (old.config) state[scriptName].config = old.config;
+  if (old.notices) state[scriptName].notices = old.notices;
 };
 
 /**

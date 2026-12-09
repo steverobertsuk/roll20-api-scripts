@@ -2,7 +2,9 @@
 // Every --option of !smartaoe, its default, and how its value is read. The table replaces one long switch: each
 // entry gets the options object being built, the option's text and the context of the command.
 
-import { defaultParameters, scriptName } from './constants.js';
+import { sayLine } from './chat.js';
+import { tr } from './text.js';
+import { defaultParameters } from './constants.js';
 import { toFullColor } from './links.js';
 import { decodeInlineExpression } from './parsing.js';
 import { saveList } from './rolls.js';
@@ -168,7 +170,7 @@ const readConeType = (o, w, param, ctx) => {
     //a plain "cone" is a 90deg cone; only a width that is given but unreadable is worth a warning
     o.coneWidth = tempType.length > 1 && tempType[1] !== '' ? Number.parseFloat(tempType[1]) : 90;
     if (!isNumber(o.coneWidth)) {
-      sendChat(scriptName, `${ctx.whisperString} Unable to determine cone width. 90deg cone will be used.`);
+      sayLine(ctx.whisperString, tr('messages.coneWidth'));
       o.coneWidth = 90;
     }
   }
@@ -221,10 +223,7 @@ const playerColour = (key, laterFlag) => (o, param, ctx) => {
       //player was obtained from msg.playerid. Will fail when called from API
       o[key] = ctx.player.get('color') + '50';
     } else {
-      sendChat(
-        scriptName,
-        `${ctx.whisperString} Error attempting to set ${key} to player color, so default color will be used`,
-      );
+      sayLine(ctx.whisperString, tr('messages.playerColour', { key }));
     }
   } else if ('API' === ctx.msg.playerid) {
     //attempt to get player color later in the script (after all args have been parsed - user should have passed a playerID)
@@ -259,7 +258,7 @@ const readResource = (o, param, ctx) => {
   if (r.length > 1) {
     o.resourceCost = Number.parseFloat(r[1].trim());
     if (!isNumber(o.resourceCost)) {
-      ctx.errors.push('Non-numeric resource cost detected (' + r[1] + ').');
+      ctx.errors.push(tr('errors.resourceCost', { value: r[1] }));
     }
   } else {
     o.resourceCost = 1;
@@ -275,14 +274,14 @@ const readTurnOrder = (o, param, ctx) => {
   o.turnName = t[0];
   if (t.length > 1) {
     if (Number.isNaN(Number.parseInt(t[1]))) {
-      ctx.errors.push('Error: Non-numeric value detected in the turnOrder command. Value will be set to 0.');
+      ctx.errors.push(tr('errors.turnValue'));
     } else {
       o.turnValue = Number.parseInt(t[1]);
     }
   }
   if (t.length > 2) {
     if (Number.isNaN(Number.parseInt(t[2]))) {
-      ctx.errors.push('Error: Non-numeric formula detected in the turnOrder command. Formula will be ignored.');
+      ctx.errors.push(tr('errors.turnFormula'));
     } else {
       o.turnFormula = Number.parseInt(t[2]);
     }
@@ -300,7 +299,7 @@ const readBlockedBy = (o, param, ctx) => {
   } else if (words[0].startsWith('wall')) {
     o.blockedBy = words.includes('spread') ? 'spread' : 'line';
   } else {
-    ctx.errors.push('Invalid --blockedBy value. Use "walls", "walls, spread" or "none"');
+    ctx.errors.push(tr('errors.blockedBy'));
   }
 };
 
@@ -313,7 +312,7 @@ const readLayer = (o, param, ctx) => {
   } else if (/map/i.test(param)) {
     o.aoeLayer = 'map';
   } else {
-    ctx.errors.push('Invalid layer requested. Valid layers are "object(s)", "token", "tok", "gm","map"');
+    ctx.errors.push(tr('errors.layer'));
   }
 };
 
@@ -400,7 +399,7 @@ export const OPTION_READERS = {
       o.gridColor = toFullColor(param.split('#')[1]);
     }
   },
-  instant: onlyYes('instant'),
+  instant: yesNo('instant'),
   isdrawing: (o, param) => {
     if (o.aoeFloat || isYes(param)) {
       o.isDrawing = true;
@@ -409,7 +408,7 @@ export const OPTION_READERS = {
   ignore: (o, param) => {
     const ig = nameList(param);
     if (ig.length < 2) {
-      throw new ChatError('Invalid argument syntax.<br>Structure is --ignore|attrName,value');
+      throw new ChatError(tr('errors.ignore'));
     }
     o.ignoreAttr = ig[0];
     o.ignoreVal = ig[1];
@@ -506,7 +505,7 @@ export const readAoeOptions = function (args, ctx) {
     if (reader) {
       reader(options, arg.params.trim(), { ...ctx, inlines: arg.inlines, errors });
     } else {
-      errors.push('Unexpected argument identifier (' + option + ').');
+      errors.push(tr('errors.unknownParameter', { name: option }));
     }
   }
   return { options, errors };

@@ -1,6 +1,7 @@
 // ————— UTILITIES —————
 
-import { scriptName } from './constants.js';
+import { sayError } from './chat.js';
+import { tr } from './text.js';
 
 /** A problem to tell the person who sent the command, word for word: thrown on purpose, so no stack trace is logged. */
 export class ChatError extends Error {}
@@ -29,7 +30,7 @@ export const playJukeboxTrack = function (trackname, whisperString) {
     track.set('softstop', false);
     track.set('playing', true);
   } else {
-    sendChat(scriptName, `${whisperString} Error: Jukebox track ${trackname} not found in game`);
+    sayError(whisperString, tr('errors.jukebox', { name: trackname }));
   }
 };
 
