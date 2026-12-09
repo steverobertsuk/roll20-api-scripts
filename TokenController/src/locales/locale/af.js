@@ -8,6 +8,10 @@ const TRANSLATION = {
     tokens: 'Beheerde tekens',
     status: 'TokenController-status',
   },
+  ready: {
+    body: 'TokenController {version} is gereed.',
+    hint: 'Skakel "{setting}" in Instellings aan om elke keer as die API-sandput begin \'n kort gereed-kaart te sien.',
+  },
   messages: {
     migrated:
       "Opgegradeer vanaf weergawe 4. Roetes gehou: {routes}. Patrolleertekens gehou: {patrols}. Jou ou makro's en !tc-opdragte werk steeds.",
@@ -237,6 +241,7 @@ const TRANSLATION = {
     patrols: 'Patrollies',
   },
   buttons: {
+    hideReady: 'Versteek by laai',
     start: 'Begin',
     stop: 'Stop',
     add: 'Stap Kode',
@@ -304,6 +309,10 @@ const TRANSLATION = {
       'Neem {token} op (beweeg tot dusver: {count}). Klik op die pyle, of sleep die teken op die kaart; elke beweging word aangeteken.',
   },
   settings: {
+    showReadyMessage: {
+      label: 'Wys die gereed-boodskap by laai',
+      desc: "Fluister die SL 'n kort kaart met Kieslys-, Hulp- en Instellings-knoppies elke keer as die API-sandput begin.",
+    },
     interval: {
       label: 'Interval',
       desc: 'Millisekondes tussen stappe. Elke roete kan dit ignoreer.',
@@ -549,6 +558,7 @@ const TRANSLATION = {
       colCode: 'Kode',
       colName: 'Taal',
       colNative: 'Inheemse naam',
+      switch: "Klik op 'n kode om na daardie taal oor te skakel.",
     },
     credits: {
       heading: 'Krediete',

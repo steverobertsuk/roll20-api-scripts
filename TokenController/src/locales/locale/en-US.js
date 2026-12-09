@@ -8,6 +8,10 @@ const TRANSLATION = {
     tokens: 'Controlled Tokens',
     status: 'TokenController Status',
   },
+  ready: {
+    body: 'TokenController {version} is ready.',
+    hint: 'To see a short ready card each time the API sandbox starts, turn on "{setting}" in Settings.',
+  },
   messages: {
     migrated:
       'Upgraded from version 4. Routes kept: {routes}. Patrolling tokens kept: {patrols}. Your old macros and !tc commands still work.',
@@ -231,6 +235,7 @@ const TRANSLATION = {
     patrols: 'Patrols',
   },
   buttons: {
+    hideReady: 'Hide at load',
     start: 'Start',
     stop: 'Stop',
     add: 'Step Code',
@@ -298,6 +303,10 @@ const TRANSLATION = {
       'Recording {token} (moves so far: {count}). Click the arrows, or drag the token on the map; every move is recorded.',
   },
   settings: {
+    showReadyMessage: {
+      label: 'Show the ready message at load',
+      desc: 'Whisper the GM a short card with Menu, Help and Settings buttons each time the API sandbox starts.',
+    },
     interval: {
       label: 'Interval',
       desc: 'Milliseconds between steps. Each route can override it.',
@@ -541,6 +550,7 @@ const TRANSLATION = {
       colCode: 'Code',
       colName: 'Language',
       colNative: 'Native name',
+      switch: 'Click a code to switch to that language.',
     },
     credits: {
       heading: 'Credits',

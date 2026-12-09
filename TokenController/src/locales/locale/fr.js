@@ -8,6 +8,10 @@ const TRANSLATION = {
     tokens: 'Jetons contrôlés',
     status: 'Statut du contrôleur de jetons',
   },
+  ready: {
+    body: 'TokenController {version} est prêt.',
+    hint: "Pour voir une courte carte « prêt » à chaque démarrage du bac à sable de l'API, activez « {setting} » dans les Réglages.",
+  },
   messages: {
     migrated:
       'Mise à jour depuis la version 4. Itinéraires conservés : {routes}. Jetons de patrouille conservés : {patrols}. Vos anciennes macros et commandes !tc fonctionnent toujours.',
@@ -241,6 +245,7 @@ const TRANSLATION = {
     patrols: 'Patrouilles',
   },
   buttons: {
+    hideReady: 'Masquer au chargement',
     start: 'Commencer',
     stop: 'Arrêt',
     add: "Code d'étape",
@@ -308,6 +313,10 @@ const TRANSLATION = {
       "Enregistrement {token} (déplacement jusqu'à présent : {count}). Cliquez sur les flèches ou faites glisser le jeton sur la carte ; chaque mouvement est enregistré.",
   },
   settings: {
+    showReadyMessage: {
+      label: 'Afficher le message « prêt » au chargement',
+      desc: "Chuchote au MJ une courte carte avec les boutons Menu, Aide et Réglages à chaque démarrage du bac à sable de l'API.",
+    },
     interval: {
       label: 'Intervalle',
       desc: 'Millisecondes entre les étapes. Chaque itinéraire peut le remplacer.',
@@ -555,6 +564,7 @@ const TRANSLATION = {
       colCode: 'Code',
       colName: 'Langue',
       colNative: 'Nom natif',
+      switch: 'Cliquez sur un code pour passer à cette langue.',
     },
     credits: {
       heading: 'Crédits',

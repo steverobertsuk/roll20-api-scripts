@@ -8,6 +8,10 @@ const TRANSLATION = {
     tokens: 'Tokens Controlados',
     status: 'Status do TokenController',
   },
+  ready: {
+    body: 'TokenController {version} está pronto.',
+    hint: 'Para ver um cartão curto de pronto sempre que o sandbox da API iniciar, ative "{setting}" em Configurações.',
+  },
   messages: {
     migrated:
       'Atualizado da versão 4. Rotas mantidas: {routes}. Tokens de patrulha mantidos: {patrols}. Suas macros antigas e comandos !tc ainda funcionam.',
@@ -232,6 +236,7 @@ const TRANSLATION = {
     patrols: 'Patrulhas',
   },
   buttons: {
+    hideReady: 'Ocultar ao carregar',
     start: 'Começar',
     stop: 'Parar',
     add: 'Código da etapa',
@@ -299,6 +304,10 @@ const TRANSLATION = {
       'Gravando {token} (move até agora: {count}). Click the arrows, or drag the token on the map; cada movimento é registrado.',
   },
   settings: {
+    showReadyMessage: {
+      label: 'Mostrar a mensagem de pronto ao carregar',
+      desc: 'Sussurra ao mestre um cartão curto com os botões Menu, Ajuda e Configurações sempre que o sandbox da API inicia.',
+    },
     interval: {
       label: 'Intervalo',
       desc: 'Milissegundos entre etapas. Cada rota pode substituí-la.',
@@ -543,6 +552,7 @@ const TRANSLATION = {
       colCode: 'Código',
       colName: 'Linguagem',
       colNative: 'Nome nativo',
+      switch: 'Clique em um código para mudar para esse idioma.',
     },
     credits: {
       heading: 'Créditos',

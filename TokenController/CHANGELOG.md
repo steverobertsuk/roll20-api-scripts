@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 Followers in single file keep room for tokens bigger than a square, and TokenController gets the house look shared by MidNiteShadow7's Mods.
 
+### Added
+
+- **Show the ready message at load** setting (`showReadyMessage`, off by default, also a One-Click checkbox): when on, the GM gets a short ready card each time the API sandbox starts, with Menu, Help, Settings and Hide at load buttons. The first install gets a welcome card once, with Menu, Examples, Help and Settings buttons.
+- The Languages table of the **TokenController - Help** handout has a button for each language: click a code to switch TokenController to that language.
+- The README shows the how-to video and lists the languages.
+
+### Changed
+
+- The ready message no longer appears at every sandbox start unless the new setting is on. Notices about an upgrade from version 4 or patrols that were dropped still appear.
+- Chat cards and handouts use the look shared by MidNiteShadow7's Mods: the TokenController icon in every card header, the same dark-slate colours with TokenController's own amber accent, section labels that match the handouts, and buttons of equal height. Each message sets its own background and text colour, so it reads the same in Roll20's light and dark modes.
+
 ### Fixed
 
 - Single file left followers bigger than a square overlapping the token in front: each follower stood one step behind, whatever its size, so a column of 2 × 1 wagons or cars drove into each other. Each follower now stays far enough back along the leader's path to clear the token in front, by half the longer side of each, so a wagon two squares long stays two squares behind another. One-square tokens still follow one step behind, as before.

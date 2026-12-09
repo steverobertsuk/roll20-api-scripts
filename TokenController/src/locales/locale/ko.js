@@ -8,6 +8,10 @@ const TRANSLATION = {
     tokens: '통제되는 토큰',
     status: '토큰컨트롤러 상태',
   },
+  ready: {
+    body: 'TokenController {version} 준비 완료.',
+    hint: 'API 샌드박스가 시작될 때마다 짧은 준비 카드를 보려면 설정에서 "{setting}"을(를) 켜세요.',
+  },
   messages: {
     migrated:
       '버전 4에서 업그레이드되었습니다. 유지된 경로: {routes}. 보관된 순찰 토큰: {patrols}. 이전 매크로와 !tc 명령은 여전히 작동합니다.',
@@ -234,6 +238,7 @@ const TRANSLATION = {
     patrols: '순찰',
   },
   buttons: {
+    hideReady: '불러올 때 숨기기',
     start: '시작',
     stop: '멈추다',
     add: '단계 코드',
@@ -301,6 +306,10 @@ const TRANSLATION = {
       '{token}(지금까지 이동한 횟수: {count})을 기록 중입니다. 화살표를 클릭하거나 지도에서 토큰을 드래그하세요. 모든 움직임이 기록됩니다.',
   },
   settings: {
+    showReadyMessage: {
+      label: '불러올 때 준비 메시지 표시',
+      desc: 'API 샌드박스가 시작될 때마다 메뉴, 도움말, 설정 버튼이 있는 짧은 카드를 GM에게 귓속말로 보냅니다.',
+    },
     interval: {
       label: '간격',
       desc: '단계 사이의 밀리초입니다. 각 경로는 이를 재정의할 수 있습니다.',
@@ -542,6 +551,7 @@ const TRANSLATION = {
       colCode: '암호',
       colName: '언어',
       colNative: '본명',
+      switch: '코드를 클릭하면 그 언어로 바뀝니다.',
     },
     credits: {
       heading: '크레딧',

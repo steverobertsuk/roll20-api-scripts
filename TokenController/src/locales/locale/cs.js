@@ -8,6 +8,10 @@ const TRANSLATION = {
     tokens: 'Kontrolované tokeny',
     status: 'Stav TokenController',
   },
+  ready: {
+    body: 'TokenController {version} je připraven.',
+    hint: 'Chcete-li při každém spuštění sandboxu API vidět krátkou kartu připravenosti, zapněte v Nastavení „{setting}“.',
+  },
   messages: {
     migrated:
       'Upgradováno z verze 4. Zachované trasy: {routes}. Uchované hlídací tokeny: {patrols}. Vaše stará makra a příkazy !tc stále fungují.',
@@ -235,6 +239,7 @@ const TRANSLATION = {
     patrols: 'Hlídky',
   },
   buttons: {
+    hideReady: 'Skrýt při načtení',
     start: 'Spustit',
     stop: 'Zastávka',
     add: 'Krokový kód',
@@ -302,6 +307,10 @@ const TRANSLATION = {
       'Nahrávání {token} (zatím se pohybuje: {count}). Klikněte na šipky nebo přetáhněte žeton na mapě; každý pohyb je zaznamenán.',
   },
   settings: {
+    showReadyMessage: {
+      label: 'Zobrazit zprávu o připravenosti při načtení',
+      desc: 'Při každém spuštění sandboxu API pošle PJ šeptem krátkou kartu s tlačítky Nabídka, Nápověda a Nastavení.',
+    },
     interval: {
       label: 'Interval',
       desc: 'Milisekundy mezi kroky. Každá trasa jej může přepsat.',
@@ -545,6 +554,7 @@ const TRANSLATION = {
       colCode: 'Kód',
       colName: 'Jazyk',
       colNative: 'Rodné jméno',
+      switch: 'Kliknutím na kód přepnete na daný jazyk.',
     },
     credits: {
       heading: 'Kredity',

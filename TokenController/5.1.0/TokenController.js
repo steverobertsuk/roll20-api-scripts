@@ -5,7 +5,7 @@
  * Name: TokenController
  * Script: TokenController.js
  * Version: 5.1.0
- * Built: 2026-12-09T06:34:05.646Z
+ * Built: 2026-12-09T06:53:13.730Z
  */
 const TokenControllerMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const TokenControllerMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TokenController';
   const SCRIPT_VERSION = '5.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T06:34:05.646Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T06:53:13.730Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -108,6 +108,7 @@ const TokenControllerMod = (() => {
     oneWayWalls: 'block',
     transparentWalls: 'block',
     buttonStep: 1,
+    showReadyMessage: false,
   };
 
   // Settings the GM can change on the Mod's page in the API Scripts screen.
@@ -119,6 +120,7 @@ const TokenControllerMod = (() => {
     'combatBehaviour',
     'lockMode',
     'followMode',
+    'showReadyMessage',
   ];
 
   // Limits that keep a command from creating unreasonable work.
@@ -197,18 +199,20 @@ const TokenControllerMod = (() => {
   ];
 
   // Colour palette for chat cards and handouts.
-  const COLOR_HEADER_BG = '#1d2a3a';
-  const COLOR_HEADER_TEXT = '#e6edf5';
-  const COLOR_CARD_BG_TOP = '#26394f';
-  const COLOR_CARD_BG_BOTTOM = '#17222f';
-  const COLOR_BORDER = '#3a5573';
-  const COLOR_TEXT = '#e2e8f0';
-  const COLOR_MUTED = '#9aabbd';
+  // House colours shared by MidNiteShadow7's Mods; only the accent and the
+  // primary button are TokenController's own.
+  const COLOR_HEADER_BG = '#1e2733';
+  const COLOR_HEADER_TEXT = '#eef3f8';
+  const COLOR_CARD_BG_TOP = '#33414f';
+  const COLOR_CARD_BG_BOTTOM = '#19212b';
+  const COLOR_BORDER = '#4f6276';
+  const COLOR_TEXT = '#e7edf3';
+  const COLOR_MUTED = '#a7b5c3';
   const COLOR_ACCENT = '#f6ae2d';
   const COLOR_BUTTON_BG = '#33658a';
   const COLOR_BUTTON_TEXT = '#ffffff';
-  const COLOR_BUTTON_ALT_BG = '#24384d';
-  const COLOR_BUTTON_ALT_BORDER = '#4a6a8c';
+  const COLOR_BUTTON_ALT_BG = '#26303c';
+  const COLOR_BUTTON_ALT_BORDER = '#5d7186';
   const COLOR_WARNING_BG = '#fef3c7';
   const COLOR_WARNING_BORDER = '#92400e';
   const COLOR_WARNING_TEXT = '#92400e';
@@ -517,15 +521,37 @@ const TokenControllerMod = (() => {
 
   const CHAT_CONTENT_STYLE = 'padding:5px 8px;line-height:1.5';
 
+  // The Mod's icon at the left of every card header (house style).
+  const CHAT_ICON_STYLE =
+    'width:18px;height:18px;vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px';
+
+  // A one-line message: a small box with its own background and text colour, so
+  // it reads the same in Roll20's light and dark themes.
+  const LINE_STYLE = [
+    `border:1px solid ${COLOR_BORDER}`,
+    `border-left:3px solid ${COLOR_ACCENT}`,
+    'border-radius:3px',
+    'padding:3px 6px',
+    'margin:2px 0',
+    `background:${COLOR_CARD_BG_BOTTOM}`,
+    `color:${COLOR_TEXT}`,
+    'font-size:0.92em',
+  ].join(';');
+
+  // How a button sits in a line of text, and how it fills a cell of a button grid.
+  const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
+  const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
+
   const BUTTON_STYLE = [
     `background:${COLOR_BUTTON_BG}`,
     `color:${COLOR_BUTTON_TEXT}`,
+    // Same width of border as the secondary button, so both are the same height.
+    `border:1px solid ${COLOR_BUTTON_BG}`,
     'padding:2px 7px',
     'border-radius:3px',
     'text-decoration:none',
     'font-size:0.9em',
-    'display:inline-block',
-    'margin:1px 2px',
+    BUTTON_INLINE_LAYOUT,
   ].join(';');
 
   const BUTTON_SECONDARY_STYLE = [
@@ -536,20 +562,25 @@ const TokenControllerMod = (() => {
     'border-radius:3px',
     'text-decoration:none',
     'font-size:0.9em',
-    'display:inline-block',
-    'margin:1px 2px',
+    BUTTON_INLINE_LAYOUT,
   ].join(';');
 
+  // Matches the section headings of the Help and Command Deck handouts.
   const SECTION_LABEL_STYLE = [
-    `color:${COLOR_MUTED}`,
-    'font-size:0.8em',
-    'text-transform:uppercase',
-    'letter-spacing:0.08em',
-    'margin-top:4px',
-    'margin-bottom:2px',
+    `background:${COLOR_HEADER_BG}`,
+    `color:${COLOR_ACCENT}`,
+    `border-left:3px solid ${COLOR_ACCENT}`,
+    'padding:2px 8px',
+    'font-variant:small-caps',
+    'font-weight:bold',
+    'letter-spacing:0.05em',
+    'margin:8px 0 3px 0',
   ].join(';');
 
-  const DIVIDER_STYLE = `border:none;border-top:1px solid ${COLOR_BORDER};margin:4px 0`;
+  // Small print under an item or at the foot of a card.
+  const NOTE_STYLE = `color:${COLOR_MUTED};font-size:0.85em;line-height:1.35;margin:2px 0`;
+
+  const DIVIDER_STYLE = `border:none;border-top:1px solid ${COLOR_BORDER};margin:6px 0 4px 0`;
 
   /**
    * Returns the whisper target for a player, falling back to all GMs.
@@ -634,12 +665,28 @@ const TokenControllerMod = (() => {
    * @returns {string} HTML string.
    */
   function buildCard(title, body) {
+    const icon = HANDOUT_ICON
+      ? `<img src="${HANDOUT_ICON}" alt="" style="${CHAT_ICON_STYLE}">`
+      : '';
     return [
       `<div style="${CHAT_CARD_STYLE}">`,
-      `<div style="${CHAT_HEADER_STYLE}">${escapeHtml(title)}</div>`,
+      `<div style="${CHAT_HEADER_STYLE}">${icon}${escapeHtml(title)}</div>`,
       `<div style="${CHAT_CONTENT_STYLE}">${body}</div>`,
       '</div>',
     ].join('');
+  }
+
+  /**
+   * Builds a one-line message: a small box with its own colours, for a line
+   * that does not need a whole card.
+   *
+   * @param {string} html Trusted HTML.
+   * @param {string} [extraStyle=''] More CSS.
+   * @returns {string} HTML string.
+   */
+  function buildLine(html, extraStyle = '') {
+    const style = extraStyle ? `${LINE_STYLE};${extraStyle}` : LINE_STYLE;
+    return `<div style="${style}">${html}</div>`;
   }
 
   /**
@@ -662,6 +709,44 @@ const TokenControllerMod = (() => {
    */
   function buildSecondaryButton(label, command) {
     return `<a href="${escapeHtml(command)}" style="${BUTTON_SECONDARY_STYLE}">${escapeHtml(label)}</a>`;
+  }
+
+  /**
+   * Lays buttons out in equal columns, each button filling its cell. A button
+   * left over on the last row takes the whole row.
+   *
+   * @param {string[]} buttons Button HTML; empty items are skipped.
+   * @param {number} [columns=2] Buttons per row.
+   * @returns {string} HTML table, or an empty string when there are no buttons.
+   */
+  function buildButtonGrid(buttons, columns = 2) {
+    const list = buttons.filter(Boolean);
+    if (list.length === 0) {
+      return '';
+    }
+    const width = Math.floor(100 / columns);
+    const rows = [];
+    for (let i = 0; i < list.length; i += columns) {
+      const row = list.slice(i, i + columns);
+      const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
+      const cellWidth = span ? 100 : width;
+      const cells = row.map((button) => {
+        const filled = button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT);
+        return `<td${span} style="width:${cellWidth}%;padding:2px">${filled}</td>`;
+      });
+      rows.push(`<tr>${cells.join('')}</tr>`);
+    }
+    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+  }
+
+  /**
+   * Builds a line of small print.
+   *
+   * @param {string} text Text (escaped).
+   * @returns {string} HTML string.
+   */
+  function buildNote(text) {
+    return `<div style="${NOTE_STYLE}">${escapeHtml(text)}</div>`;
   }
 
   /**
@@ -1194,6 +1279,10 @@ const TokenControllerMod = (() => {
       tokens: 'Beheerde tekens',
       status: 'TokenController-status',
     },
+    ready: {
+      body: 'TokenController {version} is gereed.',
+      hint: 'Skakel "{setting}" in Instellings aan om elke keer as die API-sandput begin \'n kort gereed-kaart te sien.',
+    },
     messages: {
       migrated:
         "Opgegradeer vanaf weergawe 4. Roetes gehou: {routes}. Patrolleertekens gehou: {patrols}. Jou ou makro's en !tc-opdragte werk steeds.",
@@ -1424,6 +1513,7 @@ const TokenControllerMod = (() => {
       patrols: 'Patrollies',
     },
     buttons: {
+      hideReady: 'Versteek by laai',
       start: 'Begin',
       stop: 'Stop',
       add: 'Stap Kode',
@@ -1491,6 +1581,10 @@ const TokenControllerMod = (() => {
         'Neem {token} op (beweeg tot dusver: {count}). Klik op die pyle, of sleep die teken op die kaart; elke beweging word aangeteken.',
     },
     settings: {
+      showReadyMessage: {
+        label: 'Wys die gereed-boodskap by laai',
+        desc: "Fluister die SL 'n kort kaart met Kieslys-, Hulp- en Instellings-knoppies elke keer as die API-sandput begin.",
+      },
       interval: {
         label: 'Interval',
         desc: 'Millisekondes tussen stappe. Elke roete kan dit ignoreer.',
@@ -1737,6 +1831,7 @@ const TokenControllerMod = (() => {
         colCode: 'Kode',
         colName: 'Taal',
         colNative: 'Inheemse naam',
+        switch: "Klik op 'n kode om na daardie taal oor te skakel.",
       },
       credits: {
         heading: 'Krediete',
@@ -1765,6 +1860,10 @@ const TokenControllerMod = (() => {
       routes: 'Rutes',
       tokens: 'Fitxes controlades',
       status: 'Estat de TokenController',
+    },
+    ready: {
+      body: 'TokenController {version} està a punt.',
+      hint: "Per veure una targeta breu cada vegada que s'inicia el sandbox de l'API, activa «{setting}» a Configuració.",
     },
     messages: {
       migrated:
@@ -1995,6 +2094,7 @@ const TokenControllerMod = (() => {
       patrols: 'Patrulles',
     },
     buttons: {
+      hideReady: 'Amaga en carregar',
       start: 'Comença',
       stop: 'Atureu-vos',
       add: 'Codi de pas',
@@ -2062,6 +2162,10 @@ const TokenControllerMod = (() => {
         'Enregistrament {token} (es mou fins ara: {count}). Feu clic a les fletxes o arrossegueu el testimoni al mapa; cada moviment està gravat.',
     },
     settings: {
+      showReadyMessage: {
+        label: 'Mostra el missatge de preparat en carregar',
+        desc: "Xiuxiueja al DJ una targeta breu amb els botons Menú, Ajuda i Configuració cada vegada que s'inicia el sandbox de l'API.",
+      },
       interval: {
         label: 'Interval',
         desc: 'Mil·lisegons entre passos. Cada ruta pot anul·lar-la.',
@@ -2307,6 +2411,7 @@ const TokenControllerMod = (() => {
         colCode: 'Codi',
         colName: 'Llengua',
         colNative: 'Nom nadiu',
+        switch: 'Fes clic en un codi per canviar a aquella llengua.',
       },
       credits: {
         heading: 'Crèdits',
@@ -2335,6 +2440,10 @@ const TokenControllerMod = (() => {
       routes: '路線',
       tokens: '受控代幣',
       status: '令牌控制器狀態',
+    },
+    ready: {
+      body: 'TokenController {version} 已就緒。',
+      hint: '若要在每次 API 沙盒啟動時看到簡短的就緒卡片，請在設定中開啟「{setting}」。',
     },
     messages: {
       migrated:
@@ -2554,6 +2663,7 @@ const TokenControllerMod = (() => {
       patrols: '巡邏',
     },
     buttons: {
+      hideReady: '載入時隱藏',
       start: '開始',
       stop: '停止',
       add: '步驟程式碼',
@@ -2621,6 +2731,10 @@ const TokenControllerMod = (() => {
         '正在錄製 {token}（移動至今：{count}）。點擊箭頭，或拖曳地圖上的標記；每一個動作都被記錄下來。',
     },
     settings: {
+      showReadyMessage: {
+        label: '載入時顯示就緒訊息',
+        desc: '每次 API 沙盒啟動時，向 GM 密語一張附有選單、說明和設定按鈕的簡短卡片。',
+      },
       interval: {
         label: '間隔',
         desc: '步驟之間的毫秒數。每條路線都可以覆蓋它。',
@@ -2860,6 +2974,7 @@ const TokenControllerMod = (() => {
         colCode: '程式碼',
         colName: '語言',
         colNative: '原生名',
+        switch: '點選代碼即可切換到該語言。',
       },
       credits: {
         heading: '製作人員',
@@ -2888,6 +3003,10 @@ const TokenControllerMod = (() => {
       routes: 'Trasy',
       tokens: 'Kontrolované tokeny',
       status: 'Stav TokenController',
+    },
+    ready: {
+      body: 'TokenController {version} je připraven.',
+      hint: 'Chcete-li při každém spuštění sandboxu API vidět krátkou kartu připravenosti, zapněte v Nastavení „{setting}“.',
     },
     messages: {
       migrated:
@@ -3116,6 +3235,7 @@ const TokenControllerMod = (() => {
       patrols: 'Hlídky',
     },
     buttons: {
+      hideReady: 'Skrýt při načtení',
       start: 'Spustit',
       stop: 'Zastávka',
       add: 'Krokový kód',
@@ -3183,6 +3303,10 @@ const TokenControllerMod = (() => {
         'Nahrávání {token} (zatím se pohybuje: {count}). Klikněte na šipky nebo přetáhněte žeton na mapě; každý pohyb je zaznamenán.',
     },
     settings: {
+      showReadyMessage: {
+        label: 'Zobrazit zprávu o připravenosti při načtení',
+        desc: 'Při každém spuštění sandboxu API pošle PJ šeptem krátkou kartu s tlačítky Nabídka, Nápověda a Nastavení.',
+      },
       interval: {
         label: 'Interval',
         desc: 'Milisekundy mezi kroky. Každá trasa jej může přepsat.',
@@ -3426,6 +3550,7 @@ const TokenControllerMod = (() => {
         colCode: 'Kód',
         colName: 'Jazyk',
         colNative: 'Rodné jméno',
+        switch: 'Kliknutím na kód přepnete na daný jazyk.',
       },
       credits: {
         heading: 'Kredity',
@@ -3454,6 +3579,10 @@ const TokenControllerMod = (() => {
       routes: 'Ruter',
       tokens: 'Kontrollerede tokens',
       status: 'TokenController-status',
+    },
+    ready: {
+      body: 'TokenController {version} er klar.',
+      hint: 'Slå "{setting}" til under Indstillinger for at se et kort klar-kort, hver gang API-sandkassen starter.',
     },
     messages: {
       migrated:
@@ -3680,6 +3809,7 @@ const TokenControllerMod = (() => {
       patrols: 'Patruljer',
     },
     buttons: {
+      hideReady: 'Skjul ved indlæsning',
       start: 'Starte',
       stop: 'Stop',
       add: 'Trin kode',
@@ -3747,6 +3877,10 @@ const TokenControllerMod = (() => {
         'Optager {token} (bevæger sig indtil videre: {count}). Klik på pilene, eller træk tokenet på kortet; hver bevægelse registreres.',
     },
     settings: {
+      showReadyMessage: {
+        label: 'Vis klar-beskeden ved indlæsning',
+        desc: 'Hvisk et kort kort med knapperne Menu, Hjælp og Indstillinger til SL, hver gang API-sandkassen starter.',
+      },
       interval: {
         label: 'Interval',
         desc: 'Millisekunder mellem trin. Hver rute kan tilsidesætte den.',
@@ -3991,6 +4125,7 @@ const TokenControllerMod = (() => {
         colCode: 'Kode',
         colName: 'Sprog',
         colNative: 'Indfødt navn',
+        switch: 'Klik på en kode for at skifte til det sprog.',
       },
       credits: {
         heading: 'Credits',
@@ -4019,6 +4154,10 @@ const TokenControllerMod = (() => {
       routes: 'Routes',
       tokens: 'Gecontroleerde tokens',
       status: 'TokenController-status',
+    },
+    ready: {
+      body: 'TokenController {version} is klaar.',
+      hint: 'Zet "{setting}" aan bij Instellingen om elke keer dat de API-sandbox start een korte klaar-kaart te zien.',
     },
     messages: {
       migrated:
@@ -4251,6 +4390,7 @@ const TokenControllerMod = (() => {
       patrols: 'Patrouilles',
     },
     buttons: {
+      hideReady: 'Verbergen bij laden',
       start: 'Begin',
       stop: 'Stop',
       add: 'Stapcode',
@@ -4318,6 +4458,10 @@ const TokenControllerMod = (() => {
         'Opnemen van {token} (gaat tot nu toe: {count}). Klik op de pijlen of sleep het token op de kaart; elke beweging wordt geregistreerd.',
     },
     settings: {
+      showReadyMessage: {
+        label: 'Klaar-bericht tonen bij laden',
+        desc: 'Fluistert de SL elke keer dat de API-sandbox start een korte kaart met de knoppen Menu, Help en Instellingen.',
+      },
       interval: {
         label: 'Interval',
         desc: 'Milliseconden tussen stappen. Elke route kan deze overschrijven.',
@@ -4563,6 +4707,7 @@ const TokenControllerMod = (() => {
         colCode: 'Code',
         colName: 'Taal',
         colNative: 'Inheemse naam',
+        switch: 'Klik op een code om naar die taal over te schakelen.',
       },
       credits: {
         heading: 'Kredieten',
@@ -4592,6 +4737,10 @@ const TokenControllerMod = (() => {
       routes: 'Routes',
       tokens: 'Controlled Tokens',
       status: 'TokenController Status',
+    },
+    ready: {
+      body: 'TokenController {version} is ready.',
+      hint: 'To see a short ready card each time the API sandbox starts, turn on "{setting}" in Settings.',
     },
     messages: {
       migrated:
@@ -4817,6 +4966,7 @@ const TokenControllerMod = (() => {
       patrols: 'Patrols',
     },
     buttons: {
+      hideReady: 'Hide at load',
       start: 'Start',
       stop: 'Stop',
       add: 'Step Code',
@@ -4884,6 +5034,10 @@ const TokenControllerMod = (() => {
         'Recording {token} (moves so far: {count}). Click the arrows, or drag the token on the map; every move is recorded.',
     },
     settings: {
+      showReadyMessage: {
+        label: 'Show the ready message at load',
+        desc: 'Whisper the GM a short card with Menu, Help and Settings buttons each time the API sandbox starts.',
+      },
       interval: {
         label: 'Interval',
         desc: 'Milliseconds between steps. Each route can override it.',
@@ -5127,6 +5281,7 @@ const TokenControllerMod = (() => {
         colCode: 'Code',
         colName: 'Language',
         colNative: 'Native name',
+        switch: 'Click a code to switch to that language.',
       },
       credits: {
         heading: 'Credits',
@@ -5155,6 +5310,10 @@ const TokenControllerMod = (() => {
       routes: 'Reitit',
       tokens: 'Hallitut Tokenit',
       status: 'TokenControllerin tila',
+    },
+    ready: {
+      body: 'TokenController {version} on valmis.',
+      hint: 'Jos haluat nähdä lyhyen valmis-kortin aina, kun API-hiekkalaatikko käynnistyy, ota asetus ”{setting}” käyttöön Asetuksissa.',
     },
     messages: {
       migrated:
@@ -5383,6 +5542,7 @@ const TokenControllerMod = (() => {
       patrols: 'Partioita',
     },
     buttons: {
+      hideReady: 'Piilota latauksessa',
       start: 'Aloita',
       stop: 'Pysäytä',
       add: 'Vaihekoodi',
@@ -5450,6 +5610,10 @@ const TokenControllerMod = (() => {
         'Tallennus {token} (siirtyy tähän asti: {count}). Napsauta nuolia tai vedä merkkiä kartalla; jokainen liike tallennetaan.',
     },
     settings: {
+      showReadyMessage: {
+        label: 'Näytä valmis-viesti latauksessa',
+        desc: 'Kuiskaa pelinjohtajalle lyhyen kortin Valikko-, Ohje- ja Asetukset-painikkeineen aina, kun API-hiekkalaatikko käynnistyy.',
+      },
       interval: {
         label: 'Intervalli',
         desc: 'Millisekuntia vaiheiden välillä. Jokainen reitti voi ohittaa sen.',
@@ -5694,6 +5858,7 @@ const TokenControllerMod = (() => {
         colCode: 'Koodi',
         colName: 'Kieli',
         colNative: 'Alkuperäinen nimi',
+        switch: 'Napsauta koodia vaihtaaksesi siihen kieleen.',
       },
       credits: {
         heading: 'Krediitit',
@@ -5722,6 +5887,10 @@ const TokenControllerMod = (() => {
       routes: 'Itinéraires',
       tokens: 'Jetons contrôlés',
       status: 'Statut du contrôleur de jetons',
+    },
+    ready: {
+      body: 'TokenController {version} est prêt.',
+      hint: "Pour voir une courte carte « prêt » à chaque démarrage du bac à sable de l'API, activez « {setting} » dans les Réglages.",
     },
     messages: {
       migrated:
@@ -5960,6 +6129,7 @@ const TokenControllerMod = (() => {
       patrols: 'Patrouilles',
     },
     buttons: {
+      hideReady: 'Masquer au chargement',
       start: 'Commencer',
       stop: 'Arrêt',
       add: "Code d'étape",
@@ -6027,6 +6197,10 @@ const TokenControllerMod = (() => {
         "Enregistrement {token} (déplacement jusqu'à présent : {count}). Cliquez sur les flèches ou faites glisser le jeton sur la carte ; chaque mouvement est enregistré.",
     },
     settings: {
+      showReadyMessage: {
+        label: 'Afficher le message « prêt » au chargement',
+        desc: "Chuchote au MJ une courte carte avec les boutons Menu, Aide et Réglages à chaque démarrage du bac à sable de l'API.",
+      },
       interval: {
         label: 'Intervalle',
         desc: 'Millisecondes entre les étapes. Chaque itinéraire peut le remplacer.',
@@ -6274,6 +6448,7 @@ const TokenControllerMod = (() => {
         colCode: 'Code',
         colName: 'Langue',
         colNative: 'Nom natif',
+        switch: 'Cliquez sur un code pour passer à cette langue.',
       },
       credits: {
         heading: 'Crédits',
@@ -6304,6 +6479,10 @@ const TokenControllerMod = (() => {
       routes: 'Routen',
       tokens: 'Kontrollierte Token',
       status: 'TokenController-Status',
+    },
+    ready: {
+      body: 'TokenController {version} ist bereit.',
+      hint: 'Um bei jedem Start der API-Sandbox eine kurze Bereit-Karte zu sehen, schalte „{setting}“ in den Einstellungen ein.',
     },
     messages: {
       migrated:
@@ -6550,6 +6729,7 @@ const TokenControllerMod = (() => {
       patrols: 'Patrouillen',
     },
     buttons: {
+      hideReady: 'Beim Laden ausblenden',
       start: 'Start',
       stop: 'Stoppen',
       add: 'Schrittcode',
@@ -6617,6 +6797,10 @@ const TokenControllerMod = (() => {
         'Aufnahme {token} (Bisherige Verschiebungen: {count}). Klicken Sie auf die Pfeile oder ziehen Sie das Token auf der Karte. Jede Bewegung wird aufgezeichnet.',
     },
     settings: {
+      showReadyMessage: {
+        label: 'Bereit-Meldung beim Laden zeigen',
+        desc: 'Flüstert der SL bei jedem Start der API-Sandbox eine kurze Karte mit den Schaltflächen Menü, Hilfe und Einstellungen.',
+      },
       interval: {
         label: 'Intervall',
         desc: 'Millisekunden zwischen Schritten. Jede Route kann es überschreiben.',
@@ -6863,6 +7047,7 @@ const TokenControllerMod = (() => {
         colCode: 'Code',
         colName: 'Sprache',
         colNative: 'Einheimischer Name',
+        switch: 'Klicke auf einen Code, um zu dieser Sprache zu wechseln.',
       },
       credits: {
         heading: 'Credits',
@@ -6892,6 +7077,10 @@ const TokenControllerMod = (() => {
       routes: 'Διαδρομές',
       tokens: 'Ελεγχόμενα Tokens',
       status: 'Κατάσταση TokenController',
+    },
+    ready: {
+      body: 'Το TokenController {version} είναι έτοιμο.',
+      hint: 'Για να βλέπετε μια σύντομη κάρτα ετοιμότητας κάθε φορά που ξεκινά το sandbox του API, ενεργοποιήστε το «{setting}» στις Ρυθμίσεις.',
     },
     messages: {
       migrated:
@@ -7132,6 +7321,7 @@ const TokenControllerMod = (() => {
       patrols: 'Περιπολίες',
     },
     buttons: {
+      hideReady: 'Απόκρυψη κατά τη φόρτωση',
       start: 'Αρχή',
       stop: 'Στάση',
       add: 'Κωδικός βήματος',
@@ -7199,6 +7389,10 @@ const TokenControllerMod = (() => {
         'Εγγραφή {token} (μετακινείται μέχρι στιγμής: {count}). Κάντε κλικ στα βέλη ή σύρετε το διακριτικό στον χάρτη. κάθε κίνηση καταγράφεται.',
     },
     settings: {
+      showReadyMessage: {
+        label: 'Εμφάνιση μηνύματος ετοιμότητας κατά τη φόρτωση',
+        desc: 'Ψιθυρίζει στον ΑΠ μια σύντομη κάρτα με τα κουμπιά Μενού, Βοήθεια και Ρυθμίσεις κάθε φορά που ξεκινά το sandbox του API.',
+      },
       interval: {
         label: 'Διάστημα',
         desc: 'Χιλιοστά του δευτερολέπτου μεταξύ των βημάτων. Κάθε διαδρομή μπορεί να την παρακάμψει.',
@@ -7447,6 +7641,7 @@ const TokenControllerMod = (() => {
         colCode: 'Κώδικας',
         colName: 'Γλώσσα',
         colNative: 'Εγγενές όνομα',
+        switch: 'Κάντε κλικ σε έναν κωδικό για να αλλάξετε σε εκείνη τη γλώσσα.',
       },
       credits: {
         heading: 'Πιστώσεις',
@@ -7477,6 +7672,10 @@ const TokenControllerMod = (() => {
       routes: 'מסלולים',
       tokens: 'אסימונים מבוקרים',
       status: 'סטטוס TokenController',
+    },
+    ready: {
+      body: 'TokenController {version} מוכן.',
+      hint: 'כדי לראות כרטיס "מוכן" קצר בכל הפעלה של ארגז החול של ה-API, הפעילו את "{setting}" בהגדרות.',
     },
     messages: {
       migrated:
@@ -7696,6 +7895,7 @@ const TokenControllerMod = (() => {
       patrols: 'פטרולים',
     },
     buttons: {
+      hideReady: 'הסתר בטעינה',
       start: 'הַתחָלָה',
       stop: 'לְהַפְסִיק',
       add: 'קוד שלב',
@@ -7763,6 +7963,10 @@ const TokenControllerMod = (() => {
         'מקליט {token} (מהלכים עד כה: {count}). לחץ על החצים, או גרור את האסימון על המפה; כל מהלך מתועד.',
     },
     settings: {
+      showReadyMessage: {
+        label: 'הצג את הודעת המוכנות בטעינה',
+        desc: 'לוחש למנחה כרטיס קצר עם הכפתורים תפריט, עזרה והגדרות בכל הפעלה של ארגז החול של ה-API.',
+      },
       interval: {
         label: 'הַפסָקָה',
         desc: 'אלפיות שניות בין צעדים. כל מסלול יכול לעקוף אותו.',
@@ -8004,6 +8208,7 @@ const TokenControllerMod = (() => {
         colCode: 'קוד',
         colName: 'שָׂפָה',
         colNative: 'שם יליד',
+        switch: 'לחצו על קוד כדי לעבור לשפה זו.',
       },
       credits: {
         heading: 'קרדיטים',
@@ -8032,6 +8237,10 @@ const TokenControllerMod = (() => {
       routes: 'Útvonalak',
       tokens: 'Ellenőrzött tokenek',
       status: 'TokenController állapota',
+    },
+    ready: {
+      body: 'A TokenController {version} készen áll.',
+      hint: 'Ha minden API-homokozó indításkor szeretnél egy rövid kész-kártyát látni, kapcsold be a Beállításokban ezt: „{setting}”.',
     },
     messages: {
       migrated:
@@ -8272,6 +8481,7 @@ const TokenControllerMod = (() => {
       patrols: 'Járőrök',
     },
     buttons: {
+      hideReady: 'Elrejtés betöltéskor',
       start: 'Indul',
       stop: 'Leállítás',
       add: 'Lépéskód',
@@ -8339,6 +8549,10 @@ const TokenControllerMod = (() => {
         'Felvétel {token} (idáig elmozdul: {count}). Kattintson a nyilakra, vagy húzza a tokent a térképen; minden mozdulatot rögzítenek.',
     },
     settings: {
+      showReadyMessage: {
+        label: 'Kész üzenet megjelenítése betöltéskor',
+        desc: 'Minden API-homokozó indításkor rövid kártyát suttog a KM-nek Menü, Súgó és Beállítások gombokkal.',
+      },
       interval: {
         label: 'Intervallum',
         desc: 'Ezredmásodpercek a lépések között. Mindegyik útvonal felülírhatja.',
@@ -8585,6 +8799,7 @@ const TokenControllerMod = (() => {
         colCode: 'Kód',
         colName: 'Nyelv',
         colNative: 'Natív név',
+        switch: 'Kattints egy kódra az adott nyelvre váltáshoz.',
       },
       credits: {
         heading: 'Kredit',
@@ -8614,6 +8829,10 @@ const TokenControllerMod = (() => {
       routes: 'Percorsi',
       tokens: 'Token controllati',
       status: 'Stato del tokencontroller',
+    },
+    ready: {
+      body: 'TokenController {version} è pronto.',
+      hint: "Per vedere una breve scheda di avvio ogni volta che parte la sandbox dell'API, attiva «{setting}» nelle Impostazioni.",
     },
     messages: {
       migrated:
@@ -8849,6 +9068,7 @@ const TokenControllerMod = (() => {
       patrols: 'Pattuglie',
     },
     buttons: {
+      hideReady: 'Nascondi al caricamento',
       start: 'Inizio',
       stop: 'Fermare',
       add: 'Codice passo',
@@ -8916,6 +9136,10 @@ const TokenControllerMod = (() => {
         'Registrazione {token} (si sposta finora: {count}). Clicca sulle frecce, oppure trascina il token sulla mappa; ogni mossa viene registrata.',
     },
     settings: {
+      showReadyMessage: {
+        label: 'Mostra il messaggio di pronto al caricamento',
+        desc: "Sussurra al GM una breve scheda con i pulsanti Menu, Aiuto e Impostazioni ogni volta che parte la sandbox dell'API.",
+      },
       interval: {
         label: 'Intervallo',
         desc: 'Millisecondi tra i passaggi. Ogni percorso può sovrascriverlo.',
@@ -9161,6 +9385,7 @@ const TokenControllerMod = (() => {
         colCode: 'Codice',
         colName: 'Lingua',
         colNative: 'Nome nativo',
+        switch: 'Fai clic su un codice per passare a quella lingua.',
       },
       credits: {
         heading: 'Crediti',
@@ -9190,6 +9415,10 @@ const TokenControllerMod = (() => {
       routes: 'ルート',
       tokens: '管理されたトークン',
       status: 'トークンコントローラーのステータス',
+    },
+    ready: {
+      body: 'TokenController {version} の準備ができました。',
+      hint: 'API サンドボックスが起動するたびに短い準備完了カードを表示するには、設定で「{setting}」をオンにしてください。',
     },
     messages: {
       migrated:
@@ -9422,6 +9651,7 @@ const TokenControllerMod = (() => {
       patrols: 'パトロール',
     },
     buttons: {
+      hideReady: '読み込み時に隠す',
       start: '始める',
       stop: '停止',
       add: 'ステップコード',
@@ -9489,6 +9719,10 @@ const TokenControllerMod = (() => {
         '{token} を記録しています (ここまでの移動: {count})。矢印をクリックするか、マップ上でトークンをドラッグします。あらゆる動きが記録されます。',
     },
     settings: {
+      showReadyMessage: {
+        label: '読み込み時に準備完了メッセージを表示',
+        desc: 'API サンドボックスが起動するたびに、メニュー・ヘルプ・設定ボタン付きの短いカードを GM にささやきます。',
+      },
       interval: {
         label: '間隔',
         desc: 'ステップ間のミリ秒。各ルートはそれをオーバーライドできます。',
@@ -9732,6 +9966,7 @@ const TokenControllerMod = (() => {
         colCode: 'コード',
         colName: '言語',
         colNative: 'ネイティブネーム',
+        switch: 'コードをクリックするとその言語に切り替わります。',
       },
       credits: {
         heading: 'クレジット',
@@ -9760,6 +9995,10 @@ const TokenControllerMod = (() => {
       routes: '노선',
       tokens: '통제되는 토큰',
       status: '토큰컨트롤러 상태',
+    },
+    ready: {
+      body: 'TokenController {version} 준비 완료.',
+      hint: 'API 샌드박스가 시작될 때마다 짧은 준비 카드를 보려면 설정에서 "{setting}"을(를) 켜세요.',
     },
     messages: {
       migrated:
@@ -9989,6 +10228,7 @@ const TokenControllerMod = (() => {
       patrols: '순찰',
     },
     buttons: {
+      hideReady: '불러올 때 숨기기',
       start: '시작',
       stop: '멈추다',
       add: '단계 코드',
@@ -10056,6 +10296,10 @@ const TokenControllerMod = (() => {
         '{token}(지금까지 이동한 횟수: {count})을 기록 중입니다. 화살표를 클릭하거나 지도에서 토큰을 드래그하세요. 모든 움직임이 기록됩니다.',
     },
     settings: {
+      showReadyMessage: {
+        label: '불러올 때 준비 메시지 표시',
+        desc: 'API 샌드박스가 시작될 때마다 메뉴, 도움말, 설정 버튼이 있는 짧은 카드를 GM에게 귓속말로 보냅니다.',
+      },
       interval: {
         label: '간격',
         desc: '단계 사이의 밀리초입니다. 각 경로는 이를 재정의할 수 있습니다.',
@@ -10297,6 +10541,7 @@ const TokenControllerMod = (() => {
         colCode: '암호',
         colName: '언어',
         colNative: '본명',
+        switch: '코드를 클릭하면 그 언어로 바뀝니다.',
       },
       credits: {
         heading: '크레딧',
@@ -10325,6 +10570,10 @@ const TokenControllerMod = (() => {
       routes: 'Trasy',
       tokens: 'Tokeny kontrolowane',
       status: 'Stan kontrolera tokenu',
+    },
+    ready: {
+      body: 'TokenController {version} jest gotowy.',
+      hint: 'Aby przy każdym uruchomieniu piaskownicy API widzieć krótką kartę gotowości, włącz „{setting}” w Ustawieniach.',
     },
     messages: {
       migrated:
@@ -10559,6 +10808,7 @@ const TokenControllerMod = (() => {
       patrols: 'Patrole',
     },
     buttons: {
+      hideReady: 'Ukryj przy wczytaniu',
       start: 'Start',
       stop: 'Zatrzymywać się',
       add: 'Kod kroku',
@@ -10626,6 +10876,10 @@ const TokenControllerMod = (() => {
         'Nagranie {token} (przeszło do tej pory: {count}). Kliknij strzałki lub przeciągnij token na mapę; każdy ruch jest rejestrowany.',
     },
     settings: {
+      showReadyMessage: {
+        label: 'Pokazuj komunikat gotowości przy wczytaniu',
+        desc: 'Przy każdym uruchomieniu piaskownicy API szepcze MG krótką kartę z przyciskami Menu, Pomoc i Ustawienia.',
+      },
       interval: {
         label: 'Interwał',
         desc: 'Milisekundy między krokami. Każda trasa może to zastąpić.',
@@ -10870,6 +11124,7 @@ const TokenControllerMod = (() => {
         colCode: 'Kod',
         colName: 'Język',
         colNative: 'Imię rodzime',
+        switch: 'Kliknij kod, aby przełączyć na ten język.',
       },
       credits: {
         heading: 'Kredyty',
@@ -10898,6 +11153,10 @@ const TokenControllerMod = (() => {
       routes: 'Rotas',
       tokens: 'Tokens Controlados',
       status: 'Estado do TokenController',
+    },
+    ready: {
+      body: 'TokenController {version} está pronto.',
+      hint: 'Para ver um cartão curto de pronto sempre que a sandbox da API arrancar, ative "{setting}" nas Definições.',
     },
     messages: {
       migrated:
@@ -11128,6 +11387,7 @@ const TokenControllerMod = (() => {
       patrols: 'Patrulhas',
     },
     buttons: {
+      hideReady: 'Ocultar ao carregar',
       start: 'Iniciar',
       stop: 'Parar',
       add: 'Código da etapa',
@@ -11195,6 +11455,10 @@ const TokenControllerMod = (() => {
         'A escrever {token} (move até agora: {count}). Clique nas setas ou arraste o token no mapa; cada movimento é registado.',
     },
     settings: {
+      showReadyMessage: {
+        label: 'Mostrar a mensagem de pronto ao carregar',
+        desc: 'Sussurra ao mestre um cartão curto com os botões Menu, Ajuda e Definições sempre que a sandbox da API arranca.',
+      },
       interval: {
         label: 'Intervalo',
         desc: 'Milissegundos entre etapas. Cada rota pode substituí-la.',
@@ -11439,6 +11703,7 @@ const TokenControllerMod = (() => {
         colCode: 'Código',
         colName: 'Idioma',
         colNative: 'Nome nativo',
+        switch: 'Clique num código para mudar para esse idioma.',
       },
       credits: {
         heading: 'Créditos',
@@ -11468,6 +11733,10 @@ const TokenControllerMod = (() => {
       routes: 'Rotas',
       tokens: 'Tokens Controlados',
       status: 'Status do TokenController',
+    },
+    ready: {
+      body: 'TokenController {version} está pronto.',
+      hint: 'Para ver um cartão curto de pronto sempre que o sandbox da API iniciar, ative "{setting}" em Configurações.',
     },
     messages: {
       migrated:
@@ -11694,6 +11963,7 @@ const TokenControllerMod = (() => {
       patrols: 'Patrulhas',
     },
     buttons: {
+      hideReady: 'Ocultar ao carregar',
       start: 'Começar',
       stop: 'Parar',
       add: 'Código da etapa',
@@ -11761,6 +12031,10 @@ const TokenControllerMod = (() => {
         'Gravando {token} (move até agora: {count}). Click the arrows, or drag the token on the map; cada movimento é registrado.',
     },
     settings: {
+      showReadyMessage: {
+        label: 'Mostrar a mensagem de pronto ao carregar',
+        desc: 'Sussurra ao mestre um cartão curto com os botões Menu, Ajuda e Configurações sempre que o sandbox da API inicia.',
+      },
       interval: {
         label: 'Intervalo',
         desc: 'Milissegundos entre etapas. Cada rota pode substituí-la.',
@@ -12005,6 +12279,7 @@ const TokenControllerMod = (() => {
         colCode: 'Código',
         colName: 'Linguagem',
         colNative: 'Nome nativo',
+        switch: 'Clique em um código para mudar para esse idioma.',
       },
       credits: {
         heading: 'Créditos',
@@ -12033,6 +12308,10 @@ const TokenControllerMod = (() => {
       routes: 'Маршруты',
       tokens: 'Контролируемые токены',
       status: 'Статус токенаконтроллера',
+    },
+    ready: {
+      body: 'TokenController {version} готов.',
+      hint: 'Чтобы при каждом запуске песочницы API видеть короткую карточку готовности, включите «{setting}» в Настройках.',
     },
     messages: {
       migrated:
@@ -12267,6 +12546,7 @@ const TokenControllerMod = (() => {
       patrols: 'Патрули',
     },
     buttons: {
+      hideReady: 'Скрыть при загрузке',
       start: 'Начинать',
       stop: 'Останавливаться',
       add: 'Код шага',
@@ -12334,6 +12614,10 @@ const TokenControllerMod = (() => {
         'Запись {token} (на данный момент перемещено: {count}). Нажимайте стрелки или перетащите маркер на карту; каждое движение записывается.',
     },
     settings: {
+      showReadyMessage: {
+        label: 'Показывать сообщение о готовности при загрузке',
+        desc: 'При каждом запуске песочницы API шепчет ведущему короткую карточку с кнопками Меню, Справка и Настройки.',
+      },
       interval: {
         label: 'Интервал',
         desc: 'Миллисекунды между шагами. Каждый маршрут может его переопределить.',
@@ -12579,6 +12863,7 @@ const TokenControllerMod = (() => {
         colCode: 'Код',
         colName: 'Язык',
         colNative: 'Родное имя',
+        switch: 'Нажмите на код, чтобы переключиться на этот язык.',
       },
       credits: {
         heading: 'Кредиты',
@@ -12608,6 +12893,10 @@ const TokenControllerMod = (() => {
       routes: 'Rutas',
       tokens: 'Fichas controladas',
       status: 'Estado del controlador de token',
+    },
+    ready: {
+      body: 'TokenController {version} está listo.',
+      hint: 'Para ver una tarjeta breve cada vez que se inicie el sandbox de la API, activa «{setting}» en Ajustes.',
     },
     messages: {
       migrated:
@@ -12841,6 +13130,7 @@ const TokenControllerMod = (() => {
       patrols: 'Patrullas',
     },
     buttons: {
+      hideReady: 'Ocultar al cargar',
       start: 'Comenzar',
       stop: 'Detener',
       add: 'Código de paso',
@@ -12908,6 +13198,10 @@ const TokenControllerMod = (() => {
         'Grabando {token} (se mueve hasta ahora: {count}). Haga clic en las flechas o arrastre la ficha en el mapa; cada movimiento queda registrado.',
     },
     settings: {
+      showReadyMessage: {
+        label: 'Mostrar el mensaje de listo al cargar',
+        desc: 'Susurra al DJ una tarjeta breve con los botones Menú, Ayuda y Ajustes cada vez que se inicia el sandbox de la API.',
+      },
       interval: {
         label: 'Intervalo',
         desc: 'Milisegundos entre pasos. Cada ruta puede anularla.',
@@ -13152,6 +13446,7 @@ const TokenControllerMod = (() => {
         colCode: 'Código',
         colName: 'Idioma',
         colNative: 'nombre nativo',
+        switch: 'Haz clic en un código para cambiar a ese idioma.',
       },
       credits: {
         heading: 'Créditos',
@@ -13180,6 +13475,10 @@ const TokenControllerMod = (() => {
       routes: 'Rutter',
       tokens: 'Kontrollerade tokens',
       status: 'TokenController-status',
+    },
+    ready: {
+      body: 'TokenController {version} är redo.',
+      hint: 'Slå på "{setting}" under Inställningar för att se ett kort klar-kort varje gång API-sandlådan startar.',
     },
     messages: {
       migrated:
@@ -13409,6 +13708,7 @@ const TokenControllerMod = (() => {
       patrols: 'Patruller',
     },
     buttons: {
+      hideReady: 'Dölj vid laddning',
       start: 'Starta',
       stop: 'Stopp',
       add: 'Stegkod',
@@ -13476,6 +13776,10 @@ const TokenControllerMod = (() => {
         'Spelar in {token} (flyttar hittills: {count}). Klicka på pilarna eller dra symbolen på kartan; varje rörelse registreras.',
     },
     settings: {
+      showReadyMessage: {
+        label: 'Visa klar-meddelandet vid laddning',
+        desc: 'Viskar ett kort kort med knapparna Meny, Hjälp och Inställningar till SL varje gång API-sandlådan startar.',
+      },
       interval: {
         label: 'Intervall',
         desc: 'Millisekunder mellan stegen. Varje rutt kan åsidosätta den.',
@@ -13721,6 +14025,7 @@ const TokenControllerMod = (() => {
         colCode: 'Koda',
         colName: 'Språk',
         colNative: 'Inhemskt namn',
+        switch: 'Klicka på en kod för att byta till det språket.',
       },
       credits: {
         heading: 'Krediter',
@@ -13749,6 +14054,10 @@ const TokenControllerMod = (() => {
       routes: 'Rotalar',
       tokens: 'Kontrollü Tokenlar',
       status: 'TokenDenetleyici Durumu',
+    },
+    ready: {
+      body: 'TokenController {version} hazır.',
+      hint: 'API korumalı alanı her başladığında kısa bir hazır kartı görmek için Ayarlar\'da "{setting}" seçeneğini açın.',
     },
     messages: {
       migrated:
@@ -13979,6 +14288,7 @@ const TokenControllerMod = (() => {
       patrols: 'Devriyeler',
     },
     buttons: {
+      hideReady: 'Yüklemede gizle',
       start: 'Başlangıç',
       stop: 'Durmak',
       add: 'Adım Kodu',
@@ -14046,6 +14356,10 @@ const TokenControllerMod = (() => {
         '{token} kaydediliyor (şimdiye kadar ilerliyor: {count}). Oklara tıklayın veya jetonu harita üzerinde sürükleyin; her hareket kaydedilir.',
     },
     settings: {
+      showReadyMessage: {
+        label: 'Yüklemede hazır mesajını göster',
+        desc: "API korumalı alanı her başladığında GM'ye Menü, Yardım ve Ayarlar düğmeli kısa bir kart fısıldar.",
+      },
       interval: {
         label: 'Aralık',
         desc: 'Adımlar arasında milisaniye. Her rota onu geçersiz kılabilir.',
@@ -14292,6 +14606,7 @@ const TokenControllerMod = (() => {
         colCode: 'Kod',
         colName: 'Dil',
         colNative: 'Yerel ad',
+        switch: 'O dile geçmek için bir koda tıklayın.',
       },
       credits: {
         heading: 'Kredi',
@@ -14320,6 +14635,10 @@ const TokenControllerMod = (() => {
       routes: 'Маршрути',
       tokens: 'Контрольовані токени',
       status: 'Статус TokenController',
+    },
+    ready: {
+      body: 'TokenController {version} готовий.',
+      hint: 'Щоб бачити коротку картку готовності під час кожного запуску пісочниці API, увімкніть «{setting}» у Налаштуваннях.',
     },
     messages: {
       migrated:
@@ -14554,6 +14873,7 @@ const TokenControllerMod = (() => {
       patrols: 'Патрулі',
     },
     buttons: {
+      hideReady: 'Сховати під час завантаження',
       start: 'старт',
       stop: 'СТІЙ',
       add: 'Код кроку',
@@ -14621,6 +14941,10 @@ const TokenControllerMod = (() => {
         'Запис {token} (переміщено: {count}). Натисніть стрілки або перетягніть жетон на карті; кожен рух записується.',
     },
     settings: {
+      showReadyMessage: {
+        label: 'Показувати повідомлення про готовність під час завантаження',
+        desc: 'Під час кожного запуску пісочниці API шепоче ведучому коротку картку з кнопками Меню, Довідка та Налаштування.',
+      },
       interval: {
         label: 'Інтервал',
         desc: 'Мілісекунди між кроками. Кожен маршрут може його замінити.',
@@ -14865,6 +15189,7 @@ const TokenControllerMod = (() => {
         colCode: 'Код',
         colName: 'Мова',
         colNative: 'Рідна назва',
+        switch: 'Натисніть код, щоб перейти на цю мову.',
       },
       credits: {
         heading: 'Кредити',
@@ -15877,6 +16202,10 @@ const TokenControllerMod = (() => {
       }
       return valid(markers.length > 0 ? markers.join(';') : 'none');
     },
+    showReadyMessage(raw) {
+      const on = parseBoolean(raw);
+      return on === null ? invalid() : valid(on);
+    },
     buttonStep(raw) {
       const n = typeof raw === 'number' ? Math.trunc(raw) : parseStrictInt(raw);
       return n === null || n < 1 ? invalid() : valid(clamp(n, 1, MAX_BUTTON_STEP));
@@ -16650,6 +16979,18 @@ const TokenControllerMod = (() => {
   }
 
   /**
+   * Returns a One-Click useroption's value as a setting takes it. Roll20 sends
+   * an unticked checkbox as an empty string, which means off.
+   *
+   * @param {string} key Config key.
+   * @param {*} raw Value from globalconfig.
+   * @returns {*} Value for setConfigValue.
+   */
+  function useroptionValue(key, raw) {
+    return typeof DEFAULT_CONFIG[key] === 'boolean' && toText(raw) === '' ? false : raw;
+  }
+
+  /**
    * Imports Roll20 One-Click useroptions into the persisted config. Options are
    * only re-applied when the GM changes them, so chat changes survive restarts.
    *
@@ -16668,7 +17009,7 @@ const TokenControllerMod = (() => {
     const applied = isRecord(s.notices.useroptions) ? s.notices.useroptions : {};
     for (const key of USEROPTION_KEYS) {
       if (key in options && options[key] !== applied[key]) {
-        setConfigValue(key, options[key]);
+        setConfigValue(key, useroptionValue(key, options[key]));
         applied[key] = options[key];
       }
     }
@@ -17828,7 +18169,7 @@ const TokenControllerMod = (() => {
    * @param {object} [vars] Interpolation variables.
    * @returns {string} Text.
    */
-  function tr$1(key, vars) {
+  function tr$2(key, vars) {
     return t(key, getConfig().language, vars);
   }
 
@@ -17840,7 +18181,7 @@ const TokenControllerMod = (() => {
    * @returns {void}
    */
   function notifyGm(key, vars) {
-    const text = tr$1(`messages.${key}`, vars);
+    const text = tr$2(`messages.${key}`, vars);
     whisper(null, SCRIPT_NAME, `<div>${escapeHtml(text)}</div>`);
   }
 
@@ -19177,6 +19518,34 @@ const TokenControllerMod = (() => {
   }
 
   /**
+   * Builds a handout's header: the title and a line of small print under it.
+   * The Mod's icon is the handout's journal avatar, which Roll20 shows above
+   * the notes, so the header does not repeat it.
+   *
+   * @param {string} title Title text.
+   * @param {string} subtitle Small print.
+   * @returns {string} HTML.
+   */
+  function handoutHeader(title, subtitle) {
+    return `<div style="${STYLE.header}"><h1 style="${STYLE.h1}">${escapeHtml(title)}</h1><p style="${STYLE.subtitle}">${escapeHtml(subtitle)}</p></div>`;
+  }
+
+  /**
+   * Builds the first cell of a Languages-table row: a button with the flag and
+   * code that switches the Mod to that language. The language in use has the
+   * primary look.
+   *
+   * @param {object} locale Locale metadata.
+   * @param {string} current Locale code in use.
+   * @returns {string} HTML anchor.
+   */
+  function buildLocaleButton(locale, current) {
+    const style = locale.code === current ? STYLE.btn : STYLE.btnDark;
+    const command = `${COMMAND} set language ${locale.code}`;
+    return `<a href="${escapeHtml(command)}" style="${style}white-space:nowrap;">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
+  }
+
+  /**
    * Builds the Help handout HTML.
    *
    * @param {string} locale Locale code.
@@ -19231,17 +19600,14 @@ const TokenControllerMod = (() => {
     ].map(([v4, v5]) => [code(v4), code(v5)]);
 
     const locales = LOCALE_DEFINITIONS.map((locale) => [
-      `${buildLocaleFlag(locale)}${code(locale.code)}`,
+      buildLocaleButton(locale, lang),
       escapeHtml(locale.name),
       escapeHtml(locale.nativeName || locale.name),
     ]);
     const { original, maintainer } = AUTHOR_LINKS;
 
     return `<div style="${STYLE.outer}${getDirectionStyle(lang)}">
-    <div style="${STYLE.header}">
-      <h1 style="${STYLE.h1}">✥ ${SCRIPT_NAME} ✥</h1>
-      <p style="${STYLE.subtitle}">${h('versionLabel')} ${SCRIPT_VERSION} • ${h('subtitle')}</p>
-    </div>
+    ${handoutHeader(SCRIPT_NAME, `${t('handout.versionLabel', lang)} ${SCRIPT_VERSION} • ${t('handout.subtitle', lang)}`)}
     ${section('overview', `<p style="${STYLE.p}">${h('overview.body')}</p>`)}
     ${section('quickStart', list(raw('quickStart.steps'), true))}
     ${section('routes', `${list(raw('routes.points'))}${table([t('handout.codes.colCode', lang), t('handout.codes.colMeaning', lang)], codes)}`)}
@@ -19253,7 +19619,7 @@ const TokenControllerMod = (() => {
     ${section('settings', `<p style="${STYLE.p}">${h('settings.intro')}</p>${table([t('handout.settings.colKey', lang), t('handout.settings.colName', lang), t('handout.settings.colDesc', lang)], settings)}`)}
     ${section('upgrading', `${list(raw('upgrading.points'))}${table([t('handout.upgrading.colV4', lang), t('handout.upgrading.colV5', lang)], legacyCommands)}`)}
     ${section('troubleshooting', list(raw('troubleshooting.points')))}
-    ${section('languages', `<p style="${STYLE.p}">${h('languages.body')}</p>${table([t('handout.languages.colCode', lang), t('handout.languages.colName', lang), t('handout.languages.colNative', lang)], locales)}`)}
+    ${section('languages', `<p style="${STYLE.p}">${h('languages.body')} ${h('languages.switch')}</p>${table([t('handout.languages.colCode', lang), t('handout.languages.colName', lang), t('handout.languages.colNative', lang)], locales)}`)}
     ${section(
       'credits',
       `<p style="${STYLE.p}">${h('credits.original')} ${link(original.profile, original.name)} • ${link(original.patreon, 'Patreon')}</p>
@@ -19283,10 +19649,7 @@ const TokenControllerMod = (() => {
       `<div style="${STYLE.section}">${escapeHtml(tr(titleKey))}</div><div style="${STYLE.desc}">${escapeHtml(tr(descKey))}</div><div>${buttons.join('')}</div>`;
 
     return `<div style="${STYLE.outer}${getDirectionStyle(lang)}">
-    <div style="${STYLE.header}">
-      <h1 style="${STYLE.h1}">✥ ${SCRIPT_NAME} ✥</h1>
-      <p style="${STYLE.subtitle}">${escapeHtml(tr('deck.subtitle'))} • v${SCRIPT_VERSION}</p>
-    </div>
+    ${handoutHeader(SCRIPT_NAME, `${tr('deck.subtitle')} • v${SCRIPT_VERSION}`)}
     ${group('menu.patrols', 'deck.patrolsDesc', [btn('menu', ''), btn('startRoute', `start ${q('prompts.route')}`), btn('stop', 'stop', true), btn('reset', 'reset', true), btn('stopAll', 'stop all', true), btn('pause', 'pause', true), btn('resume', 'resume', true)])}
     ${group('menu.create', 'deck.createDesc', [btn('add', `add ${q('prompts.name')} ${q('prompts.code', 'U2R2D2L2')}`), btn('draw', `draw ${q('prompts.name')}`), btn('bounce', `bounce ${q('prompts.name')}`), btn('record', `record ${q('prompts.name')}`), btn('examples', 'examples', true), btn('list', 'list', true)])}
     ${group('menu.selected', 'deck.selectedDesc', [btn('lock', 'lock'), btn('unlock', 'unlock', true), btn('leader', 'leader'), btn('follow', 'follow'), btn('unfollow', 'unfollow', true)])}
@@ -19557,10 +19920,13 @@ const TokenControllerMod = (() => {
     { key: 'transparentWalls', options: WALL_PASS_OPTIONS },
     { key: 'buttonStep' },
     { key: 'language' },
+    { key: 'showReadyMessage', options: ['on', 'off'], boolean: true },
   ];
 
   // Settings whose values are shown with a translated label.
-  const OPTION_KEYS = new Set(SETTING_ROWS.filter((row) => row.options).map((row) => row.key));
+  const OPTION_KEYS = new Set(
+    SETTING_ROWS.filter((row) => row.options && !row.boolean).map((row) => row.key)
+  );
 
   const RECORD_OPS = new Set(['undo', 'save', 'cancel', 'w', 's']);
   const MAX_LISTED_TOKENS = 30;
@@ -19581,7 +19947,7 @@ const TokenControllerMod = (() => {
    * @param {object} [vars] Interpolation variables.
    * @returns {string} Translated text.
    */
-  function tr(key, vars) {
+  function tr$1(key, vars) {
     return t(key, lang(), vars);
   }
 
@@ -19595,7 +19961,7 @@ const TokenControllerMod = (() => {
    */
   function fail(playerId, key, vars) {
     const hint = t(`hints.${key}`, lang(), vars);
-    whisperError(playerId, tr(`errors.${key}`, vars), hint === `hints.${key}` ? '' : hint);
+    whisperError(playerId, tr$1(`errors.${key}`, vars), hint === `hints.${key}` ? '' : hint);
   }
 
   /**
@@ -19607,7 +19973,7 @@ const TokenControllerMod = (() => {
    * @returns {void}
    */
   function done(playerId, key, vars) {
-    const text = tr(`messages.${key}`, vars);
+    const text = tr$1(`messages.${key}`, vars);
     whisper(playerId, SCRIPT_NAME, `<div>${escapeHtml(text)}</div>`);
   }
 
@@ -19633,13 +19999,16 @@ const TokenControllerMod = (() => {
       return LOCALE_LABELS[value] || value;
     }
     if (key === 'interval') {
-      return tr('values.ms', { ms: value });
+      return tr$1('values.ms', { ms: value });
     }
     if ((key === 'lockMarker' || key === 'stopMarkers') && value === 'none') {
-      return tr('values.none');
+      return tr$1('values.none');
+    }
+    if (typeof value === 'boolean') {
+      return tr$1(value ? 'values.on' : 'values.off');
     }
     if (OPTION_KEYS.has(key)) {
-      return tr(`values.${key}.${value}`);
+      return tr$1(`values.${key}.${value}`);
     }
     return String(value);
   }
@@ -19700,9 +20069,9 @@ const TokenControllerMod = (() => {
     }
     const points = route.points.filter((p) => 'x' in p).length;
     if (route.kind === ROUTE_KIND_AREA) {
-      return tr('route.area', { points });
+      return tr$1('route.area', { points });
     }
-    return tr(route.anchor === ANCHOR_PAGE ? 'route.drawn' : 'route.recorded', { points });
+    return tr$1(route.anchor === ANCHOR_PAGE ? 'route.drawn' : 'route.recorded', { points });
   }
 
   /**
@@ -19805,7 +20174,7 @@ const TokenControllerMod = (() => {
       }
     }
     if (tokens.length > 0 && missing.length > 0) {
-      whisperWarning(msg.playerid, tr('warnings.idsNotFound', { ids: missing.join(', ') }));
+      whisperWarning(msg.playerid, tr$1('warnings.idsNotFound', { ids: missing.join(', ') }));
     }
     return tokens;
   }
@@ -19887,7 +20256,7 @@ const TokenControllerMod = (() => {
   function namesOf(tokens) {
     const names = tokens.slice(0, MAX_LISTED_TOKENS).map((tok) => tokenLabel(tok));
     if (tokens.length > MAX_LISTED_TOKENS) {
-      names.push(tr('values.andMore', { count: tokens.length - MAX_LISTED_TOKENS }));
+      names.push(tr$1('values.andMore', { count: tokens.length - MAX_LISTED_TOKENS }));
     }
     return names.join(', ');
   }
@@ -19910,7 +20279,7 @@ const TokenControllerMod = (() => {
     } else if (isCombatActive() && getConfig().combatBehaviour !== 'ignore') {
       statusKey = `menu.statusCombat.${getConfig().combatBehaviour}`;
     }
-    const text = tr(statusKey, { patrols: Object.keys(s.patrols).length, routes: routeCount });
+    const text = tr$1(statusKey, { patrols: Object.keys(s.patrols).length, routes: routeCount });
     return `<div style="font-size:0.9em">${escapeHtml(text)}</div>`;
   }
 
@@ -19922,15 +20291,15 @@ const TokenControllerMod = (() => {
    */
   function menuRouteLines(routes) {
     if (routes.length === 0) {
-      return [`<div style="font-size:0.9em">${escapeHtml(tr('menu.noRoutes'))}</div>`];
+      return [`<div style="font-size:0.9em">${escapeHtml(tr$1('menu.noRoutes'))}</div>`];
     }
     return routes.map((route) => {
       const count = tokensOnRoute(route.id).length;
       const label = count > 0 ? `${route.name} (${count})` : route.name;
       return buildRow(
         label,
-        buildButton(tr('buttons.start'), cmd(`start #${route.id}`)) +
-          buildSecondaryButton(tr('buttons.stop'), cmd(`stop #${route.id}`)) +
+        buildButton(tr$1('buttons.start'), cmd(`start #${route.id}`)) +
+          buildSecondaryButton(tr$1('buttons.stop'), cmd(`stop #${route.id}`)) +
           buildSecondaryButton('⋯', cmd(`show #${route.id}`))
       );
     });
@@ -19942,16 +20311,16 @@ const TokenControllerMod = (() => {
    * @returns {string} HTML.
    */
   function menuCreateButtons() {
-    const name = query(tr('prompts.name'), null);
+    const name = query(tr$1('prompts.name'), null);
     return [
       buildButton(
-        tr('buttons.add'),
-        cmd(`add ${name} ${query(tr('prompts.code'), null, 'U2R2D2L2')}`)
+        tr$1('buttons.add'),
+        cmd(`add ${name} ${query(tr$1('prompts.code'), null, 'U2R2D2L2')}`)
       ),
-      buildButton(tr('buttons.draw'), cmd(`draw ${name}`)),
-      buildButton(tr('buttons.bounce'), cmd(`bounce ${name}`)),
-      buildButton(tr('buttons.record'), cmd(`record ${name}`)),
-      buildSecondaryButton(tr('buttons.examples'), cmd('examples')),
+      buildButton(tr$1('buttons.draw'), cmd(`draw ${name}`)),
+      buildButton(tr$1('buttons.bounce'), cmd(`bounce ${name}`)),
+      buildButton(tr$1('buttons.record'), cmd(`record ${name}`)),
+      buildSecondaryButton(tr$1('buttons.examples'), cmd('examples')),
     ].join('');
   }
 
@@ -19962,7 +20331,7 @@ const TokenControllerMod = (() => {
    */
   function menuSelectedButtons() {
     return ['stop', 'reset', 'lock', 'unlock', 'leader', 'follow', 'unfollow']
-      .map((key) => buildSecondaryButton(tr(`buttons.${key}`), cmd(key)))
+      .map((key) => buildSecondaryButton(tr$1(`buttons.${key}`), cmd(key)))
       .join('');
   }
 
@@ -19975,22 +20344,22 @@ const TokenControllerMod = (() => {
     const s = getState();
     const tools = [
       s.paused
-        ? buildButton(tr('buttons.resume'), cmd('resume'))
-        : buildSecondaryButton(tr('buttons.pause'), cmd('pause')),
+        ? buildButton(tr$1('buttons.resume'), cmd('resume'))
+        : buildSecondaryButton(tr$1('buttons.pause'), cmd('pause')),
     ];
     if (getConfig().combatDetection !== 'tracker') {
       tools.push(
         buildSecondaryButton(
-          tr(s.combat.manual ? 'buttons.combatOff' : 'buttons.combatOn'),
+          tr$1(s.combat.manual ? 'buttons.combatOff' : 'buttons.combatOn'),
           cmd(`combat ${s.combat.manual ? 'off' : 'on'}`)
         )
       );
     }
     tools.push(
-      buildSecondaryButton(tr('buttons.stopAll'), cmd('stop all')),
-      buildSecondaryButton(tr('buttons.settings'), cmd('set')),
-      buildSecondaryButton(tr('buttons.status'), cmd('status')),
-      buildSecondaryButton(tr('buttons.help'), cmd('help'))
+      buildSecondaryButton(tr$1('buttons.stopAll'), cmd('stop all')),
+      buildSecondaryButton(tr$1('buttons.settings'), cmd('set')),
+      buildSecondaryButton(tr$1('buttons.status'), cmd('status')),
+      buildSecondaryButton(tr$1('buttons.help'), cmd('help'))
     );
     return tools.join('');
   }
@@ -20006,9 +20375,9 @@ const TokenControllerMod = (() => {
       return [];
     }
     return [
-      buildSectionLabel(tr('menu.recordings')),
+      buildSectionLabel(tr$1('menu.recordings')),
       ...recordings.map((rec) =>
-        buildRow(rec.name, buildButton(tr('buttons.open'), cmd(`record #${rec.id}`)))
+        buildRow(rec.name, buildButton(tr$1('buttons.open'), cmd(`record #${rec.id}`)))
       ),
     ];
   }
@@ -20023,13 +20392,13 @@ const TokenControllerMod = (() => {
     const routes = listRoutes();
     const lines = [
       menuStatusLine(routes.length),
-      buildSectionLabel(tr('menu.routes')),
+      buildSectionLabel(tr$1('menu.routes')),
       ...menuRouteLines(routes),
-      buildSectionLabel(tr('menu.create')),
+      buildSectionLabel(tr$1('menu.create')),
       menuCreateButtons(),
-      buildSectionLabel(tr('menu.selected')),
+      buildSectionLabel(tr$1('menu.selected')),
       menuSelectedButtons(),
-      buildSectionLabel(tr('menu.tools')),
+      buildSectionLabel(tr$1('menu.tools')),
       menuToolButtons(),
       ...menuRecordingLines(),
     ];
@@ -20066,78 +20435,78 @@ const TokenControllerMod = (() => {
     );
     const area = route.kind === ROUTE_KIND_AREA;
     const lines = [
-      buildRow(tr('route.path'), `<code>${escapeHtml(describeRoute(route))}</code>`),
+      buildRow(tr$1('route.path'), `<code>${escapeHtml(describeRoute(route))}</code>`),
       area
         ? ''
         : buildRow(
-            tr('route.mode'),
+            tr$1('route.mode'),
             buildSecondaryButton(
-              tr(`values.mode.${route.mode}`),
-              cmd(`route ${ref} mode ${query(tr('route.mode'), ROUTE_MODE_OPTIONS)}`)
+              tr$1(`values.mode.${route.mode}`),
+              cmd(`route ${ref} mode ${query(tr$1('route.mode'), ROUTE_MODE_OPTIONS)}`)
             )
           ),
       buildRow(
-        tr('route.interval'),
+        tr$1('route.interval'),
         buildSecondaryButton(
-          route.interval ? tr('values.ms', { ms: route.interval }) : tr('values.default'),
-          cmd(`route ${ref} interval ${query(tr('prompts.interval'), null, route.interval || 0)}`)
+          route.interval ? tr$1('values.ms', { ms: route.interval }) : tr$1('values.default'),
+          cmd(`route ${ref} interval ${query(tr$1('prompts.interval'), null, route.interval || 0)}`)
         )
       ),
       buildRow(
-        tr('route.maxTokens'),
+        tr$1('route.maxTokens'),
         buildSecondaryButton(
-          route.maxTokens ? String(route.maxTokens) : tr('values.noLimit'),
-          cmd(`route ${ref} max ${query(tr('prompts.maxTokens'), null, route.maxTokens || 0)}`)
+          route.maxTokens ? String(route.maxTokens) : tr$1('values.noLimit'),
+          cmd(`route ${ref} max ${query(tr$1('prompts.maxTokens'), null, route.maxTokens || 0)}`)
         )
       ),
       buildRow(
-        tr('route.randomStart'),
+        tr$1('route.randomStart'),
         buildSecondaryButton(
-          tr(route.randomStart ? 'values.on' : 'values.off'),
+          tr$1(route.randomStart ? 'values.on' : 'values.off'),
           cmd(`route ${ref} random ${route.randomStart ? 'off' : 'on'}`)
         )
       ),
       buildRow(
-        tr('route.walls'),
+        tr$1('route.walls'),
         buildSecondaryButton(
           route.walls
-            ? tr(`values.wallMode.${route.walls}`)
-            : `${tr('values.default')} (${tr('values.wallMode.' + getConfig().wallMode)})`,
-          cmd(`route ${ref} walls ${query(tr('route.walls'), ['default', ...WALL_MODE_OPTIONS])}`)
+            ? tr$1(`values.wallMode.${route.walls}`)
+            : `${tr$1('values.default')} (${tr$1('values.wallMode.' + getConfig().wallMode)})`,
+          cmd(`route ${ref} walls ${query(tr$1('route.walls'), ['default', ...WALL_MODE_OPTIONS])}`)
         )
       ),
       buildRow(
-        tr('route.start'),
+        tr$1('route.start'),
         route.start
-          ? buildSecondaryButton(tr('buttons.clearStart'), cmd(`route ${ref} start clear`))
-          : buildSecondaryButton(tr('buttons.setStart'), cmd(`route ${ref} start set`))
+          ? buildSecondaryButton(tr$1('buttons.clearStart'), cmd(`route ${ref} start clear`))
+          : buildSecondaryButton(tr$1('buttons.setStart'), cmd(`route ${ref} start set`))
       ),
       buildRow(
-        tr('route.tokens'),
-        escapeHtml(tokens.length > 0 ? namesOf(tokens) : tr('values.none'))
+        tr$1('route.tokens'),
+        escapeHtml(tokens.length > 0 ? namesOf(tokens) : tr$1('values.none'))
       ),
       buildDivider(),
       [
-        buildButton(tr('buttons.start'), cmd(`start ${ref}`)),
-        buildSecondaryButton(tr('buttons.stop'), cmd(`stop ${ref}`)),
-        buildSecondaryButton(tr('buttons.reset'), cmd(`reset ${ref}`)),
+        buildButton(tr$1('buttons.start'), cmd(`start ${ref}`)),
+        buildSecondaryButton(tr$1('buttons.stop'), cmd(`stop ${ref}`)),
+        buildSecondaryButton(tr$1('buttons.reset'), cmd(`reset ${ref}`)),
         route.kind === ROUTE_KIND_CODE
           ? buildSecondaryButton(
-              tr('buttons.edit'),
-              cmd(`edit ${ref} ${query(tr('prompts.code'), null, route.code)}`)
+              tr$1('buttons.edit'),
+              cmd(`edit ${ref} ${query(tr$1('prompts.code'), null, route.code)}`)
             )
           : '',
         buildSecondaryButton(
-          tr('buttons.rename'),
-          cmd(`rename ${ref} ${query(tr('prompts.newName'), null, route.name)}`)
+          tr$1('buttons.rename'),
+          cmd(`rename ${ref} ${query(tr$1('prompts.newName'), null, route.name)}`)
         ),
         buildSecondaryButton(
-          tr('buttons.copy'),
-          cmd(`copy ${ref} ${query(tr('prompts.newName'), null)}`)
+          tr$1('buttons.copy'),
+          cmd(`copy ${ref} ${query(tr$1('prompts.newName'), null)}`)
         ),
-        buildSecondaryButton(tr('buttons.export'), cmd(`export ${ref}`)),
-        buildSecondaryButton(tr('buttons.remove'), cmd(`remove ${ref}`)),
-        buildSecondaryButton(tr('buttons.menu'), cmd('')),
+        buildSecondaryButton(tr$1('buttons.export'), cmd(`export ${ref}`)),
+        buildSecondaryButton(tr$1('buttons.remove'), cmd(`remove ${ref}`)),
+        buildSecondaryButton(tr$1('buttons.menu'), cmd('')),
       ].join(''),
     ];
     whisper(playerId, route.name, lines);
@@ -20156,28 +20525,28 @@ const TokenControllerMod = (() => {
     const token = getObj('graphic', recording.tokenId);
     const moves = recording.entries.length - 1;
     const dirButton = (dir) => buildButton(dir, cmd(`record ${ref} ${dir} ${step}`));
-    const waitButton = buildSecondaryButton(tr('buttons.wait'), cmd(`record ${ref} W`));
+    const waitButton = buildSecondaryButton(tr$1('buttons.wait'), cmd(`record ${ref} W`));
     const lines = [
-      `<div style="font-size:0.9em">${escapeHtml(tr('record.intro', { token: tokenLabel(token, recording.tokenId), count: moves }))}</div>`,
+      `<div style="font-size:0.9em">${escapeHtml(tr$1('record.intro', { token: tokenLabel(token, recording.tokenId), count: moves }))}</div>`,
       `<div style="text-align:center">${dirButton('UL')}${dirButton('U')}${dirButton('UR')}</div>`,
       `<div style="text-align:center">${dirButton('L')}${waitButton}${dirButton('R')}</div>`,
       `<div style="text-align:center">${dirButton('DL')}${dirButton('D')}${dirButton('DR')}</div>`,
       buildRow(
-        tr('settings.buttonStep.label'),
+        tr$1('settings.buttonStep.label'),
         buildSecondaryButton(
           String(step),
-          cmd(`set buttonStep ${query(tr('settings.buttonStep.label'), null, step)}`)
+          cmd(`set buttonStep ${query(tr$1('settings.buttonStep.label'), null, step)}`)
         )
       ),
       buildDivider(),
       [
-        buildSecondaryButton(tr('buttons.stealth'), cmd(`record ${ref} S`)),
-        buildSecondaryButton(tr('buttons.undo'), cmd(`record ${ref} undo`)),
-        buildButton(tr('buttons.save'), cmd(`record ${ref} save`)),
-        buildSecondaryButton(tr('buttons.cancel'), cmd(`record ${ref} cancel`)),
+        buildSecondaryButton(tr$1('buttons.stealth'), cmd(`record ${ref} S`)),
+        buildSecondaryButton(tr$1('buttons.undo'), cmd(`record ${ref} undo`)),
+        buildButton(tr$1('buttons.save'), cmd(`record ${ref} save`)),
+        buildSecondaryButton(tr$1('buttons.cancel'), cmd(`record ${ref} cancel`)),
       ].join(''),
     ];
-    whisper(playerId, tr('record.title', { name: recording.name }), lines);
+    whisper(playerId, tr$1('record.title', { name: recording.name }), lines);
   }
 
   /**
@@ -20189,7 +20558,7 @@ const TokenControllerMod = (() => {
   function showSettings(playerId) {
     const config = getConfig();
     const lines = SETTING_ROWS.map((row) => {
-      const label = tr(`settings.${row.key}.label`);
+      const label = tr$1(`settings.${row.key}.label`);
       const options = row.key === 'language' ? SUPPORTED_LOCALES : row.options || null;
       return buildRow(
         label,
@@ -20199,8 +20568,8 @@ const TokenControllerMod = (() => {
         )
       );
     });
-    lines.push(buildDivider(), buildSecondaryButton(tr('buttons.menu'), cmd('')));
-    whisper(playerId, tr('titles.settings'), lines);
+    lines.push(buildDivider(), buildSecondaryButton(tr$1('buttons.menu'), cmd('')));
+    whisper(playerId, tr$1('titles.settings'), lines);
   }
 
   /**
@@ -20211,12 +20580,12 @@ const TokenControllerMod = (() => {
    */
   function showHelp(playerId) {
     const rows = HELP_COMMANDS.map(([text, key]) =>
-      buildRow(text ? `${COMMAND} ${text}` : COMMAND, escapeHtml(tr(`help.${key}`)))
+      buildRow(text ? `${COMMAND} ${text}` : COMMAND, escapeHtml(tr$1(`help.${key}`)))
     );
     rows.push(
-      `<div style="font-size:0.85em;margin-top:4px">${escapeHtml(tr('help.footer', { help: HANDOUT_HELP_NAME, deck: HANDOUT_DECK_NAME, legacy: LEGACY_PREFIXES.join(', ') }))}</div>`
+      `<div style="font-size:0.85em;margin-top:4px">${escapeHtml(tr$1('help.footer', { help: HANDOUT_HELP_NAME, deck: HANDOUT_DECK_NAME, legacy: LEGACY_PREFIXES.join(', ') }))}</div>`
     );
-    whisper(playerId, tr('titles.help'), rows);
+    whisper(playerId, tr$1('titles.help'), rows);
   }
 
   // ---------------------------------------------------------------------------
@@ -20294,7 +20663,7 @@ const TokenControllerMod = (() => {
       fail(msg.playerid, 'routeInvalid');
       return null;
     }
-    done(msg.playerid, 'routeAdded', { name: route.name, mode: tr(`values.mode.${route.mode}`) });
+    done(msg.playerid, 'routeAdded', { name: route.name, mode: tr$1(`values.mode.${route.mode}`) });
     showRoute(msg.playerid, route);
     return route;
   }
@@ -20584,8 +20953,8 @@ const TokenControllerMod = (() => {
     }
     if (!confirmed) {
       whisper(msg.playerid, SCRIPT_NAME, [
-        `<div>${escapeHtml(tr('messages.confirmRemove', { name: route.name, count: tokensOnRoute(route.id).length }))}</div>`,
-        buildButton(tr('buttons.confirm'), cmd(`remove #${route.id} confirm`)),
+        `<div>${escapeHtml(tr$1('messages.confirmRemove', { name: route.name, count: tokensOnRoute(route.id).length }))}</div>`,
+        buildButton(tr$1('buttons.confirm'), cmd(`remove #${route.id} confirm`)),
       ]);
       return;
     }
@@ -20642,8 +21011,8 @@ const TokenControllerMod = (() => {
       routes = [route];
     }
     const json = JSON.stringify(routes.map(exportRecord));
-    whisper(msg.playerid, tr('titles.export'), [
-      `<div style="font-size:0.85em">${escapeHtml(tr('messages.exportHint', { command: COMMAND + ' import' }))}</div>`,
+    whisper(msg.playerid, tr$1('titles.export'), [
+      `<div style="font-size:0.85em">${escapeHtml(tr$1('messages.exportHint', { command: COMMAND + ' import' }))}</div>`,
       `<div style="font-family:monospace;word-break:break-all;font-size:0.8em">${escapeHtml(json)}</div>`,
     ]);
   }
@@ -20734,7 +21103,7 @@ const TokenControllerMod = (() => {
       done(msg.playerid, 'started', { name: route.name, tokens: namesOf(started) });
     }
     if (offPage > 0) {
-      whisperWarning(msg.playerid, tr('warnings.offPage', { count: offPage }));
+      whisperWarning(msg.playerid, tr$1('warnings.offPage', { count: offPage }));
     }
     for (const [reason, failed] of Object.entries(failures)) {
       fail(msg.playerid, reason, {
@@ -20834,8 +21203,8 @@ const TokenControllerMod = (() => {
       return unlockToken(tok);
     });
     done(msg.playerid, lock ? 'locked' : 'unlocked', {
-      tokens: changed.length ? namesOf(changed) : tr('values.none'),
-      mode: tr(`values.lockMode.${getConfig().lockMode}`),
+      tokens: changed.length ? namesOf(changed) : tr$1('values.none'),
+      mode: tr$1(`values.lockMode.${getConfig().lockMode}`),
     });
   }
 
@@ -20900,7 +21269,7 @@ const TokenControllerMod = (() => {
       done(msg.playerid, 'following', {
         tokens: namesOf(started),
         leader: tokenLabel(leader),
-        mode: tr(`values.followMode.${getConfig().followMode}`),
+        mode: tr$1(`values.followMode.${getConfig().followMode}`),
       });
     }
     if (skipped.length > 0) {
@@ -21161,7 +21530,7 @@ const TokenControllerMod = (() => {
       installHandouts();
     }
     done(msg.playerid, 'settingChanged', {
-      setting: tr(`settings.${key}.label`),
+      setting: tr$1(`settings.${key}.label`),
       value: formatValue(key, result.value),
     });
   }
@@ -21182,7 +21551,7 @@ const TokenControllerMod = (() => {
       combat.manual = !combat.manual;
     }
     if (getConfig().combatDetection === 'tracker') {
-      whisperWarning(msg.playerid, tr('warnings.combatTrackerOnly'));
+      whisperWarning(msg.playerid, tr$1('warnings.combatTrackerOnly'));
     }
     done(msg.playerid, combat.manual ? 'combatOn' : 'combatOff');
   }
@@ -21200,7 +21569,7 @@ const TokenControllerMod = (() => {
       const rows = listRoutes().map((route) =>
         buildRow(route.name, `<code>${escapeHtml(describeRoute(route))}</code>`)
       );
-      whisper(msg.playerid, tr('titles.routes'), rows.length ? rows : tr('menu.noRoutes'));
+      whisper(msg.playerid, tr$1('titles.routes'), rows.length ? rows : tr$1('menu.noRoutes'));
       return;
     }
     const filter = words.length > 1 ? findRoute(joinWords(words.slice(1))) : null;
@@ -21222,7 +21591,7 @@ const TokenControllerMod = (() => {
         buildRow(
           tokenLabel(getObj('graphic', tokenId), tokenId),
           escapeHtml(
-            tr('values.following', {
+            tr$1('values.following', {
               leader: tokenLabel(getObj('graphic', follow.leaderId), follow.leaderId),
             })
           )
@@ -21231,10 +21600,14 @@ const TokenControllerMod = (() => {
     }
     for (const tokenId of Object.keys(s.locks)) {
       rows.push(
-        buildRow(tokenLabel(getObj('graphic', tokenId), tokenId), escapeHtml(tr('values.locked')))
+        buildRow(tokenLabel(getObj('graphic', tokenId), tokenId), escapeHtml(tr$1('values.locked')))
       );
     }
-    whisper(msg.playerid, tr('titles.tokens'), rows.length ? rows : escapeHtml(tr('values.none')));
+    whisper(
+      msg.playerid,
+      tr$1('titles.tokens'),
+      rows.length ? rows : escapeHtml(tr$1('values.none'))
+    );
   }
 
   /**
@@ -21248,15 +21621,18 @@ const TokenControllerMod = (() => {
     const pageId = getPlayerPageId(msg.playerid);
     const ctx = getPageContext(pageId);
     const lines = [
-      buildRow(tr('status.routes'), String(Object.keys(s.routes).length)),
-      buildRow(tr('status.patrols'), String(Object.keys(s.patrols).length)),
-      buildRow(tr('status.followers'), String(Object.keys(getFollows()).length)),
-      buildRow(tr('status.locked'), String(Object.keys(getLocks()).length)),
-      buildRow(tr('status.recordings'), String(Object.keys(s.recordings).length)),
-      buildRow(tr('status.paused'), escapeHtml(tr(s.paused ? 'values.on' : 'values.off'))),
-      buildRow(tr('status.combat'), escapeHtml(tr(isCombatActive() ? 'values.on' : 'values.off'))),
+      buildRow(tr$1('status.routes'), String(Object.keys(s.routes).length)),
+      buildRow(tr$1('status.patrols'), String(Object.keys(s.patrols).length)),
+      buildRow(tr$1('status.followers'), String(Object.keys(getFollows()).length)),
+      buildRow(tr$1('status.locked'), String(Object.keys(getLocks()).length)),
+      buildRow(tr$1('status.recordings'), String(Object.keys(s.recordings).length)),
+      buildRow(tr$1('status.paused'), escapeHtml(tr$1(s.paused ? 'values.on' : 'values.off'))),
       buildRow(
-        tr('settings.interval.label'),
+        tr$1('status.combat'),
+        escapeHtml(tr$1(isCombatActive() ? 'values.on' : 'values.off'))
+      ),
+      buildRow(
+        tr$1('settings.interval.label'),
         escapeHtml(formatValue('interval', getConfig().interval))
       ),
     ];
@@ -21265,21 +21641,21 @@ const TokenControllerMod = (() => {
       const cell = cellSizeText(grid);
       lines.push(
         buildDivider(),
-        buildRow(tr('status.page'), escapeHtml(toText(ctx.page.get('name')))),
+        buildRow(tr$1('status.page'), escapeHtml(toText(ctx.page.get('name')))),
         buildRow(
-          tr('status.grid'),
+          tr$1('status.grid'),
           escapeHtml(
-            tr(`values.grid.${grid.kind}`) + (grid.snap ? '' : ` (${tr('values.gridless')})`)
+            tr$1(`values.grid.${grid.kind}`) + (grid.snap ? '' : ` (${tr$1('values.gridless')})`)
           )
         ),
-        buildRow(tr('status.cell'), escapeHtml(`${cell} px`)),
+        buildRow(tr$1('status.cell'), escapeHtml(`${cell} px`)),
         buildRow(
-          tr('status.calibration'),
-          escapeHtml(getCalibration(pageId) ? tr('values.on') : tr('values.off'))
+          tr$1('status.calibration'),
+          escapeHtml(getCalibration(pageId) ? tr$1('values.on') : tr$1('values.off'))
         )
       );
     }
-    whisper(msg.playerid, tr('titles.status'), lines);
+    whisper(msg.playerid, tr$1('titles.status'), lines);
   }
 
   /**
@@ -21396,7 +21772,7 @@ const TokenControllerMod = (() => {
     calibrate: commandCalibrate,
     status: (msg) => commandStatus(msg),
     journal: commandJournal,
-    unitpx: (msg) => whisperWarning(msg.playerid, tr('warnings.unitPx')),
+    unitpx: (msg) => whisperWarning(msg.playerid, tr$1('warnings.unitPx')),
   };
 
   /**
@@ -21455,6 +21831,107 @@ const TokenControllerMod = (() => {
       }
       fail(msg.playerid, 'internal');
     }
+  }
+
+  // The welcome card (first install), the ready card (each sandbox start, when
+  // the GM turns on "Show the ready message at load") and the start-up notices.
+  // House pattern for MidNiteShadow7's Mods: the ready card is off by default,
+  // with Menu, Help, Settings and Hide-at-load buttons.
+
+  /**
+   * Translates a key into the configured language.
+   *
+   * @param {string} key Translation key.
+   * @param {object} [vars] Interpolation variables.
+   * @returns {string} Text.
+   */
+  function tr(key, vars) {
+    return t(key, getConfig().language, vars);
+  }
+
+  /**
+   * Returns a button that opens the Help handout, or runs `help` when the
+   * handout is missing.
+   *
+   * @returns {string} HTML anchor.
+   */
+  function helpButton() {
+    const handout = findObjs({ _type: 'handout', name: HANDOUT_HELP_NAME })[0];
+    const target = handout ? `http://journal.roll20.net/handout/${handout.id}` : `${COMMAND} help`;
+    return buildSecondaryButton(tr('buttons.help'), target);
+  }
+
+  /**
+   * Builds the ready card's body.
+   *
+   * @returns {string[]} HTML parts.
+   */
+  function buildReadyBody() {
+    return [
+      `<div>${escapeHtml(tr('ready.body', { version: SCRIPT_VERSION }))}</div>`,
+      buildButtonGrid(
+        [
+          buildButton(tr('buttons.menu'), COMMAND),
+          helpButton(),
+          buildSecondaryButton(tr('buttons.settings'), `${COMMAND} set`),
+          buildSecondaryButton(tr('buttons.hideReady'), `${COMMAND} set showReadyMessage off`),
+        ],
+        2
+      ),
+    ];
+  }
+
+  /**
+   * Builds the welcome card's body (first install only).
+   *
+   * @returns {string[]} HTML parts.
+   */
+  function buildWelcomeBody() {
+    return [
+      `<div><strong>${escapeHtml(tr('titles.ready'))}</strong></div>`,
+      `<div>${escapeHtml(tr('messages.readyHint'))}</div>`,
+      buildButtonGrid(
+        [
+          buildButton(tr('buttons.menu'), COMMAND),
+          buildButton(tr('buttons.examples'), `${COMMAND} examples`),
+          helpButton(),
+          buildSecondaryButton(tr('buttons.settings'), `${COMMAND} set`),
+        ],
+        2
+      ),
+      buildNote(tr('ready.hint', { setting: tr('settings.showReadyMessage.label') })),
+    ];
+  }
+
+  /**
+   * Whispers the GM the welcome card on first install, or the ready card when
+   * the setting is on. Start-up notices (an upgrade from version 4, patrols
+   * dropped because their tokens are gone) are always sent, as one-line
+   * messages. Call once from the ready handler, after the handouts are made
+   * (so the Help button can open the Help handout).
+   *
+   * @param {string[]} [notices=[]] Notice texts to send.
+   * @returns {'welcome'|'ready'|''} Which card was sent.
+   */
+  function sendStartMessage(notices = []) {
+    const s = getState();
+    let sent = '';
+    if (!s.notices.installed) {
+      s.notices.installed = true;
+      whisper(null, `${SCRIPT_NAME} v${SCRIPT_VERSION}`, buildWelcomeBody());
+      sent = 'welcome';
+    } else if (getConfig().showReadyMessage) {
+      whisper(null, `${SCRIPT_NAME} v${SCRIPT_VERSION}`, buildReadyBody());
+      sent = 'ready';
+    }
+    if (notices.length > 0) {
+      whisper(
+        null,
+        `${SCRIPT_NAME} v${SCRIPT_VERSION}`,
+        notices.map((text) => buildLine(escapeHtml(text)))
+      );
+    }
+    return sent;
   }
 
   let ready = false;
@@ -21573,6 +22050,35 @@ const TokenControllerMod = (() => {
   }
 
   /**
+   * Returns the notices to give the GM at start-up: an upgrade from version 4,
+   * the old usage guide removed, and patrols dropped because their tokens are
+   * gone.
+   *
+   * @param {number|null} migratedFrom Major version migrated from, or null.
+   * @param {number} removedGuide Old usage guide handouts removed.
+   * @param {number} dropped Patrols dropped.
+   * @returns {string[]} Notice texts.
+   */
+  function startNotices(migratedFrom, removedGuide, dropped) {
+    const lang = getConfig().language;
+    const notices = [];
+    if (migratedFrom === 4) {
+      const info = getState().notices.migratedV4 || {};
+      notices.push(t('messages.migrated', lang, info));
+      if (info.unitPx && info.unitPx !== 70) {
+        notices.push(t('warnings.unitPx', lang));
+      }
+      if (removedGuide > 0) {
+        notices.push(t('messages.removedGuide', lang));
+      }
+    }
+    if (dropped > 0) {
+      notices.push(t('messages.pruned', lang, { count: dropped }));
+    }
+    return notices;
+  }
+
+  /**
    * Startup: migrate state, clean up, install handouts and greet the GM.
    *
    * @returns {void}
@@ -21592,26 +22098,7 @@ const TokenControllerMod = (() => {
       `-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] (${isJumpgate() ? 'Jumpgate' : 'Legacy'}) <=-`
     );
 
-    const lang = getConfig().language;
-    const line = (text) => `<div style="margin-top:3px">${escapeHtml(text)}</div>`;
-    const lines = [`<div><strong>${escapeHtml(t('titles.ready', lang))}</strong></div>`];
-    if (migratedFrom === 4) {
-      const info = getState().notices.migratedV4 || {};
-      lines.push(line(t('messages.migrated', lang, info)));
-      if (info.unitPx && info.unitPx !== 70) {
-        lines.push(line(t('warnings.unitPx', lang)));
-      }
-      if (removedGuide > 0) {
-        lines.push(line(t('messages.removedGuide', lang)));
-      }
-    }
-    if (dropped > 0) {
-      lines.push(line(t('messages.pruned', lang, { count: dropped })));
-    }
-    lines.push(
-      `<div style="font-size:0.85em;margin-top:3px">${escapeHtml(t('messages.readyHint', lang))}</div>`
-    );
-    whisper(null, `${SCRIPT_NAME} v${SCRIPT_VERSION}`, lines);
+    sendStartMessage(startNotices(migratedFrom, removedGuide, dropped));
     if (migratedFrom === 4) {
       showMainMenu(null);
     }

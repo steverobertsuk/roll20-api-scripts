@@ -112,10 +112,13 @@ const SETTING_ROWS = [
   { key: 'transparentWalls', options: WALL_PASS_OPTIONS },
   { key: 'buttonStep' },
   { key: 'language' },
+  { key: 'showReadyMessage', options: ['on', 'off'], boolean: true },
 ];
 
 // Settings whose values are shown with a translated label.
-const OPTION_KEYS = new Set(SETTING_ROWS.filter((row) => row.options).map((row) => row.key));
+const OPTION_KEYS = new Set(
+  SETTING_ROWS.filter((row) => row.options && !row.boolean).map((row) => row.key)
+);
 
 const RECORD_OPS = new Set(['undo', 'save', 'cancel', 'w', 's']);
 const MAX_LISTED_TOKENS = 30;
@@ -192,6 +195,9 @@ function formatValue(key, value) {
   }
   if ((key === 'lockMarker' || key === 'stopMarkers') && value === 'none') {
     return tr('values.none');
+  }
+  if (typeof value === 'boolean') {
+    return tr(value ? 'values.on' : 'values.off');
   }
   if (OPTION_KEYS.has(key)) {
     return tr(`values.${key}.${value}`);

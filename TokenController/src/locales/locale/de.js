@@ -8,6 +8,10 @@ const TRANSLATION = {
     tokens: 'Kontrollierte Token',
     status: 'TokenController-Status',
   },
+  ready: {
+    body: 'TokenController {version} ist bereit.',
+    hint: 'Um bei jedem Start der API-Sandbox eine kurze Bereit-Karte zu sehen, schalte „{setting}“ in den Einstellungen ein.',
+  },
   messages: {
     migrated:
       'Von Version 4 aktualisiert. Routen beibehalten: {routes}. Behaltene Patrouillentoken: {patrols}. Ihre alten Makros und !tc-Befehle funktionieren weiterhin.',
@@ -252,6 +256,7 @@ const TRANSLATION = {
     patrols: 'Patrouillen',
   },
   buttons: {
+    hideReady: 'Beim Laden ausblenden',
     start: 'Start',
     stop: 'Stoppen',
     add: 'Schrittcode',
@@ -319,6 +324,10 @@ const TRANSLATION = {
       'Aufnahme {token} (Bisherige Verschiebungen: {count}). Klicken Sie auf die Pfeile oder ziehen Sie das Token auf der Karte. Jede Bewegung wird aufgezeichnet.',
   },
   settings: {
+    showReadyMessage: {
+      label: 'Bereit-Meldung beim Laden zeigen',
+      desc: 'Flüstert der SL bei jedem Start der API-Sandbox eine kurze Karte mit den Schaltflächen Menü, Hilfe und Einstellungen.',
+    },
     interval: {
       label: 'Intervall',
       desc: 'Millisekunden zwischen Schritten. Jede Route kann es überschreiben.',
@@ -565,6 +574,7 @@ const TRANSLATION = {
       colCode: 'Code',
       colName: 'Sprache',
       colNative: 'Einheimischer Name',
+      switch: 'Klicke auf einen Code, um zu dieser Sprache zu wechseln.',
     },
     credits: {
       heading: 'Credits',

@@ -8,6 +8,10 @@ const TRANSLATION = {
     tokens: 'Kontrollü Tokenlar',
     status: 'TokenDenetleyici Durumu',
   },
+  ready: {
+    body: 'TokenController {version} hazır.',
+    hint: 'API korumalı alanı her başladığında kısa bir hazır kartı görmek için Ayarlar\'da "{setting}" seçeneğini açın.',
+  },
   messages: {
     migrated:
       "Sürüm 4'ten yükseltildi. Tutulan rotalar: {routes}. Tutulan devriye jetonları: {patrols}. Eski makrolarınız ve !tc komutlarınız hâlâ çalışıyor.",
@@ -236,6 +240,7 @@ const TRANSLATION = {
     patrols: 'Devriyeler',
   },
   buttons: {
+    hideReady: 'Yüklemede gizle',
     start: 'Başlangıç',
     stop: 'Durmak',
     add: 'Adım Kodu',
@@ -303,6 +308,10 @@ const TRANSLATION = {
       '{token} kaydediliyor (şimdiye kadar ilerliyor: {count}). Oklara tıklayın veya jetonu harita üzerinde sürükleyin; her hareket kaydedilir.',
   },
   settings: {
+    showReadyMessage: {
+      label: 'Yüklemede hazır mesajını göster',
+      desc: "API korumalı alanı her başladığında GM'ye Menü, Yardım ve Ayarlar düğmeli kısa bir kart fısıldar.",
+    },
     interval: {
       label: 'Aralık',
       desc: 'Adımlar arasında milisaniye. Her rota onu geçersiz kılabilir.',
@@ -548,6 +557,7 @@ const TRANSLATION = {
       colCode: 'Kod',
       colName: 'Dil',
       colNative: 'Yerel ad',
+      switch: 'O dile geçmek için bir koda tıklayın.',
     },
     credits: {
       heading: 'Kredi',

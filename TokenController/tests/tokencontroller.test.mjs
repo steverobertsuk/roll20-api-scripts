@@ -917,3 +917,83 @@ test('the handouts get the TokenController journal icon, also handouts made befo
     assert.equal(handout.get('avatar'), icon, handout.get('name'));
   }
 });
+
+test('the welcome card shows once; the ready card only when its setting is on', () => {
+  const first = game();
+  assert.match(first.allChat(), /TokenController is ready/);
+  assert.match(first.allChat(), /Show the ready message at load/);
+  assert.equal(first.tcState().config.showReadyMessage, false);
+
+  const quiet = game({ state: first.sandbox.state });
+  assert.equal(quiet.allChat(), '');
+
+  quiet.command('!tokencontroller set showReadyMessage on');
+  assert.equal(quiet.tcState().config.showReadyMessage, true);
+  const loud = game({ state: quiet.sandbox.state });
+  const card = loud.allChat();
+  assert.match(card, /TokenController 5\.\d+\.\d+ is ready/);
+  assert.match(card, /journal\.roll20\.net\/handout\//);
+  assert.match(card, /!tokencontroller set showReadyMessage off/);
+  assert.match(card, /Hide at load/);
+  assert.match(card, /files\.d20\.io\/images\/506991626\//);
+  assertNoErrors(loud);
+});
+
+test('One-Click checkboxes turn the ready message on, and an unticked box turns it off', () => {
+  const globalconfig = { tokencontroller: { showReadyMessage: 'true' } };
+  const on = game({ globalconfig });
+  assert.equal(on.tcState().config.showReadyMessage, true);
+  globalconfig.tokencontroller = { showReadyMessage: '' };
+  const off = game({ state: on.sandbox.state, globalconfig });
+  assert.equal(off.tcState().config.showReadyMessage, false);
+});
+
+test('the Help handout switches language from its Languages table', () => {
+  const api = game();
+  const help = () =>
+    api.sandbox.findObjs({ _type: 'handout', name: 'TokenController - Help' })[0].get('notes');
+  assert.match(help(), /href="!tokencontroller set language fr"/);
+  assert.match(help(), /Click a code to switch to that language/);
+  api.command('!tokencontroller set language fr');
+  assert.equal(api.tcState().config.language, 'fr');
+  // The language in use gets the primary (bold) button.
+  assert.match(help(), /href="!tokencontroller set language fr" style="[^"]*font-weight:bold/);
+  assert.doesNotMatch(
+    help(),
+    /href="!tokencontroller set language en-US" style="[^"]*font-weight:bold/
+  );
+  assertNoErrors(api);
+});
+
+test('every chat message and handout sets its own background and text colour (light and dark themes)', () => {
+  const api = game();
+  const token = api.token({ name: 'Guard', left: 105 });
+  for (const command of [
+    '!tokencontroller',
+    '!tokencontroller add East R5',
+    '!tokencontroller start East',
+    '!tokencontroller show East',
+    '!tokencontroller status',
+    '!tokencontroller set',
+    '!tokencontroller set showReadyMessage on',
+    '!tokencontroller help',
+    '!tokencontroller record Rec',
+    '!tokencontroller examples',
+    '!tokencontroller start Nowhere',
+    '!tokencontroller set interval nonsense',
+  ]) {
+    api.command(command, [token]);
+  }
+  const again = game({ state: api.sandbox.state });
+  const texts = [...api.chat, ...again.chat].map((c) => c.text.replace(/^\/w (gm|"[^"]*") /, ''));
+  for (const handout of api.sandbox.findObjs({ _type: 'handout' })) {
+    texts.push(handout.get('notes'));
+  }
+  assert.ok(texts.length > 12);
+  for (const text of texts) {
+    const first = /^\s*<(div|table)\b[^>]*style="([^"]*)"/.exec(text);
+    assert.ok(first, `starts with a styled box: ${text.slice(0, 80)}`);
+    assert.match(first[2], /background(-color|-image)?:/, text.slice(0, 120));
+    assert.match(first[2], /(^|;)color:/, text.slice(0, 120));
+  }
+});

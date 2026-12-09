@@ -8,6 +8,10 @@ const TRANSLATION = {
     tokens: 'Token controllati',
     status: 'Stato del tokencontroller',
   },
+  ready: {
+    body: 'TokenController {version} è pronto.',
+    hint: "Per vedere una breve scheda di avvio ogni volta che parte la sandbox dell'API, attiva «{setting}» nelle Impostazioni.",
+  },
   messages: {
     migrated:
       'Aggiornato dalla versione 4. Percorsi mantenuti: {routes}. Gettoni di pattugliamento conservati: {patrols}. Le tue vecchie macro e i comandi !tc funzionano ancora.',
@@ -240,6 +244,7 @@ const TRANSLATION = {
     patrols: 'Pattuglie',
   },
   buttons: {
+    hideReady: 'Nascondi al caricamento',
     start: 'Inizio',
     stop: 'Fermare',
     add: 'Codice passo',
@@ -307,6 +312,10 @@ const TRANSLATION = {
       'Registrazione {token} (si sposta finora: {count}). Clicca sulle frecce, oppure trascina il token sulla mappa; ogni mossa viene registrata.',
   },
   settings: {
+    showReadyMessage: {
+      label: 'Mostra il messaggio di pronto al caricamento',
+      desc: "Sussurra al GM una breve scheda con i pulsanti Menu, Aiuto e Impostazioni ogni volta che parte la sandbox dell'API.",
+    },
     interval: {
       label: 'Intervallo',
       desc: 'Millisecondi tra i passaggi. Ogni percorso può sovrascriverlo.',
@@ -552,6 +561,7 @@ const TRANSLATION = {
       colCode: 'Codice',
       colName: 'Lingua',
       colNative: 'Nome nativo',
+      switch: 'Fai clic su un codice per passare a quella lingua.',
     },
     credits: {
       heading: 'Crediti',

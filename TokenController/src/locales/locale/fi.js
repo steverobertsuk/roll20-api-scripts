@@ -8,6 +8,10 @@ const TRANSLATION = {
     tokens: 'Hallitut Tokenit',
     status: 'TokenControllerin tila',
   },
+  ready: {
+    body: 'TokenController {version} on valmis.',
+    hint: 'Jos haluat nähdä lyhyen valmis-kortin aina, kun API-hiekkalaatikko käynnistyy, ota asetus ”{setting}” käyttöön Asetuksissa.',
+  },
   messages: {
     migrated:
       'Päivitetty versiosta 4. Säilytetyt reitit: {routes}. Säilytetyt partiointitunnukset: {patrols}. Vanhat makrot ja !tc-komennot toimivat edelleen.',
@@ -233,6 +237,7 @@ const TRANSLATION = {
     patrols: 'Partioita',
   },
   buttons: {
+    hideReady: 'Piilota latauksessa',
     start: 'Aloita',
     stop: 'Pysäytä',
     add: 'Vaihekoodi',
@@ -300,6 +305,10 @@ const TRANSLATION = {
       'Tallennus {token} (siirtyy tähän asti: {count}). Napsauta nuolia tai vedä merkkiä kartalla; jokainen liike tallennetaan.',
   },
   settings: {
+    showReadyMessage: {
+      label: 'Näytä valmis-viesti latauksessa',
+      desc: 'Kuiskaa pelinjohtajalle lyhyen kortin Valikko-, Ohje- ja Asetukset-painikkeineen aina, kun API-hiekkalaatikko käynnistyy.',
+    },
     interval: {
       label: 'Intervalli',
       desc: 'Millisekuntia vaiheiden välillä. Jokainen reitti voi ohittaa sen.',
@@ -544,6 +553,7 @@ const TRANSLATION = {
       colCode: 'Koodi',
       colName: 'Kieli',
       colNative: 'Alkuperäinen nimi',
+      switch: 'Napsauta koodia vaihtaaksesi siihen kieleen.',
     },
     credits: {
       heading: 'Krediitit',

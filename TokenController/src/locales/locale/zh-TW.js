@@ -8,6 +8,10 @@ const TRANSLATION = {
     tokens: '受控代幣',
     status: '令牌控制器狀態',
   },
+  ready: {
+    body: 'TokenController {version} 已就緒。',
+    hint: '若要在每次 API 沙盒啟動時看到簡短的就緒卡片，請在設定中開啟「{setting}」。',
+  },
   messages: {
     migrated:
       '從版本 4 升級。保留的路线：{routes}。保留的巡逻令牌：{patrols}。您的舊巨集和 !tc 指令仍然有效。',
@@ -225,6 +229,7 @@ const TRANSLATION = {
     patrols: '巡邏',
   },
   buttons: {
+    hideReady: '載入時隱藏',
     start: '開始',
     stop: '停止',
     add: '步驟程式碼',
@@ -292,6 +297,10 @@ const TRANSLATION = {
       '正在錄製 {token}（移動至今：{count}）。點擊箭頭，或拖曳地圖上的標記；每一個動作都被記錄下來。',
   },
   settings: {
+    showReadyMessage: {
+      label: '載入時顯示就緒訊息',
+      desc: '每次 API 沙盒啟動時，向 GM 密語一張附有選單、說明和設定按鈕的簡短卡片。',
+    },
     interval: {
       label: '間隔',
       desc: '步驟之間的毫秒數。每條路線都可以覆蓋它。',
@@ -531,6 +540,7 @@ const TRANSLATION = {
       colCode: '程式碼',
       colName: '語言',
       colNative: '原生名',
+      switch: '點選代碼即可切換到該語言。',
     },
     credits: {
       heading: '製作人員',

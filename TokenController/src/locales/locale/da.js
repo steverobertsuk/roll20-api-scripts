@@ -8,6 +8,10 @@ const TRANSLATION = {
     tokens: 'Kontrollerede tokens',
     status: 'TokenController-status',
   },
+  ready: {
+    body: 'TokenController {version} er klar.',
+    hint: 'Slå "{setting}" til under Indstillinger for at se et kort klar-kort, hver gang API-sandkassen starter.',
+  },
   messages: {
     migrated:
       'Opgraderet fra version 4. Ruter bevaret: {routes}. Beholdt patruljeringstokens: {patrols}. Dine gamle makroer og !tc-kommandoer virker stadig.',
@@ -232,6 +236,7 @@ const TRANSLATION = {
     patrols: 'Patruljer',
   },
   buttons: {
+    hideReady: 'Skjul ved indlæsning',
     start: 'Starte',
     stop: 'Stop',
     add: 'Trin kode',
@@ -299,6 +304,10 @@ const TRANSLATION = {
       'Optager {token} (bevæger sig indtil videre: {count}). Klik på pilene, eller træk tokenet på kortet; hver bevægelse registreres.',
   },
   settings: {
+    showReadyMessage: {
+      label: 'Vis klar-beskeden ved indlæsning',
+      desc: 'Hvisk et kort kort med knapperne Menu, Hjælp og Indstillinger til SL, hver gang API-sandkassen starter.',
+    },
     interval: {
       label: 'Interval',
       desc: 'Millisekunder mellem trin. Hver rute kan tilsidesætte den.',
@@ -542,6 +551,7 @@ const TRANSLATION = {
       colCode: 'Kode',
       colName: 'Sprog',
       colNative: 'Indfødt navn',
+      switch: 'Klik på en kode for at skifte til det sprog.',
     },
     credits: {
       heading: 'Credits',

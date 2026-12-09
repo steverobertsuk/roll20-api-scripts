@@ -8,6 +8,10 @@ const TRANSLATION = {
     tokens: '管理されたトークン',
     status: 'トークンコントローラーのステータス',
   },
+  ready: {
+    body: 'TokenController {version} の準備ができました。',
+    hint: 'API サンドボックスが起動するたびに短い準備完了カードを表示するには、設定で「{setting}」をオンにしてください。',
+  },
   messages: {
     migrated:
       'バージョン 4 からアップグレードされました。ルートは {routes} のままです。保持されているパトロール トークン: {patrols}。古いマクロと !tc コマンドは引き続き機能します。',
@@ -237,6 +241,7 @@ const TRANSLATION = {
     patrols: 'パトロール',
   },
   buttons: {
+    hideReady: '読み込み時に隠す',
     start: '始める',
     stop: '停止',
     add: 'ステップコード',
@@ -304,6 +309,10 @@ const TRANSLATION = {
       '{token} を記録しています (ここまでの移動: {count})。矢印をクリックするか、マップ上でトークンをドラッグします。あらゆる動きが記録されます。',
   },
   settings: {
+    showReadyMessage: {
+      label: '読み込み時に準備完了メッセージを表示',
+      desc: 'API サンドボックスが起動するたびに、メニュー・ヘルプ・設定ボタン付きの短いカードを GM にささやきます。',
+    },
     interval: {
       label: '間隔',
       desc: 'ステップ間のミリ秒。各ルートはそれをオーバーライドできます。',
@@ -547,6 +556,7 @@ const TRANSLATION = {
       colCode: 'コード',
       colName: '言語',
       colNative: 'ネイティブネーム',
+      switch: 'コードをクリックするとその言語に切り替わります。',
     },
     credits: {
       heading: 'クレジット',

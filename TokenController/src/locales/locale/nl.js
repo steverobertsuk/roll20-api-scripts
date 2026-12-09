@@ -8,6 +8,10 @@ const TRANSLATION = {
     tokens: 'Gecontroleerde tokens',
     status: 'TokenController-status',
   },
+  ready: {
+    body: 'TokenController {version} is klaar.',
+    hint: 'Zet "{setting}" aan bij Instellingen om elke keer dat de API-sandbox start een korte klaar-kaart te zien.',
+  },
   messages: {
     migrated:
       "Geüpgraded vanaf versie 4. Behouden routes: {routes}. Patrouillerende tokens bewaard: {patrols}. Uw oude macro's en !tc-opdrachten werken nog steeds.",
@@ -239,6 +243,7 @@ const TRANSLATION = {
     patrols: 'Patrouilles',
   },
   buttons: {
+    hideReady: 'Verbergen bij laden',
     start: 'Begin',
     stop: 'Stop',
     add: 'Stapcode',
@@ -306,6 +311,10 @@ const TRANSLATION = {
       'Opnemen van {token} (gaat tot nu toe: {count}). Klik op de pijlen of sleep het token op de kaart; elke beweging wordt geregistreerd.',
   },
   settings: {
+    showReadyMessage: {
+      label: 'Klaar-bericht tonen bij laden',
+      desc: 'Fluistert de SL elke keer dat de API-sandbox start een korte kaart met de knoppen Menu, Help en Instellingen.',
+    },
     interval: {
       label: 'Interval',
       desc: 'Milliseconden tussen stappen. Elke route kan deze overschrijven.',
@@ -551,6 +560,7 @@ const TRANSLATION = {
       colCode: 'Code',
       colName: 'Taal',
       colNative: 'Inheemse naam',
+      switch: 'Klik op een code om naar die taal over te schakelen.',
     },
     credits: {
       heading: 'Kredieten',

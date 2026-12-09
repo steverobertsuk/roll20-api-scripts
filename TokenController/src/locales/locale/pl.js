@@ -8,6 +8,10 @@ const TRANSLATION = {
     tokens: 'Tokeny kontrolowane',
     status: 'Stan kontrolera tokenu',
   },
+  ready: {
+    body: 'TokenController {version} jest gotowy.',
+    hint: 'Aby przy każdym uruchomieniu piaskownicy API widzieć krótką kartę gotowości, włącz „{setting}” w Ustawieniach.',
+  },
   messages: {
     migrated:
       'Zaktualizowano z wersji 4. Zachowane trasy: {routes}. Zachowane tokeny patrolowania: {patrols}. Twoje stare makra i polecenia !tc nadal działają.',
@@ -238,6 +242,7 @@ const TRANSLATION = {
     patrols: 'Patrole',
   },
   buttons: {
+    hideReady: 'Ukryj przy wczytaniu',
     start: 'Start',
     stop: 'Zatrzymywać się',
     add: 'Kod kroku',
@@ -305,6 +310,10 @@ const TRANSLATION = {
       'Nagranie {token} (przeszło do tej pory: {count}). Kliknij strzałki lub przeciągnij token na mapę; każdy ruch jest rejestrowany.',
   },
   settings: {
+    showReadyMessage: {
+      label: 'Pokazuj komunikat gotowości przy wczytaniu',
+      desc: 'Przy każdym uruchomieniu piaskownicy API szepcze MG krótką kartę z przyciskami Menu, Pomoc i Ustawienia.',
+    },
     interval: {
       label: 'Interwał',
       desc: 'Milisekundy między krokami. Każda trasa może to zastąpić.',
@@ -548,6 +557,7 @@ const TRANSLATION = {
       colCode: 'Kod',
       colName: 'Język',
       colNative: 'Imię rodzime',
+      switch: 'Kliknij kod, aby przełączyć na ten język.',
     },
     credits: {
       heading: 'Kredyty',

@@ -8,6 +8,10 @@ const TRANSLATION = {
     tokens: 'אסימונים מבוקרים',
     status: 'סטטוס TokenController',
   },
+  ready: {
+    body: 'TokenController {version} מוכן.',
+    hint: 'כדי לראות כרטיס "מוכן" קצר בכל הפעלה של ארגז החול של ה-API, הפעילו את "{setting}" בהגדרות.',
+  },
   messages: {
     migrated:
       'שודרג מגרסה 4. מסלולים שנשמרו: {routes}. אסימוני סיור שנשמרו: {patrols}. פקודות המאקרו הישנות שלך ופקודות !tc עדיין פועלות.',
@@ -226,6 +230,7 @@ const TRANSLATION = {
     patrols: 'פטרולים',
   },
   buttons: {
+    hideReady: 'הסתר בטעינה',
     start: 'הַתחָלָה',
     stop: 'לְהַפְסִיק',
     add: 'קוד שלב',
@@ -293,6 +298,10 @@ const TRANSLATION = {
       'מקליט {token} (מהלכים עד כה: {count}). לחץ על החצים, או גרור את האסימון על המפה; כל מהלך מתועד.',
   },
   settings: {
+    showReadyMessage: {
+      label: 'הצג את הודעת המוכנות בטעינה',
+      desc: 'לוחש למנחה כרטיס קצר עם הכפתורים תפריט, עזרה והגדרות בכל הפעלה של ארגז החול של ה-API.',
+    },
     interval: {
       label: 'הַפסָקָה',
       desc: 'אלפיות שניות בין צעדים. כל מסלול יכול לעקוף אותו.',
@@ -534,6 +543,7 @@ const TRANSLATION = {
       colCode: 'קוד',
       colName: 'שָׂפָה',
       colNative: 'שם יליד',
+      switch: 'לחצו על קוד כדי לעבור לשפה זו.',
     },
     credits: {
       heading: 'קרדיטים',

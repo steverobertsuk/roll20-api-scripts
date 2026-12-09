@@ -8,6 +8,10 @@ const TRANSLATION = {
     tokens: 'Fichas controladas',
     status: 'Estado del controlador de token',
   },
+  ready: {
+    body: 'TokenController {version} está listo.',
+    hint: 'Para ver una tarjeta breve cada vez que se inicie el sandbox de la API, activa «{setting}» en Ajustes.',
+  },
   messages: {
     migrated:
       'Actualizado desde la versión 4. Rutas mantenidas: {routes}. Fichas de patrullaje guardadas: {patrols}. Tus antiguas macros y comandos !tc todavía funcionan.',
@@ -236,6 +240,7 @@ const TRANSLATION = {
     patrols: 'Patrullas',
   },
   buttons: {
+    hideReady: 'Ocultar al cargar',
     start: 'Comenzar',
     stop: 'Detener',
     add: 'Código de paso',
@@ -303,6 +308,10 @@ const TRANSLATION = {
       'Grabando {token} (se mueve hasta ahora: {count}). Haga clic en las flechas o arrastre la ficha en el mapa; cada movimiento queda registrado.',
   },
   settings: {
+    showReadyMessage: {
+      label: 'Mostrar el mensaje de listo al cargar',
+      desc: 'Susurra al DJ una tarjeta breve con los botones Menú, Ayuda y Ajustes cada vez que se inicia el sandbox de la API.',
+    },
     interval: {
       label: 'Intervalo',
       desc: 'Milisegundos entre pasos. Cada ruta puede anularla.',
@@ -547,6 +556,7 @@ const TRANSLATION = {
       colCode: 'Código',
       colName: 'Idioma',
       colNative: 'nombre nativo',
+      switch: 'Haz clic en un código para cambiar a ese idioma.',
     },
     credits: {
       heading: 'Créditos',

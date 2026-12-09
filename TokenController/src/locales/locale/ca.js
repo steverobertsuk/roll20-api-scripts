@@ -8,6 +8,10 @@ const TRANSLATION = {
     tokens: 'Fitxes controlades',
     status: 'Estat de TokenController',
   },
+  ready: {
+    body: 'TokenController {version} està a punt.',
+    hint: "Per veure una targeta breu cada vegada que s'inicia el sandbox de l'API, activa «{setting}» a Configuració.",
+  },
   messages: {
     migrated:
       'Actualitzat des de la versió 4. Rutes conservades: {routes}. Es conserven fitxes de patrulla: {patrols}. Les vostres macros antigues i les ordres !tc encara funcionen.',
@@ -237,6 +241,7 @@ const TRANSLATION = {
     patrols: 'Patrulles',
   },
   buttons: {
+    hideReady: 'Amaga en carregar',
     start: 'Comença',
     stop: 'Atureu-vos',
     add: 'Codi de pas',
@@ -304,6 +309,10 @@ const TRANSLATION = {
       'Enregistrament {token} (es mou fins ara: {count}). Feu clic a les fletxes o arrossegueu el testimoni al mapa; cada moviment està gravat.',
   },
   settings: {
+    showReadyMessage: {
+      label: 'Mostra el missatge de preparat en carregar',
+      desc: "Xiuxiueja al DJ una targeta breu amb els botons Menú, Ajuda i Configuració cada vegada que s'inicia el sandbox de l'API.",
+    },
     interval: {
       label: 'Interval',
       desc: 'Mil·lisegons entre passos. Cada ruta pot anul·lar-la.',
@@ -548,6 +557,7 @@ const TRANSLATION = {
       colCode: 'Codi',
       colName: 'Llengua',
       colNative: 'Nom nadiu',
+      switch: 'Fes clic en un codi per canviar a aquella llengua.',
     },
     credits: {
       heading: 'Crèdits',

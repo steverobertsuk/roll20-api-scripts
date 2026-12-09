@@ -8,6 +8,10 @@ const TRANSLATION = {
     tokens: 'Kontrollerade tokens',
     status: 'TokenController-status',
   },
+  ready: {
+    body: 'TokenController {version} är redo.',
+    hint: 'Slå på "{setting}" under Inställningar för att se ett kort klar-kort varje gång API-sandlådan startar.',
+  },
   messages: {
     migrated:
       'Uppgraderad från version 4. Bevarade rutter: {routes}. Bevarade patrulleringstokens: {patrols}. Dina gamla makron och !tc-kommandon fungerar fortfarande.',
@@ -235,6 +239,7 @@ const TRANSLATION = {
     patrols: 'Patruller',
   },
   buttons: {
+    hideReady: 'Dölj vid laddning',
     start: 'Starta',
     stop: 'Stopp',
     add: 'Stegkod',
@@ -302,6 +307,10 @@ const TRANSLATION = {
       'Spelar in {token} (flyttar hittills: {count}). Klicka på pilarna eller dra symbolen på kartan; varje rörelse registreras.',
   },
   settings: {
+    showReadyMessage: {
+      label: 'Visa klar-meddelandet vid laddning',
+      desc: 'Viskar ett kort kort med knapparna Meny, Hjälp och Inställningar till SL varje gång API-sandlådan startar.',
+    },
     interval: {
       label: 'Intervall',
       desc: 'Millisekunder mellan stegen. Varje rutt kan åsidosätta den.',
@@ -547,6 +556,7 @@ const TRANSLATION = {
       colCode: 'Koda',
       colName: 'Språk',
       colNative: 'Inhemskt namn',
+      switch: 'Klicka på en kod för att byta till det språket.',
     },
     credits: {
       heading: 'Krediter',

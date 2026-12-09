@@ -96,6 +96,7 @@ export const DEFAULT_CONFIG = {
   oneWayWalls: 'block',
   transparentWalls: 'block',
   buttonStep: 1,
+  showReadyMessage: false,
 };
 
 // Settings the GM can change on the Mod's page in the API Scripts screen.
@@ -107,6 +108,7 @@ export const USEROPTION_KEYS = [
   'combatBehaviour',
   'lockMode',
   'followMode',
+  'showReadyMessage',
 ];
 
 // Limits that keep a command from creating unreasonable work.
@@ -185,18 +187,20 @@ export const EXAMPLE_ROUTES = [
 ];
 
 // Colour palette for chat cards and handouts.
-export const COLOR_HEADER_BG = '#1d2a3a';
-export const COLOR_HEADER_TEXT = '#e6edf5';
-export const COLOR_CARD_BG_TOP = '#26394f';
-export const COLOR_CARD_BG_BOTTOM = '#17222f';
-export const COLOR_BORDER = '#3a5573';
-export const COLOR_TEXT = '#e2e8f0';
-export const COLOR_MUTED = '#9aabbd';
+// House colours shared by MidNiteShadow7's Mods; only the accent and the
+// primary button are TokenController's own.
+export const COLOR_HEADER_BG = '#1e2733';
+export const COLOR_HEADER_TEXT = '#eef3f8';
+export const COLOR_CARD_BG_TOP = '#33414f';
+export const COLOR_CARD_BG_BOTTOM = '#19212b';
+export const COLOR_BORDER = '#4f6276';
+export const COLOR_TEXT = '#e7edf3';
+export const COLOR_MUTED = '#a7b5c3';
 export const COLOR_ACCENT = '#f6ae2d';
 export const COLOR_BUTTON_BG = '#33658a';
 export const COLOR_BUTTON_TEXT = '#ffffff';
-export const COLOR_BUTTON_ALT_BG = '#24384d';
-export const COLOR_BUTTON_ALT_BORDER = '#4a6a8c';
+export const COLOR_BUTTON_ALT_BG = '#26303c';
+export const COLOR_BUTTON_ALT_BORDER = '#5d7186';
 export const COLOR_WARNING_BG = '#fef3c7';
 export const COLOR_WARNING_BORDER = '#92400e';
 export const COLOR_WARNING_TEXT = '#92400e';

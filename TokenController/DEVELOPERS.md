@@ -33,7 +33,8 @@ Every version in `script.json`'s `version` and `previousversions` must have a fo
 | `context.js`   | Builds a page's grid (with calibration) and size from the Roll20 page.                                 |
 | `state.js`     | Persistent state, config and route validation, v4 migration, accessors.                                |
 | `journals.js`  | Help and Command Deck handouts; removal of the v4 usage guide.                                         |
-| `chat.js`      | Chat cards, buttons, whispers and errors.                                                              |
+| `chat.js`      | Chat cards, one-line messages, buttons, button grids, whispers and errors.                             |
+| `ready.js`     | Welcome card (first install), ready card (Show the ready message at load) and start-up notices.        |
 | `i18n.js`      | Translation lookup (`t`, `tRaw`), locale normalisation and text direction.                             |
 | `constants.js` | Build placeholders, command names, defaults, limits, help table, examples and colours.                 |
 | `utils.js`     | Small helpers: HTML escaping, parsing, quoting-aware tokenizer, markers, `lastmove`, engine detection. |
@@ -84,7 +85,8 @@ One `setInterval` runs every `SCHEDULER_TICK_MS` (250 ms). Each patrol has a `du
   version: '5.1.0',
   config: { language, interval, movement, facing, combatDetection, combatBehaviour,
             lockMode, lockMarker, followMode, manualMove, stopMarkers, markerAction,
-            wallMode, wallCheck, oneWayWalls, transparentWalls, buttonStep },
+            wallMode, wallCheck, oneWayWalls, transparentWalls, buttonStep,
+            showReadyMessage },
   routes: {
     [id]: { id, name, kind: 'code'|'waypoints'|'area', code?, anchor?: 'page'|'token', pageId?,
             points?: [{ x, y } | { wait } | { stealth: true }], // area: polygon corners

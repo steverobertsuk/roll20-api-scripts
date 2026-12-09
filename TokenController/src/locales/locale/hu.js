@@ -8,6 +8,10 @@ const TRANSLATION = {
     tokens: 'Ellenőrzött tokenek',
     status: 'TokenController állapota',
   },
+  ready: {
+    body: 'A TokenController {version} készen áll.',
+    hint: 'Ha minden API-homokozó indításkor szeretnél egy rövid kész-kártyát látni, kapcsold be a Beállításokban ezt: „{setting}”.',
+  },
   messages: {
     migrated:
       'Frissítve a 4-es verzióról. Megtartott útvonalak: {routes}. Megőrzött járőrözési tokenek: {patrols}. A régi makrók és a !tc parancsok továbbra is működnek.',
@@ -245,6 +249,7 @@ const TRANSLATION = {
     patrols: 'Járőrök',
   },
   buttons: {
+    hideReady: 'Elrejtés betöltéskor',
     start: 'Indul',
     stop: 'Leállítás',
     add: 'Lépéskód',
@@ -312,6 +317,10 @@ const TRANSLATION = {
       'Felvétel {token} (idáig elmozdul: {count}). Kattintson a nyilakra, vagy húzza a tokent a térképen; minden mozdulatot rögzítenek.',
   },
   settings: {
+    showReadyMessage: {
+      label: 'Kész üzenet megjelenítése betöltéskor',
+      desc: 'Minden API-homokozó indításkor rövid kártyát suttog a KM-nek Menü, Súgó és Beállítások gombokkal.',
+    },
     interval: {
       label: 'Intervallum',
       desc: 'Ezredmásodpercek a lépések között. Mindegyik útvonal felülírhatja.',
@@ -557,6 +566,7 @@ const TRANSLATION = {
       colCode: 'Kód',
       colName: 'Nyelv',
       colNative: 'Natív név',
+      switch: 'Kattints egy kódra az adott nyelvre váltáshoz.',
     },
     credits: {
       heading: 'Kredit',
