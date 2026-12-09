@@ -81,8 +81,9 @@ export function macroOptions(charId) {
       const name = entryLabel(charId, entry);
       for (const button of entryButtons(charId, entry)) {
         const suffix = button.id === 'main' ? '' : ` (${button.label})`;
+        const prefix = group ? `${group} - ` : '';
         options.push({
-          label: `${group ? `${group} - ` : ''}${name}${suffix}`,
+          label: `${prefix}${name}${suffix}`,
           ref: `${entry.id}:${button.id}`,
         });
       }

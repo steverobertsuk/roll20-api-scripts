@@ -121,7 +121,8 @@ export function useEntry(msg, charId, entryId, buttonId, answers = {}, targetId 
     entry.target && !button.free && targetId
       ? tagFor({ charId, tokenId: targetId, playerId: msg.playerid })
       : '';
-  sendChat(speaker, `${prefix}${card.text}${tag ? ` {{${TAG_KEY}=${tag}}}` : ''}`);
+  const tagText = tag ? ` {{${TAG_KEY}=${tag}}}` : '';
+  sendChat(speaker, `${prefix}${card.text}${tagText}`);
   if (prefix && !playerIsGM(msg.playerid)) {
     whisper(msg.playerid, SCRIPT_NAME, t('messages.sentToGm', lang));
   }

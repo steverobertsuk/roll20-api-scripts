@@ -699,6 +699,36 @@ export function trackedRows(master) {
 }
 
 /**
+ * Decides whether one value of a field is re-applied: the same text is left,
+ * a value changed by hand is kept unless forced, anything else is written.
+ *
+ * @param {{applied: Record<string, string>, written: string[], kept: string[], same: number}} plan What is done so far; updated here.
+ * @param {Record<string, string>} values Values to write to the field; updated here.
+ * @param {{row: Row, field: string, which: 'current'|'max', value: string, force: boolean}} spec The value.
+ * @returns {void}
+ */
+function planValue(plan, values, { row, field, which, value, force }) {
+  const key = which === 'max' ? `${field}|max` : field;
+  const now = fieldValue(row, field, which);
+  if (which === 'max' && value === '' && !now) {
+    return;
+  }
+  if (now === value) {
+    plan.same += 1;
+    plan.applied[key] = hashKey(value);
+    return;
+  }
+  const untouched = !now || (plan.applied[key] && plan.applied[key] === hashKey(now));
+  if (force || untouched) {
+    values[which] = value;
+    plan.written.push(key);
+    plan.applied[key] = hashKey(value);
+    return;
+  }
+  plan.kept.push(key);
+}
+
+/**
  * Pushes a master's current text to a row made from it. Fields changed by
  * hand since they were last written are left alone unless forced.
  *
@@ -728,41 +758,23 @@ export function reapplyRow(character, row, { preview = false, force = false } = 
   if (problems.length) {
     return { ok: false, error: 'badCalc', problems, name: ctx.name };
   }
-  const applied = isRecord(tracking.applied) ? { ...tracking.applied } : {};
-  const written = [];
-  const kept = [];
-  let same = 0;
+  const plan = {
+    applied: isRecord(tracking.applied) ? { ...tracking.applied } : {},
+    written: [],
+    kept: [],
+    same: 0,
+  };
   const once = onceTest(master);
-  for (const { field, current, max } of fields) {
-    // Written when the row was made; the sheet's own sums own it now.
-    if (once(field)) {
-      continue;
-    }
+  // Fields written once when the row was made belong to the sheet's own sums now.
+  for (const { field, current, max } of fields.filter((f) => !once(f.field))) {
     const values = {};
-    for (const [which, value] of [
-      ['current', current],
-      ['max', max],
-    ]) {
-      const key = which === 'max' ? `${field}|max` : field;
-      const now = fieldValue(row, field, which);
-      if (which === 'max' && value === '' && !now) {
-        continue;
-      }
-      if (now === value) {
-        same += 1;
-        applied[key] = hashKey(value);
-      } else if (force || !now || (applied[key] && applied[key] === hashKey(now))) {
-        values[which] = value;
-        written.push(key);
-        applied[key] = hashKey(value);
-      } else {
-        kept.push(key);
-      }
-    }
+    planValue(plan, values, { row, field, which: 'current', value: current, force });
+    planValue(plan, values, { row, field, which: 'max', value: max, force });
     if (!preview && Object.keys(values).length) {
       writeRowField(character.id, row, field, values);
     }
   }
+  const { applied, written, kept, same } = plan;
   if (!preview) {
     const record = { ...tracking, applied, by: `${SCRIPT_NAME} ${SCRIPT_VERSION}` };
     record.master = trackingRecord(master, {}, {}).master;
