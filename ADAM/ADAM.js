@@ -5,33 +5,40 @@
  * Name: ADAM
  * Script: ADAM.js
  * Version: 1.0.0
- * Built: 2026-12-09T12:30:03.914Z
+ * Built: 2026-12-09T12:44:12.889Z
  */
 const ADAMMod = (() => {
   'use strict';
 
   const SCRIPT_NAME = 'ADAM';
   const ADAM_VERSION = '1.0.0';
-  const ADAM_LAST_UPDATED = '2026-12-09T12:30:03.914Z';
+  const ADAM_LAST_UPDATED = '2026-12-09T12:44:12.889Z';
 
-  const COLOR_BG_DARK = '#0A1210';
-  const COLOR_TEXT_LIGHT = '#C8FFF0';
-  const COLOR_TEXT_DIM = '#8ABFB0';
-  const COLOR_ACCENT_TEAL = '#00C896';
-  const COLOR_ACCENT_DARK = '#006B4F';
-  const COLOR_HEADER_LIGHT = '#CFFAEE';
+  // House colours shared by MidNiteShadow7's Mods: the dark-slate layout from
+  // GMEyesOnly, with ADAM's own teal as the accent and button colour.
+  const COLOR_HEADER_BG = '#1e2733';
+  const COLOR_HEADER_TEXT = '#eef3f8';
+  const COLOR_CARD_BG_TOP = '#33414f';
+  const COLOR_CARD_BG_BOTTOM = '#19212b';
+  const COLOR_BORDER = '#4f6276';
+  const COLOR_TEXT = '#e7edf3';
+  const COLOR_MUTED = '#a7b5c3';
+  const COLOR_ACCENT = '#00c896';
+  const COLOR_BUTTON_BG = '#006b4f';
+  const COLOR_BUTTON_TEXT = '#ffffff';
+  const COLOR_BUTTON_ALT_BG = '#26303c';
+  const COLOR_BUTTON_ALT_BORDER = '#5d7186';
+  const COLOR_SUCCESS = '#5fd38d';
+  const COLOR_CODE = '#ffd58a';
+  const COLOR_ERROR_BG = '#fee2e2';
+  const COLOR_ERROR_BORDER = '#991b1b';
+  const COLOR_ERROR_TEXT = '#991b1b';
 
-  const COLOR_INFO_LIGHT = '#DBEAFE';
-  const COLOR_INFO_DARK = '#1E40AF';
-  const COLOR_ERROR_RED = '#D32F2F';
-  const COLOR_ERROR_DARK = '#B71C1C';
-  const COLOR_ERROR_LIGHT = '#FFCDD2';
-  const COLOR_ERROR_BG_LIGHT = '#FFEBEE';
-  const COLOR_SUCCESS_GREEN = '#2E7D32';
-  const COLOR_SUCCESS_DARK = '#1B5E20';
-  const COLOR_SUCCESS_LIGHT = '#E8F5E9';
-  const COLOR_SUCCESS_BG_LIGHT = '#F1F5FE';
-
+  const COMMAND = '!adam';
+  // Journal icon (the handouts' avatar and the chat card icon): the plain
+  // 100 px ADAM icon in Roll20's file store.
+  const HANDOUT_ICON_PATH = '/images/506991601/5Okp4ynzErAVOyNL9QPlSg/';
+  const HANDOUT_ICON = `https://files.d20.io${HANDOUT_ICON_PATH}thumb.webp`;
   const DIRECTIONS = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
 
   const DIRECTION_ALIASES = {
@@ -719,6 +726,109 @@ const ADAMMod = (() => {
     };
   }
 
+  // Chat output in the house style shared by MidNiteShadow7's Mods (from
+  // GMEyesOnly): a dark gradient card with the Mod's icon in the header, a
+  // one-line message for short confirmations, light red boxes for errors, and
+  // primary/secondary buttons. Every message sets its own background and text
+  // colour, so it reads the same in Roll20's light and dark themes. Whispers
+  // are not kept in the chat archive.
+
+  const CHAT_CARD_STYLE = [
+    'width:100%',
+    'border-radius:4px',
+    'box-shadow:1px 1px 3px rgba(0,0,0,0.4)',
+    'text-align:left',
+    'margin:2px auto',
+    `border:1px solid ${COLOR_BORDER}`,
+    `color:${COLOR_TEXT}`,
+    `background-image:-webkit-linear-gradient(135deg,${COLOR_CARD_BG_TOP} 0%,${COLOR_CARD_BG_BOTTOM} 100%)`,
+    `background-color:${COLOR_CARD_BG_BOTTOM}`,
+    'overflow:hidden',
+  ].join(';');
+
+  const CHAT_HEADER_STYLE = [
+    `background:${COLOR_HEADER_BG}`,
+    `color:${COLOR_HEADER_TEXT}`,
+    'padding:4px 8px',
+    `border-bottom:2px solid ${COLOR_ACCENT}`,
+    'font-variant:small-caps',
+    'font-weight:bold',
+    'font-size:1.05em',
+    'text-align:center',
+    'letter-spacing:0.05em',
+  ].join(';');
+
+  const CHAT_CONTENT_STYLE = 'padding:5px 8px;line-height:1.5';
+
+  // The Mod's icon at the left of every card header (house style).
+  const CHAT_ICON_STYLE =
+    'width:18px;height:18px;vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px';
+
+  // A one-line message: a small box with its own background and text colour.
+  const LINE_STYLE = [
+    `border:1px solid ${COLOR_BORDER}`,
+    `border-left:3px solid ${COLOR_ACCENT}`,
+    'border-radius:3px',
+    'padding:3px 6px',
+    'margin:2px 0',
+    `background:${COLOR_CARD_BG_BOTTOM}`,
+    `color:${COLOR_TEXT}`,
+    'font-size:0.92em',
+  ].join(';');
+
+  const ERROR_STYLE = [
+    `background:${COLOR_ERROR_BG}`,
+    `color:${COLOR_ERROR_TEXT}`,
+    `border:1px solid ${COLOR_ERROR_BORDER}`,
+    'padding:4px 8px',
+    'border-radius:4px',
+    'font-size:0.95em',
+  ].join(';');
+
+  // How a button sits in a line of text, and how it fills a cell of a button grid.
+  const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
+  const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
+
+  const BUTTON_STYLE = [
+    `background:${COLOR_BUTTON_BG}`,
+    `color:${COLOR_BUTTON_TEXT}`,
+    `border:1px solid ${COLOR_BUTTON_BG}`,
+    'padding:2px 7px',
+    'border-radius:3px',
+    'text-decoration:none',
+    'font-size:0.9em',
+    BUTTON_INLINE_LAYOUT,
+  ].join(';');
+
+  const BUTTON_SECONDARY_STYLE = [
+    `background:${COLOR_BUTTON_ALT_BG}`,
+    `color:${COLOR_TEXT}`,
+    `border:1px solid ${COLOR_BUTTON_ALT_BORDER}`,
+    'padding:2px 7px',
+    'border-radius:3px',
+    'text-decoration:none',
+    'font-size:0.9em',
+    BUTTON_INLINE_LAYOUT,
+  ].join(';');
+
+  const SECTION_LABEL_STYLE = [
+    `background:${COLOR_HEADER_BG}`,
+    `color:${COLOR_ACCENT}`,
+    `border-left:3px solid ${COLOR_ACCENT}`,
+    'padding:2px 8px',
+    'font-variant:small-caps',
+    'font-weight:bold',
+    'letter-spacing:0.05em',
+    'margin:8px 0 3px 0',
+  ].join(';');
+
+  const NOTE_STYLE = `color:${COLOR_MUTED};font-size:0.85em;line-height:1.35;margin:2px 0`;
+
+  // Code samples inside messages: their own colour, so Roll20's theme does not
+  // pick one that cannot be read on the card.
+  const CODE_STYLE = `font-family:monospace;color:${COLOR_CODE};background:transparent`;
+  const CODE_ON_LIGHT_STYLE = 'font-family:monospace;color:inherit;background:transparent';
+
   /**
    * Escapes HTML-sensitive characters for safe chat rendering.
    *
@@ -747,203 +857,267 @@ const ADAMMod = (() => {
   }
 
   /**
-   * Assembles the outer card wrapper, optional header, and body content into a
-   * single HTML string used by all styled message generators.
+   * Gives every `<code>` in translated text its own colours.
    *
-   * @param {string} bodyHtml Pre-rendered body HTML.
-   * @param {"left"|"center"|"right"} align Content alignment.
-   * @param {string} headerHtml Pre-rendered header HTML, or an empty string.
-   * @param {string} mainStyle Inline CSS string for the outer wrapper element.
-   * @returns {string} Complete card HTML string.
+   * @param {string} html Trusted HTML.
+   * @param {boolean} [onLight=false] True inside a light box (errors).
+   * @returns {string} HTML.
    */
-  function buildCardHtml(bodyHtml, align, headerHtml, mainStyle) {
-    const padding = align === 'center' ? '3px 0px' : '3px 8px';
-    const contentHtml = `<div style="padding:${padding}"><strong>${bodyHtml}</strong></div>`;
-    return `<div style='${mainStyle}'>${headerHtml}${contentHtml}</div>`;
+  function styleCode(html, onLight = false) {
+    const style = onLight ? CODE_ON_LIGHT_STYLE : CODE_STYLE;
+    return String(html).replaceAll('<code>', `<code style="${style}">`);
   }
 
   /**
-   * Builds the standard styled chat message container.
+   * Builds a styled chat card.
    *
-   * @param {string} msg Message body as HTML.
-   * @param {"left"|"center"|"right"} [align="center"] Content alignment.
-   * @param {string} [header=""] Optional header label.
-   * @returns {string} HTML for a styled chat card.
+   * @param {string} title Header text (escaped here).
+   * @param {string} body Body HTML (trusted).
+   * @returns {string} HTML string.
    */
-  function generateStyledMessage(msg, align = 'center', header = '') {
-    const isScriptReady = header === 'Script Ready';
-    const headerBg = isScriptReady ? COLOR_HEADER_LIGHT : COLOR_INFO_LIGHT;
-    const headerText = isScriptReady ? COLOR_BG_DARK : COLOR_INFO_DARK;
-    const headerLabel = isScriptReady ? `🤖 ${header} 🤖` : `ℹ️ ${header}`;
-
-    const mainStyle = [
-      'width:100%',
-      'border-radius:4px',
-      `box-shadow:1px 1px 1px ${COLOR_TEXT_DIM}`,
-      `text-align:${align}`,
-      'vertical-align:middle',
-      'margin:0px auto',
-      `border:1px solid ${COLOR_BG_DARK}`,
-      `color:${COLOR_TEXT_LIGHT}`,
-      `background-image:-webkit-linear-gradient(-45deg,${COLOR_ACCENT_DARK} 0%,${COLOR_ACCENT_TEAL} 100%)`,
-      'overflow:hidden',
-    ].join(';');
-
-    const headerHtml = header
-      ? `<div style="background:${headerBg}; color:${headerText}; padding:2px 5px; border-bottom:1px solid ${COLOR_BG_DARK}; font-variant:small-caps; font-weight:bold; text-align:center">${headerLabel}</div>`
+  function buildCard(title, body) {
+    const icon = HANDOUT_ICON
+      ? `<img src="${HANDOUT_ICON}" alt="" style="${CHAT_ICON_STYLE}">`
       : '';
-
-    return buildCardHtml(msg, align, headerHtml, mainStyle);
+    return [
+      `<div style="${CHAT_CARD_STYLE}">`,
+      `<div style="${CHAT_HEADER_STYLE}">${icon}${escapeHtml(title)}</div>`,
+      `<div style="${CHAT_CONTENT_STYLE}">${styleCode(body)}</div>`,
+      '</div>',
+    ].join('');
   }
 
   /**
-   * Builds a red error variant of the styled chat container.
+   * Builds a one-line message: a small box with its own colours, for a line
+   * that does not need a whole card.
    *
-   * @param {string} msg Error body as HTML.
-   * @param {string} [header="Error"] Optional header label.
-   * @param {"left"|"center"|"right"} [align="left"] Content alignment.
-   * @returns {string} HTML for an error-styled chat card.
+   * @param {string} html Trusted HTML.
+   * @param {string} [extraStyle=''] More CSS, such as a border colour.
+   * @returns {string} HTML string.
    */
-  function generateStyledErrorMessage(msg, header = 'Error', align = 'left') {
-    const mainStyle = [
-      'width:100%',
-      'border-radius:4px',
-      `box-shadow:1px 1px 1px ${COLOR_ERROR_RED}`,
-      `text-align:${align}`,
-      'vertical-align:middle',
-      'margin:0px auto',
-      `border:1px solid ${COLOR_ERROR_DARK}`,
-      `color:${COLOR_ERROR_LIGHT}`,
-      `background-color:${COLOR_ERROR_DARK}`,
-      `background-image:-webkit-linear-gradient(-45deg,${COLOR_ERROR_DARK} 0%,${COLOR_ERROR_RED} 100%)`,
-      'overflow:hidden',
-    ].join(';');
-
-    const headerHtml = `<div style="background:${COLOR_ERROR_BG_LIGHT}; color:${COLOR_ERROR_DARK}; padding:2px 5px; border-bottom:1px solid ${COLOR_ERROR_DARK}; font-variant:small-caps; font-weight:bold; text-align:center">⚠️ ${header}</div>`;
-    return buildCardHtml(msg, align, headerHtml, mainStyle);
+  function buildLine(html, extraStyle = '') {
+    const style = extraStyle ? `${LINE_STYLE};${extraStyle}` : LINE_STYLE;
+    return `<div style="${style}">${styleCode(html)}</div>`;
   }
 
   /**
-   * Builds a green success variant of the styled chat container.
+   * Builds an error box: a light red box with dark text, the title in bold.
    *
-   * @param {string} msg Success body as HTML.
-   * @param {string} [header="Success"] Optional header label.
-   * @returns {string} HTML for a success-styled chat card.
+   * @param {string} title Short title (escaped here).
+   * @param {string} html What went wrong (trusted HTML).
+   * @returns {string} HTML string.
    */
-  function generateStyledSuccessMessage(msg, header = 'Success') {
-    const mainStyle = [
-      'width:100%',
-      'border-radius:4px',
-      `box-shadow:1px 1px 1px ${COLOR_SUCCESS_GREEN}`,
-      'text-align:center',
-      'vertical-align:middle',
-      'margin:0px auto',
-      `border:1px solid ${COLOR_SUCCESS_DARK}`,
-      `color:${COLOR_SUCCESS_LIGHT}`,
-      `background-image:-webkit-linear-gradient(-45deg,${COLOR_SUCCESS_DARK} 0%,${COLOR_SUCCESS_GREEN} 100%)`,
-      'overflow:hidden',
-    ].join(';');
-
-    const headerHtml = `<div style="background:${COLOR_SUCCESS_BG_LIGHT}; color:${COLOR_SUCCESS_DARK}; padding:2px 5px; border-bottom:1px solid ${COLOR_SUCCESS_DARK}; font-variant:small-caps; font-weight:bold; text-align:center">✅ ${header}</div>`;
-    return buildCardHtml(msg, 'center', headerHtml, mainStyle);
+  function buildError(title, html) {
+    const heading = title ? `<strong>${escapeHtml(title)}</strong><br>` : '';
+    return `<div style="${ERROR_STYLE}">${heading}${styleCode(html, true)}</div>`;
   }
 
   /**
-   * Returns the Roll20 whisper target string for a player.
-   * Replaces double-quotes in the display name with single-quotes so the
-   * /w "<name>" command is never broken by a name that contains ".
+   * Builds a primary action button.
+   *
+   * @param {string} label Button label (escaped here).
+   * @param {string} command Chat command the button runs.
+   * @returns {string} HTML anchor.
+   */
+  function buildButton(label, command) {
+    return `<a href="${escapeHtml(command)}" style="${BUTTON_STYLE}">${escapeHtml(label)}</a>`;
+  }
+
+  /**
+   * Builds a secondary action button.
+   *
+   * @param {string} label Button label (escaped here).
+   * @param {string} command Chat command the button runs.
+   * @returns {string} HTML anchor.
+   */
+  function buildSecondaryButton(label, command) {
+    return `<a href="${escapeHtml(command)}" style="${BUTTON_SECONDARY_STYLE}">${escapeHtml(label)}</a>`;
+  }
+
+  /**
+   * Lays buttons out in equal columns, each button filling its cell.
+   * A button left over on the last row takes the whole row.
+   *
+   * @param {string[]} buttons Button HTML; empty items are skipped.
+   * @param {number} [columns=2] Buttons per row.
+   * @returns {string} HTML table, or an empty string when there are no buttons.
+   */
+  function buildButtonGrid(buttons, columns = 2) {
+    const list = buttons.filter(Boolean);
+    if (list.length === 0) {
+      return '';
+    }
+    const width = Math.floor(100 / columns);
+    const rows = [];
+    for (let i = 0; i < list.length; i += columns) {
+      const row = list.slice(i, i + columns);
+      const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
+      const cells = row
+        .map(
+          (button) =>
+            `<td${span} style="width:${span ? 100 : width}%;padding:2px">${button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT)}</td>`
+        )
+        .join('');
+      rows.push(`<tr>${cells}</tr>`);
+    }
+    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+  }
+
+  /**
+   * Builds a line of small print.
+   *
+   * @param {string} html Trusted HTML.
+   * @returns {string} HTML string.
+   */
+  function buildNote(html) {
+    return `<div style="${NOTE_STYLE}">${html}</div>`;
+  }
+
+  /**
+   * Builds one entry of a command list: the command in the accent colour, with
+   * what it does underneath.
+   *
+   * @param {string} command Command text (escaped here).
+   * @param {string} description What it does (escaped here).
+   * @returns {string} HTML string.
+   */
+  function buildCommandHelp(command, description) {
+    return [
+      `<div style="margin:7px 0 1px 0;font-family:monospace;font-size:0.85em;color:${COLOR_ACCENT};word-break:break-word">${escapeHtml(command)}</div>`,
+      `<div style="font-size:0.9em;line-height:1.35">${escapeHtml(description)}</div>`,
+    ].join('');
+  }
+
+  /**
+   * Builds a section label.
+   *
+   * @param {string} text Label text (escaped here).
+   * @returns {string} HTML string.
+   */
+  function buildSectionLabel(text) {
+    return `<div style="${SECTION_LABEL_STYLE}">${escapeHtml(text)}</div>`;
+  }
+
+  /**
+   * Builds a label/value row.
+   *
+   * @param {string} label Label text (escaped here).
+   * @param {string} valueHtml Value HTML (trusted).
+   * @returns {string} HTML string.
+   */
+  function buildRow(label, valueHtml) {
+    return [
+      '<table style="width:100%;border-collapse:collapse;margin:2px 0"><tr>',
+      `<td style="color:${COLOR_MUTED};width:50%;font-size:0.9em;vertical-align:middle">${escapeHtml(label)}</td>`,
+      `<td style="text-align:right;width:50%;vertical-align:middle">${valueHtml}</td>`,
+      '</tr></table>',
+    ].join('');
+  }
+
+  /**
+   * Returns the Roll20 whisper target for the player who sent a message.
+   * Double quotes are removed so the name is safe inside /w "name".
    *
    * @param {object} msgObj Roll20 chat message object.
-   * @returns {string} Safe whisper target string.
+   * @returns {string} Whisper target text, quoted.
    */
   function getWhisperTarget(msgObj) {
     const player = getObj('player', msgObj.playerid);
     const name = player ? player.get('_displayname') : msgObj.who;
-    return String(name ?? '').replaceAll('"', "'");
+    return `"${String(name ?? '').replaceAll('"', '')}"`;
   }
 
   /**
-   * Whispers a styled message card to the GM.
-   *
-   * @param {string} msg Message body as HTML.
-   * @param {string} [header=""] Optional header label.
-   * @param {"left"|"center"|"right"} [align="center"] Content alignment.
-   * @returns {void}
-   */
-  function whisperGM(msg, header = '', align = 'center') {
-    sendChat(SCRIPT_NAME, `/w GM ${generateStyledMessage(msg, align, header)}`);
-  }
-
-  /**
-   * Whispers a styled card to every GM without keeping it in the chat archive.
-   *
-   * @param {string} msg Message body as HTML.
-   * @param {string} [header=""] Optional header label.
-   * @param {"left"|"center"|"right"} [align="center"] Content alignment.
-   * @returns {void}
-   */
-  function whisperGMCard(msg, header = '', align = 'center') {
-    sendChat(SCRIPT_NAME, `/w GM ${generateStyledMessage(msg, align, header)}`, null, {
-      noarchive: true,
-    });
-  }
-
-  /**
-   * Whispers a styled message card to the user that sent the command.
+   * Whispers HTML to the sender of a message, not archived.
    *
    * @param {object} msgObj Roll20 chat message object.
-   * @param {string} text Message body as HTML.
-   * @param {string} [header=""] Optional header label.
-   * @param {"left"|"center"|"right"} [align="center"] Content alignment.
+   * @param {string} html HTML.
    * @returns {void}
    */
-  function whisperSender(msgObj, text, header = '', align = 'center') {
-    sendChat(
-      SCRIPT_NAME,
-      `/w "${getWhisperTarget(msgObj)}" ${generateStyledMessage(text, align, header)}`
-    );
+  function whisperHtml(msgObj, html) {
+    sendChat(SCRIPT_NAME, `/w ${getWhisperTarget(msgObj)} ${html}`, null, { noarchive: true });
   }
 
   /**
-   * Whispers an error-styled message card to the user that sent the command.
+   * Whispers HTML to every GM, not archived.
+   *
+   * @param {string} html HTML.
+   * @returns {void}
+   */
+  function whisperGMHtml(html) {
+    sendChat(SCRIPT_NAME, `/w gm ${html}`, null, { noarchive: true });
+  }
+
+  /**
+   * Whispers a card to every GM, or a one-line message when there is no header.
+   *
+   * @param {string} html Message body as HTML.
+   * @param {string} [header=""] Card header.
+   * @returns {void}
+   */
+  function whisperGMCard(html, header = '') {
+    whisperGMHtml(header ? buildCard(header, html) : buildLine(html));
+  }
+
+  /**
+   * Whispers a card to the user that sent the command, or a one-line message
+   * when there is no header.
    *
    * @param {object} msgObj Roll20 chat message object.
-   * @param {string} text Error body as HTML.
-   * @param {string} [header="Error"] Optional header label.
-   * @param {"left"|"center"|"right"} [align="left"] Content alignment.
+   * @param {string} html Message body as HTML.
+   * @param {string} [header=""] Card header.
    * @returns {void}
    */
-  function whisperSenderError(msgObj, text, header = 'Error', align = 'left') {
-    sendChat(
-      SCRIPT_NAME,
-      `/w "${getWhisperTarget(msgObj)}" ${generateStyledErrorMessage(text, header, align)}`
-    );
+  function whisperSender(msgObj, html, header = '') {
+    whisperHtml(msgObj, header ? buildCard(header, html) : buildLine(html));
   }
 
   /**
-   * Whispers a success-styled message card to the user that sent the command.
+   * Whispers an error to the user that sent the command.
    *
    * @param {object} msgObj Roll20 chat message object.
-   * @param {string} text Success body as HTML.
-   * @param {string} [header="Success"] Optional header label.
+   * @param {string} html What went wrong, as HTML.
+   * @param {string} [header="Error"] Short title.
    * @returns {void}
    */
-  function whisperSenderSuccess(msgObj, text, header = 'Success') {
-    sendChat(
-      SCRIPT_NAME,
-      `/w "${getWhisperTarget(msgObj)}" ${generateStyledSuccessMessage(text, header)}`
-    );
+  function whisperSenderError(msgObj, html, header = 'Error') {
+    whisperHtml(msgObj, buildError(header, html));
   }
 
   /**
-   * Whispers a success-styled message card to the GM.
+   * Builds a success line: the title in bold, then the message, with a green
+   * left border.
    *
-   * @param {string} text Success body as HTML.
-   * @param {string} [header="Success"] Optional header label.
+   * @param {string} html Message as HTML.
+   * @param {string} header Short title.
+   * @returns {string} HTML string.
+   */
+  function buildSuccess(html, header) {
+    const heading = header ? `<strong>${escapeHtml(header)}:</strong> ` : '';
+    return buildLine(`${heading}${html}`, `border-left-color:${COLOR_SUCCESS}`);
+  }
+
+  /**
+   * Whispers a success line to the user that sent the command.
+   *
+   * @param {object} msgObj Roll20 chat message object.
+   * @param {string} html Message as HTML.
+   * @param {string} [header="Success"] Short title.
    * @returns {void}
    */
-  function whisperGMSuccess(text, header = 'Success') {
-    sendChat(SCRIPT_NAME, `/w GM ${generateStyledSuccessMessage(text, header)}`);
+  function whisperSenderSuccess(msgObj, html, header = 'Success') {
+    whisperHtml(msgObj, buildSuccess(html, header));
+  }
+
+  /**
+   * Whispers a success line to every GM.
+   *
+   * @param {string} html Message as HTML.
+   * @param {string} [header="Success"] Short title.
+   * @returns {void}
+   */
+  function whisperGMSuccess(html, header = 'Success') {
+    whisperGMHtml(buildSuccess(html, header));
   }
 
   const TRANSLATION$n = {
@@ -6558,84 +6732,127 @@ const ADAMMod = (() => {
   }
 
   /**
+   * The command reference, shown in the chat help and the Help handout.
+   * Help text is in English for all locales: it is technical documentation
+   * whose command words only make sense in English.
+   *
+   * Each section: [title, note or '', [[command, description], ...]].
+   */
+  const HELP_SECTIONS = [
+    [
+      'Movement',
+      `Directions: ${DIRECTIONS.join(', ')} (or full names: north, northeast, etc.)`,
+      [[`${COMMAND} --move <direction>`, 'Move the selected token one step.']],
+    ],
+    ['Facing', '', [[`${COMMAND} --face <direction>`, 'Rotate the token without moving it.']]],
+    [
+      'State',
+      `States: ${ALLOWED_STATES.join(', ')}`,
+      [
+        [`${COMMAND} --state <state>`, 'Set the token movement or action state.'],
+        [`${COMMAND} --action <action>`, 'Alias for state. Also accepts: spellcast, mage-hand.'],
+      ],
+    ],
+    ['Menu', '', [[`${COMMAND} --menu`, 'Open the A.D.A.M. control deck for the selected token.']]],
+    [
+      'Configuration (GM)',
+      '',
+      [
+        [`${COMMAND} --config`, 'Show the current settings.'],
+        [`${COMMAND} --config grid-size <n>`, 'Pixels per grid square (default: 70).'],
+        [`${COMMAND} --config move-distance <n>`, 'Squares per move step (default: 1).'],
+        [`${COMMAND} --config auto-face <on|off>`, 'Rotate the token on move (default: on).'],
+        [`${COMMAND} --config humour <on|off>`, 'Easter egg responses (default: on).'],
+        [`${COMMAND} --config language <locale>`, 'Output language (e.g. fr, de, ja).'],
+        [
+          `${COMMAND} --config profile-creation-mode <mode>`,
+          'Who can create profiles: gm-only (default), gm-approved, all-users.',
+        ],
+        [`${COMMAND} --config reset`, 'Reset all settings to factory defaults.'],
+      ],
+    ],
+    [
+      'Animated Token Profiles',
+      'Profiles map token state + facing direction to rollable token side numbers.',
+      [
+        [`${COMMAND} --profile list`, 'List all configured profiles.'],
+        [`${COMMAND} --profile show`, 'Show the profile assigned to the selected token.'],
+        [`${COMMAND} --profile create <id> <displayName>`, 'Create a new empty profile.'],
+        [
+          `${COMMAND} --profile edit-side <id> <state> <north|south> <n>`,
+          'Set a side mapping in a profile.',
+        ],
+        [`${COMMAND} --profile rename <id> <name>`, 'Rename a profile.'],
+        [`${COMMAND} --profile delete <id>`, 'Delete a profile.'],
+        [`${COMMAND} --profile assign <id>`, 'Assign a profile to the selected token.'],
+        [`${COMMAND} --profile remove`, 'Remove the profile from the selected token.'],
+      ],
+    ],
+    [
+      'GM-approved draft workflow',
+      '',
+      [
+        [`${COMMAND} --profile draft <id> <name>`, 'Submit a profile draft for GM review.'],
+        [
+          `${COMMAND} --profile draft-side <id> <state> <north|south> <n>`,
+          'Add a side mapping to a draft.',
+        ],
+        [`${COMMAND} --profile review`, 'List pending drafts (GM only).'],
+        [`${COMMAND} --profile approve <id>`, 'Approve a draft (GM only).'],
+        [`${COMMAND} --profile reject <id>`, 'Reject a draft (GM only).'],
+      ],
+    ],
+    [
+      'Info',
+      '',
+      [
+        [`${COMMAND} --version`, 'Show version info.'],
+        [`${COMMAND} --credits`, 'Show credits.'],
+        [`${COMMAND} --help`, 'Show this help.'],
+        [`${COMMAND} --install-macro`, 'Install the ADAM-Menu macro (GM only).'],
+      ],
+    ],
+    [
+      'Easter Egg Alias',
+      '',
+      [
+        ['!simon says move <direction>', `Same as ${COMMAND} --move.`],
+        ['!simon says state <state>', `Same as ${COMMAND} --state.`],
+        ['!simon says face <direction>', `Same as ${COMMAND} --face.`],
+        ['!simon says action <action>', `Same as ${COMMAND} --action.`],
+      ],
+    ],
+    [
+      'Journal Command Deck',
+      'Use Roll20 journal entries as control panels. Example button commands:',
+      [
+        [`${COMMAND} --move n`, 'Move north.'],
+        [`${COMMAND} --move nw`, 'Move north-west.'],
+        [`${COMMAND} --menu`, 'Open the control deck.'],
+      ],
+    ],
+  ];
+
+  /**
    * Whispers the full help text to the command sender.
-   * Help text is in English for all locales — it is technical documentation
-   * and command examples that only make sense in English.
    *
    * @param {object} msg Roll20 chat message object.
    * @returns {void}
    */
   function showHelp(msg) {
     const { language } = getSettings();
-
-    const helpLines = [
-      `<strong>A.D.A.M.</strong> — ${t('info.subtitle', language)} v${ADAM_VERSION}<br>`,
-      `<em>${t('info.updatedLabel', language)}: ${ADAM_LAST_UPDATED}</em><br>`,
-
-      '<br><strong>Movement</strong><br>',
-      `<code>!adam --move &lt;direction&gt;</code> — Move selected token one step.<br>`,
-      `<em>Directions: ${DIRECTIONS.join(', ')} (or full names: north, northeast, etc.)</em><br>`,
-
-      '<br><strong>Facing</strong><br>',
-      `<code>!adam --face &lt;direction&gt;</code> — Rotate token without moving.<br>`,
-
-      '<br><strong>State</strong><br>',
-      `<code>!adam --state &lt;state&gt;</code> — Set token movement/action state.<br>`,
-      `<em>States: ${ALLOWED_STATES.join(', ')}</em><br>`,
-
-      '<br><strong>Action</strong><br>',
-      `<code>!adam --action &lt;action&gt;</code> — Alias for state. Also accepts: spellcast, mage-hand.<br>`,
-
-      '<br><strong>Menu</strong><br>',
-      `<code>!adam --menu</code> — Open the A.D.A.M. control deck for the selected token.<br>`,
-
-      '<br><strong>Configuration (GM)</strong><br>',
-      `<code>!adam --config</code> — Show current settings.<br>`,
-      `<code>!adam --config grid-size &lt;n&gt;</code> — Pixels per grid square (default: 70).<br>`,
-      `<code>!adam --config move-distance &lt;n&gt;</code> — Squares per move step (default: 1).<br>`,
-      `<code>!adam --config auto-face &lt;on|off&gt;</code> — Rotate token on move (default: on).<br>`,
-      `<code>!adam --config humour &lt;on|off&gt;</code> — Enable easter egg responses (default: on).<br>`,
-      `<code>!adam --config language &lt;locale&gt;</code> — Set output language (e.g. fr, de, ja).<br>`,
-      `<code>!adam --config profile-creation-mode &lt;mode&gt;</code> — Set who can create profiles: <code>gm-only</code> (default), <code>gm-approved</code>, <code>all-users</code>.<br>`,
-      `<code>!adam --config reset</code> — Reset all settings to factory defaults.<br>`,
-
-      '<br><strong>Animated Token Profiles</strong><br>',
-      `<em>Profiles map token state + facing direction to rollable token side numbers.</em><br>`,
-      `<code>!adam --profile list</code> — List all configured profiles.<br>`,
-      `<code>!adam --profile show</code> — Show profile assigned to selected token.<br>`,
-      `<code>!adam --profile create &lt;id&gt; &lt;displayName&gt;</code> — Create a new empty profile.<br>`,
-      `<code>!adam --profile edit-side &lt;id&gt; &lt;state&gt; &lt;north|south&gt; &lt;n&gt;</code> — Set a side mapping in a profile.<br>`,
-      `<code>!adam --profile rename &lt;id&gt; &lt;name&gt;</code> — Rename a profile.<br>`,
-      `<code>!adam --profile delete &lt;id&gt;</code> — Delete a profile.<br>`,
-      `<code>!adam --profile assign &lt;id&gt;</code> — Assign profile to selected token.<br>`,
-      `<code>!adam --profile remove</code> — Remove profile assignment from selected token.<br>`,
-      '<br><em>GM-Approved mode draft workflow:</em><br>',
-      `<code>!adam --profile draft &lt;id&gt; &lt;name&gt;</code> — Submit a profile draft for GM review.<br>`,
-      `<code>!adam --profile draft-side &lt;id&gt; &lt;state&gt; &lt;north|south&gt; &lt;n&gt;</code> — Add a side mapping to a draft.<br>`,
-      `<code>!adam --profile review</code> — List pending drafts (GM only).<br>`,
-      `<code>!adam --profile approve &lt;id&gt;</code> — Approve a draft (GM only).<br>`,
-      `<code>!adam --profile reject &lt;id&gt;</code> — Reject a draft (GM only).<br>`,
-
-      '<br><strong>Info</strong><br>',
-      `<code>!adam --version</code> — Show version info.<br>`,
-      `<code>!adam --credits</code> — Show credits.<br>`,
-      `<code>!adam --help</code> — Show this help message.<br>`,
-      `<code>!adam --install-macro</code> — Install the ADAM-Menu macro (GM only).<br>`,
-
-      '<br><strong>Easter Egg Alias</strong><br>',
-      `<code>!simon says move &lt;direction&gt;</code> — Equivalent to <code>!adam --move</code>.<br>`,
-      `<code>!simon says state &lt;state&gt;</code> — Equivalent to <code>!adam --state</code>.<br>`,
-      `<code>!simon says face &lt;direction&gt;</code> — Equivalent to <code>!adam --face</code>.<br>`,
-      `<code>!simon says action &lt;action&gt;</code> — Equivalent to <code>!adam --action</code>.<br>`,
-
-      '<br><strong>Journal Command Deck</strong><br>',
-      `<em>Use Roll20 journal entries as control panels. Example button commands:</em><br>`,
-      `<code>!adam --move n</code><br>`,
-      `<code>!adam --move nw</code><br>`,
-      `<code>!adam --menu</code><br>`,
+    const parts = [
+      `<div><strong>A.D.A.M.</strong> — ${t('info.subtitle', language)} v${ADAM_VERSION}</div>`,
+      buildNote(`${t('info.updatedLabel', language)}: ${ADAM_LAST_UPDATED}`),
     ];
-
-    whisperSender(msg, helpLines.join(''), t('titles.adamsHelp', language), 'left');
+    for (const [title, note, commands] of HELP_SECTIONS) {
+      parts.push(buildSectionLabel(title));
+      if (note) parts.push(buildNote(note));
+      for (const [command, description] of commands) {
+        parts.push(buildCommandHelp(command, description));
+      }
+    }
+    whisperSender(msg, parts.join(''), t('titles.adamsHelp', language));
   }
 
   /**
@@ -6664,60 +6881,6 @@ const ADAMMod = (() => {
     whisperSender(msg, t('info.creditsBody', language), t('titles.creditsTitle', language));
   }
 
-  const BTN_STYLE = [
-    `background:${COLOR_ACCENT_DARK}`,
-    `color:${COLOR_TEXT_LIGHT}`,
-    `border:1px solid ${COLOR_ACCENT_TEAL}`,
-    'border-radius:3px',
-    'padding:2px 7px',
-    'display:inline-block',
-    'margin:1px',
-    'font-weight:bold',
-    'text-decoration:none',
-    'font-size:11px',
-    'cursor:pointer',
-  ].join(';');
-
-  const BTN_ACTIVE_STYLE = [
-    `background:${COLOR_ACCENT_TEAL}`,
-    `color:${COLOR_BG_DARK}`,
-    `border:1px solid ${COLOR_ACCENT_TEAL}`,
-    'border-radius:3px',
-    'padding:2px 7px',
-    'display:inline-block',
-    'margin:1px',
-    'font-weight:bold',
-    'text-decoration:none',
-    'font-size:11px',
-    'cursor:pointer',
-  ].join(';');
-
-  /**
-   * Renders a clickable chat-button anchor tag.
-   *
-   * @param {string} label Button label text (HTML-safe).
-   * @param {string} command Roll20 API command executed when clicked.
-   * @param {boolean} [active=false] When true, applies the highlighted active style.
-   * @returns {string} HTML anchor element string.
-   */
-  function makeButton(label, command, active = false) {
-    return `<a href="${command}" style="${active ? BTN_ACTIVE_STYLE : BTN_STYLE}">${label}</a>`;
-  }
-
-  /**
-   * Renders a labelled section block wrapping a row of buttons.
-   *
-   * @param {string} title Section heading text (HTML-safe).
-   * @param {string} buttonsHtml Pre-rendered button HTML to place inside the section.
-   * @returns {string} HTML string for the section.
-   */
-  function makeSection(title, buttonsHtml) {
-    return [
-      `<div style="margin:5px 0 2px; color:${COLOR_ACCENT_TEAL}; font-weight:bold; font-size:10px; text-transform:uppercase; letter-spacing:1px">${title}</div>`,
-      `<div style="margin-bottom:2px">${buttonsHtml}</div>`,
-    ].join('');
-  }
-
   const DIRECTION_LABELS = {
     n: 'N',
     ne: 'NE',
@@ -6728,6 +6891,38 @@ const ADAMMod = (() => {
     w: 'W',
     nw: 'NW',
   };
+
+  // The eight directions laid out as a compass; the centre cell is empty.
+  const COMPASS_ROWS = [
+    ['nw', 'n', 'ne'],
+    ['w', null, 'e'],
+    ['sw', 's', 'se'],
+  ];
+
+  /**
+   * Builds a 3 x 3 compass of direction buttons.
+   *
+   * @param {string} flag Command flag, such as 'move' or 'face'.
+   * @param {string} current Direction the token faces, shown as a primary button.
+   * @returns {string} HTML table.
+   */
+  function buildCompass(flag, current) {
+    const rows = COMPASS_ROWS.map((row) => {
+      const cells = row.map((d) => {
+        if (!d) {
+          return `<td style="width:33%;padding:2px;text-align:center;color:${COLOR_MUTED}">&#9679;</td>`;
+        }
+        const make = d === current ? buildButton : buildSecondaryButton;
+        const button = make(DIRECTION_LABELS[d], `${COMMAND} --${flag} ${d}`).replace(
+          'display:inline-block;margin:1px 2px',
+          'display:block;margin:0;text-align:center'
+        );
+        return `<td style="width:33%;padding:2px">${button}</td>`;
+      });
+      return `<tr>${cells.join('')}</tr>`;
+    });
+    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+  }
 
   /**
    * Whispers the A.D.A.M. control deck menu to the command sender for the given token.
@@ -6743,49 +6938,41 @@ const ADAMMod = (() => {
     const profileId = getTokenProfileId(tokenId);
     const profile = getTokenProfile(tokenId);
     const tokenName = getSafeTokenName(token, 'Unknown Token');
-
-    const moveButtons = DIRECTIONS.map((d) =>
-      makeButton(DIRECTION_LABELS[d], `!adam --move ${d}`)
-    ).join('');
-
-    const faceButtons = DIRECTIONS.map((d) =>
-      makeButton(DIRECTION_LABELS[d], `!adam --face ${d}`)
-    ).join('');
+    const facing = tokenState.currentDirection || 's';
 
     const stateButtons = ALLOWED_STATES.map((s) => {
-      const isCurrent = tokenState.currentState === s;
-      const label = t(`menu.states.${s}`, language);
-      return makeButton(label, `!adam --state ${s}`, isCurrent);
-    }).join('');
+      const make = tokenState.currentState === s ? buildButton : buildSecondaryButton;
+      return make(t(`menu.states.${s}`, language), `${COMMAND} --state ${s}`);
+    });
 
-    const profileLine = profileId
-      ? `<strong>${t('menu.profileLabel', language)}:</strong> ${escapeHtml(profile?.displayName || profileId)}`
+    const profileValue = profileId
+      ? escapeHtml(profile?.displayName || profileId)
       : `<em>${t('menu.noProfile', language)}</em>`;
 
-    const infoHtml = [
-      `<div style="font-size:10px; color:${COLOR_TEXT_DIM}; margin-bottom:6px; border-bottom:1px solid ${COLOR_ACCENT_DARK}; padding-bottom:4px">`,
-      `<strong>${tokenName}</strong> &nbsp;|&nbsp; `,
-      `${t('menu.stateLabel', language)}: <strong>${tokenState.currentState}</strong> &nbsp;|&nbsp; `,
-      `${t('menu.facingLabel', language)}: <strong>${(tokenState.currentDirection || 's').toUpperCase()}</strong> &nbsp;|&nbsp; `,
-      profileLine,
-      '</div>',
-    ].join('');
-
     const menuHtml = [
-      `<div style="background:${COLOR_BG_DARK}; color:${COLOR_TEXT_LIGHT}; border:1px solid ${COLOR_ACCENT_TEAL}; border-radius:6px; padding:8px; font-size:12px">`,
-      `<div style="text-align:center; color:${COLOR_ACCENT_TEAL}; font-weight:bold; font-size:13px; margin-bottom:6px">🤖 ${t('menu.title', language)}</div>`,
-      infoHtml,
-      makeSection(t('menu.movement', language), moveButtons),
-      makeSection(t('menu.facing', language), faceButtons),
-      makeSection(t('menu.state', language), stateButtons),
-      `<div style="margin-top:6px; border-top:1px solid ${COLOR_ACCENT_DARK}; padding-top:4px; text-align:center">`,
-      makeButton(t('menu.help', language), '!adam --help'),
-      makeButton(t('menu.config', language), '!adam --config'),
-      '</div>',
-      '</div>',
+      `<div style="text-align:center;font-weight:bold;margin-bottom:2px">${tokenName}</div>`,
+      buildRow(
+        t('menu.stateLabel', language),
+        `<strong>${escapeHtml(t(`menu.states.${tokenState.currentState}`, language))}</strong>`
+      ),
+      buildRow(t('menu.facingLabel', language), `<strong>${facing.toUpperCase()}</strong>`),
+      buildRow(t('menu.profileLabel', language), profileValue),
+      buildSectionLabel(t('menu.movement', language)),
+      buildCompass('move', ''),
+      buildSectionLabel(t('menu.facing', language)),
+      buildCompass('face', facing),
+      buildSectionLabel(t('menu.state', language)),
+      buildButtonGrid(stateButtons, 4),
+      buildButtonGrid(
+        [
+          buildSecondaryButton(t('menu.help', language), `${COMMAND} --help`),
+          buildSecondaryButton(t('menu.config', language), `${COMMAND} --config`),
+        ],
+        2
+      ),
     ].join('');
 
-    whisperSender(msg, menuHtml, t('titles.adamsMenu', language), 'left');
+    whisperSender(msg, menuHtml, t('titles.adamsMenu', language));
   }
 
   /**
@@ -7210,7 +7397,7 @@ const ADAMMod = (() => {
       `<strong>${t('settings.profileCreationMode', lang)}:</strong> ${s.profileCreationMode}<br>`,
     ].join('');
 
-    whisperSender(msg, lines, t('titles.adamsSettings', lang), 'left');
+    whisperSender(msg, lines, t('titles.adamsSettings', lang));
   }
 
   /**
@@ -7487,7 +7674,7 @@ const ADAMMod = (() => {
         return `&bull; <strong>${escapeHtml(p.id)}</strong> — ${escapeHtml(p.displayName)}${ownerTag}`;
       })
       .join('<br>');
-    whisperSender(msg, items, t('titles.profiles', language), 'left');
+    whisperSender(msg, items, t('titles.profiles', language));
     return true;
   }
 
@@ -7520,8 +7707,7 @@ const ADAMMod = (() => {
       `<strong>${t('profiles.id', language)}:</strong> ${escapeHtml(profileId)}<br>` +
         `<strong>${t('profiles.displayName', language)}:</strong> ${escapeHtml(profile.displayName) || none}<br>` +
         `<strong>${t('profiles.mappedStates', language)}:</strong> ${stateList || none}${ownerLine}`,
-      t('titles.tokenProfile', language),
-      'left'
+      t('titles.tokenProfile', language)
     );
     return true;
   }
@@ -7701,7 +7887,7 @@ const ADAMMod = (() => {
       `<strong>${t('profiles.submittedBy', language)}:</strong> ${escapeHtml(submitterName)}<br>`,
       `<em>${t('profiles.approveHint', language)}</em>`,
     ].join('');
-    whisperGMCard(body, t('titles.draftNotification', language), 'left');
+    whisperGMCard(body, t('titles.draftNotification', language));
   }
 
   /**
@@ -7812,7 +7998,7 @@ const ADAMMod = (() => {
           ` <em>(${t('profiles.submittedBy', language)}: ${escapeHtml(playerName(d.submittedBy, d.submittedBy))})</em>`
       )
       .join('<br>');
-    whisperSender(msg, items, t('titles.pendingDrafts', language), 'left');
+    whisperSender(msg, items, t('titles.pendingDrafts', language));
     return true;
   }
 
@@ -8308,7 +8494,7 @@ const ADAMMod = (() => {
     applyGlobalConfig();
     const { language } = getSettings();
     log(`-=> ${SCRIPT_NAME} v${ADAM_VERSION} [Updated: ${ADAM_LAST_UPDATED}] <=-`);
-    whisperGM(
+    whisperGMCard(
       `<strong>${t('info.ready', language)}</strong> (v${ADAM_VERSION})`,
       t('titles.scriptReady', language)
     );

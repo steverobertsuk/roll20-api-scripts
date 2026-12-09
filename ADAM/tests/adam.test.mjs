@@ -194,7 +194,7 @@ test('profile usage errors and unknown subcommands', () => {
   const api = game();
   let n = api.chat.length;
   api.command('!adam --profile');
-  assert.match(api.chatSince(n), /Usage: <code>!adam --profile/);
+  assert.match(api.chatSince(n), /Usage: <code[^>]*>!adam --profile/);
   n = api.chat.length;
   api.command('!adam --profile fly');
   assert.match(api.chatSince(n), /Unknown profile subcommand: <strong>fly/);
@@ -283,4 +283,74 @@ test('One-Click values that are not valid are skipped', () => {
   assert.equal(api.adam().settings.gridSize, 70);
   assert.equal(api.adam().settings.humour, false);
   assert.ok(api.logs.some((l) => l.includes('ignored One-Click option grid-size')));
+});
+
+/**
+ * Returns the opening tag of a chat message or handout, after any whisper prefix.
+ *
+ * @param {string} html Message text.
+ * @returns {string} First tag.
+ */
+function firstTag(html) {
+  const body = html.replace(/^\/w (?:gm|"[^"]*") /, '');
+  return body.slice(0, body.indexOf('>') + 1);
+}
+
+test('every chat message and handout sets its own background and text colour (light and dark themes)', () => {
+  const api = game();
+  const tok = api.token('Hero', { controlledby: 'p1' });
+  const commands = [
+    ['!adam --help'],
+    ['!adam --version'],
+    ['!adam --credits'],
+    ['!adam --menu', [tok]],
+    ['!adam --menu'],
+    ['!adam --move n', [tok]],
+    ['!adam --move w', [tok]],
+    ['!adam --move w', [tok]],
+    ['!adam --face e', [tok]],
+    ['!adam --state rage', [tok]],
+    ['!adam --state rage', [tok]],
+    ['!adam --action dash', [tok]],
+    ['!adam --config'],
+    ['!adam --config humour on'],
+    ['!adam --config grid-size 2'],
+    ['!adam --config', [], 'p1'],
+    ['!adam --profile list'],
+    ['!adam --profile create hero Hero'],
+    ['!adam --profile list'],
+    ['!adam --profile assign hero', [tok]],
+    ['!adam --profile show', [tok]],
+    ['!adam --config profile-creation-mode gm-approved'],
+    ['!adam --profile draft wolf Wolf', [], 'p1'],
+    ['!adam --profile review'],
+    ['!adam --install-macro'],
+    ['!adam --bogus'],
+    ['!simon says move s', [tok]],
+    ['!simon dance'],
+    ['!adam --config language fr'],
+    ['!adam --menu', [tok]],
+  ];
+  for (const [content, selected = [], player = 'gm1'] of commands) {
+    api.command(content, selected, player);
+  }
+  const outputs = [
+    ...api.chat.map((c) => c.text),
+    ...[...api.objects.values()]
+      .filter((o) => o.attrs._type === 'handout')
+      .map((o) => o.attrs.notes),
+  ];
+  assert.ok(outputs.length > 30);
+  for (const html of outputs) {
+    const tag = firstTag(html);
+    assert.match(tag, /^<(div|table)\b/, html.slice(0, 120));
+    assert.match(tag, /background/, tag);
+    assert.match(tag, /[;"]color:/, tag);
+  }
+});
+
+test('whispers are not archived', () => {
+  const api = game();
+  api.command('!adam --help');
+  assert.ok(api.chat.every((c) => c.options?.noarchive === true));
 });

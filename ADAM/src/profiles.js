@@ -208,7 +208,7 @@ function profileList(msg) {
       return `&bull; <strong>${escapeHtml(p.id)}</strong> — ${escapeHtml(p.displayName)}${ownerTag}`;
     })
     .join('<br>');
-  whisperSender(msg, items, t('titles.profiles', language), 'left');
+  whisperSender(msg, items, t('titles.profiles', language));
   return true;
 }
 
@@ -241,8 +241,7 @@ function profileShow(msg) {
     `<strong>${t('profiles.id', language)}:</strong> ${escapeHtml(profileId)}<br>` +
       `<strong>${t('profiles.displayName', language)}:</strong> ${escapeHtml(profile.displayName) || none}<br>` +
       `<strong>${t('profiles.mappedStates', language)}:</strong> ${stateList || none}${ownerLine}`,
-    t('titles.tokenProfile', language),
-    'left'
+    t('titles.tokenProfile', language)
   );
   return true;
 }
@@ -420,7 +419,7 @@ function notifyGmsOfDraft(profileId, submitterName) {
     `<strong>${t('profiles.submittedBy', language)}:</strong> ${escapeHtml(submitterName)}<br>`,
     `<em>${t('profiles.approveHint', language)}</em>`,
   ].join('');
-  whisperGMCard(body, t('titles.draftNotification', language), 'left');
+  whisperGMCard(body, t('titles.draftNotification', language));
 }
 
 /**
@@ -527,7 +526,7 @@ function profileReview(msg, { isGM }) {
         ` <em>(${t('profiles.submittedBy', language)}: ${escapeHtml(playerName(d.submittedBy, d.submittedBy))})</em>`
     )
     .join('<br>');
-  whisperSender(msg, items, t('titles.pendingDrafts', language), 'left');
+  whisperSender(msg, items, t('titles.pendingDrafts', language));
   return true;
 }
 

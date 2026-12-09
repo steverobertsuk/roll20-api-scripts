@@ -190,7 +190,7 @@ export function showSettingsCard(msg) {
     `<strong>${t('settings.profileCreationMode', lang)}:</strong> ${s.profileCreationMode}<br>`,
   ].join('');
 
-  whisperSender(msg, lines, t('titles.adamsSettings', lang), 'left');
+  whisperSender(msg, lines, t('titles.adamsSettings', lang));
 }
 
 /**

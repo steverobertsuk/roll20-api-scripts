@@ -1,69 +1,16 @@
-import {
-  ALLOWED_STATES,
-  DIRECTIONS,
-  COLOR_BG_DARK,
-  COLOR_TEXT_LIGHT,
-  COLOR_ACCENT_TEAL,
-  COLOR_ACCENT_DARK,
-  COLOR_TEXT_DIM,
-} from './constants.js';
+import { ALLOWED_STATES, COMMAND, COLOR_MUTED } from './constants.js';
 import { getTokenState, getTokenProfile, getTokenProfileId, getSettings } from './state.js';
-import { escapeHtml, getSafeTokenName, whisperSender } from './messages.js';
+import {
+  escapeHtml,
+  getSafeTokenName,
+  whisperSender,
+  buildButton,
+  buildButtonGrid,
+  buildSecondaryButton,
+  buildSectionLabel,
+  buildRow,
+} from './messages.js';
 import { t } from './i18n.js';
-
-const BTN_STYLE = [
-  `background:${COLOR_ACCENT_DARK}`,
-  `color:${COLOR_TEXT_LIGHT}`,
-  `border:1px solid ${COLOR_ACCENT_TEAL}`,
-  'border-radius:3px',
-  'padding:2px 7px',
-  'display:inline-block',
-  'margin:1px',
-  'font-weight:bold',
-  'text-decoration:none',
-  'font-size:11px',
-  'cursor:pointer',
-].join(';');
-
-const BTN_ACTIVE_STYLE = [
-  `background:${COLOR_ACCENT_TEAL}`,
-  `color:${COLOR_BG_DARK}`,
-  `border:1px solid ${COLOR_ACCENT_TEAL}`,
-  'border-radius:3px',
-  'padding:2px 7px',
-  'display:inline-block',
-  'margin:1px',
-  'font-weight:bold',
-  'text-decoration:none',
-  'font-size:11px',
-  'cursor:pointer',
-].join(';');
-
-/**
- * Renders a clickable chat-button anchor tag.
- *
- * @param {string} label Button label text (HTML-safe).
- * @param {string} command Roll20 API command executed when clicked.
- * @param {boolean} [active=false] When true, applies the highlighted active style.
- * @returns {string} HTML anchor element string.
- */
-function makeButton(label, command, active = false) {
-  return `<a href="${command}" style="${active ? BTN_ACTIVE_STYLE : BTN_STYLE}">${label}</a>`;
-}
-
-/**
- * Renders a labelled section block wrapping a row of buttons.
- *
- * @param {string} title Section heading text (HTML-safe).
- * @param {string} buttonsHtml Pre-rendered button HTML to place inside the section.
- * @returns {string} HTML string for the section.
- */
-function makeSection(title, buttonsHtml) {
-  return [
-    `<div style="margin:5px 0 2px; color:${COLOR_ACCENT_TEAL}; font-weight:bold; font-size:10px; text-transform:uppercase; letter-spacing:1px">${title}</div>`,
-    `<div style="margin-bottom:2px">${buttonsHtml}</div>`,
-  ].join('');
-}
 
 const DIRECTION_LABELS = {
   n: 'N',
@@ -75,6 +22,38 @@ const DIRECTION_LABELS = {
   w: 'W',
   nw: 'NW',
 };
+
+// The eight directions laid out as a compass; the centre cell is empty.
+const COMPASS_ROWS = [
+  ['nw', 'n', 'ne'],
+  ['w', null, 'e'],
+  ['sw', 's', 'se'],
+];
+
+/**
+ * Builds a 3 x 3 compass of direction buttons.
+ *
+ * @param {string} flag Command flag, such as 'move' or 'face'.
+ * @param {string} current Direction the token faces, shown as a primary button.
+ * @returns {string} HTML table.
+ */
+function buildCompass(flag, current) {
+  const rows = COMPASS_ROWS.map((row) => {
+    const cells = row.map((d) => {
+      if (!d) {
+        return `<td style="width:33%;padding:2px;text-align:center;color:${COLOR_MUTED}">&#9679;</td>`;
+      }
+      const make = d === current ? buildButton : buildSecondaryButton;
+      const button = make(DIRECTION_LABELS[d], `${COMMAND} --${flag} ${d}`).replace(
+        'display:inline-block;margin:1px 2px',
+        'display:block;margin:0;text-align:center'
+      );
+      return `<td style="width:33%;padding:2px">${button}</td>`;
+    });
+    return `<tr>${cells.join('')}</tr>`;
+  });
+  return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+}
 
 /**
  * Whispers the A.D.A.M. control deck menu to the command sender for the given token.
@@ -90,47 +69,39 @@ export function showTokenMenu(msg, token) {
   const profileId = getTokenProfileId(tokenId);
   const profile = getTokenProfile(tokenId);
   const tokenName = getSafeTokenName(token, 'Unknown Token');
-
-  const moveButtons = DIRECTIONS.map((d) =>
-    makeButton(DIRECTION_LABELS[d], `!adam --move ${d}`)
-  ).join('');
-
-  const faceButtons = DIRECTIONS.map((d) =>
-    makeButton(DIRECTION_LABELS[d], `!adam --face ${d}`)
-  ).join('');
+  const facing = tokenState.currentDirection || 's';
 
   const stateButtons = ALLOWED_STATES.map((s) => {
-    const isCurrent = tokenState.currentState === s;
-    const label = t(`menu.states.${s}`, language);
-    return makeButton(label, `!adam --state ${s}`, isCurrent);
-  }).join('');
+    const make = tokenState.currentState === s ? buildButton : buildSecondaryButton;
+    return make(t(`menu.states.${s}`, language), `${COMMAND} --state ${s}`);
+  });
 
-  const profileLine = profileId
-    ? `<strong>${t('menu.profileLabel', language)}:</strong> ${escapeHtml(profile?.displayName || profileId)}`
+  const profileValue = profileId
+    ? escapeHtml(profile?.displayName || profileId)
     : `<em>${t('menu.noProfile', language)}</em>`;
 
-  const infoHtml = [
-    `<div style="font-size:10px; color:${COLOR_TEXT_DIM}; margin-bottom:6px; border-bottom:1px solid ${COLOR_ACCENT_DARK}; padding-bottom:4px">`,
-    `<strong>${tokenName}</strong> &nbsp;|&nbsp; `,
-    `${t('menu.stateLabel', language)}: <strong>${tokenState.currentState}</strong> &nbsp;|&nbsp; `,
-    `${t('menu.facingLabel', language)}: <strong>${(tokenState.currentDirection || 's').toUpperCase()}</strong> &nbsp;|&nbsp; `,
-    profileLine,
-    '</div>',
-  ].join('');
-
   const menuHtml = [
-    `<div style="background:${COLOR_BG_DARK}; color:${COLOR_TEXT_LIGHT}; border:1px solid ${COLOR_ACCENT_TEAL}; border-radius:6px; padding:8px; font-size:12px">`,
-    `<div style="text-align:center; color:${COLOR_ACCENT_TEAL}; font-weight:bold; font-size:13px; margin-bottom:6px">🤖 ${t('menu.title', language)}</div>`,
-    infoHtml,
-    makeSection(t('menu.movement', language), moveButtons),
-    makeSection(t('menu.facing', language), faceButtons),
-    makeSection(t('menu.state', language), stateButtons),
-    `<div style="margin-top:6px; border-top:1px solid ${COLOR_ACCENT_DARK}; padding-top:4px; text-align:center">`,
-    makeButton(t('menu.help', language), '!adam --help'),
-    makeButton(t('menu.config', language), '!adam --config'),
-    '</div>',
-    '</div>',
+    `<div style="text-align:center;font-weight:bold;margin-bottom:2px">${tokenName}</div>`,
+    buildRow(
+      t('menu.stateLabel', language),
+      `<strong>${escapeHtml(t(`menu.states.${tokenState.currentState}`, language))}</strong>`
+    ),
+    buildRow(t('menu.facingLabel', language), `<strong>${facing.toUpperCase()}</strong>`),
+    buildRow(t('menu.profileLabel', language), profileValue),
+    buildSectionLabel(t('menu.movement', language)),
+    buildCompass('move', ''),
+    buildSectionLabel(t('menu.facing', language)),
+    buildCompass('face', facing),
+    buildSectionLabel(t('menu.state', language)),
+    buildButtonGrid(stateButtons, 4),
+    buildButtonGrid(
+      [
+        buildSecondaryButton(t('menu.help', language), `${COMMAND} --help`),
+        buildSecondaryButton(t('menu.config', language), `${COMMAND} --config`),
+      ],
+      2
+    ),
   ].join('');
 
-  whisperSender(msg, menuHtml, t('titles.adamsMenu', language), 'left');
+  whisperSender(msg, menuHtml, t('titles.adamsMenu', language));
 }
