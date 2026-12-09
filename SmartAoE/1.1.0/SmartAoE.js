@@ -6213,6 +6213,21 @@ const SmartAoE = (() => {
   };
 
   /**
+   * Converts an `--offset` value from grid squares to pixels. On a token bigger than one square the offset is
+   * measured from the token's edge, so half the token's size is added in the offset's direction.
+   *
+   * @param {number} offset - Offset in grid squares (may be negative).
+   * @param {number} size - Origin token width or height in pixels.
+   * @param {number} gridIncrement - Page snapping increment.
+   * @returns {number} Offset in pixels.
+   */
+  const offsetToPixels = function (offset, size, gridIncrement) {
+    const px = offset * 70 * gridIncrement;
+    if (size <= 70 * gridIncrement || offset === 0) return px;
+    return offset > 0 ? px + size / 2 : px - size / 2;
+  };
+
+  /**
    * Handles `!smartaoe {{ --param|value ... }}`. Parses the AoE definition (shape, size, origin, colours, save and
    * damage rules, markers, sounds, chat-card styling, resources, turn tracker), finds the caster token (selected or
    * via --selectedID/--playerID when called by another script), and checks and spends any resource. It then spawns the
@@ -6980,21 +6995,8 @@ const SmartAoE = (() => {
     pageGridIncrement = thePage.get('snapping_increment');
 
     //convert user input to pixels using current grid size & origin token size
-    if (offsetX > 0 && originWidth > 70 * pageGridIncrement) {
-      offsetX = offsetX * 70 * pageGridIncrement + originWidth / 2;
-    } else if (offsetX < 0 && originWidth > 70 * pageGridIncrement) {
-      offsetX = offsetX * 70 * pageGridIncrement - originWidth / 2;
-    } else {
-      offsetX = offsetX * 70 * pageGridIncrement;
-    }
-
-    if (offsetY > 0 && originHeight > 70 * pageGridIncrement) {
-      offsetY = offsetY * 70 * pageGridIncrement + originHeight / 2;
-    } else if (offsetX < 0 && originHeight > 70 * pageGridIncrement) {
-      offsetY = offsetY * 70 * pageGridIncrement - originHeight / 2;
-    } else {
-      offsetY = offsetY * 70 * pageGridIncrement;
-    }
+    offsetX = offsetToPixels(offsetX, originWidth, pageGridIncrement);
+    offsetY = offsetToPixels(offsetY, originHeight, pageGridIncrement);
 
     const spawnX_max = parseInt(thePage.get('width')) * 70; //page size in pixels
     const spawnY_max = parseInt(thePage.get('height')) * 70;

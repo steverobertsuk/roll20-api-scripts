@@ -5,12 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Dates f
 
 ## [1.1.0] - 2026-12-09
 
-Tidying from a SonarQube scan. There is no change in behaviour.
+Work in progress.
 
 ### Changed
 
 - Applying damage reads each bar with `forEach` instead of a `map` whose result was thrown away.
 - A line with a fixed length no longer passes an extra, unused argument when placing its end point.
+- Working variables that every function shared are now declared where they are used, so two AoEs redrawn at the same time can no longer mix up each other's squares.
+
+### Fixed
+
+- **`--offset` with a negative y value on a large token.** On a token bigger than one square, the y offset was moved by half the token's height in the direction of the x offset, not its own. An AoE offset straight up from a large token (`--offset|0,-2`) started half a token too low.
 
 ## [1.0.3] – 2026-11-02
 
