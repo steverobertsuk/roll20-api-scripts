@@ -11,6 +11,7 @@ Work in progress.
 
 - Applying damage reads each bar with `forEach` instead of a `map` whose result was thrown away.
 - A line with a fixed length no longer passes an extra, unused argument when placing its end point.
+- **The script is now built from modules** in `src/` with Rollup (`npm run build`), like the other MidNiteShadow7 Mods, with `npm test` for the Node tests. The Mod still installs as one `SmartAoE.js`. Its public API (`SmartAoE.ObserveTokenChange`, `SmartAoE.ZeroHPMarkers`) is unchanged.
 - Working variables that every function shared are now declared where they are used, so two AoEs redrawn at the same time can no longer mix up each other's squares.
 
 ### Fixed

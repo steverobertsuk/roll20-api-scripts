@@ -1,20 +1,19 @@
-// ========================
-// === SmartAoE v1.1.0 ===
-// ========================
-
-// AUTHORS:
-//  - David M. (djmoorehead): https://app.roll20.net/users/3987469 (original author, 0.x)
-//  - MidNiteShadow7: https://app.roll20.net/users/16506286/midniteshadow7 (1.0.x fixes and refactor)
-
-// Draws areas of effect on gridded maps, decides which squares and tokens they cover, and can roll
-// saves, apply damage and markers, and post a results card. Requires libInline.
-
+/**
+ * NOTE: GENERATED FILE - DO NOT EDIT DIRECTLY.
+ * NOTE: Source files live under src/ and are bundled with `npm run build`.
+ * ------------------------------------------------
+ * Name: SmartAoE
+ * Script: SmartAoE.js
+ * Version: 1.1.0
+ * Built: 2026-12-09T03:20:00.701Z
+ */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
-
-const SmartAoE = (() => {
+const SmartAoEMod = (() => {
   'use strict';
 
   // ————— CONSTANTS & STATE —————
+  // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
+
   const scriptName = 'SmartAoE';
   const version = '1.1.0';
   const schemaVersion = '0.1';
@@ -98,6 +97,7 @@ const SmartAoE = (() => {
   //---------------------------------------------------------------------------------------
   // Handles registering token change events for other api scripts
   //---------------------------------------------------------------------------------------
+
   const observers = {
     tokenChange: [],
   };
@@ -135,687 +135,257 @@ const SmartAoE = (() => {
   //---------------------------------------------------------------------------------------
   //---------------------------------------------------------------------------------------
 
-  // ————— UTILITIES —————
+  // ————— DAMAGE & MARKERS —————
+
   /**
-   * Checks whether a value is a finite number (excludes NaN, Infinity and numeric strings).
+   * Deletes a graphic from the board if it still exists.
    *
-   * @param {*} value - Value to test.
-   * @returns {boolean} True if value is a finite number.
+   * @param {string} tokID - Roll20 graphic ID.
    */
-  const isNumber = function isNumber(value) {
-    return typeof value === 'number' && isFinite(value);
+  const removeToken = function (tokID) {
+    const tok = getObj('graphic', tokID);
+
+    if (tok) {
+      tok.remove();
+    }
   };
 
-  //Jukebox function taken from Kurt J.'s Scriptcards script'
   /**
-   * Starts playing the jukebox track with the given title. Whispers an error to chat if no such track exists.
-   * Adapted from Kurt J.'s ScriptCards script.
+   * Applies damage (or healing, if negative) to a token's bar(s), cascading leftover damage or healing to the next bar;
+   * damage never goes below 0 and healing never goes above max. Adds or removes the 0 HP marker, optionally removes
+   * the token at 0 HP, and otherwise updates the bars and notifies observers.
    *
-   * @param {string} trackname - Title of the Roll20 jukebox track.
-   * @param {string} whisperString - Whisper prefix (e.g. '/w gm') used for the error message.
+   * @param {string} tokID - Roll20 graphic (token) ID.
+   * @param {string} name - Name to show in the result message.
+   * @param {Array<number|string>} bar - Bar numbers (1-3) to apply to, in order.
+   * @param {Array<number|string>} damageArr - Damage amounts to add together (negative heals).
+   * @param {string} zeroHPmarker - Status marker(s) for 0 HP (comma-separated); also recorded via
+   *   rememberZeroHPMarkers.
+   * @param {boolean} [removeAtZero=false] - Remove the token when its last bar reaches 0.
+   * @returns {string} Summary such as "Applied 12 damage to Goblin" or "Healed Goblin by 5".
    */
-  const playJukeboxTrack = function (trackname, whisperString) {
-    const track = findObjs({ type: 'jukeboxtrack', title: trackname })[0];
-    if (track) {
-      track.set('softstop', false);
-      track.set('playing', true);
+  const applyDamage = function (tokID, name, bar, damageArr, zeroHPmarker, removeAtZero = false) {
+    let returnString;
+    rememberZeroHPMarkers(zeroHPmarker); //before the marker is added, so observers can recognise it
+    const tok = getObj('graphic', tokID);
+    const currentHP = [];
+    const maxHP = [];
+    const newHP = [];
+    let amountHealed;
+    let remainingDamage;
+
+    //Multiple bar values may be present. bar is an array of 1 to 3 elements. Damage will apply to them in order, cascading down if more damage remains.
+    if (bar.length > 0) {
+      bar.forEach((b) => {
+        currentHP.push(parseInt(tok.get(`bar${b}_value`)) || 0);
+        maxHP.push(parseInt(tok.get(`bar${b}_max`)) || 99999);
+      });
     } else {
-      sendChat(scriptName, `${whisperString} Error: Jukebox track ${trackname} not found in game`);
+      currentHP.push(0);
+      maxHP.push(0);
     }
-  };
 
-  /**
-   * Adds a custom entry to, or removes a SmartAoE entry from, the Campaign turn order and writes it back to Campaign().
-   * Added turns are inserted directly after the current turn and, when linked, tagged with a smartaoeid so they can
-   * be removed when the control token is deleted.
-   *
-   * @param {string} operation - 'add' or 'remove'; anything else is a no-op.
-   * @param {string} turnName - Custom name shown in the turn tracker (add only).
-   * @param {number|string} turnValue - Initial turn value 'pr' (add only).
-   * @param {string} turnFormula - Turn tracker formula applied each round (add only).
-   * @param {string} controlTokID - Control token id stored as smartaoeid (add) or used to find the turn to remove
-   *   (remove).
-   * @param {string} pageID - Page id stored on the turn entry (add only).
-   * @param {boolean} [linkToToken=true] - Whether to tag the added turn with smartaoeid so it is removed with the
-   *   control token.
-   */
-  const modifyTurnTracker = function (
-    operation,
-    turnName,
-    turnValue,
-    turnFormula,
-    controlTokID,
-    pageID,
-    linkToToken = true,
-  ) {
-    let turnOrder;
-    if (Campaign().get('turnorder') !== '') {
-      turnOrder = JSON.parse(Campaign().get('turnorder'));
+    const damage = damageArr.map((e) => parseInt(e)).reduce((a, b) => a + b);
+
+    if (damage >= 0) {
+      //damage can't reduce below 0
+      //first bar value
+      newHP.push(Math.max(currentHP[0] - damage, 0));
+      if (damage > currentHP[0] && bar.length > 1) {
+        remainingDamage = damage - currentHP[0];
+        //second bar value
+        newHP.push(Math.max(currentHP[1] - remainingDamage, 0));
+        if (remainingDamage > currentHP[1] && bar.length > 2) {
+          remainingDamage = remainingDamage - currentHP[1];
+          //third bar value
+          newHP.push(Math.max(currentHP[2] - remainingDamage, 0));
+        }
+      }
+      returnString = `Applied ${damage} damage to ${name}`;
     } else {
-      turnOrder = [];
-    }
-
-    switch (operation) {
-      case 'add':
-        //Add custom turn immediately after the current turn.
-        //      NOTE: we add an additional parameter "smartaoeid". This is to allow removal of the turn when the controlTok is deleted
-        //      We could have used the normal "id" parameter, but the turn tracker won't allow us to override the name if we do so. Defaulting to the name of the controlTok rather than the AoE effect name
-        let newTurn;
-        if (linkToToken) {
-          newTurn = {
-            id: '-1',
-            pr: turnValue,
-            custom: turnName,
-            _pageid: pageID,
-            formula: turnFormula,
-            smartaoeid: controlTokID,
-          };
-        } else {
-          newTurn = { id: '-1', pr: turnValue, custom: turnName, _pageid: pageID, formula: turnFormula };
+      //negative damage = healing! Can't heal above max.
+      //Heal the first bar up to its max, then cascade only the leftover healing to the next bar.
+      //A bar already above its max (e.g. temp HP) is left as-is rather than reduced to max.
+      let remainingHeal = Math.abs(damage);
+      amountHealed = 0;
+      for (let i = 0; i < currentHP.length; i++) {
+        if (i > 0 && remainingHeal <= 0) {
+          break;
         }
-        turnOrder.splice(1, 0, newTurn);
-        Campaign().set('turnorder', JSON.stringify(turnOrder));
-        break;
-      case 'remove':
-        const turnIndex = turnOrder.findIndex((t) => t.smartaoeid === controlTokID);
-        if (turnIndex > -1) {
-          turnOrder.splice(turnIndex, 1);
-          Campaign().set('turnorder', JSON.stringify(turnOrder));
-        }
-        break;
-      default:
-        break;
-    }
-  };
-
-  // ————— CHAT CARD OUTPUT —————
-  /**
-   * Builds the opening HTML of the chat card: the outer container and the title/subtitle header.
-   * The subtitle is leftsub and rightsub joined by subtitleseperator, or whichever one is non-empty. Style
-   * placeholders are filled from cardParameters.
-   *
-   * @param {object} cardParameters - Chat card style/content settings (title, leftsub, rightsub, subtitleseperator,
-   *   colours, fonts).
-   * @returns {string} HTML for the card header (outer divs are closed later by buildTableBody/buildGMOutput).
-   */
-  const buildTitle = function (cardParameters) {
-    let subtitle = '';
-    if (cardParameters.leftsub !== '' && cardParameters.rightsub !== '') {
-      subtitle = cardParameters.leftsub + cardParameters.subtitleseperator + cardParameters.rightsub;
-    }
-    if (cardParameters.leftsub !== '' && cardParameters.rightsub === '') {
-      subtitle = cardParameters.leftsub;
-    }
-    if (cardParameters.leftsub === '' && cardParameters.rightsub !== '') {
-      subtitle = cardParameters.rightsub;
-    }
-
-    let output =
-      `<div style="margin-left:!{leftmargin}">` +
-      `<div style="display: table; border: !{tableborder}; background-color: !{tablebgcolor}; width: 270px; text-align: left; border-radius: !{tableborderradius}; border-collapse: separate; box-shadow: !{tableshadow}">` +
-      `<div style="display: table-header-group; background-image: !{titlecardbackground}; border-bottom: !{titlecardbottomborder};">` +
-      `<div style="display: table-row;">` +
-      `<div style="display: table-cell; padding: 2px 2px; text-align: center; border-bottom: 2px solid #444444;border-top-left-radius: !{tableborderradius};border-top-right-radius: !{tableborderradius};">` +
-      `<span style="font-family: !{titlefontface}; font-style:normal; font-size: !{titlefontsize}; line-height: !{titlefontlineheight}; font-weight: bold; color: !{titlefontcolor}; text-shadow: -1px 1px 0 #000, 1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;">${cardParameters.title}</span>` +
-      `<br><span style="font-family: !{subtitlefontface}; font-variant: normal; font-size: !{subtitlefontsize}; font-style:normal; font-weight: bold; color: !{subtitlefontcolor}; ">${subtitle}</span>` +
-      `</div>` +
-      `</div>` +
-      `</div>`;
-    output = replaceStyleInformation(output, cardParameters);
-    return output;
-  };
-
-  //Inline roll for a plain-number damage formula. Roll20 can't start an inline roll with a negative number,
-  //so healing amounts are written as "0 - n". Non-numeric values count as 0.
-  /**
-   * Turns a plain-number damage value into an inline-roll string. Negative (healing) values are written as '0 - n'
-   * because Roll20 inline rolls cannot start with a negative number.
-   *
-   * @param {number} base - Flat damage amount; non-finite values are treated as 0.
-   * @returns {string} Inline-roll string such as '[[5]]' or '[[0 - 5]]'.
-   */
-  const baseDamageFormula = function (base) {
-    const n = Number.isFinite(base) ? base : 0;
-    return n < 0 ? `[[0 - ${Math.abs(n)}]]` : `[[${n}]]`;
-  };
-
-  //Damage row(s) for the chat card: every damage roll with a non-zero result is shown, so formula 2
-  //still appears when formula 1 is absent. Returns '' when there is no damage to show.
-  /**
-   * Builds the damage section of the chat card from the rolled damage results. Every roll with a non-zero result is
-   * shown, so damage 2 still appears when damage 1 is absent.
-   *
-   * @param {object[]} damageRolls - Damage roll results, each with styled_1 (inline-roll HTML) and result_1 (array of
-   *   totals).
-   * @param {object} aoeLink - AoE link object from state; supplies damageType1/damageType2 and cardParameters.
-   * @returns {string} HTML for the damage row, or '' when there is no damage to show.
-   */
-  const buildDamageRows = function (damageRolls, aoeLink) {
-    const shown = damageRolls
-      .map((r, idx) => {
-        return {
-          styled: r.styled_1,
-          type: idx === 0 ? aoeLink.damageType1 : aoeLink.damageType2,
-          value: r.result_1 ? r.result_1[0] : 0,
-        };
-      })
-      .filter((r) => r.value);
-    if (shown.length === 0) {
-      return '';
-    }
-    const second = shown[1] || { styled: '', type: '' };
-    return buildDamageRow(shown[0].styled, shown[0].type, second.styled, second.type, aoeLink.cardParameters);
-  };
-
-  /**
-   * Builds a one-row HTML table showing one or two damage rolls with their damage types.
-   *
-   * @param {string} damRoll1 - Inline-roll HTML for the first damage roll.
-   * @param {string} damType1 - Damage type label for the first roll.
-   * @param {string} [damRoll2=''] - Inline-roll HTML for the second damage roll; omitted from the row when empty.
-   * @param {string} [damType2=''] - Damage type label for the second roll.
-   * @param {object} cardParameters - Chat card style settings used to fill placeholders.
-   * @returns {string} HTML table for the damage row.
-   */
-  const buildDamageRow = function (damRoll1, damType1, damRoll2 = '', damType2 = '', cardParameters) {
-    const damageCell = (roll, type) =>
-      `<td style="width:270px;padding:3px;line-height: !{lineheight};width:100%;vertical-align:middle;text-align:center;font-weight:bold; font-size:!{bodyfontsize}; font-family: !{bodyfontface}">` +
-      `<span>Dmg:</span>` +
-      `${roll}` +
-      `<span>${type}</span>` +
-      `</td>`;
-
-    let rowData = damageCell(damRoll1, damType1);
-    if (damRoll2 !== '') {
-      rowData = rowData + damageCell(damRoll2, damType2);
-    }
-
-    let output =
-      `<table style="width:270px; border-collapse:collapse; table-layout:fixed; width 270px; font-size:!{bodyfontsize}; font-family: !{bodyfontface}; border-bottom: 2px solid #444444;">` +
-      `<tr style="background: !{tablebgcolor}; text-align:center">${rowData}</tr>` +
-      `</table>`;
-
-    output = replaceStyleInformation(output, cardParameters);
-    return output;
-  };
-
-  /**
-   * Colours for the next row of the saving-throw table, alternating odd/even rows via the shared row counter.
-   *
-   * @param {object} cardParameters - Chat card style settings, including odd/even row colours.
-   * @returns {{rowBackground:string, fontColor:string}} Background and text colour for the row.
-   */
-  const nextRowColors = function (cardParameters) {
-    cardCounters.rows += 1;
-    return cardCounters.rows % 2 === 0
-      ? { rowBackground: cardParameters.evenrowbackground, fontColor: cardParameters.evenrowfontcolor }
-      : { rowBackground: cardParameters.oddrowbackground, fontColor: cardParameters.oddrowfontcolor };
-  };
-
-  /**
-   * Builds the header row (Target / Roll / P/F? / Dam.) of the saving-throw table.
-   * Increments the shared row counter to choose the odd/even row colours.
-   *
-   * @param {object} cardParameters - Chat card style settings, including odd/even row colours.
-   * @returns {string} HTML <tr> for the save table header.
-   */
-  const buildSaveHeaderRow = function (cardParameters) {
-    const { rowBackground, fontColor } = nextRowColors(cardParameters);
-
-    let output =
-      `<tr style="background: ${rowBackground}; color:${fontColor}; text-align:center;border-bottom: 1px solid #444444;">` +
-      `<td style="width:150px;padding:3px;width:85%;vertical-align:middle;text-align:left;font-weight:bolder;">Target</td>` +
-      `<td style="width:30px;text-align:center;font-weight:bold;padding: 2px 2px">Roll</td>` +
-      `<td style="width:40px;text-align:center; font-weight:bold; padding: 2px 2px">P/F?</td>` +
-      `<td style="width:50px;font-weight:bold; padding: 2px 2px">Dam.</td>` +
-      `</tr>`;
-    output = replaceStyleInformation(output, cardParameters);
-    return output;
-  };
-
-  /**
-   * Wraps the GM-only save rows (e.g. tokens on the GM layer) in their own table for a separate whisper to the GM.
-   * Closes the outer card divs opened by buildTitle.
-   *
-   * @param {string} saveRows - Concatenated HTML <tr> rows for GM-only targets.
-   * @param {object} cardParameters - Chat card style settings used to fill placeholders.
-   * @returns {string} HTML table for the GM whisper.
-   */
-  const buildGMOutput = function (saveRows, cardParameters) {
-    let output =
-      `<div style="margin-left:!{leftmargin}">` +
-      `<table style="width:270px; border-collapse:collapse; table-layout:fixed; font-size:!{bodyfontsize}; font-family: !{bodyfontface}">` +
-      `<tr>` +
-      `<td style="width:150px;padding:3px;width:85%;vertical-align:middle;text-align:left;font-weight:bolder;"></td>` +
-      `<td style="width:30px;text-align:center;font-weight:bold;padding: 2px 2px"></td>` +
-      `<td style="width:40px;text-align:center; font-weight:bold; padding: 2px 2px"></td>` +
-      `<td style="width:50px;font-weight:bold; padding: 2px 2px"></td>` +
-      `</tr>` +
-      `${saveRows}` +
-      `</table></div></div>`;
-
-    output = replaceStyleInformation(output, cardParameters);
-    return output;
-  };
-
-  /**
-   * Assembles the saving-throw table from the header row, the save rows and the description row, and closes the outer
-   * card divs opened by buildTitle.
-   *
-   * @param {string} saveHeaderRow - HTML header row ('' to omit).
-   * @param {string} saveRows - Concatenated HTML save rows ('' to omit).
-   * @param {string} descRow - HTML description row ('' to omit).
-   * @param {object} cardParameters - Chat card style settings used to fill placeholders.
-   * @returns {string} HTML for the table body and card closing tags.
-   */
-  const buildTableBody = function (saveHeaderRow, saveRows, descRow, cardParameters) {
-    let output =
-      `<table style="width:270px; border-collapse:collapse; table-layout:fixed; font-size:!{bodyfontsize}; font-family: !{bodyfontface}">` +
-      `${saveHeaderRow}` +
-      `${saveRows}` +
-      `${descRow}` +
-      `</table></div></div>`;
-
-    output = replaceStyleInformation(output, cardParameters);
-    return output;
-  };
-
-  /**
-   * Builds one target's row in the saving-throw table: token image (ping-pull link), name, save roll(s), a P/F badge
-   * and the damage taken.
-   * Unless damage is auto-applied, the P/F badge is a button that runs !smartapply with the damage details.
-   * Increments the shared row counter for row colours.
-   *
-   * @param {string} imageURL - Token image URL.
-   * @param {string} id - Target token id.
-   * @param {string} layer - Token layer; 'gmlayer' makes the ping GM-only and the damage message a GM whisper.
-   * @param {string} name - Display name of the target.
-   * @param {boolean} success - True if the target passed its save.
-   * @param {string} saveInline1 - Inline-roll HTML for the first save roll.
-   * @param {string} saveInline2 - Inline-roll HTML for the second save roll (advantage/disadvantage).
-   * @param {boolean} roll2x - Whether to show the second save roll.
-   * @param {number[]} dam - Damage amounts, joined with '/'.
-   * @param {boolean} autoApply - If true, damage was already applied so no !smartapply link is added.
-   * @param {string[]} bar - Token bar(s) that damage is applied to.
-   * @param {string} markerString - Status markers to apply ('::' separators); 'n/a' if empty.
-   * @param {string} RVI - Resist/vulnerable/immune indicator shown as superscript after the name.
-   * @param {string} zeroHPmarker - Marker(s) to apply at 0 HP ('::' separators); 'n/a' if empty.
-   * @param {boolean} removeAtZero - Whether the token is removed at 0 HP.
-   * @param {object} cardParameters - Chat card style settings, including odd/even row colours.
-   * @param {string} whisperString - Whisper prefix passed to !smartapply.
-   * @param {boolean} whisperResults - Whether damage messages should be whispered to the GM.
-   * @returns {{layer:string, output:string}} The token layer and the row HTML.
-   */
-  const buildSaveRow = function (
-    imageURL,
-    id,
-    layer,
-    name,
-    success,
-    saveInline1,
-    saveInline2,
-    roll2x,
-    dam,
-    autoApply,
-    bar,
-    markerString,
-    RVI,
-    zeroHPmarker,
-    removeAtZero,
-    cardParameters,
-    whisperString,
-    whisperResults,
-  ) {
-    let damString = dam.join('/');
-    markerString = markerString.replace(/::/g, '%%');
-    zeroHPmarker = zeroHPmarker.replace(/::/g, '%%');
-    if (markerString === '') {
-      markerString = 'n/a';
-    }
-    if (zeroHPmarker === '') {
-      zeroHPmarker = 'n/a';
-    }
-    const gmWhisperDamageMsg = layer === 'gmlayer' || whisperResults ? 'true' : 'false';
-
-    const removeAtZeroMsg = removeAtZero ? 'true' : 'false';
-    const barString = bar.join(',');
-
-    //replace some problem characters before creating the !smartapply button action text. These will get un-replaced when triggered
-    const tempName = name.replace(/'/g, '%apostrophe%').replace(/`/g, '%backtick%');
-
-    const applyDamLink = autoApply
-      ? ''
-      : ` href='!smartapply --args|${id}|"${tempName}"|${barString}|${damString}|${markerString}|${zeroHPmarker}|${removeAtZeroMsg}|${gmWhisperDamageMsg}|${whisperString}'`;
-    damString = damString.replace(/\//g, ' / ');
-
-    let RVI_output = '';
-    if (RVI.length > 0) {
-      RVI_output = `<span style="font-size: 10px; vertical-align: super">${RVI}</span>`;
-    }
-
-    const { rowBackground, fontColor } = nextRowColors(cardParameters);
-
-    //P/F badge: green "P" for a pass, red "F" for a fail; a button for !smartapply unless damage was auto-applied
-    const result = `<td style="text-align:center"><a style="font-weight:bold;color:#ffffff;background:${success ? '#3FB315' : '#b50e0c'};border:1px solid black;padding:2px;cursor:pointer"${applyDamLink}>${success ? 'P' : 'F'}</a></td>`;
-
-    //ping-pull for tokens on gm layer will only be visible to gm. Otherwise, all players see ping-pull
-    const pingCmd = layer === 'gmlayer' ? '!smartpinggm' : '!smartpingall';
-
-    let output =
-      `<tr style="background: ${rowBackground}; color:${fontColor}">` +
-      `<td style="padding:3px;height:25px">` +
-      `<div style ="float:left;">` +
-      `<a style="display:inline-block;vertical-align:middle;margin-right:4px;border-style:none;margin:0px;padding:0px;background: ${rowBackground}; cursor:pointer;" href="${pingCmd} ${id}">` +
-      `<img style ="height:25px;width:25px;" src ="${imageURL}"></img>` +
-      `</a>` +
-      `</div>` +
-      `<span style="vertical-align:middle;font-weight:bolder">${name}</span>` +
-      RVI_output +
-      `</td>` +
-      `<td style="text-align:center">` +
-      `${saveInline1}${roll2x ? saveInline2 : ''}` +
-      `</td>` +
-      `${result}` +
-      `<td style="text-align:center; font-weight:bold">${damString}</td>` +
-      `</tr>`;
-
-    output = replaceStyleInformation(output, cardParameters);
-
-    return { layer: layer, output: output };
-  };
-
-  /**
-   * Builds the description row shown at the bottom of the saving-throw table.
-   *
-   * @param {string} descText - Description text or HTML.
-   * @param {object} cardParameters - Chat card style settings used to fill placeholders.
-   * @returns {string} HTML for the description row.
-   */
-  const buildDescRow = function (descText, cardParameters) {
-    let output =
-      `<desc style="background: !{tablebgcolor}; border-bottom-left-radius: !{tableborderradius};border-bottom-right-radius: !{tableborderradius};">` +
-      `<td colspan="4">` +
-      `<div style="text-align:justify;text-justify:inter-word; margin:2px 2px 2px 2px;border-top: 1px solid #444444;">${descText}</div>` +
-      `</td>` +
-      `</desc>`;
-
-    output = replaceStyleInformation(output, cardParameters);
-    return output;
-  };
-
-  /**
-   * Replaces every !{styleName} placeholder in an HTML string with the matching value from cardParameters.
-   *
-   * @param {string} outputLine - HTML containing !{...} placeholders.
-   * @param {object} cardParmeters - Chat card style settings keyed by placeholder name.
-   * @returns {string} HTML with the known placeholders filled in.
-   */
-  const replaceStyleInformation = function (outputLine, cardParmeters) {
-    const styleList = [
-      'tableborder',
-      'tablebgcolor',
-      'tableborderradius',
-      'tableshadow',
-      'titlecardbackground',
-      'titlecardbottomborder',
-      'titlefontsize',
-      'titlefontlineheight',
-      'titlefontcolor',
-      'bodyfontsize',
-      'subtitlefontsize',
-      'subtitlefontcolor',
-      'titlefontface',
-      'bodyfontface',
-      'subtitlefontface',
-      'buttonbackground',
-      'buttontextcolor',
-      'buttonbordercolor',
-      'dicefontcolor',
-      'dicefontsize',
-      'descriptiontext',
-      'leftmargin',
-    ];
-
-    for (let i = 0; i < styleList.length; i++) {
-      outputLine = outputLine.replace(new RegExp('!{' + styleList[i] + '}', 'g'), cardParmeters[styleList[i]]);
-    }
-    return outputLine;
-  };
-
-  // ————— SAVES & INLINE ROLLS —————
-  const saveList = {
-    '5estr': {
-      name: 'STR Save',
-      formula:
-        '[[d20 + ([[d0 + @{strength_save_bonus}@{pbd_safe}]]*(1-@{npc})) [PC] + (@{npc_str_save}*@{npc}) [NPC]]]',
-    },
-    '5edex': {
-      name: 'DEX Save',
-      formula:
-        '[[d20 + ([[d0 + @{dexterity_save_bonus}@{pbd_safe}]]*(1-@{npc})) [PC] + (@{npc_dex_save}*@{npc}) [NPC]]]',
-    },
-    '5econ': {
-      name: 'CON Save',
-      formula:
-        '[[d20 + ([[d0 + @{constitution_save_bonus}@{pbd_safe}]]*(1-@{npc})) [PC] + (@{npc_con_save}*@{npc}) [NPC]]]',
-    },
-    '5eint': {
-      name: 'INT Save',
-      formula:
-        '[[d20 + ([[d0 + @{intelligence_save_bonus}@{pbd_safe}]]*(1-@{npc})) [PC] + (@{npc_int_save}*@{npc}) [NPC]]]',
-    },
-    '5ewis': {
-      name: 'WIS Save',
-      formula: '[[d20 + ([[d0 + @{wisdom_save_bonus}@{pbd_safe}]]*(1-@{npc})) [PC] + (@{npc_wis_save}*@{npc}) [NPC]]]',
-    },
-    '5echa': {
-      name: 'CHA Save',
-      formula:
-        '[[d20 + ([[d0 + @{charisma_save_bonus}@{pbd_safe}]]*(1-@{npc})) [PC] + (@{npc_cha_save}*@{npc}) [NPC]]]',
-    },
-    pf1fort: {
-      name: 'FORT Save',
-      formula: '[[1d20+@{fortitude}[MOD]+(@{saves_condition})[CONDITION]+@{rollmod_save}[QUERY]]]',
-    },
-    pf1ref: {
-      name: 'REF Save',
-      formula: '[[1d20+@{reflex}[MOD]+(@{saves_condition})[CONDITION]+@{rollmod_save}[QUERY]]]',
-    },
-    pf1will: {
-      name: 'WILL Save',
-      formula: '[[1d20+@{will}[MOD]+(@{saves_condition})[CONDITION]+@{rollmod_save}[QUERY]]]',
-    },
-    pf2fort: {
-      name: 'FORT Save',
-      formula:
-        '[[1d20cs20cf1 + [@{saving_throws_fortitude_proficiency_display}] (@{saving_throws_fortitude})[@{text_modifier}] + (@{query_roll_bonus})[@{text_bonus}]]]',
-    },
-    pf2ref: {
-      name: 'REF Save',
-      formula:
-        '[[1d20cs20cf1 + [@{saving_throws_reflex_proficiency_display}] (@{saving_throws_reflex})[@{text_modifier}] + (@{query_roll_bonus})[@{text_bonus}]]]',
-    },
-    pf2will: {
-      name: 'WILL Save',
-      formula:
-        '[[1d20cs20cf1 + [@{saving_throws_will_proficiency_display}] (@{saving_throws_will})[@{text_modifier}] + (@{query_roll_bonus})[@{text_bonus}]]]',
-    },
-    pfcfort: {
-      name: 'FORT Save',
-      formula:
-        '[[1d20+@{total-Fort}[tot]+@{Fort-ability-mod}[mod]+@{Fort-trait}[trait]+@{Fort-resist}[res]+@{Fort-misc-mod}[misc]+@{saves-cond}[cond]+@{buff_Fort-total}[buff1]+@{buff_saves-total}[buff2]]]',
-    },
-    pfcref: {
-      name: 'REF Save',
-      formula:
-        '[[1d20+@{total-Ref}[tot]+@{Ref-ability-mod}[mod]+@{Ref-trait}[trait]+@{Ref-resist}[res]+@{Ref-misc-mod}[misc]+@{saves-cond}[cond]+@{buff_Ref-total}[buff1]+@{buff_saves-total}[buff2]]]',
-    },
-    pfcwill: {
-      name: 'WILL Save',
-      formula:
-        '[[1d20+@{total-Will}[tot]+@{Will-ability-mod}[mod]+@{Will-trait}[trait]+@{Will-resist}[res]+@{Will-misc-mod}[misc]+@{saves-cond}[cond]+@{buff_Will-total}[buff1]+@{buff_saves-total}[buff2]]]',
-    },
-    custom: {
-      name: '',
-      formula: '',
-    },
-  };
-  /**
-   * Escapes characters that Roll20 chat would otherwise read as HTML, roll or macro syntax, replacing them with HTML
-   * entities.
-   *
-   * @param {string} str - Text to escape.
-   * @param {boolean} [weak] - If true, leave '<' and '>' unescaped.
-   * @returns {string} The escaped text.
-   */
-  const htmlReplace = (str, weak) => {
-    const entities = {
-      '<': 'lt',
-      '>': 'gt',
-      "'": '#39',
-      '@': '#64',
-      '{': '#123',
-      '|': '#124',
-      '}': '#125',
-      '[': '#91',
-      '"': 'quot',
-      ']': '#93',
-      '*': '#42',
-      '&': 'amp',
-    };
-    const regExp = weak ? /['"@{|}[*&\]]/g : /[<>'"@{|}[*&\]]/g;
-    return str.replace(regExp, (c) => '&' + entities[c] + ';');
-  };
-
-  /**
-   * Renders a rolled expression as a Roll20-style inline-roll span showing the total, with a hover tooltip of the
-   * formula and dice. The border colour marks a crit (green), fumble (red) or both (blue).
-   *
-   * @param {object} roll - Inline roll from msg.inlinerolls (needs expression and results).
-   * @param {boolean} hideformula - If true, omit the tooltip so the formula is hidden.
-   * @returns {string} HTML <span> for the inline roll.
-   */
-  const makeInlineroll = (roll, hideformula) => {
-    const boundary = (results) => {
-      switch (detectCritical(results)) {
-        case 'crit':
-          return ';border:2px solid #3FB315';
-        case 'mixed':
-          return ';border:2px solid #4A57ED';
-        case 'fumble':
-          return ';border:2px solid #B31515';
-        default:
-          return '';
+        const healed = Math.min(remainingHeal, Math.max(maxHP[i] - currentHP[i], 0));
+        newHP.push(currentHP[i] + healed);
+        amountHealed += healed;
+        remainingHeal -= healed;
       }
-    };
-    const background = 'background-color: #FEF68E';
-    return (
-      '<span ' +
-      (hideformula
-        ? ''
-        : `class="showtip tipsy" title="Rolling ${htmlReplace(roll.expression)} = ${rollToText(roll.results)}" `) +
-      `style="display:inline-block;min-width:1em;color:#000000;font-size:1.2em;font-weight:bold;padding:0 3px;vertical-align:middle;${background}; ` +
-      `cursor:${hideformula ? 'default' : 'help'}${boundary(roll.results)}">${roll.results.total || '0'}</span>`
-    );
-  };
-  /**
-   * Recursively converts a Roll20 roll result tree into tooltip text, wrapping individual dice in crit/fumble styled
-   * spans.
-   *
-   * @param {object} roll - Roll20 roll result node (type 'R' dice, 'M' math, 'V' roll set, 'G' group).
-   * @returns {string} Text/HTML describing the roll; '' for unknown node types.
-   */
-  const rollToText = (roll) => {
-    switch (roll.type) {
-      case 'R': {
-        const c = (roll.mods && roll.mods.customCrit) || [
-            {
-              comp: '==',
-              point: roll.sides,
-            },
-          ],
-          f = (roll.mods && roll.mods.customFumble) || [
-            {
-              comp: '==',
-              point: 1,
-            },
-          ],
-          styledRolls = roll.results.map((r) => {
-            const style = rollIsCrit(r.v, c[0].comp, c[0].point)
-              ? ' critsuccess'
-              : rollIsCrit(r.v, f[0].comp, f[0].point)
-                ? ' critfail'
-                : '';
-            return `<span class='basicdiceroll${style}'>${r.v}</span>`;
-          });
-        return `(${styledRolls.join('+')})`;
-      }
-      case 'M':
-        return roll.expr
-          .toString()
-          .replace(/(\+|-)/g, '$1 ')
-          .replace(/\*/g, '&' + 'ast' + ';');
-      case 'V':
-        return roll.rolls.map(rollToText).join(' ');
-      case 'G':
-        return `'(${roll.rolls.map((a) => a.map(rollToText).join(' ')).join(' ')})`;
-      default:
-        return '';
+      //newHP and maxHP are arrays, so compare bar by bar (newHP===maxHP was never true)
+      const atMax = newHP.every((hp, idx) => hp >= maxHP[idx]);
+      returnString = atMax ? `Healed ${name} by ${amountHealed} (@Max)` : `Healed ${name} by ${amountHealed}`;
     }
-  };
-  /**
-   * Recursively checks a Roll20 roll result tree for critical successes and fumbles, honouring custom crit/fumble
-   * ranges (cs/cf).
-   *
-   * @param {object} roll - Roll20 roll result node.
-   * @returns {('crit'|'fumble'|'mixed'|false)} 'mixed' if both occur, 'crit' or 'fumble' if only one does, otherwise
-   *   false.
-   */
-  const detectCritical = (roll) => {
-    let s = [];
-    if (roll.type === 'V') s = (roll.rolls || []).map(detectCritical);
-    if (roll.type === 'G') s = _.flatten(roll.rolls || []).map(detectCritical);
-    if (roll.type === 'R') {
-      const crit = (roll.mods && roll.mods.customCrit) || [
-        {
-          comp: '==',
-          point: roll.sides || 0,
-        },
-      ];
-      const fumble = (roll.mods && roll.mods.customFumble) || [
-        {
-          comp: '==',
-          point: 1,
-        },
-      ];
-      if (roll.results.some((r) => rollIsCrit(r.v, crit[0].comp, crit[0].point))) s.push('crit');
-      if (roll.results.some((r) => rollIsCrit(r.v, fumble[0].comp, fumble[0].point))) s.push('fumble');
+
+    if (zeroHPmarker && newHP[bar.length - 1] === 0) {
+      addStatusMarkers(tokID, zeroHPmarker);
+    } else if (zeroHPmarker && newHP[bar.length - 1] > 0) {
+      removeStatusMarkers(tokID, zeroHPmarker);
     }
-    const c = s.includes('crit'),
-      f = s.includes('fumble'),
-      m = s.includes('mixed') || (c && f);
-    return m ? 'mixed' : c ? 'crit' : f ? 'fumble' : false;
-  };
-  /**
-   * Compares one die value against a crit/fumble threshold.
-   *
-   * @param {number} value - Die result.
-   * @param {string} comp - Comparison operator: '==', '<=' or '>='.
-   * @param {number} point - Threshold value.
-   * @returns {boolean|undefined} Result of the comparison; undefined for an unknown operator.
-   */
-  const rollIsCrit = (value, comp, point) => {
-    switch (comp) {
-      case '==':
-        return value == point;
-      case '<=':
-        return value <= point;
-      case '>=':
-        return value >= point;
+
+    //newHP is an array; like the zeroHPmarker check above, test the last bar (newHP===0 was never true)
+    if (removeAtZero && newHP[bar.length - 1] === 0) {
+      removeToken(tokID);
+    } else {
+      //grab the previous token settings before setting new ones
+      const prevTok = JSON.parse(JSON.stringify(tok));
+      //set new tok settings
+      newHP.forEach((hp, idx) => {
+        tok.set(`bar${bar[idx]}_value`, hp);
+      });
+      //trigger tokenChange event for other api scripts
+      notifyObservers('tokenChange', tok, prevTok);
     }
+
+    return returnString;
+  };
+
+  //0 HP marker tags (--zeroHPmarker) used this session. Kept after an AoE is deleted (e.g. --instant AoEs are
+  //removed before their damage is applied) so other scripts can tell SmartAoE's 0 HP markers apart.
+  const knownZeroHPMarkers = new Set();
+  /**
+   * Records 0 HP marker tags used this session in knownZeroHPMarkers, so other scripts (via the public ZeroHPMarkers
+   * accessor) can recognise SmartAoE's markers even after the AoE is deleted.
+   *
+   * @param {string} markerString - Comma-separated status markers.
+   */
+  const rememberZeroHPMarkers = function (markerString) {
+    splitStatusMarkers(markerString).forEach((m) => knownZeroHPMarkers.add(markerTag(m)));
+  };
+
+  //Splits a statusmarkers string into trimmed, non-empty entries
+  /**
+   * Splits a statusmarkers string into trimmed, non-empty entries.
+   *
+   * @param {string} markerString - Comma-separated status markers (falsy is treated as empty).
+   * @returns {string[]} Marker entries.
+   */
+  const splitStatusMarkers = function (markerString) {
+    return (markerString || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s !== '');
+  };
+
+  //Marker tag without its optional @number badge, e.g. "red@2" -> "red", "Down::123@1" -> "Down::123"
+  /**
+   * Strips the optional @number badge from a marker, e.g. "red@2" becomes "red".
+   *
+   * @param {string} marker - Status marker entry.
+   * @returns {string} Marker tag without the badge.
+   */
+  const markerTag = function (marker) {
+    return marker.replace(/@\d+$/, '');
+  };
+
+  /**
+   * Adds status markers to a token, skipping any whose tag is already present (badges ignored) and duplicates within
+   * the input. Notifies observers only if the markers actually changed.
+   *
+   * @param {string} tokID - Roll20 graphic (token) ID.
+   * @param {string} markerString - Comma-separated markers to add.
+   */
+  const addStatusMarkers = function (tokID, markerString) {
+    if (!markerString) {
+      return;
+    }
+
+    const tok = getObj('graphic', tokID);
+    if (!tok) {
+      return;
+    }
+    const currentMarkers = splitStatusMarkers(tok.get('statusmarkers'));
+    const currentTags = currentMarkers.map(markerTag);
+
+    //we don't want to duplicate statusmarkers, so compare whole marker tags (ignoring any @number badge).
+    //Filtering avoids the skipped entries of splicing inside forEach, and substring matches such as "red" in "red@2".
+    const newMarkers = splitStatusMarkers(markerString).filter((m, idx, arr) => {
+      return !currentTags.includes(markerTag(m)) && arr.findIndex((x) => markerTag(x) === markerTag(m)) === idx;
+    });
+    if (newMarkers.length === 0) {
+      return;
+    }
+
+    //grab the previous token settings before setting new ones
+    const prevTok = JSON.parse(JSON.stringify(tok));
+    //set new tok settings (no stray leading/trailing commas)
+    tok.set('statusmarkers', currentMarkers.concat(newMarkers).join(','));
+    //trigger tokenChange event for other api scripts
+    notifyObservers('tokenChange', tok, prevTok);
+  };
+
+  /**
+   * Removes status markers from a token by tag (so "red" also removes "red@2"). Notifies observers only if
+   * something was removed.
+   *
+   * @param {string} tokID - Roll20 graphic (token) ID.
+   * @param {string} markerString - Comma-separated markers to remove.
+   */
+  const removeStatusMarkers = function (tokID, markerString) {
+    if (!markerString) {
+      return;
+    }
+    const tok = getObj('graphic', tokID);
+    if (!tok) {
+      return;
+    }
+    const allMarkers = splitStatusMarkers(tok.get('statusmarkers'));
+
+    //compare whole marker tags so "red@2" is removed by "red", and spaces after commas are ignored
+    const tagsToRemove = splitStatusMarkers(markerString).map(markerTag);
+    const currentMarkers = allMarkers.filter((m) => !tagsToRemove.includes(markerTag(m)));
+    if (currentMarkers.length === allMarkers.length) {
+      return;
+    }
+
+    //grab the previous token settings before setting new ones
+    const prevTok = JSON.parse(JSON.stringify(tok));
+    //set new tok settings
+    tok.set('statusmarkers', currentMarkers.join(','));
+    //trigger tokenChange event for other api scripts
+    notifyObservers('tokenChange', tok, prevTok);
+  };
+
+  /**
+   * Applies a simple arithmetic rule such as "*0.5", "/2", "+5" or "-10" to a value. Multiplication and division
+   * are rounded down. Used for save, resistance, vulnerability and immunity adjustments.
+   *
+   * @param {number} val - Value to adjust.
+   * @param {string} rule - Operator followed by a number; whitespace is ignored.
+   * @returns {number} Adjusted value.
+   */
+  const applyMathRule = function (val, rule) {
+    //rule should look like "*2", "-10", "/2", etc.
+    rule = rule.replace(/\s+/g, '');
+
+    const operator = rule.substring(0, 1);
+    const operand = parseFloat(rule.replace(operator, ''));
+
+    let retVal = val; //unknown operator: leave the value unchanged
+    switch (operator) {
+      case '*':
+        retVal = Math.floor(val * operand);
+        break;
+      case '/':
+        retVal = Math.floor(val / operand);
+        break;
+      case '+':
+        retVal = val + operand;
+        break;
+      case '-':
+        retVal = val - operand;
+        break;
+    }
+    return retVal;
   };
 
   // ————— BASIC TYPES —————
+
   /**
    * Constructor for a simple 2D point. Use with new.
    *
@@ -842,1142 +412,8 @@ const SmartAoE = (() => {
     return;
   };
 
-  // ————— INSTALL —————
-  /**
-   * Abilities given to the AoEControlToken character SmartAoE creates on first run: [name, macro action, token
-   * action?]. The AoEGenerator macro links to the AoE ones by name.
-   */
-  const CONTROL_TOKEN_ABILITIES = [
-    ['CW', '!smartrotateorigin cw', true],
-    ['CCW', '!smartrotateorigin ccw', true],
-    ['Trigger-ALL', '!smarttrigger', true],
-    ['Trigger-Target', '!smartquery @{target|Choose a Target|token_id}', true],
-    //Square, float
-    ['5ft-Square', '!smartaoe {{\n  --aoeType|square, float\n  --radius|2.5ft\n  --fx|burn-fire\n}}', false],
-    ['10ft-Square', '!smartaoe {{\n  --aoeType|square, float\n  --radius|5ft\n  --fx|burn-fire\n}}', false],
-    ['20ft-Square', '!smartaoe {{\n  --aoeType|square, float\n  --radius|10ft\n  --fx|burn-fire\n}}', false],
-    ['30ft-Square', '!smartaoe {{\n  --aoeType|square, float\n  --radius|15ft\n  --fx|burn-fire\n}}', false],
-    ['40ft-Square', '!smartaoe {{\n  --aoeType|square, float\n  --radius|20ft\n  --fx|burn-fire\n}}', false],
-    ['Variable-Square', '!smartaoe {{\n  --aoeType|square\n  --fx|burn-fire\n}}', false],
-    //Circle, float
-    [
-      '5ft-Circle',
-      '!smartaoe {{\n  --aoeType|circle, float\n  --radius|2.5ft\n  --minGridArea|0.5\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '10ft-Circle',
-      '!smartaoe {{\n  --aoeType|circle, float\n  --radius|5ft\n  --minGridArea|0.5\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '20ft-Circle',
-      '!smartaoe {{\n  --aoeType|circle, float\n  --radius|10ft\n  --minGridArea|0.5\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '30ft-Circle',
-      '!smartaoe {{\n  --aoeType|circle, float\n  --radius|15ft\n  --minGridArea|0.5\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '40ft-Circle',
-      '!smartaoe {{\n  --aoeType|circle, float\n  --radius|20ft\n  --minGridArea|0.5\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    ['Variable-Circle', '!smartaoe {{\n  --aoeType|circle\n  --minGridArea|0.5\n  --fx|burn-fire\n}}', false],
-    //PF circle, float
-    [
-      '5ft-PF-Circle',
-      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --radius|2.5ft\n  --minGridArea|0.5\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '10ft-PF-Circle',
-      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --radius|5ft\n  --minGridArea|0.5\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '20ft-PF-Circle',
-      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --radius|10ft\n  --minGridArea|0.5\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '30ft-PF-Circle',
-      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --radius|15ft\n  --minGridArea|0.5\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '40ft-PF-Circle',
-      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --radius|20ft\n  --minGridArea|0.5\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    ['Variable-PF-Circle', '!smartaoe {{\n  --aoeType|PFcircle\n  --minGridArea|0.5\n  --fx|burn-fire\n}}', false],
-    //Centered on Caster, square
-    [
-      '5ft-Square-Caster',
-      '!smartaoe {{\n  --aoeType|square, float\n  --controlTokName|self\n  --radius|5ft\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '10ft-Square-Caster',
-      '!smartaoe {{\n  --aoeType|square, float\n  --controlTokName|self\n  --radius|10ft\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '15ft-Square-Caster',
-      '!smartaoe {{\n  --aoeType|square, float\n  --controlTokName|self\n  --radius|15ft\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '20ft-Square-Caster',
-      '!smartaoe {{\n  --aoeType|square, float\n  --controlTokName|self\n  --radius|20ft\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '30ft-Square-Caster',
-      '!smartaoe {{\n  --aoeType|square, float\n  --controlTokName|self\n  --radius|30ft\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '40ft-Square-Caster',
-      '!smartaoe {{\n  --aoeType|square, float\n  --controlTokName|self\n  --radius|40ft\n  --forceIntersection|0\n}}',
-      false,
-    ],
-    //Centered on Caster, circle
-    [
-      '5ft-Circle-Caster',
-      '!smartaoe {{\n  --aoeType|circle, float\n  --controlTokName|self\n  --radius|5ft\n  --minGridArea|0.5\n --forceIntersection|0\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '10ft-Circle-Caster',
-      '!smartaoe {{\n  --aoeType|circle, float\n  --controlTokName|self\n  --radius|10ft\n  --minGridArea|0.5\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '15ft-Circle-Caster',
-      '!smartaoe {{\n  --aoeType|circle, float\n  --controlTokName|self\n  --radius|15ft\n  --minGridArea|0.5\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '20ft-Circle-Caster',
-      '!smartaoe {{\n  --aoeType|circle, float\n  --controlTokName|self\n  --radius|20ft\n  --minGridArea|0.5\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '30ft-Circle-Caster',
-      '!smartaoe {{\n  --aoeType|circle, float\n  --controlTokName|self\n  --radius|30ft\n  --minGridArea|0.5\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '40ft-Circle-Caster',
-      '!smartaoe {{\n  --aoeType|circle, float\n  --controlTokName|self\n  --radius|40ft\n  --minGridArea|0.5\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    //Centered on Caster, PF circle
-    [
-      '5ft-PF-Circle-Caster',
-      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --controlTokName|self\n  --radius|5ft\n  --minGridArea|0.5\n --forceIntersection|0\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '10ft-PF-Circle-Caster',
-      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --controlTokName|self\n  --radius|10ft\n  --minGridArea|0.5\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '15ft-PF-Circle-Caster',
-      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --controlTokName|self\n  --radius|15ft\n  --minGridArea|0.5\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '20ft-PF-Circle-Caster',
-      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --controlTokName|self\n  --radius|20ft\n  --minGridArea|0.5\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '30ft-PF-Circle-Caster',
-      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --controlTokName|self\n  --radius|30ft\n  --minGridArea|0.5\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '40ft-PF-Circle-Caster',
-      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --controlTokName|self\n  --radius|40ft\n  --minGridArea|0.5\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    //Lines
-    ['30ft-Line', '!smartaoe {{\n  --aoeType|line\n  --radius|30ft\n  --fx|burn-fire\n}}', false],
-    ['60ft-Line', '!smartaoe {{\n  --aoeType|line\n  --radius|60ft\n  --fx|burn-fire\n}}', false],
-    ['100ft-Line', '!smartaoe {{\n  --aoeType|line\n  --radius|100ft\n  --fx|burn-fire\n}}', false],
-    ['Variable-Line', '!smartaoe {{\n  --aoeType|line\n  --fx|burn-fire\n}}', false],
-    //5e cones
-    [
-      '15ft-5eCone',
-      '!smartaoe {{\n  --aoeType|5econe\n  --radius|15ft\n  --origin|nearest, face\n  --minGridArea|0.25\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '30ft-5eCone',
-      '!smartaoe {{\n  --aoeType|5econe\n  --radius|30ft\n  --origin|nearest, face\n  --minGridArea|0.25\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '60ft-5eCone',
-      '!smartaoe {{\n  --aoeType|5econe\n  --radius|60ft\n  --origin|nearest, face\n  --minGridArea|0.25\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      'Variable-5eCone',
-      '!smartaoe {{\n  --aoeType|5econe\n  --origin|nearest,face\n  --minGridArea|0.25\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    //PF cones
-    [
-      '15ft-PFCone',
-      '!smartaoe {{\n  --aoeType|PFcone\n  --radius|15ft\n  --origin|nearest, face\n  --forceIntersection|0\n  --minGridArea|0.50\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '30ft-PFCone',
-      '!smartaoe {{\n  --aoeType|PFcone\n  --radius|30ft\n  --origin|nearest\n  --forceIntersection|1\n --minGridArea|0.50\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '60ft-PFCone',
-      '!smartaoe {{\n  --aoeType|PFcone\n  --radius|60ft\n  --origin|nearest\n  --forceIntersection|1\n --minGridArea|0.50\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      'Variable-PFCone',
-      '!smartaoe {{\n  --aoeType|PFcone\n  --origin|nearest\n  --forceIntersection|1\n --minGridArea|0.50\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    //Normal cones, user enters cone angle
-    [
-      '15ft-Cone',
-      '!smartaoe {{\n  --aoeType|cone, ?{Enter cone angle|90}\n  --radius|15ft\n  --minGridArea|0.50\n  --origin|nearest, face\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '30ft-Cone',
-      '!smartaoe {{\n  --aoeType|cone, ?{Enter cone angle|90}\n  --radius|30ft\n  --minGridArea|0.50\n  --origin|nearest, face\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      '60ft-Cone',
-      '!smartaoe {{\n  --aoeType|cone, ?{Enter cone angle|90}\n  --radius|60ft\n  --minGridArea|0.50\n  --origin|nearest, face\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
-      false,
-    ],
-    [
-      'Variable-Cone',
-      '!smartaoe {{\n  --aoeType|cone, ?{Enter cone angle|90}\n  --minGridArea|0.50\n  --origin|nearest, face\n  --forceIntersection|1\n  --fx|burn-fire\n}}',
-      false,
-    ],
-  ];
-
-  /**
-   * Runs on startup: logs the version, creates or resets state[scriptName] when the schema version changes, and sets
-   * up the default helpers.
-   * If missing, creates the 'AoEControlToken' character (reticle default token plus CW/CCW/Trigger token actions and
-   * many preset AoE abilities) and the GM 'AoEGenerator' collections macro, and whispers the GM about what was
-   * created. Errors are logged.
-   *
-   * @returns {Promise<void>} Resolves when setup is complete.
-   */
-  async function checkInstall() {
-    log(scriptName + ' v' + version + ' initialized.');
-
-    //delete state[scriptName];
-
-    if (!_.has(state, scriptName) || state[scriptName].version !== schemaVersion) {
-      log('  > Updating Schema to v' + schemaVersion + ' <');
-      switch (state[scriptName] && state[scriptName].version) {
-        case 0.1:
-        /* falls through */
-        case 'UpdateSchemaVersion':
-          state[scriptName].version = schemaVersion;
-          break;
-
-        default:
-          resetLinks();
-          break;
-      }
-    }
-
-    //----------------------------------------------------------------------------------
-    //  Check for existence of the default control token. Create it if it doesn't exist
-    //  Also creates multiple abilities/token actions, plus a collections macro for calling up an AoE Generator chat menu
-    //----------------------------------------------------------------------------------
-    //declared outside the try block so the catch handler can name them (it threw a ReferenceError and hid the real error)
-    const charName = 'AoEControlToken';
-    const macroName = 'AoEGenerator';
-    try {
-      const URL = 'https://s3.amazonaws.com/files.d20.io/images/219939338/Q-RiO5B4NhyaPGwc1YMz9w/max.png?1620037815'; //reticle image
-
-      const controlTokenChars =
-        findObjs(
-          {
-            _type: 'character',
-            name: charName,
-          },
-          { caseInsensitive: true },
-        ) || [];
-
-      if (controlTokenChars.length === 0) {
-        log(`====> From ${scriptName}: The default ${charName} character does not exist! Creating now.`);
-
-        const charObj = {
-          avatar: URL,
-          name: charName,
-          inplayerjournals: 'all',
-          controlledby: 'all',
-        };
-        const newChar = createObj('character', charObj);
-        if (newChar) {
-          const charID = newChar.get('_id');
-          const pageID = Campaign().get('playerpageid');
-
-          //create/set the default token for the control token character
-          const tokObj = {
-            imgsrc: getCleanImgsrc(URL),
-            represents: charID,
-            name: charName,
-            has_bright_light_vision: true, //UDL
-            light_hassight: true, //LDL
-            width: 70,
-            height: 70,
-            left: 100,
-            top: 100,
-            layer: 'objects',
-            pageid: pageID,
-          };
-
-          const newTok = createObj('graphic', tokObj);
-          if (newTok) {
-            setDefaultTokenForCharacter(newChar, newTok);
-            newTok.remove();
-          }
-
-          //create common abilities for the new character
-          CONTROL_TOKEN_ABILITIES.forEach(([name, action, istokenaction]) => {
-            createObj('ability', { characterid: charID, name, action, istokenaction });
-          });
-
-          log(`====> From ${scriptName}: Character (${charName}) was created.`);
-          sendChat(
-            scriptName,
-            `/w gm \`\`SmartAoE has generated character (${charName}) with default token and abilities, for use as a control token.\`\``,
-          );
-        }
-      }
-
-      const menuMacros =
-        findObjs(
-          {
-            _type: 'macro',
-            name: macroName,
-          },
-          { caseInsensitive: true },
-        ) || [];
-
-      if (menuMacros.length === 0) {
-        log(`====> From ${scriptName}: Creating collections macro: ${macroName}`);
-
-        const arrow = `🏹`;
-        const explosion = `💥`;
-
-        const actionText =
-          `/w gm &{template:default}{{name=AoE Generator}} {{${arrow}${arrow}&nbsp;***CAST AT RANGE*** ${arrow}${arrow}&nbsp;\n` +
-          `**_____Square / Cube______**&nbsp;\n` +
-          `[5ft](~AoEControlToken|5ft-Square) [10ft](~AoEControlToken|10ft-Square) [20ft](~AoEControlToken|20ft-Square) [30ft](~AoEControlToken|30ft-Square) [40ft](~AoEControlToken|40ft-Square)\n` +
-          `**_____Circle / Sphere______**&nbsp;\n` +
-          `[5ft](~AoEControlToken|5ft-Circle) [10ft](~AoEControlToken|10ft-Circle) [20ft](~AoEControlToken|20ft-Circle) [30ft](~AoEControlToken|30ft-Circle) [40ft](~AoEControlToken|40ft-Circle)\n` +
-          `**____PF Circle / Sphere____**&nbsp;\n` +
-          `[5ft](~AoEControlToken|5ft-PF-Circle) [10ft](~AoEControlToken|10ft-PF-Circle) [20ft](~AoEControlToken|20ft-PF-Circle) [30ft](~AoEControlToken|30ft-PF-Circle) [40ft](~AoEControlToken|40ft-PF-Circle)\n` +
-          `------------------------------------------\n` +
-          `((${explosion})) ***FROM CASTER*** ((${explosion}))&nbsp;&nbsp;\n` +
-          `**_____Square / Cube______**&nbsp;\n` +
-          `[5ft](~AoEControlToken|5ft-Square-Caster) [10ft](~AoEControlToken|10ft-Square-Caster) [15ft](~AoEControlToken|15ft-Square-Caster) [20ft](~AoEControlToken|20ft-Square-Caster) [30ft](~AoEControlToken|30ft-Square-Caster)\n` +
-          `[40ft](~AoEControlToken|40ft-Square-Caster) [Variable](~AoEControlToken|Variable-Square)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
-          `**_____Circle / Sphere______**&nbsp;\n` +
-          `[5ft](~AoEControlToken|5ft-Circle-Caster) [10ft](~AoEControlToken|10ft-Circle-Caster) [15ft](~AoEControlToken|15ft-Circle-Caster) [20ft](~AoEControlToken|20ft-Circle-Caster) [30ft](~AoEControlToken|30ft-Circle-Caster)\n` +
-          `[40ft](~AoEControlToken|40ft-Circle-Caster) [Variable](~AoEControlToken|Variable-Circle)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
-          `**____PF Circle / Sphere____**&nbsp;\n` +
-          `[5ft](~AoEControlToken|5ft-PF-Circle-Caster) [10ft](~AoEControlToken|10ft-PF-Circle-Caster) [15ft](~AoEControlToken|15ft-PF-Circle-Caster) [20ft](~AoEControlToken|20ft-PF-Circle-Caster) [30ft](~AoEControlToken|30ft-PF-Circle-Caster)\n` +
-          `[40ft](~AoEControlToken|40ft-PF-Circle-Caster) [Variable](~AoEControlToken|Variable-PF-Circle)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
-          `**__________Line__________**&nbsp;\n` +
-          `[30ft](~AoEControlToken|30ft-Line) [60ft](~AoEControlToken|60ft-Line) [100ft](~AoEControlToken|100ft-Line) [Variable](~AoEControlToken|Variable-Line)\n` +
-          `**_______Cone (Query)______**\n` +
-          `[15ft](~AoEControlToken|15ft-Cone) [30ft](~AoEControlToken|30ft-Cone) [60ft](~AoEControlToken|60ft-Cone) [Variable](~AoEControlToken|Variable-Cone)\n` +
-          `**_________5e-Cone________**\n` +
-          `[15ft](~AoEControlToken|15ft-5eCone) [30ft](~AoEControlToken|30ft-5eCone) [60ft](~AoEControlToken|60ft-5eCone) [Variable](~AoEControlToken|Variable-5eCone)\n` +
-          `**_________PF-Cone________**\n` +
-          `[15ft](~AoEControlToken|15ft-PFCone) [30ft](~AoEControlToken|30ft-PFCone) [60ft](~AoEControlToken|60ft-PFCone) [Variable](~AoEControlToken|Variable-PFCone)\n` +
-          `}}`;
-
-        const players = findObjs({ _type: 'player' }).filter((p) => playerIsGM(p.get('_id')));
-        if (players.length === 0) {
-          log(`====> From ${scriptName}: No GM found, so the collections macro (${macroName}) was not created.`);
-          return;
-        }
-        const gmID = players[0].get('_id');
-
-        const macro = createObj('macro', { playerid: gmID, name: macroName, visibleto: gmID, action: actionText });
-
-        if (macro) {
-          log(`====> From ${scriptName}: Collections macro (${macroName}) was created.`);
-          sendChat(
-            scriptName,
-            `/w gm \`\`SmartAoE has created a collections macro named (${macroName}). You may want to trim down the options depending on your game system of choice. \`\``,
-          );
-        } else {
-          log(`====> From ${scriptName}: Failed to create collections macro (${macroName}).`);
-          sendChat(scriptName, `/w gm \`\`SmartAoE failed to create a collections macro named (${macroName}) \`\``);
-        }
-      }
-    } catch (err) {
-      log(`Error creating character ${charName} and/or macro ${macroName}: ${err.message}`);
-    }
-  }
-
-  // ————— AOE LINKS (STATE) —————
-  /**
-   * Expands a hex colour (#rgb, #rgba, #rrggbb or #rrggbbaa) to the full 8-digit #rrggbbaa form.
-   *
-   * @param {string} htmlstring - Hex colour string, with or without '#'.
-   * @param {string} [defaultAlpha='ff'] - Alpha to append when the input has none.
-   * @returns {string} Colour in '#rrggbbaa' form (other lengths are returned unchanged with '#').
-   */
-  const toFullColor = function (htmlstring, defaultAlpha = 'ff') {
-    let s = htmlstring.toLowerCase().replace(/[^0-9a-f]/g, ''); //strip every non-hex character (was the first only)
-    switch (s.length) {
-      case 3:
-        s = `${s[0]}${s[0]}${s[1]}${s[1]}${s[2]}${s[2]}${defaultAlpha}`;
-        break;
-      case 4:
-        s = `${s[0]}${s[0]}${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`;
-        break;
-      case 6:
-        s = `${s}${defaultAlpha}`;
-        break;
-    }
-    return `#${s}`;
-  };
-
-  /**
-   * Empties SmartAoE's state: every AoE in the campaign is unlinked (paths and control tokens are left on the board).
-   * Used on first install, when the stored schema is unknown, and by !smartclearcache.
-   */
-  const resetLinks = function () {
-    state[scriptName] = {
-      version: schemaVersion,
-      links: [],
-    };
-  };
-
-  /**
-   * Writes recalculated path ids, origin index and bounding box back to an existing AoE link in state.
-   *
-   * @param {number} linkIndex - Index of the link in state[scriptName].links.
-   * @param {string[]} pathIDs - Ids of the AoE's current Roll20 paths (copied).
-   * @param {number} originIndex - Index into the link's originPts of the active origin.
-   * @param {pt[]} boundingBox - Corner points [UL, UR, LR, LL] of the affected grid area.
-   */
-  const updateAoELink = function (linkIndex, pathIDs, originIndex, boundingBox) {
-    //clear old paths from memory
-
-    state[scriptName].links[linkIndex].pathIDs = pathIDs.map((x) => x);
-    state[scriptName].links[linkIndex].originIndex = originIndex;
-    state[scriptName].links[linkIndex].boundingBox = boundingBox;
-  };
-
-  /**
-   * Creates a new AoE link record from all of the parsed !smartaoe options and saves it to state[scriptName].links.
-   * Also records the zero-HP markers via rememberZeroHPMarkers.
-   * Each parameter is copied to the link property of the same name; only those whose meaning is not obvious are listed.
-   *
-   * @param {string} controlTokName - Name of the control token.
-   * @param {string} controlTokID - Id of the control token that moves the AoE.
-   * @param {string} aoeType - AoE shape (e.g. 'square', 'circle', 'PFcircle', 'line', 'cone', '5econe', 'PFcone').
-   * @param {pt} originPt - Starting origin point, stored as originPts[0].
-   * @param {string} originTokID - Id of the caster/origin token.
-   * @param {string} pathID - Id of the AoE's first drawn path (the link keeps a list of path ids).
-   * @param {string} pageID - Page the AoE is on.
-   * @param {object} cardParameters - Chat card style settings for the results card.
-   * @param {...*} rest - The remaining options (save, damage, resistance, condition, sound, whisper, layer and caster
-   *   settings) stored unchanged.
-   * @returns {object} The new link object.
-   */
-  const makeAoELink = function (
-    controlTokName,
-    controlTokID,
-    aoeType,
-    coneWidth,
-    aoeFloat,
-    instant,
-    forceIntersection,
-    aoeColor,
-    aoeOutlineColor,
-    gridColor,
-    radius,
-    wallWidth,
-    originType,
-    originPt,
-    minGridArea,
-    minTokArea,
-    originTokID,
-    pathID,
-    pageID,
-    fxType,
-    saveFormula,
-    saveName,
-    ignoreAttr,
-    ignoreVal,
-    DC,
-    noSave,
-    damageBar,
-    autoApply,
-    damageFormula1,
-    damageFormula2,
-    damageBase1,
-    damageBase2,
-    damageType1,
-    damageType2,
-    rollDamage1,
-    rollDamage2,
-    damageSaveRule,
-    resistanceRule,
-    vulnerableRule,
-    immunityRule,
-    resistAttrs,
-    vulnerableAttrs,
-    immunityAttrs,
-    conditionPass,
-    conditionFail,
-    zeroHPmarker,
-    removeAtZero,
-    hideNames,
-    spawnSound,
-    moveSound,
-    triggerSound,
-    deleteSound,
-    cardParameters,
-    whisperString,
-    whisperAll,
-    whisperResults,
-    outlineOnly,
-    aoeLayer,
-    casterCondition,
-    casterConditionOnFail,
-    affectsCaster,
-    blockedBy,
-  ) {
-    const link = {
-      //tokName: state[scriptName].links.length.toString(),
-      controlTokName: controlTokName,
-      aoeType: aoeType,
-      coneWidth: coneWidth,
-      aoeFloat: aoeFloat,
-      instant: instant,
-      forceIntersection: forceIntersection,
-      aoeColor: aoeColor,
-      aoeOutlineColor: aoeOutlineColor,
-      gridColor: gridColor,
-      radius: radius,
-      wallWidth: wallWidth,
-      fxType: fxType,
-      minGridArea: minGridArea,
-      minTokArea: minTokArea,
-      pageID: pageID,
-      originTokID: originTokID,
-      controlTokID: controlTokID,
-      boundingBox: [], //will be array of pts [UL, UR, LR, LL], defined by the min/max x/y of the affected grid squares
-      originType: originType,
-      originPts: [originPt],
-      originIndex: 0,
-      pathIDs: [pathID],
-      saveFormula: saveFormula,
-      saveName: saveName,
-      ignoreAttr: ignoreAttr,
-      ignoreVal: ignoreVal,
-      DC: DC,
-      noSave: noSave,
-      damageBar: damageBar,
-      autoApply: autoApply,
-      damageFormula1: damageFormula1,
-      damageFormula2: damageFormula2,
-      damageBase1: damageBase1,
-      damageBase2: damageBase2,
-      damageType1: damageType1,
-      damageType2: damageType2,
-      rollDamage1: rollDamage1,
-      rollDamage2: rollDamage2,
-      damageSaveRule: damageSaveRule,
-      resistanceRule: resistanceRule,
-      vulnerableRule: vulnerableRule,
-      immunityRule: immunityRule,
-      resistAttrs: resistAttrs,
-      vulnerableAttrs: vulnerableAttrs,
-      immunityAttrs: immunityAttrs,
-      conditionPass: conditionPass,
-      conditionFail: conditionFail,
-      zeroHPmarker: zeroHPmarker,
-      removeAtZero: removeAtZero,
-      hideNames: hideNames,
-      spawnSound: spawnSound,
-      moveSound: moveSound,
-      triggerSound: triggerSound,
-      deleteSound: deleteSound,
-      cardParameters: cardParameters,
-      whisperString: whisperString,
-      whisperAll: whisperAll,
-      whisperResults: whisperResults,
-      outlineOnly: outlineOnly,
-      aoeLayer: aoeLayer,
-      casterCondition: casterCondition,
-      casterConditionOnFail: casterConditionOnFail,
-      affectsCaster: affectsCaster,
-      blockedBy: blockedBy,
-    };
-
-    state[scriptName].links.push(link);
-    rememberZeroHPMarkers(zeroHPmarker);
-    return link;
-  };
-
-  //Return object containing arrays of {[linkObj], [indices]} from state object, given tokenID or pathID based on searchType. Returns undefined if none found.
-  //normally an AoEControlToken id is passed, but a potential target token_id can also be passed (fromTarget=true) to find all AoE's that overlap the target's square
-  /**
-   * Finds AoE links in state. Normally matches links whose control or origin token is the given id. With fromTarget,
-   * treats the id as a target token and returns the links on its page whose grid squares cover at least minTokArea of
-   * the token.
-   * Grid-square paths that no longer exist are skipped.
-   *
-   * @param {string} ID - Control/origin token id, or a target token id when fromTarget is true.
-   * @param {boolean} [fromTarget=false] - Search by area overlap with the target token instead of by id.
-   * @returns {{links:object[], indices:number[]}|undefined} Matching links and their indices in state, or undefined
-   *   if none are found.
-   */
-  const getAoELinks = function (ID, fromTarget = false) {
-    const linkObjs = [];
-    const indices = [];
-
-    if (fromTarget) {
-      const tok = getObj('graphic', ID);
-      if (!tok) {
-        return undefined;
-      }
-      const tokX = tok.get('left');
-      const tokY = tok.get('top');
-      const tokWidth = tok.get('width');
-      const tokHeight = tok.get('height');
-      const tokArea = tokWidth * tokHeight;
-      const tokCorners = getCellCoords(tokX, tokY, tokWidth, tokHeight);
-      const pageID = tok.get('_pageid');
-      const page = getObj('page', pageID);
-      if (!page) {
-        return undefined;
-      }
-      const pageGridIncrement = page.get('snapping_increment');
-
-      state[scriptName].links.forEach((link, index) => {
-        if (link.pageID === pageID) {
-          let totalOverlapArea = 0;
-          (link.pathIDs || []).forEach((pid) => {
-            const path = getObj('path', pid);
-
-            //skip paths that no longer exist (deleted by hand, page copied, etc.). A stale AoE used to
-            //throw "Cannot read properties of undefined (reading 'get')" and break every Trigger-Target
-            //only check grid squares, not the outer AoE boundary path
-            if (path && path.get('width') * path.get('height') <= 4900 * pageGridIncrement) {
-              const gridSq = getCellCoords(path.get('left'), path.get('top'), path.get('width'), path.get('height'));
-              const overlapArea = calcRectangleOverlapArea(gridSq, tokCorners);
-              totalOverlapArea += overlapArea;
-            }
-          });
-          if (totalOverlapArea >= link.minTokArea * tokArea) {
-            linkObjs.push(link);
-            indices.push(index);
-          }
-        }
-      });
-    } else {
-      state[scriptName].links.forEach((link, index) => {
-        if (link.controlTokID === ID || link.originTokID === ID) {
-          linkObjs.push(link);
-          indices.push(index);
-        }
-      });
-    }
-
-    if (linkObjs.length > 0) {
-      const retVal = {
-        links: linkObjs,
-        indices: indices,
-      };
-      return retVal;
-    } else {
-      return undefined;
-    }
-  };
-
-  // ————— TOKENS & PATHS —————
-  /**
-   * Creates one or two control tokens on the objects layer from a default-token JSON, at the given position and size,
-   * optionally setting tooltip and side.
-   * Whispers an error and returns early if the image is not in a Roll20 library or the requested side is invalid.
-   *
-   * @param {string} who - Player name used in error whispers.
-   * @param {string} tokenJSON - Default token JSON of the control token character.
-   * @param {string} pageID - Page to create the token(s) on.
-   * @param {number} spawnX - Left (centre x) in pixels.
-   * @param {number} spawnY - Top (centre y) in pixels.
-   * @param {number} size - Width and height in pixels.
-   * @param {string} controlledby - Comma-separated player ids that control the token.
-   * @param {boolean} isDrawing - Whether the token is marked as a drawing.
-   * @param {number|string} currentSideNew - 1-based side to show, a non-number for a random side, or -999 to leave
-   *   unchanged.
-   * @param {string} tooltip - Tooltip text; '' for none.
-   * @param {number} [numSpawns=1] - Number of tokens to create (1 or 2).
-   * @returns {Promise<object[]|undefined>} The created Roll20 graphic (token) objects, or undefined on error.
-   */
-  const spawnTokenAtXY = async function (
-    who,
-    tokenJSON,
-    pageID,
-    spawnX,
-    spawnY,
-    size,
-    controlledby,
-    isDrawing,
-    currentSideNew,
-    tooltip,
-    numSpawns = 1,
-  ) {
-    let controlTok;
-    let controlTok2;
-    const controlToks = [];
-    let sidesArr;
-    const whisperString = `/w "${who}"`;
-
-    try {
-      const baseObj = JSON.parse(tokenJSON);
-
-      //set token properties
-      baseObj.pageid = pageID;
-      baseObj.left = spawnX;
-      baseObj.top = spawnY;
-      baseObj.width = size;
-      baseObj.height = size;
-      baseObj.controlledby = controlledby;
-      baseObj.isdrawing = isDrawing;
-      baseObj.layer = 'objects';
-
-      if (tooltip !== '') {
-        baseObj.tooltip = tooltip;
-        baseObj.show_tooltip = true;
-      }
-
-      baseObj.imgsrc = getCleanImgsrc(baseObj.imgsrc); //ensure that we're using the thumb.png
-
-      //image must exist in personal Roll20 image library
-      if (baseObj.imgsrc === undefined) {
-        sendChat(
-          scriptName,
-          `${whisperString} Unable to find imgsrc for default token of \(${baseObj.name}\)<br> You must use an image file that has been uploaded to your Roll20 Library.`,
-        );
-        return;
-      }
-
-      if (baseObj.hasOwnProperty('sides')) {
-        sidesArr = baseObj['sides'].split('|');
-
-        if (currentSideNew !== -999 && sidesArr[0] !== '') {
-          //check for random side
-          if (isNaN(currentSideNew)) {
-            currentSideNew = randomInteger(sidesArr.length) - 1; // Setting to random side. currentSide is 1-based for user
-          } else {
-            currentSideNew = parseInt(currentSideNew) - 1; //currentSide is 1-based for user
-          }
-
-          //set the current side, if it exists (was "> 0 ||", which let any number through and failed on a missing side)
-          if (currentSideNew >= 0 && currentSideNew <= sidesArr.length - 1) {
-            const newSideImg = getCleanImgsrc(sidesArr[currentSideNew]); //URL of the image
-            baseObj['currentSide'] = currentSideNew;
-            baseObj['imgsrc'] = newSideImg;
-          } else {
-            sendChat(
-              scriptName,
-              `${whisperString} Error: the control token has no side ${currentSideNew + 1} (it has ${sidesArr.length}).`,
-            );
-            return; //(previously returned an unrelated shared variable)
-          }
-        }
-      }
-
-      controlTok = await createObj('graphic', baseObj);
-      controlToks.push(controlTok);
-      if (numSpawns === 2) {
-        controlTok2 = await createObj('graphic', baseObj);
-        controlToks.push(controlTok2);
-      }
-      return controlToks;
-    } catch (err) {
-      sendChat(scriptName, `${whisperString} Unhandled exception: ${err.message}`);
-    }
-  };
-
-  /**
-   * Builds the Roll20 path JSON for a D&D 5e flat cone (a triangle from the origin), adding invisible corner points
-   * so the path's bounding box stays square and centred on the origin.
-   *
-   * @param {number} rad - Cone length in pixels.
-   * @param {number} z - Extra radius so the cone's far corners fit (rad/(2*sin(atan(0.5))) - rad).
-   * @param {number} coneWidth - Cone angle in degrees.
-   * @param {number} coneDirection - Direction in degrees (0 = up, clockwise).
-   * @returns {string} Path JSON string for createObj('path').
-   */
-  const build5eCone = function (rad, z, coneWidth, coneDirection) {
-    let pointsJSON = '';
-    const deg2rad = Math.PI / 180;
-    //see above for details of what "z" is
-
-    const ptOrigin = new pt(rad + z, rad + z);
-    const ptUL = new pt(0, 0);
-    const ptUR = new pt(2 * (rad + z), 0);
-    const ptLR = new pt(2 * (rad + z), 2 * (rad + z));
-    const ptLL = new pt(0, 2 * (rad + z));
-
-    //normalize rotation to 360deg and find defining angles (converted to radians)
-
-    coneDirection = normalizeTo360deg(coneDirection);
-
-    //define "cone" angles (in degrees)
-    const th1 = deg2rad * (coneDirection - coneWidth / 2); //angle of trailing cone side
-    const th2 = deg2rad * (coneDirection + coneWidth / 2); //angle of leading cone side
-
-    //a 5e cone is defined by the orgin and two pts
-    const pt1 = get5eConePathPt(rad + z, th1);
-    const pt2 = get5eConePathPt(rad + z, th2);
-
-    //start path at the origin pt, connect to pts 1&2, then back to origin
-    pointsJSON = `[[\"M\",${ptOrigin.x},${ptOrigin.y}],[\"L\",${pt1.x},${pt1.y}],[\"L\",${pt2.x},${pt2.y}],[\"L\",${ptOrigin.x},${ptOrigin.y}],`;
-    //add "phantom" single points to path corresponding to the four corners to keep the size computations correct
-    pointsJSON =
-      pointsJSON +
-      `[\"M\",${ptUL.x},${ptUL.y}],[\"L\",${ptUL.x},${ptUL.y}],[\"M\",${ptUR.x},${ptUR.y}],[\"L\",${ptUR.x},${ptUR.y}],[\"M\",${ptLR.x},${ptLR.y}],[\"L\",${ptLR.x},${ptLR.y}],[\"M\",${ptLL.x},${ptLL.y}],[\"L\",${ptLL.x},${ptLL.y}],[\"M\",${ptUL.x},${ptUL.y}],[\"L\",${ptUL.x},${ptUL.y}]]`;
-
-    return pointsJSON;
-  };
-
-  /**
-   * Converts degrees to radians.
-   *
-   * @param {number} degrees - Angle in degrees.
-   * @returns {number} Angle in radians.
-   */
-  const degreesToRadians = function (degrees) {
-    const pi = Math.PI;
-    return degrees * (pi / 180);
-  };
-
-  //cx, cy = coordinates of the center of rotation
-  /**
-   * Rotates a point around a centre by the given angle. Changes the passed point in place and also returns it.
-   *
-   * @param {number} cX - X of the centre of rotation.
-   * @param {number} cY - Y of the centre of rotation.
-   * @param {number} angle - Rotation in radians.
-   * @param {{x:number, y:number}} p - Point to rotate (changed in place).
-   * @returns {{x:number, y:number}} The same, rotated, point.
-   */
-  const rotatePoint = function (cX, cY, angle, p) {
-    let s, c, newX, newY;
-    s = Math.sin(angle);
-    c = Math.cos(angle);
-
-    // translate point back to origin:
-    p.x -= cX;
-    p.y -= cY;
-
-    // rotate point
-    newX = p.x * c - p.y * s;
-    newY = p.x * s + p.y * c;
-
-    // translate point back:
-    p.x = newX + cX;
-    p.y = newY + cY;
-
-    return p;
-  };
-
-  /**
-   * Works out the geometry of a rectangular wall AoE that runs from the origin towards the control token: its rotated
-   * corners, centre, circumscribing box size, extreme points, and a slightly enlarged polygon for hit tests.
-   *
-   * @param {pt} originPtPx - Wall origin in pixels.
-   * @param {pt} controlPtPx - Control token position in pixels; sets the wall angle (and length when variable).
-   * @param {number|string} radius - Wall length in pixels, or 'variable' to use the origin-to-control distance.
-   * @param {number} wallWidth - Wall thickness in pixels.
-   * @returns {object} {width, angle, radius, pt1..pt4, pMinX, pMaxX, pMinY, pMaxY, pCenter, widthBB, heightBB,
-   *   expandedPolygon}.
-   */
-  const getWallParams = function (originPtPx, controlPtPx, radius, wallWidth) {
-    let rad = radius;
-    if (radius === 'variable') {
-      rad = distBetweenPts(originPtPx, controlPtPx);
-    }
-
-    const wallAngle = getAngle2ControlToken(originPtPx, controlPtPx);
-    const wallAngleRad = degreesToRadians(wallAngle);
-
-    //get map coords of wall boundary, rotated around the originPt
-    //first, get unrotated rectangle corner and center points
-    const pt1_0 = new pt(originPtPx.x, originPtPx.y - wallWidth / 2);
-    const pt2_0 = new pt(originPtPx.x + rad, originPtPx.y - wallWidth / 2);
-    const pt3_0 = new pt(originPtPx.x + rad, originPtPx.y + wallWidth / 2);
-    const pt4_0 = new pt(originPtPx.x, originPtPx.y + wallWidth / 2);
-    const pCenter_0 = new pt(originPtPx.x + rad / 2, originPtPx.y);
-
-    //then rotate these points around the originPt
-    const pt1 = rotatePoint(originPtPx.x, originPtPx.y, wallAngleRad - (90 * Math.PI) / 180, pt1_0);
-    const pt2 = rotatePoint(originPtPx.x, originPtPx.y, wallAngleRad - (90 * Math.PI) / 180, pt2_0);
-    const pt3 = rotatePoint(originPtPx.x, originPtPx.y, wallAngleRad - (90 * Math.PI) / 180, pt3_0);
-    const pt4 = rotatePoint(originPtPx.x, originPtPx.y, wallAngleRad - (90 * Math.PI) / 180, pt4_0);
-    const pCenter = rotatePoint(originPtPx.x, originPtPx.y, wallAngleRad - (90 * Math.PI) / 180, pCenter_0);
-
-    //now, get dimensions of the rectangle circumscribing the rotated wall rectangle
-    const minX = Math.min(pt1.x, pt2.x, pt3.x, pt4.x);
-    const maxX = Math.max(pt1.x, pt2.x, pt3.x, pt4.x);
-    const minY = Math.min(pt1.y, pt2.y, pt3.y, pt4.y);
-    const maxY = Math.max(pt1.y, pt2.y, pt3.y, pt4.y);
-    const widthBB = maxX - minX;
-    const heightBB = maxY - minY;
-
-    //find pts with minX, maxX, minY, MaxY
-    const ptsArr = [pt1, pt2, pt3, pt4];
-    const pMinX = ptsArr.reduce(function (prev, curr) {
-      return prev.x < curr.x ? prev : curr;
-    });
-    const pMaxX = ptsArr.reduce(function (prev, curr) {
-      return prev.x > curr.x ? prev : curr;
-    });
-    const pMinY = ptsArr.reduce(function (prev, curr) {
-      return prev.y < curr.y ? prev : curr;
-    });
-    const pMaxY = ptsArr.reduce(function (prev, curr) {
-      return prev.y > curr.y ? prev : curr;
-    });
-
-    //here we are going to create a new polygon that is s (10px) wider on each side.
-    //      This is to help overcome the floating point error issues with the isPointInPolygon function
-    const s = 10;
-    let tempPt1 = { x: pt1_0.x - s, y: pt1_0.y - s };
-    let tempPt2 = { x: pt2_0.x + s, y: pt2_0.y - s };
-    let tempPt3 = { x: pt3_0.x + s, y: pt3_0.y + s };
-    let tempPt4 = { x: pt4_0.x - s, y: pt4_0.y + s };
-    tempPt1 = rotatePoint(originPtPx.x, originPtPx.y, wallAngleRad - (90 * Math.PI) / 180, tempPt1);
-    tempPt2 = rotatePoint(originPtPx.x, originPtPx.y, wallAngleRad - (90 * Math.PI) / 180, tempPt2);
-    tempPt3 = rotatePoint(originPtPx.x, originPtPx.y, wallAngleRad - (90 * Math.PI) / 180, tempPt3);
-    tempPt4 = rotatePoint(originPtPx.x, originPtPx.y, wallAngleRad - (90 * Math.PI) / 180, tempPt4);
-    const expandedPolygon = [tempPt1, tempPt2, tempPt3, tempPt4, tempPt1];
-
-    return {
-      width: wallWidth,
-      angle: wallAngle,
-      radius: rad,
-      pt1: pt1, //the corner pts
-      pt2: pt2,
-      pt3: pt3,
-      pt4: pt4,
-      pMinX: pMinX, //corner pt with smallest X value
-      pMaxX: pMaxX, //corner pt with largest X value
-      pMinY: pMinY, //corner pt with smallest Y value
-      pMaxY: pMaxY, //corner pt with largest Y value
-      pCenter: pCenter, //the geometric center of the rotated wall
-      widthBB: widthBB, //the width of the rectangle circumscribing the wall
-      heightBB: heightBB, //the height of the rectangle circumscribing the wall
-      expandedPolygon: expandedPolygon, //a rectangle that is s (10px) wider on each side. This polygon is rotated already
-    };
-  };
-
-  //The bounding box of the path will be a square with side lengths equal to the diagonal of the wall rectangle
-  /**
-   * Builds the Roll20 path JSON for a wall: a closed rectangle through the four corner points from getWallParams.
-   *
-   * @param {object} wallParams - Result of getWallParams (uses pt1..pt4).
-   * @returns {string} Path JSON string for createObj('path').
-   */
-  const buildWallPath = function (wallParams) {
-    const pt1 = wallParams.pt1;
-    const pt2 = wallParams.pt2;
-    const pt3 = wallParams.pt3;
-    const pt4 = wallParams.pt4;
-    //Full rectangle (5 pts - wraps back around to pt1 again)
-    const wallPointsJSON = `[[\"M\",${pt1.x},${pt1.y}],[\"L\",${pt2.x},${pt2.y}],[\"L\",${pt3.x},${pt3.y}],[\"L\",${pt4.x},${pt4.y}],[\"L\",${pt1.x},${pt1.y}]]`;
-
-    return wallPointsJSON;
-  };
-
-  /**
-   * Builds the Roll20 path JSON for a closed square with sides of 2*rad, starting at the local origin (0,0).
-   *
-   * @param {number} rad - Half the side length in pixels.
-   * @returns {string} Path JSON string for createObj('path').
-   */
-  const buildSquarePath = function (rad) {
-    const ptUL = new pt(0, 0);
-    const ptUR = new pt(2 * rad, 0);
-    const ptLR = new pt(2 * rad, 2 * rad);
-    const ptLL = new pt(0, 2 * rad);
-
-    //Full square
-    const squarePointsJSON = `[[\"M\",${ptUL.x},${ptUL.y}],[\"L\",${ptUR.x},${ptUR.y}],[\"L\",${ptLR.x},${ptLR.y}],[\"L\",${ptLL.x},${ptLL.y}],[\"L\",${ptUL.x},${ptUL.y}]]`;
-
-    return squarePointsJSON;
-  };
-
-  //Circle building portion of function is modified from TheAaron's "dlcircle" script
-  /**
-   * Builds the Roll20 path JSON for a circle (coneWidth 360) or a round-ended cone of the given angle, inside a 2*rad
-   * square. Cones get invisible corner points to keep the bounding box square.
-   * Circle code is adapted from TheAaron's dlcircle script.
-   *
-   * @param {number} rad - Radius in pixels.
-   * @param {number} coneWidth - Cone angle in degrees; 360 draws a full circle.
-   * @param {number} coneDirection - Cone direction in degrees (0 = up, clockwise); ignored for circles.
-   * @returns {string} Path JSON string for createObj('path').
-   */
-  const buildCirclePath = function (rad, coneWidth, coneDirection) {
-    let circlePoints;
-    let steps, stepSize;
-    const deg2rad = Math.PI / 180;
-
-    steps = Math.min(Math.max(Math.round((Math.PI * 2 * Math.sqrt((2 * rad * rad) / 2)) / 35), 4), 20);
-
-    const at = (theta) => ({ x: Math.cos(theta) * rad, y: Math.sin(theta) * rad });
-
-    if (coneWidth === 360) {
-      //Build a full circle
-      stepSize = Math.PI / (2 * steps);
-
-      let acc = [[], [], [], []];
-      let th = 0;
-      _.times(steps + 1, () => {
-        const pt = at(th);
-        acc[0].push([pt.x, pt.y]);
-        acc[1].push([-pt.x, pt.y]);
-        acc[2].push([-pt.x, -pt.y]);
-        acc[3].push([pt.x, -pt.y]);
-        th += stepSize;
-      });
-      acc = acc[0].concat(acc[1].reverse().slice(1), acc[2].slice(1), acc[3].reverse().slice(1));
-
-      //Some js wizardry from TheAaron with the array map function. I couldn't make it work without returning the outer (1st & last) square brackets
-      //So, we will take this string, strip the last "]", then append the grid points to the path
-      circlePoints = JSON.stringify(acc.map((v, i) => [i ? 'L' : 'M', rad + v[0], rad + v[1]]));
-      circlePoints = circlePoints.substring(0, circlePoints.length - 1);
-    } else {
-      //build a cone instead
-      steps = 50;
-      stepSize = deg2rad * (coneWidth / steps);
-
-      const oX = rad;
-      const oY = rad;
-      let x, y;
-      const startAngle = deg2rad * (coneDirection - coneWidth / 2);
-      const endAngle = deg2rad * (coneDirection + coneWidth / 2);
-      const ptUL = new pt(0, 0);
-      const ptUR = new pt(2 * rad, 0);
-      const ptLR = new pt(2 * rad, 2 * rad);
-      const ptLL = new pt(0, 2 * rad);
-
-      //start path at the origin pt
-      circlePoints = `[[\"M\",${oX},${oY}],`;
-
-      //for loop takes into account cumulative floating point precision error
-      for (let th = startAngle; th < endAngle + Number.EPSILON * steps; th += stepSize) {
-        //change in "normal" polar coord conversion due to 0deg being straight up and positive Y being "down"
-        x = oX + oX * Math.sin(th);
-        y = oY + oY * Math.cos(th + deg2rad * 180);
-        circlePoints = circlePoints + `[\"L\",${x},${y}],`;
-      }
-
-      //connect back to the origin pt
-      circlePoints = circlePoints + `[\"L\",${oX},${oY}],`;
-      //add "phantom" single points to path corresponding to the four corners to keep the size computations correct
-      circlePoints =
-        circlePoints +
-        `[\"M\",${ptUL.x},${ptUL.y}],[\"L\",${ptUL.x},${ptUL.y}],[\"M\",${ptUR.x},${ptUR.y}],[\"L\",${ptUR.x},${ptUR.y}],[\"M\",${ptLR.x},${ptLR.y}],[\"L\",${ptLR.x},${ptLR.y}],[\"M\",${ptLL.x},${ptLL.y}],[\"L\",${ptLL.x},${ptLL.y}],[\"M\",${ptUL.x},${ptUL.y}],[\"L\",${ptUL.x},${ptUL.y}]`;
-    }
-
-    return circlePoints + ']';
-  };
-
-  /**
-   * Removes the Roll20 path objects with the given ids from the board, skipping any that no longer exist. Does not
-   * change the link stored in state.
-   *
-   * @param {string[]} pathIDs - Ids of the paths to remove.
-   * @returns {Promise<void>} Resolves once all removals have been requested.
-   */
-  async function deleteLinkedPaths(pathIDs) {
-    //delete the linked paths and clear the pathIDs array from the state object
-    //uses its own variable: it used to overwrite the shared "path" that AoE creation was still using
-    pathIDs.forEach((pathID) => {
-      const oldPath = getObj('path', pathID);
-      if (oldPath) {
-        oldPath.remove();
-      }
-    });
-  }
-
-  /**
-   * Creates a Roll20 path object on the given page with the supplied geometry and styling. Side effect: adds a new
-   * path to the tabletop.
-   *
-   * @param {string} pathstring - Roll20 path data (JSON-encoded array of SVG-like commands, e.g.
-   *   [["M",x,y],["L",x,y]]).
-   * @param {string} pageID - ID of the page to draw on.
-   * @param {string} layer - Layer name ('objects', 'map', 'gmlayer', 'walls').
-   * @param {string} fillColor - Fill colour (hex or 'transparent').
-   * @param {string} strokeColor - Stroke colour (hex or 'transparent').
-   * @param {number} strokeWidth - Stroke width in pixels.
-   * @param {number} height - Bounding-box height in pixels.
-   * @param {number} width - Bounding-box width in pixels.
-   * @param {number} left - X of the path centre in pixels.
-   * @param {number} top - Y of the path centre in pixels.
-   * @returns {object} The created Roll20 path object.
-   */
-  const createPath = function (
-    pathstring,
-    pageID,
-    layer,
-    fillColor,
-    strokeColor,
-    strokeWidth,
-    height,
-    width,
-    left,
-    top,
-  ) {
-    const path = createObj('path', {
-      pageid: pageID,
-      path: pathstring,
-      fill: fillColor,
-      stroke: strokeColor,
-      layer: layer,
-      stroke_width: strokeWidth,
-      width: width,
-      height: height,
-      left: left,
-      top: top,
-    });
-    return path;
-  };
-
   // ————— GEOMETRY —————
+
   /**
    * Wraps an angle in degrees into the range [0, 360).
    *
@@ -2360,13 +796,13 @@ const SmartAoE = (() => {
 
   //*******************************************************************************************************************************
   /* The following is an alternative to the isPointInPolygon function, which appears to be more sensitive to floating point errors
-    //*******************************************************************************************************************************
-    *
-    *       
-    *       
-    *       
-    *       
-    */
+  //*******************************************************************************************************************************
+  *
+  *       
+  *       
+  *       
+  *       
+  */
   //
   /**
    * Squares a number.
@@ -3392,6 +1828,744 @@ const SmartAoE = (() => {
     return allPts;
   };
 
+  // ————— AOE LINKS (STATE) —————
+
+  /**
+   * Expands a hex colour (#rgb, #rgba, #rrggbb or #rrggbbaa) to the full 8-digit #rrggbbaa form.
+   *
+   * @param {string} htmlstring - Hex colour string, with or without '#'.
+   * @param {string} [defaultAlpha='ff'] - Alpha to append when the input has none.
+   * @returns {string} Colour in '#rrggbbaa' form (other lengths are returned unchanged with '#').
+   */
+  const toFullColor = function (htmlstring, defaultAlpha = 'ff') {
+    let s = htmlstring.toLowerCase().replace(/[^0-9a-f]/g, ''); //strip every non-hex character (was the first only)
+    switch (s.length) {
+      case 3:
+        s = `${s[0]}${s[0]}${s[1]}${s[1]}${s[2]}${s[2]}${defaultAlpha}`;
+        break;
+      case 4:
+        s = `${s[0]}${s[0]}${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`;
+        break;
+      case 6:
+        s = `${s}${defaultAlpha}`;
+        break;
+    }
+    return `#${s}`;
+  };
+
+  /**
+   * Empties SmartAoE's state: every AoE in the campaign is unlinked (paths and control tokens are left on the board).
+   * Used on first install, when the stored schema is unknown, and by !smartclearcache.
+   */
+  const resetLinks = function () {
+    state[scriptName] = {
+      version: schemaVersion,
+      links: [],
+    };
+  };
+
+  /**
+   * Writes recalculated path ids, origin index and bounding box back to an existing AoE link in state.
+   *
+   * @param {number} linkIndex - Index of the link in state[scriptName].links.
+   * @param {string[]} pathIDs - Ids of the AoE's current Roll20 paths (copied).
+   * @param {number} originIndex - Index into the link's originPts of the active origin.
+   * @param {pt[]} boundingBox - Corner points [UL, UR, LR, LL] of the affected grid area.
+   */
+  const updateAoELink = function (linkIndex, pathIDs, originIndex, boundingBox) {
+    //clear old paths from memory
+
+    state[scriptName].links[linkIndex].pathIDs = pathIDs.map((x) => x);
+    state[scriptName].links[linkIndex].originIndex = originIndex;
+    state[scriptName].links[linkIndex].boundingBox = boundingBox;
+  };
+
+  /**
+   * Creates a new AoE link record from all of the parsed !smartaoe options and saves it to state[scriptName].links.
+   * Also records the zero-HP markers via rememberZeroHPMarkers.
+   * Each parameter is copied to the link property of the same name; only those whose meaning is not obvious are listed.
+   *
+   * @param {string} controlTokName - Name of the control token.
+   * @param {string} controlTokID - Id of the control token that moves the AoE.
+   * @param {string} aoeType - AoE shape (e.g. 'square', 'circle', 'PFcircle', 'line', 'cone', '5econe', 'PFcone').
+   * @param {pt} originPt - Starting origin point, stored as originPts[0].
+   * @param {string} originTokID - Id of the caster/origin token.
+   * @param {string} pathID - Id of the AoE's first drawn path (the link keeps a list of path ids).
+   * @param {string} pageID - Page the AoE is on.
+   * @param {object} cardParameters - Chat card style settings for the results card.
+   * @param {...*} rest - The remaining options (save, damage, resistance, condition, sound, whisper, layer and caster
+   *   settings) stored unchanged.
+   * @returns {object} The new link object.
+   */
+  const makeAoELink = function (
+    controlTokName,
+    controlTokID,
+    aoeType,
+    coneWidth,
+    aoeFloat,
+    instant,
+    forceIntersection,
+    aoeColor,
+    aoeOutlineColor,
+    gridColor,
+    radius,
+    wallWidth,
+    originType,
+    originPt,
+    minGridArea,
+    minTokArea,
+    originTokID,
+    pathID,
+    pageID,
+    fxType,
+    saveFormula,
+    saveName,
+    ignoreAttr,
+    ignoreVal,
+    DC,
+    noSave,
+    damageBar,
+    autoApply,
+    damageFormula1,
+    damageFormula2,
+    damageBase1,
+    damageBase2,
+    damageType1,
+    damageType2,
+    rollDamage1,
+    rollDamage2,
+    damageSaveRule,
+    resistanceRule,
+    vulnerableRule,
+    immunityRule,
+    resistAttrs,
+    vulnerableAttrs,
+    immunityAttrs,
+    conditionPass,
+    conditionFail,
+    zeroHPmarker,
+    removeAtZero,
+    hideNames,
+    spawnSound,
+    moveSound,
+    triggerSound,
+    deleteSound,
+    cardParameters,
+    whisperString,
+    whisperAll,
+    whisperResults,
+    outlineOnly,
+    aoeLayer,
+    casterCondition,
+    casterConditionOnFail,
+    affectsCaster,
+    blockedBy,
+  ) {
+    const link = {
+      //tokName: state[scriptName].links.length.toString(),
+      controlTokName: controlTokName,
+      aoeType: aoeType,
+      coneWidth: coneWidth,
+      aoeFloat: aoeFloat,
+      instant: instant,
+      forceIntersection: forceIntersection,
+      aoeColor: aoeColor,
+      aoeOutlineColor: aoeOutlineColor,
+      gridColor: gridColor,
+      radius: radius,
+      wallWidth: wallWidth,
+      fxType: fxType,
+      minGridArea: minGridArea,
+      minTokArea: minTokArea,
+      pageID: pageID,
+      originTokID: originTokID,
+      controlTokID: controlTokID,
+      boundingBox: [], //will be array of pts [UL, UR, LR, LL], defined by the min/max x/y of the affected grid squares
+      originType: originType,
+      originPts: [originPt],
+      originIndex: 0,
+      pathIDs: [pathID],
+      saveFormula: saveFormula,
+      saveName: saveName,
+      ignoreAttr: ignoreAttr,
+      ignoreVal: ignoreVal,
+      DC: DC,
+      noSave: noSave,
+      damageBar: damageBar,
+      autoApply: autoApply,
+      damageFormula1: damageFormula1,
+      damageFormula2: damageFormula2,
+      damageBase1: damageBase1,
+      damageBase2: damageBase2,
+      damageType1: damageType1,
+      damageType2: damageType2,
+      rollDamage1: rollDamage1,
+      rollDamage2: rollDamage2,
+      damageSaveRule: damageSaveRule,
+      resistanceRule: resistanceRule,
+      vulnerableRule: vulnerableRule,
+      immunityRule: immunityRule,
+      resistAttrs: resistAttrs,
+      vulnerableAttrs: vulnerableAttrs,
+      immunityAttrs: immunityAttrs,
+      conditionPass: conditionPass,
+      conditionFail: conditionFail,
+      zeroHPmarker: zeroHPmarker,
+      removeAtZero: removeAtZero,
+      hideNames: hideNames,
+      spawnSound: spawnSound,
+      moveSound: moveSound,
+      triggerSound: triggerSound,
+      deleteSound: deleteSound,
+      cardParameters: cardParameters,
+      whisperString: whisperString,
+      whisperAll: whisperAll,
+      whisperResults: whisperResults,
+      outlineOnly: outlineOnly,
+      aoeLayer: aoeLayer,
+      casterCondition: casterCondition,
+      casterConditionOnFail: casterConditionOnFail,
+      affectsCaster: affectsCaster,
+      blockedBy: blockedBy,
+    };
+
+    state[scriptName].links.push(link);
+    rememberZeroHPMarkers(zeroHPmarker);
+    return link;
+  };
+
+  //Return object containing arrays of {[linkObj], [indices]} from state object, given tokenID or pathID based on searchType. Returns undefined if none found.
+  //normally an AoEControlToken id is passed, but a potential target token_id can also be passed (fromTarget=true) to find all AoE's that overlap the target's square
+  /**
+   * Finds AoE links in state. Normally matches links whose control or origin token is the given id. With fromTarget,
+   * treats the id as a target token and returns the links on its page whose grid squares cover at least minTokArea of
+   * the token.
+   * Grid-square paths that no longer exist are skipped.
+   *
+   * @param {string} ID - Control/origin token id, or a target token id when fromTarget is true.
+   * @param {boolean} [fromTarget=false] - Search by area overlap with the target token instead of by id.
+   * @returns {{links:object[], indices:number[]}|undefined} Matching links and their indices in state, or undefined
+   *   if none are found.
+   */
+  const getAoELinks = function (ID, fromTarget = false) {
+    const linkObjs = [];
+    const indices = [];
+
+    if (fromTarget) {
+      const tok = getObj('graphic', ID);
+      if (!tok) {
+        return undefined;
+      }
+      const tokX = tok.get('left');
+      const tokY = tok.get('top');
+      const tokWidth = tok.get('width');
+      const tokHeight = tok.get('height');
+      const tokArea = tokWidth * tokHeight;
+      const tokCorners = getCellCoords(tokX, tokY, tokWidth, tokHeight);
+      const pageID = tok.get('_pageid');
+      const page = getObj('page', pageID);
+      if (!page) {
+        return undefined;
+      }
+      const pageGridIncrement = page.get('snapping_increment');
+
+      state[scriptName].links.forEach((link, index) => {
+        if (link.pageID === pageID) {
+          let totalOverlapArea = 0;
+          (link.pathIDs || []).forEach((pid) => {
+            const path = getObj('path', pid);
+
+            //skip paths that no longer exist (deleted by hand, page copied, etc.). A stale AoE used to
+            //throw "Cannot read properties of undefined (reading 'get')" and break every Trigger-Target
+            //only check grid squares, not the outer AoE boundary path
+            if (path && path.get('width') * path.get('height') <= 4900 * pageGridIncrement) {
+              const gridSq = getCellCoords(path.get('left'), path.get('top'), path.get('width'), path.get('height'));
+              const overlapArea = calcRectangleOverlapArea(gridSq, tokCorners);
+              totalOverlapArea += overlapArea;
+            }
+          });
+          if (totalOverlapArea >= link.minTokArea * tokArea) {
+            linkObjs.push(link);
+            indices.push(index);
+          }
+        }
+      });
+    } else {
+      state[scriptName].links.forEach((link, index) => {
+        if (link.controlTokID === ID || link.originTokID === ID) {
+          linkObjs.push(link);
+          indices.push(index);
+        }
+      });
+    }
+
+    if (linkObjs.length > 0) {
+      const retVal = {
+        links: linkObjs,
+        indices: indices,
+      };
+      return retVal;
+    } else {
+      return undefined;
+    }
+  };
+
+  // ————— TOKENS & PATHS —————
+
+  /**
+   * Creates one or two control tokens on the objects layer from a default-token JSON, at the given position and size,
+   * optionally setting tooltip and side.
+   * Whispers an error and returns early if the image is not in a Roll20 library or the requested side is invalid.
+   *
+   * @param {string} who - Player name used in error whispers.
+   * @param {string} tokenJSON - Default token JSON of the control token character.
+   * @param {string} pageID - Page to create the token(s) on.
+   * @param {number} spawnX - Left (centre x) in pixels.
+   * @param {number} spawnY - Top (centre y) in pixels.
+   * @param {number} size - Width and height in pixels.
+   * @param {string} controlledby - Comma-separated player ids that control the token.
+   * @param {boolean} isDrawing - Whether the token is marked as a drawing.
+   * @param {number|string} currentSideNew - 1-based side to show, a non-number for a random side, or -999 to leave
+   *   unchanged.
+   * @param {string} tooltip - Tooltip text; '' for none.
+   * @param {number} [numSpawns=1] - Number of tokens to create (1 or 2).
+   * @returns {Promise<object[]|undefined>} The created Roll20 graphic (token) objects, or undefined on error.
+   */
+  const spawnTokenAtXY = async function (
+    who,
+    tokenJSON,
+    pageID,
+    spawnX,
+    spawnY,
+    size,
+    controlledby,
+    isDrawing,
+    currentSideNew,
+    tooltip,
+    numSpawns = 1,
+  ) {
+    let controlTok;
+    let controlTok2;
+    const controlToks = [];
+    let sidesArr;
+    const whisperString = `/w "${who}"`;
+
+    try {
+      const baseObj = JSON.parse(tokenJSON);
+
+      //set token properties
+      baseObj.pageid = pageID;
+      baseObj.left = spawnX;
+      baseObj.top = spawnY;
+      baseObj.width = size;
+      baseObj.height = size;
+      baseObj.controlledby = controlledby;
+      baseObj.isdrawing = isDrawing;
+      baseObj.layer = 'objects';
+
+      if (tooltip !== '') {
+        baseObj.tooltip = tooltip;
+        baseObj.show_tooltip = true;
+      }
+
+      baseObj.imgsrc = getCleanImgsrc(baseObj.imgsrc); //ensure that we're using the thumb.png
+
+      //image must exist in personal Roll20 image library
+      if (baseObj.imgsrc === undefined) {
+        sendChat(
+          scriptName,
+          `${whisperString} Unable to find imgsrc for default token of \(${baseObj.name}\)<br> You must use an image file that has been uploaded to your Roll20 Library.`,
+        );
+        return;
+      }
+
+      if (baseObj.hasOwnProperty('sides')) {
+        sidesArr = baseObj['sides'].split('|');
+
+        if (currentSideNew !== -999 && sidesArr[0] !== '') {
+          //check for random side
+          if (isNaN(currentSideNew)) {
+            currentSideNew = randomInteger(sidesArr.length) - 1; // Setting to random side. currentSide is 1-based for user
+          } else {
+            currentSideNew = parseInt(currentSideNew) - 1; //currentSide is 1-based for user
+          }
+
+          //set the current side, if it exists (was "> 0 ||", which let any number through and failed on a missing side)
+          if (currentSideNew >= 0 && currentSideNew <= sidesArr.length - 1) {
+            const newSideImg = getCleanImgsrc(sidesArr[currentSideNew]); //URL of the image
+            baseObj['currentSide'] = currentSideNew;
+            baseObj['imgsrc'] = newSideImg;
+          } else {
+            sendChat(
+              scriptName,
+              `${whisperString} Error: the control token has no side ${currentSideNew + 1} (it has ${sidesArr.length}).`,
+            );
+            return; //(previously returned an unrelated shared variable)
+          }
+        }
+      }
+
+      controlTok = await createObj('graphic', baseObj);
+      controlToks.push(controlTok);
+      if (numSpawns === 2) {
+        controlTok2 = await createObj('graphic', baseObj);
+        controlToks.push(controlTok2);
+      }
+      return controlToks;
+    } catch (err) {
+      sendChat(scriptName, `${whisperString} Unhandled exception: ${err.message}`);
+    }
+  };
+
+  /**
+   * Builds the Roll20 path JSON for a D&D 5e flat cone (a triangle from the origin), adding invisible corner points
+   * so the path's bounding box stays square and centred on the origin.
+   *
+   * @param {number} rad - Cone length in pixels.
+   * @param {number} z - Extra radius so the cone's far corners fit (rad/(2*sin(atan(0.5))) - rad).
+   * @param {number} coneWidth - Cone angle in degrees.
+   * @param {number} coneDirection - Direction in degrees (0 = up, clockwise).
+   * @returns {string} Path JSON string for createObj('path').
+   */
+  const build5eCone = function (rad, z, coneWidth, coneDirection) {
+    let pointsJSON = '';
+    const deg2rad = Math.PI / 180;
+    //see above for details of what "z" is
+
+    const ptOrigin = new pt(rad + z, rad + z);
+    const ptUL = new pt(0, 0);
+    const ptUR = new pt(2 * (rad + z), 0);
+    const ptLR = new pt(2 * (rad + z), 2 * (rad + z));
+    const ptLL = new pt(0, 2 * (rad + z));
+
+    //normalize rotation to 360deg and find defining angles (converted to radians)
+
+    coneDirection = normalizeTo360deg(coneDirection);
+
+    //define "cone" angles (in degrees)
+    const th1 = deg2rad * (coneDirection - coneWidth / 2); //angle of trailing cone side
+    const th2 = deg2rad * (coneDirection + coneWidth / 2); //angle of leading cone side
+
+    //a 5e cone is defined by the orgin and two pts
+    const pt1 = get5eConePathPt(rad + z, th1);
+    const pt2 = get5eConePathPt(rad + z, th2);
+
+    //start path at the origin pt, connect to pts 1&2, then back to origin
+    pointsJSON = `[[\"M\",${ptOrigin.x},${ptOrigin.y}],[\"L\",${pt1.x},${pt1.y}],[\"L\",${pt2.x},${pt2.y}],[\"L\",${ptOrigin.x},${ptOrigin.y}],`;
+    //add "phantom" single points to path corresponding to the four corners to keep the size computations correct
+    pointsJSON =
+      pointsJSON +
+      `[\"M\",${ptUL.x},${ptUL.y}],[\"L\",${ptUL.x},${ptUL.y}],[\"M\",${ptUR.x},${ptUR.y}],[\"L\",${ptUR.x},${ptUR.y}],[\"M\",${ptLR.x},${ptLR.y}],[\"L\",${ptLR.x},${ptLR.y}],[\"M\",${ptLL.x},${ptLL.y}],[\"L\",${ptLL.x},${ptLL.y}],[\"M\",${ptUL.x},${ptUL.y}],[\"L\",${ptUL.x},${ptUL.y}]]`;
+
+    return pointsJSON;
+  };
+
+  /**
+   * Converts degrees to radians.
+   *
+   * @param {number} degrees - Angle in degrees.
+   * @returns {number} Angle in radians.
+   */
+  const degreesToRadians = function (degrees) {
+    const pi = Math.PI;
+    return degrees * (pi / 180);
+  };
+
+  //cx, cy = coordinates of the center of rotation
+  /**
+   * Rotates a point around a centre by the given angle. Changes the passed point in place and also returns it.
+   *
+   * @param {number} cX - X of the centre of rotation.
+   * @param {number} cY - Y of the centre of rotation.
+   * @param {number} angle - Rotation in radians.
+   * @param {{x:number, y:number}} p - Point to rotate (changed in place).
+   * @returns {{x:number, y:number}} The same, rotated, point.
+   */
+  const rotatePoint = function (cX, cY, angle, p) {
+    let s, c, newX, newY;
+    s = Math.sin(angle);
+    c = Math.cos(angle);
+
+    // translate point back to origin:
+    p.x -= cX;
+    p.y -= cY;
+
+    // rotate point
+    newX = p.x * c - p.y * s;
+    newY = p.x * s + p.y * c;
+
+    // translate point back:
+    p.x = newX + cX;
+    p.y = newY + cY;
+
+    return p;
+  };
+
+  /**
+   * Works out the geometry of a rectangular wall AoE that runs from the origin towards the control token: its rotated
+   * corners, centre, circumscribing box size, extreme points, and a slightly enlarged polygon for hit tests.
+   *
+   * @param {pt} originPtPx - Wall origin in pixels.
+   * @param {pt} controlPtPx - Control token position in pixels; sets the wall angle (and length when variable).
+   * @param {number|string} radius - Wall length in pixels, or 'variable' to use the origin-to-control distance.
+   * @param {number} wallWidth - Wall thickness in pixels.
+   * @returns {object} {width, angle, radius, pt1..pt4, pMinX, pMaxX, pMinY, pMaxY, pCenter, widthBB, heightBB,
+   *   expandedPolygon}.
+   */
+  const getWallParams = function (originPtPx, controlPtPx, radius, wallWidth) {
+    let rad = radius;
+    if (radius === 'variable') {
+      rad = distBetweenPts(originPtPx, controlPtPx);
+    }
+
+    const wallAngle = getAngle2ControlToken(originPtPx, controlPtPx);
+    const wallAngleRad = degreesToRadians(wallAngle);
+
+    //get map coords of wall boundary, rotated around the originPt
+    //first, get unrotated rectangle corner and center points
+    const pt1_0 = new pt(originPtPx.x, originPtPx.y - wallWidth / 2);
+    const pt2_0 = new pt(originPtPx.x + rad, originPtPx.y - wallWidth / 2);
+    const pt3_0 = new pt(originPtPx.x + rad, originPtPx.y + wallWidth / 2);
+    const pt4_0 = new pt(originPtPx.x, originPtPx.y + wallWidth / 2);
+    const pCenter_0 = new pt(originPtPx.x + rad / 2, originPtPx.y);
+
+    //then rotate these points around the originPt
+    const pt1 = rotatePoint(originPtPx.x, originPtPx.y, wallAngleRad - (90 * Math.PI) / 180, pt1_0);
+    const pt2 = rotatePoint(originPtPx.x, originPtPx.y, wallAngleRad - (90 * Math.PI) / 180, pt2_0);
+    const pt3 = rotatePoint(originPtPx.x, originPtPx.y, wallAngleRad - (90 * Math.PI) / 180, pt3_0);
+    const pt4 = rotatePoint(originPtPx.x, originPtPx.y, wallAngleRad - (90 * Math.PI) / 180, pt4_0);
+    const pCenter = rotatePoint(originPtPx.x, originPtPx.y, wallAngleRad - (90 * Math.PI) / 180, pCenter_0);
+
+    //now, get dimensions of the rectangle circumscribing the rotated wall rectangle
+    const minX = Math.min(pt1.x, pt2.x, pt3.x, pt4.x);
+    const maxX = Math.max(pt1.x, pt2.x, pt3.x, pt4.x);
+    const minY = Math.min(pt1.y, pt2.y, pt3.y, pt4.y);
+    const maxY = Math.max(pt1.y, pt2.y, pt3.y, pt4.y);
+    const widthBB = maxX - minX;
+    const heightBB = maxY - minY;
+
+    //find pts with minX, maxX, minY, MaxY
+    const ptsArr = [pt1, pt2, pt3, pt4];
+    const pMinX = ptsArr.reduce(function (prev, curr) {
+      return prev.x < curr.x ? prev : curr;
+    });
+    const pMaxX = ptsArr.reduce(function (prev, curr) {
+      return prev.x > curr.x ? prev : curr;
+    });
+    const pMinY = ptsArr.reduce(function (prev, curr) {
+      return prev.y < curr.y ? prev : curr;
+    });
+    const pMaxY = ptsArr.reduce(function (prev, curr) {
+      return prev.y > curr.y ? prev : curr;
+    });
+
+    //here we are going to create a new polygon that is s (10px) wider on each side.
+    //      This is to help overcome the floating point error issues with the isPointInPolygon function
+    const s = 10;
+    let tempPt1 = { x: pt1_0.x - s, y: pt1_0.y - s };
+    let tempPt2 = { x: pt2_0.x + s, y: pt2_0.y - s };
+    let tempPt3 = { x: pt3_0.x + s, y: pt3_0.y + s };
+    let tempPt4 = { x: pt4_0.x - s, y: pt4_0.y + s };
+    tempPt1 = rotatePoint(originPtPx.x, originPtPx.y, wallAngleRad - (90 * Math.PI) / 180, tempPt1);
+    tempPt2 = rotatePoint(originPtPx.x, originPtPx.y, wallAngleRad - (90 * Math.PI) / 180, tempPt2);
+    tempPt3 = rotatePoint(originPtPx.x, originPtPx.y, wallAngleRad - (90 * Math.PI) / 180, tempPt3);
+    tempPt4 = rotatePoint(originPtPx.x, originPtPx.y, wallAngleRad - (90 * Math.PI) / 180, tempPt4);
+    const expandedPolygon = [tempPt1, tempPt2, tempPt3, tempPt4, tempPt1];
+
+    return {
+      width: wallWidth,
+      angle: wallAngle,
+      radius: rad,
+      pt1: pt1, //the corner pts
+      pt2: pt2,
+      pt3: pt3,
+      pt4: pt4,
+      pMinX: pMinX, //corner pt with smallest X value
+      pMaxX: pMaxX, //corner pt with largest X value
+      pMinY: pMinY, //corner pt with smallest Y value
+      pMaxY: pMaxY, //corner pt with largest Y value
+      pCenter: pCenter, //the geometric center of the rotated wall
+      widthBB: widthBB, //the width of the rectangle circumscribing the wall
+      heightBB: heightBB, //the height of the rectangle circumscribing the wall
+      expandedPolygon: expandedPolygon, //a rectangle that is s (10px) wider on each side. This polygon is rotated already
+    };
+  };
+
+  //The bounding box of the path will be a square with side lengths equal to the diagonal of the wall rectangle
+  /**
+   * Builds the Roll20 path JSON for a wall: a closed rectangle through the four corner points from getWallParams.
+   *
+   * @param {object} wallParams - Result of getWallParams (uses pt1..pt4).
+   * @returns {string} Path JSON string for createObj('path').
+   */
+  const buildWallPath = function (wallParams) {
+    const pt1 = wallParams.pt1;
+    const pt2 = wallParams.pt2;
+    const pt3 = wallParams.pt3;
+    const pt4 = wallParams.pt4;
+    //Full rectangle (5 pts - wraps back around to pt1 again)
+    const wallPointsJSON = `[[\"M\",${pt1.x},${pt1.y}],[\"L\",${pt2.x},${pt2.y}],[\"L\",${pt3.x},${pt3.y}],[\"L\",${pt4.x},${pt4.y}],[\"L\",${pt1.x},${pt1.y}]]`;
+
+    return wallPointsJSON;
+  };
+
+  /**
+   * Builds the Roll20 path JSON for a closed square with sides of 2*rad, starting at the local origin (0,0).
+   *
+   * @param {number} rad - Half the side length in pixels.
+   * @returns {string} Path JSON string for createObj('path').
+   */
+  const buildSquarePath = function (rad) {
+    const ptUL = new pt(0, 0);
+    const ptUR = new pt(2 * rad, 0);
+    const ptLR = new pt(2 * rad, 2 * rad);
+    const ptLL = new pt(0, 2 * rad);
+
+    //Full square
+    const squarePointsJSON = `[[\"M\",${ptUL.x},${ptUL.y}],[\"L\",${ptUR.x},${ptUR.y}],[\"L\",${ptLR.x},${ptLR.y}],[\"L\",${ptLL.x},${ptLL.y}],[\"L\",${ptUL.x},${ptUL.y}]]`;
+
+    return squarePointsJSON;
+  };
+
+  //Circle building portion of function is modified from TheAaron's "dlcircle" script
+  /**
+   * Builds the Roll20 path JSON for a circle (coneWidth 360) or a round-ended cone of the given angle, inside a 2*rad
+   * square. Cones get invisible corner points to keep the bounding box square.
+   * Circle code is adapted from TheAaron's dlcircle script.
+   *
+   * @param {number} rad - Radius in pixels.
+   * @param {number} coneWidth - Cone angle in degrees; 360 draws a full circle.
+   * @param {number} coneDirection - Cone direction in degrees (0 = up, clockwise); ignored for circles.
+   * @returns {string} Path JSON string for createObj('path').
+   */
+  const buildCirclePath = function (rad, coneWidth, coneDirection) {
+    let circlePoints;
+    let steps, stepSize;
+    const deg2rad = Math.PI / 180;
+
+    steps = Math.min(Math.max(Math.round((Math.PI * 2 * Math.sqrt((2 * rad * rad) / 2)) / 35), 4), 20);
+
+    const at = (theta) => ({ x: Math.cos(theta) * rad, y: Math.sin(theta) * rad });
+
+    if (coneWidth === 360) {
+      //Build a full circle
+      stepSize = Math.PI / (2 * steps);
+
+      let acc = [[], [], [], []];
+      let th = 0;
+      _.times(steps + 1, () => {
+        const pt = at(th);
+        acc[0].push([pt.x, pt.y]);
+        acc[1].push([-pt.x, pt.y]);
+        acc[2].push([-pt.x, -pt.y]);
+        acc[3].push([pt.x, -pt.y]);
+        th += stepSize;
+      });
+      acc = acc[0].concat(acc[1].reverse().slice(1), acc[2].slice(1), acc[3].reverse().slice(1));
+
+      //Some js wizardry from TheAaron with the array map function. I couldn't make it work without returning the outer (1st & last) square brackets
+      //So, we will take this string, strip the last "]", then append the grid points to the path
+      circlePoints = JSON.stringify(acc.map((v, i) => [i ? 'L' : 'M', rad + v[0], rad + v[1]]));
+      circlePoints = circlePoints.substring(0, circlePoints.length - 1);
+    } else {
+      //build a cone instead
+      steps = 50;
+      stepSize = deg2rad * (coneWidth / steps);
+
+      const oX = rad;
+      const oY = rad;
+      let x, y;
+      const startAngle = deg2rad * (coneDirection - coneWidth / 2);
+      const endAngle = deg2rad * (coneDirection + coneWidth / 2);
+      const ptUL = new pt(0, 0);
+      const ptUR = new pt(2 * rad, 0);
+      const ptLR = new pt(2 * rad, 2 * rad);
+      const ptLL = new pt(0, 2 * rad);
+
+      //start path at the origin pt
+      circlePoints = `[[\"M\",${oX},${oY}],`;
+
+      //for loop takes into account cumulative floating point precision error
+      for (let th = startAngle; th < endAngle + Number.EPSILON * steps; th += stepSize) {
+        //change in "normal" polar coord conversion due to 0deg being straight up and positive Y being "down"
+        x = oX + oX * Math.sin(th);
+        y = oY + oY * Math.cos(th + deg2rad * 180);
+        circlePoints = circlePoints + `[\"L\",${x},${y}],`;
+      }
+
+      //connect back to the origin pt
+      circlePoints = circlePoints + `[\"L\",${oX},${oY}],`;
+      //add "phantom" single points to path corresponding to the four corners to keep the size computations correct
+      circlePoints =
+        circlePoints +
+        `[\"M\",${ptUL.x},${ptUL.y}],[\"L\",${ptUL.x},${ptUL.y}],[\"M\",${ptUR.x},${ptUR.y}],[\"L\",${ptUR.x},${ptUR.y}],[\"M\",${ptLR.x},${ptLR.y}],[\"L\",${ptLR.x},${ptLR.y}],[\"M\",${ptLL.x},${ptLL.y}],[\"L\",${ptLL.x},${ptLL.y}],[\"M\",${ptUL.x},${ptUL.y}],[\"L\",${ptUL.x},${ptUL.y}]`;
+    }
+
+    return circlePoints + ']';
+  };
+
+  /**
+   * Removes the Roll20 path objects with the given ids from the board, skipping any that no longer exist. Does not
+   * change the link stored in state.
+   *
+   * @param {string[]} pathIDs - Ids of the paths to remove.
+   * @returns {Promise<void>} Resolves once all removals have been requested.
+   */
+  async function deleteLinkedPaths(pathIDs) {
+    //delete the linked paths and clear the pathIDs array from the state object
+    //uses its own variable: it used to overwrite the shared "path" that AoE creation was still using
+    pathIDs.forEach((pathID) => {
+      const oldPath = getObj('path', pathID);
+      if (oldPath) {
+        oldPath.remove();
+      }
+    });
+  }
+
+  /**
+   * Creates a Roll20 path object on the given page with the supplied geometry and styling. Side effect: adds a new
+   * path to the tabletop.
+   *
+   * @param {string} pathstring - Roll20 path data (JSON-encoded array of SVG-like commands, e.g.
+   *   [["M",x,y],["L",x,y]]).
+   * @param {string} pageID - ID of the page to draw on.
+   * @param {string} layer - Layer name ('objects', 'map', 'gmlayer', 'walls').
+   * @param {string} fillColor - Fill colour (hex or 'transparent').
+   * @param {string} strokeColor - Stroke colour (hex or 'transparent').
+   * @param {number} strokeWidth - Stroke width in pixels.
+   * @param {number} height - Bounding-box height in pixels.
+   * @param {number} width - Bounding-box width in pixels.
+   * @param {number} left - X of the path centre in pixels.
+   * @param {number} top - Y of the path centre in pixels.
+   * @returns {object} The created Roll20 path object.
+   */
+  const createPath = function (
+    pathstring,
+    pageID,
+    layer,
+    fillColor,
+    strokeColor,
+    strokeWidth,
+    height,
+    width,
+    left,
+    top,
+  ) {
+    const path = createObj('path', {
+      pageid: pageID,
+      path: pathstring,
+      fill: fillColor,
+      stroke: strokeColor,
+      layer: layer,
+      stroke_width: strokeWidth,
+      width: width,
+      height: height,
+      left: left,
+      top: top,
+    });
+    return path;
+  };
+
   // ————— WALLS —————
   // `--blockedBy|walls` stops an AoE at dynamic lighting walls (pathv2 in Jumpgate, path in Legacy, on the walls
   // layer) and at closed doors and windows. Doors and windows are placed by x and -y (y measured upwards), with two
@@ -3833,6 +3007,7 @@ const SmartAoE = (() => {
   };
 
   // ————— MAP UPDATES —————
+
   /**
    * Redraws every AoE in the given link set: deletes the old grid-square and outline paths, recalculates the origin
    * point (optionally re-picking the nearest corner/face), creates new Roll20 paths for the affected cells and the true
@@ -4165,8 +3340,101 @@ const SmartAoE = (() => {
     notifyObservers('tokenChange', tok, prevTok);
   };
 
+  // ————— UTILITIES —————
+
+  /**
+   * Checks whether a value is a finite number (excludes NaN, Infinity and numeric strings).
+   *
+   * @param {*} value - Value to test.
+   * @returns {boolean} True if value is a finite number.
+   */
+  const isNumber = function isNumber(value) {
+    return typeof value === 'number' && isFinite(value);
+  };
+
+  //Jukebox function taken from Kurt J.'s Scriptcards script'
+  /**
+   * Starts playing the jukebox track with the given title. Whispers an error to chat if no such track exists.
+   * Adapted from Kurt J.'s ScriptCards script.
+   *
+   * @param {string} trackname - Title of the Roll20 jukebox track.
+   * @param {string} whisperString - Whisper prefix (e.g. '/w gm') used for the error message.
+   */
+  const playJukeboxTrack = function (trackname, whisperString) {
+    const track = findObjs({ type: 'jukeboxtrack', title: trackname })[0];
+    if (track) {
+      track.set('softstop', false);
+      track.set('playing', true);
+    } else {
+      sendChat(scriptName, `${whisperString} Error: Jukebox track ${trackname} not found in game`);
+    }
+  };
+
+  /**
+   * Adds a custom entry to, or removes a SmartAoE entry from, the Campaign turn order and writes it back to Campaign().
+   * Added turns are inserted directly after the current turn and, when linked, tagged with a smartaoeid so they can
+   * be removed when the control token is deleted.
+   *
+   * @param {string} operation - 'add' or 'remove'; anything else is a no-op.
+   * @param {string} turnName - Custom name shown in the turn tracker (add only).
+   * @param {number|string} turnValue - Initial turn value 'pr' (add only).
+   * @param {string} turnFormula - Turn tracker formula applied each round (add only).
+   * @param {string} controlTokID - Control token id stored as smartaoeid (add) or used to find the turn to remove
+   *   (remove).
+   * @param {string} pageID - Page id stored on the turn entry (add only).
+   * @param {boolean} [linkToToken=true] - Whether to tag the added turn with smartaoeid so it is removed with the
+   *   control token.
+   */
+  const modifyTurnTracker = function (
+    operation,
+    turnName,
+    turnValue,
+    turnFormula,
+    controlTokID,
+    pageID,
+    linkToToken = true,
+  ) {
+    let turnOrder;
+    if (Campaign().get('turnorder') !== '') {
+      turnOrder = JSON.parse(Campaign().get('turnorder'));
+    } else {
+      turnOrder = [];
+    }
+
+    switch (operation) {
+      case 'add':
+        //Add custom turn immediately after the current turn.
+        //      NOTE: we add an additional parameter "smartaoeid". This is to allow removal of the turn when the controlTok is deleted
+        //      We could have used the normal "id" parameter, but the turn tracker won't allow us to override the name if we do so. Defaulting to the name of the controlTok rather than the AoE effect name
+        let newTurn;
+        if (linkToToken) {
+          newTurn = {
+            id: '-1',
+            pr: turnValue,
+            custom: turnName,
+            _pageid: pageID,
+            formula: turnFormula,
+            smartaoeid: controlTokID,
+          };
+        } else {
+          newTurn = { id: '-1', pr: turnValue, custom: turnName, _pageid: pageID, formula: turnFormula };
+        }
+        turnOrder.splice(1, 0, newTurn);
+        Campaign().set('turnorder', JSON.stringify(turnOrder));
+        break;
+      case 'remove':
+        const turnIndex = turnOrder.findIndex((t) => t.smartaoeid === controlTokID);
+        if (turnIndex > -1) {
+          turnOrder.splice(turnIndex, 1);
+          Campaign().set('turnorder', JSON.stringify(turnOrder));
+        }
+        break;
+    }
+  };
+
   // ————— EVENT HANDLERS —————
   //Move DL path to remain under source token
+
   /**
    * 'change:graphic' handler. When a token linked to an AoE is moved, optionally snaps it to a grid intersection,
    * plays the move sound and redraws the linked AoE(s) via updateMapWithAoE. Ignores changes that do not alter
@@ -4270,951 +3538,8 @@ const SmartAoE = (() => {
     deleteAoELinksAndControlToks(obj);
   };
 
-  // ————— ROLL PARSING —————
-  //returns character object for given name
-  /**
-   * Looks up a character in the journal by name (case-insensitive). Used to find the character whose default
-   * token is spawned as the AoE control token.
-   *
-   * @param {string} charName - Character name to find.
-   * @returns {object|undefined} First matching Roll20 character, or undefined if none.
-   */
-  const getCharacterFromName = function (charName) {
-    const character = findObjs(
-      {
-        _type: 'character',
-        name: charName,
-      },
-      { caseInsensitive: true },
-    )[0];
-    return character;
-  };
-
-  //libInline HTML-encodes roll expressions (e.g. "*" -> "&#42;", "{" -> "&#123;", "<" -> "&#xFF1C;").
-  //Decode them all before re-rolling, otherwise [[2*13d6]] was re-rolled as [[2&#42;13d6]] = 2.
-  /**
-   * Decodes the HTML entities libInline puts into roll expressions (e.g. &#42; for *) so the expression can be
-   * re-rolled correctly; without this [[2*13d6]] would be re-rolled as [[2&#42;13d6]].
-   *
-   * @param {string} expr - Encoded inline-roll expression (falsy values are treated as an empty string).
-   * @returns {string} Decoded expression.
-   */
-  const decodeInlineExpression = function (expr) {
-    return String(expr || '')
-      .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
-      .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)))
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&quot;/g, '"')
-      .replace(/&amp;/g, '&')
-      .replace(/\uFF1C/g, '<');
-  };
-
-  /**
-   * Replaces each $[[n]] placeholder in a string with that roll's total from libInline data, and collects the
-   * roll objects that were used.
-   *
-   * A placeholder with no roll data means the message lost its inline rolls on the way, which happens when another
-   * Mod such as SelectManager's !forselected sends the command on with sendChat. That is thrown as a message for the
-   * caller rather than crashing on the missing total.
-   *
-   * @param {string} [str] - Text containing $[[n]] placeholders (missing when an argument has no "|value").
-   * @param {object[]} parsedInlines - Inline roll data from libInline.getRollData.
-   * @returns {{text: string, inlines: object[]}} Substituted text and the inline rolls it referenced.
-   * @throws {string} When a placeholder has no matching inline roll.
-   */
-  const substituteInlineRolls = function (str, parsedInlines) {
-    let index;
-    const inlineArr = [];
-    const reg = /\$\[\[\d+\]\]/g;
-
-    str = str === undefined || str === null ? '' : String(str);
-    const foundInlines = str.match(reg) || [];
-
-    foundInlines.forEach((inline) => {
-      index = inline.replace(/\$\[\[/, '').replace(/\]\]/, '');
-      if (!parsedInlines[index] || parsedInlines[index].total === undefined) {
-        //Square brackets are sent as entities: sendChat would try to roll a literal [[formula]] and crash the sandbox
-        throw (
-          ` Error: Inline roll ${Number(index) + 1} has no result. Another Mod probably sent this command on without ` +
-          `its rolls, as SelectManager's !forselected does. Write the roll as &lt;&lt;formula&gt;&gt; instead of ` +
-          `&#91;&#91;formula&#93;&#93;, for example --damageFormula1|&lt;&lt;8d6&gt;&gt;, so SmartAoE rolls it itself.`
-        );
-      }
-      str = str.replace(inline, parsedInlines[index].total);
-      inlineArr.push(parsedInlines[index]);
-    });
-    return { text: str, inlines: inlineArr };
-  };
-
-  /**
-   * Parses a !smartaoe chat message into "--cmd|value" arguments, flattening {{ }} wrappers and <br/> line breaks and
-   * substituting inline-roll totals. Mutates msg.content as a side effect.
-   *
-   * @param {object} msg - Roll20 chat message.
-   * @returns {{cmd: string, params: string, inlines: object[]}[]} One entry per argument; cmd is lower-cased.
-   */
-  const parseArgs = function (msg) {
-    msg.content = msg.content.replace(/<br\/>\n/g, ' ').replace(/(\{\{(.*?)\}\})/g, ' $2 ');
-
-    const parsedInlines = libInline.getRollData(msg) || [];
-
-    //Check for inline rolls
-    let args = msg.content.split(/\s+--/);
-    args.shift();
-    args = args.map((arg) => {
-      const cmds = arg.split('|');
-      const retVals = substituteInlineRolls(cmds[1], parsedInlines);
-
-      return {
-        cmd: cmds.shift().toLowerCase().trim(),
-        params: retVals.text,
-        inlines: retVals.inlines,
-      };
-    });
-    return args;
-  };
-
-  /**
-   * Turns a value read from a character sheet into text. Beacon sheets can return numbers, booleans (true/false
-   * become '1'/'0' so they work in roll formulas) and arrays (joined with commas).
-   *
-   * @param {*} value - Value from getSheetItem or an attribute's 'current'.
-   * @returns {string} The value as text ('' when missing).
-   */
-  const sheetValueToString = function (value) {
-    if (value === null || value === undefined) return '';
-    if (typeof value === 'boolean') return value ? '1' : '0';
-    if (Array.isArray(value)) return value.map(sheetValueToString).join(',');
-    if (typeof value === 'object') return '';
-    return String(value);
-  };
-
-  /**
-   * Reads a character sheet item with getSheetItem, which also sees Beacon (e.g. D&D 2024) computed properties that
-   * findObjs and getAttrByName miss. Tries the name as given, then the Beacon custom-attribute form "user.<name>"
-   * only if the sheet has no such item: an item that exists but is empty (e.g. an NPC with no resistances) stops
-   * there, because Roll20 logs an error to the API console for every missing user.* attribute.
-   *
-   * @param {string} charID - Roll20 character ID.
-   * @param {string} attrName - Attribute or computed property name.
-   * @param {string} [type='current'] - 'current' or 'max'.
-   * @returns {Promise<{name: string, value: *}|undefined>} The name that matched and its value, or undefined if
-   *   getSheetItem is unavailable or nothing matched (or the value is empty).
-   */
-  const getSheetValue = async function (charID, attrName, type = 'current') {
-    if (typeof getSheetItem !== 'function') return undefined;
-    for (const name of [attrName, `user.${attrName}`]) {
-      let value;
-      try {
-        value = await getSheetItem(charID, name, type);
-      } catch (err) {
-        continue; //not found on this sheet; try the next name
-      }
-      if (value === '') return undefined;
-      if (value !== null && value !== undefined) return { name, value };
-    }
-    return undefined;
-  };
-
-  /**
-   * Reads one value of a character's attribute: the legacy attribute object if there is one (case-insensitive name),
-   * otherwise the sheet item (Beacon sheets). An empty legacy attribute doesn't hide a sheet item: Beacon characters
-   * can carry leftover legacy attributes (e.g. from a 2014 sheet or another mod) with the same name.
-   *
-   * @param {string} charID - Roll20 character ID.
-   * @param {string} attrName - Attribute name.
-   * @param {string} [type='current'] - 'current' or 'max'.
-   * @returns {Promise<{attr: object|undefined, sheetName: string|undefined, raw: string}|undefined>} The legacy
-   *   attribute or the sheet item name that matched, and the value as text; undefined if neither exists.
-   */
-  const readCharacterValue = async function (charID, attrName, type = 'current') {
-    const attr = findObjs(
-      {
-        _type: 'attribute',
-        name: attrName,
-        _characterid: charID,
-      },
-      { caseInsensitive: true },
-    )[0];
-    const legacyRaw = attr ? sheetValueToString(attr.get(type)) : '';
-    if (attr && legacyRaw !== '') return { attr, sheetName: undefined, raw: legacyRaw };
-    const sheetValue = await getSheetValue(charID, attrName, type);
-    if (sheetValue) return { attr: undefined, sheetName: sheetValue.name, raw: sheetValueToString(sheetValue.value) };
-    if (attr) return { attr, sheetName: undefined, raw: legacyRaw };
-    return undefined;
-  };
-
-  //replaceAttributes and processTokenRolls modified from Jakob's group-check script
-  /**
-   * Recursively expands @{attribute} references in a roll formula using the given character's attribute values.
-   * Reads through getSheetItem first (works for legacy and Beacon sheets), then getAttrByName (legacy sheet
-   * defaults). Missing attributes become empty strings.
-   *
-   * @param {string} formula - Roll formula containing @{attrName} references.
-   * @param {string} charID - Roll20 character ID to read attributes from.
-   * @returns {Promise<string>} Formula with all attribute references replaced.
-   */
-  const replaceAttributes = async function (formula, charID) {
-    const myGetAttrByName = async (attrName) => {
-      const sheetValue = await getSheetValue(charID, attrName);
-      if (sheetValue) return sheetValueToString(sheetValue.value);
-      return sheetValueToString(getAttrByName(charID, attrName));
-    };
-
-    //a pass replaces every reference; repeat while values themselves contain references
-    while (/@{(.*?)}/.test(formula)) {
-      const names = [...new Set([...formula.matchAll(/@{(.*?)}/g)].map((m) => m[1]))];
-      const values = {};
-      for (const name of names) values[name] = await myGetAttrByName(name);
-      formula = formula.replace(/@{(.*?)}/g, (_, attrName) => values[attrName]);
-    }
-    return formula;
-  };
-
-  /**
-   * Sorts target entries by layer name in descending order, so "objects" targets come before "gmlayer" ones
-   * (keeps hidden-name numbering from leaking GM-layer targets). Sorts in place.
-   *
-   * @param {object[]} tokenRolls - Target entries from processTokenRolls (each with a layer property).
-   * @returns {object[]} The same array, sorted.
-   */
-  const sortTokenRollsByLayer = function (tokenRolls) {
-    //sorts in descending order ("objects", then "gmlayer")
-    tokenRolls.sort((a, b) => {
-      const layerA = a.layer.toLowerCase(),
-        layerB = b.layer.toLowerCase();
-
-      if (layerA > layerB) {
-        return -1;
-      }
-      if (layerA < layerB) {
-        return 1;
-      }
-      return 0;
-    });
-    return tokenRolls;
-  };
-
-  /**
-   * Removes the damage types that only apply to nonmagical attacks from a resistance, vulnerability or immunity list
-   * (e.g. 2014 stat blocks' "bludgeoning, piercing, and slashing from nonmagical attacks that aren't silvered"). AoEs
-   * are treated as magical, as for Magic Resistance, so these mustn't match a bludgeoning AoE.
-   *
-   * @param {string} text - Lower-cased damage type list.
-   * @returns {string} The list without the nonmagical damage types.
-   */
-  const removeNonmagicalDamage = function (text) {
-    //"bludgeoning, piercing, and slashing", "bludgeoning or piercing", ...
-    const physical = '(?:(?:bludgeoning|piercing|slashing)(?:\\s*,\\s*(?:and\\s+|or\\s+)?|\\s+(?:and|or)\\s+)?)+';
-    return text
-      .replace(new RegExp(`${physical}\\s*(?:damage\\s+)?from\\s+non-?magical[^;]*`, 'g'), '')
-      .replace(new RegExp(`non-?magical\\s+${physical}[^;]*`, 'g'), '');
-  };
-
-  /**
-   * Checks a Beacon (D&D 2024) sheet's "store" attribute for an enabled Magic Resistance feature. Only feature names
-   * are checked: the whole store also holds item and spell text, which can mention magic resistance.
-   *
-   * @param {*} store - The current value of the character's "store" attribute (an object on Beacon sheets).
-   * @returns {boolean} True if the sheet has an enabled feature named Magic Resistance.
-   */
-  const hasBeaconMagicResistance = function (store) {
-    let data = store;
-    if (typeof data === 'string') {
-      try {
-        data = JSON.parse(data);
-      } catch (err) {
-        return false;
-      }
-    }
-    const integrants = data?.integrants?.integrants;
-    if (!integrants || typeof integrants !== 'object') return false;
-    return Object.values(integrants).some(
-      (item) =>
-        item &&
-        item._enabled !== false &&
-        typeof item.name === 'string' &&
-        item.name.toLowerCase().includes('magic resistance'),
-    );
-  };
-
-  /**
-   * Builds the saving-throw entry for one target token: reads its resistances, vulnerabilities and immunities from the
-   * link's configured attributes, detects Magic Resistance (roll twice), and expands the save formula with the
-   * character's attributes ([[0]] when the AoE has no save). Attributes not found as legacy attribute objects are
-   * read from the sheet with getSheetItem (Beacon sheets); Magic Resistance is read from a Beacon sheet's features.
-   *
-   * @param {object} token - Roll20 graphic (token) hit by the AoE.
-   * @param {object} link - AoE link from state.
-   * @returns {Promise<object|null>} Target entry (pic, name, layer, saveName, DC, roll2x, formula, id, RVI strings),
-   *   or null if the token has no character.
-   */
-  const processTokenRolls = async function (token, link) {
-    const charID = token.get('represents'),
-      character = getObj('character', charID),
-      displayName = token.get('name');
-    const tokenPic = token.get('imgsrc').replace(/(?:max|original|med)\.png/, 'thumb.png');
-    const layer = token.get('layer');
-
-    const attrs = findObjs(
-      {
-        _type: 'attribute',
-        _characterid: charID,
-      },
-      { caseInsensitive: true },
-    );
-
-    let resistances = '';
-    let vulnerabilities = '';
-    let immunities = '';
-    let roll2x = false;
-
-    /**
-     * Joins the lower-cased values of the named attributes: legacy attribute objects where they have a value,
-     * otherwise the sheet item of that name (an empty leftover legacy attribute must not hide a Beacon sheet's value).
-     *
-     * @param {string[]} attrNames - Attribute names configured on the link (e.g. resistAttrs).
-     * @returns {Promise<string>} The values joined, '' when none are found.
-     */
-    const readDamageAttrs = async (attrNames) => {
-      const values = [];
-      for (const attrName of attrNames) {
-        const legacyValues = (attrs || [])
-          .filter((att) => att.get('name') === attrName)
-          .map((e) => sheetValueToString(e.get('current')).toLowerCase())
-          .filter((v) => v !== '');
-        if (legacyValues.length > 0) {
-          values.push(...legacyValues);
-        } else {
-          const sheetValue = await getSheetValue(charID, attrName);
-          if (sheetValue) values.push(sheetValueToString(sheetValue.value).toLowerCase());
-        }
-      }
-      return values.map(removeNonmagicalDamage).join('');
-    };
-
-    if (!character) return null;
-
-    resistances = await readDamageAttrs(link.resistAttrs);
-    vulnerabilities = await readDamageAttrs(link.vulnerableAttrs);
-    immunities = await readDamageAttrs(link.immunityAttrs);
-
-    if (attrs) {
-      //Magic Resistance (likely 5e-only)
-      const tempAttrs = attrs.filter((att) => {
-        const current = att.get('current');
-        if (att.get('name') === 'store') return hasBeaconMagicResistance(current);
-        return sheetValueToString(current).toLowerCase().includes('magic resist');
-      });
-      if (tempAttrs.length > 0) {
-        roll2x = true;
-      }
-    }
-
-    let computedFormula;
-    if (link.noSave === true) {
-      computedFormula = '[[0]]';
-    } else {
-      computedFormula = await replaceAttributes(link.saveFormula, charID);
-    }
-
-    return {
-      pic: tokenPic,
-      name: displayName,
-      layer: layer,
-      //"roll2": (ro === "roll2"),
-      saveName: link.saveName,
-      DC: link.DC,
-      //"damage": damage,
-      roll2x: roll2x,
-      formula: computedFormula,
-      id: token.id,
-      resistances: resistances,
-      vulnerabilities: vulnerabilities,
-      immunities: immunities,
-    };
-  };
-
-  // Format inline rolls
-  /**
-   * Recursively sums the raw dice values in a Roll20 roll result, ignoring dropped dice and non-dice terms.
-   *
-   * @param {object} roll - Roll20 roll result node (type V, G or R).
-   * @returns {number} Sum of kept dice results (0 for other node types).
-   */
-  const extractDiceRoll = (roll) => {
-    if (roll.type === 'V' && roll.rolls) {
-      return roll.rolls.map(extractDiceRoll).reduce((m, x) => m + x, 0);
-    }
-    if (roll.type === 'G' && roll.rolls) {
-      return _.flatten(roll.rolls)
-        .map(extractDiceRoll)
-        .reduce((m, x) => m + x, 0);
-    }
-    if (roll.type === 'R') {
-      return roll.results
-        .filter((x) => x.v && !x.d)
-        .map((x) => x.v)
-        .reduce((m, x) => m + x, 0);
-    } else {
-      return 0;
-    }
-  };
-
-  /**
-   * Copies roll results from sendChat callback messages into the matching rows (damage rolls or targets), adding
-   * result_n (totals), raw_n (dice only) and styled_n (inline-roll HTML) for each line n of the rolled text.
-   *
-   * @param {object[][]} messages - Message arrays returned by sendChat callbacks, one per row.
-   * @param {object[]} rows - Rows to populate, in the same order (mutated).
-   * @returns {object[]} The populated rows.
-   */
-  const attachRollResults = function (messages, rows) {
-    messages.forEach((msgList, j) => {
-      const inlinerollData = (msgList[0].inlinerolls || []).map((roll) => {
-        return {
-          raw: extractDiceRoll(roll.results),
-          result: roll.results.total || 0,
-          styled: makeInlineroll(roll, false), //convert to variable later
-        };
-      });
-      msgList[0].content.split('<br>').forEach((str, n) => {
-        rows[j][`result_${n + 1}`] = [];
-        rows[j][`raw_${n + 1}`] = [];
-        rows[j][`styled_${n + 1}`] = str.replace(/\$\[\[(\d+)\]\]/g, (_, number) => {
-          rows[j][`result_${n + 1}`].push(inlinerollData[parseInt(number)].result);
-          rows[j][`raw_${n + 1}`].push(inlinerollData[parseInt(number)].raw);
-          return inlinerollData[parseInt(number)].styled;
-        });
-      });
-    });
-    return rows;
-  };
-
-  //this was modified from Jakob's group-check api script
-  /**
-   * Formats rolled damage results, then either rolls every target's save (and continues in processFinalMessages) or,
-   * if there are no targets, sends the damage-only chat card. Mutates damageRolls.
-   *
-   * @param {object[][]} messages - sendChat callback messages for the damage rolls.
-   * @param {object[]} damageRolls - Damage roll entries ({formula}) to populate.
-   * @param {object[]} tokenRolls - Target entries from processTokenRolls.
-   * @param {object} aoeLink - AoE link from state (card parameters, whisper settings, etc.).
-   */
-  const processMessagesMaster = function (messages, damageRolls, tokenRolls, aoeLink) {
-    //takes all the rolls that were processed thru the Roll20 die roller for all tokens and formats them.
-    //   then, we will format the final chat output
-    let whisperString = '';
-    attachRollResults(messages, damageRolls);
-
-    if (tokenRolls.length > 0) {
-      Promise.all(
-        tokenRolls.map(
-          (o) =>
-            new Promise((resolve) => {
-              sendChat('', `${o.formula}${o.roll2x ? `<br>${o.formula}` : ''}`, resolve);
-            }),
-        ),
-      )
-        .then(async (messages) => processFinalMessages(messages, damageRolls, tokenRolls, aoeLink))
-        .catch((err) => sendErrorMessage(err));
-    } else {
-      let output = buildTitle(aoeLink.cardParameters);
-      const damageOutput = buildDamageRows(damageRolls, aoeLink);
-
-      if (damageOutput) {
-        output = output + damageOutput;
-
-        const descRow = buildDescRow(aoeLink.cardParameters.descriptiontext, aoeLink.cardParameters);
-        output = output + buildTableBody('', '', descRow, aoeLink.cardParameters);
-
-        if (aoeLink.whisperAll) {
-          whisperString = aoeLink.whisperString;
-        }
-        sendChat(scriptName, `${whisperString} ${output}`);
-      }
-    }
-  };
-
-  // ————— DAMAGE & MARKERS —————
-  /**
-   * Deletes a graphic from the board if it still exists.
-   *
-   * @param {string} tokID - Roll20 graphic ID.
-   */
-  const removeToken = function (tokID) {
-    const tok = getObj('graphic', tokID);
-
-    if (tok) {
-      tok.remove();
-    }
-  };
-
-  /**
-   * Applies damage (or healing, if negative) to a token's bar(s), cascading leftover damage or healing to the next bar;
-   * damage never goes below 0 and healing never goes above max. Adds or removes the 0 HP marker, optionally removes
-   * the token at 0 HP, and otherwise updates the bars and notifies observers.
-   *
-   * @param {string} tokID - Roll20 graphic (token) ID.
-   * @param {string} name - Name to show in the result message.
-   * @param {Array<number|string>} bar - Bar numbers (1-3) to apply to, in order.
-   * @param {Array<number|string>} damageArr - Damage amounts to add together (negative heals).
-   * @param {string} zeroHPmarker - Status marker(s) for 0 HP (comma-separated); also recorded via
-   *   rememberZeroHPMarkers.
-   * @param {boolean} [removeAtZero=false] - Remove the token when its last bar reaches 0.
-   * @returns {string} Summary such as "Applied 12 damage to Goblin" or "Healed Goblin by 5".
-   */
-  const applyDamage = function (tokID, name, bar, damageArr, zeroHPmarker, removeAtZero = false) {
-    let returnString;
-    rememberZeroHPMarkers(zeroHPmarker); //before the marker is added, so observers can recognise it
-    const tok = getObj('graphic', tokID);
-    const currentHP = [];
-    const maxHP = [];
-    const newHP = [];
-    let amountHealed;
-    let remainingDamage;
-
-    //Multiple bar values may be present. bar is an array of 1 to 3 elements. Damage will apply to them in order, cascading down if more damage remains.
-    if (bar.length > 0) {
-      bar.forEach((b) => {
-        currentHP.push(parseInt(tok.get(`bar${b}_value`)) || 0);
-        maxHP.push(parseInt(tok.get(`bar${b}_max`)) || 99999);
-      });
-    } else {
-      currentHP.push(0);
-      maxHP.push(0);
-    }
-
-    const damage = damageArr.map((e) => parseInt(e)).reduce((a, b) => a + b);
-
-    if (damage >= 0) {
-      //damage can't reduce below 0
-      //first bar value
-      newHP.push(Math.max(currentHP[0] - damage, 0));
-      if (damage > currentHP[0] && bar.length > 1) {
-        remainingDamage = damage - currentHP[0];
-        //second bar value
-        newHP.push(Math.max(currentHP[1] - remainingDamage, 0));
-        if (remainingDamage > currentHP[1] && bar.length > 2) {
-          remainingDamage = remainingDamage - currentHP[1];
-          //third bar value
-          newHP.push(Math.max(currentHP[2] - remainingDamage, 0));
-        }
-      }
-      returnString = `Applied ${damage} damage to ${name}`;
-    } else {
-      //negative damage = healing! Can't heal above max.
-      //Heal the first bar up to its max, then cascade only the leftover healing to the next bar.
-      //A bar already above its max (e.g. temp HP) is left as-is rather than reduced to max.
-      let remainingHeal = Math.abs(damage);
-      amountHealed = 0;
-      for (let i = 0; i < currentHP.length; i++) {
-        if (i > 0 && remainingHeal <= 0) {
-          break;
-        }
-        const healed = Math.min(remainingHeal, Math.max(maxHP[i] - currentHP[i], 0));
-        newHP.push(currentHP[i] + healed);
-        amountHealed += healed;
-        remainingHeal -= healed;
-      }
-      //newHP and maxHP are arrays, so compare bar by bar (newHP===maxHP was never true)
-      const atMax = newHP.every((hp, idx) => hp >= maxHP[idx]);
-      returnString = atMax ? `Healed ${name} by ${amountHealed} (@Max)` : `Healed ${name} by ${amountHealed}`;
-    }
-
-    if (zeroHPmarker && newHP[bar.length - 1] === 0) {
-      addStatusMarkers(tokID, zeroHPmarker);
-    } else if (zeroHPmarker && newHP[bar.length - 1] > 0) {
-      removeStatusMarkers(tokID, zeroHPmarker);
-    }
-
-    //newHP is an array; like the zeroHPmarker check above, test the last bar (newHP===0 was never true)
-    if (removeAtZero && newHP[bar.length - 1] === 0) {
-      removeToken(tokID);
-    } else {
-      //grab the previous token settings before setting new ones
-      const prevTok = JSON.parse(JSON.stringify(tok));
-      //set new tok settings
-      newHP.forEach((hp, idx) => {
-        tok.set(`bar${bar[idx]}_value`, hp);
-      });
-      //trigger tokenChange event for other api scripts
-      notifyObservers('tokenChange', tok, prevTok);
-    }
-
-    return returnString;
-  };
-
-  //0 HP marker tags (--zeroHPmarker) used this session. Kept after an AoE is deleted (e.g. --instant AoEs are
-  //removed before their damage is applied) so other scripts can tell SmartAoE's 0 HP markers apart.
-  const knownZeroHPMarkers = new Set();
-  /**
-   * Records 0 HP marker tags used this session in knownZeroHPMarkers, so other scripts (via the public ZeroHPMarkers
-   * accessor) can recognise SmartAoE's markers even after the AoE is deleted.
-   *
-   * @param {string} markerString - Comma-separated status markers.
-   */
-  const rememberZeroHPMarkers = function (markerString) {
-    splitStatusMarkers(markerString).forEach((m) => knownZeroHPMarkers.add(markerTag(m)));
-  };
-
-  //Splits a statusmarkers string into trimmed, non-empty entries
-  /**
-   * Splits a statusmarkers string into trimmed, non-empty entries.
-   *
-   * @param {string} markerString - Comma-separated status markers (falsy is treated as empty).
-   * @returns {string[]} Marker entries.
-   */
-  const splitStatusMarkers = function (markerString) {
-    return (markerString || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => s !== '');
-  };
-
-  //Marker tag without its optional @number badge, e.g. "red@2" -> "red", "Down::123@1" -> "Down::123"
-  /**
-   * Strips the optional @number badge from a marker, e.g. "red@2" becomes "red".
-   *
-   * @param {string} marker - Status marker entry.
-   * @returns {string} Marker tag without the badge.
-   */
-  const markerTag = function (marker) {
-    return marker.replace(/@\d+$/, '');
-  };
-
-  /**
-   * Adds status markers to a token, skipping any whose tag is already present (badges ignored) and duplicates within
-   * the input. Notifies observers only if the markers actually changed.
-   *
-   * @param {string} tokID - Roll20 graphic (token) ID.
-   * @param {string} markerString - Comma-separated markers to add.
-   */
-  const addStatusMarkers = function (tokID, markerString) {
-    if (!markerString) {
-      return;
-    }
-
-    const tok = getObj('graphic', tokID);
-    if (!tok) {
-      return;
-    }
-    const currentMarkers = splitStatusMarkers(tok.get('statusmarkers'));
-    const currentTags = currentMarkers.map(markerTag);
-
-    //we don't want to duplicate statusmarkers, so compare whole marker tags (ignoring any @number badge).
-    //Filtering avoids the skipped entries of splicing inside forEach, and substring matches such as "red" in "red@2".
-    const newMarkers = splitStatusMarkers(markerString).filter((m, idx, arr) => {
-      return !currentTags.includes(markerTag(m)) && arr.findIndex((x) => markerTag(x) === markerTag(m)) === idx;
-    });
-    if (newMarkers.length === 0) {
-      return;
-    }
-
-    //grab the previous token settings before setting new ones
-    const prevTok = JSON.parse(JSON.stringify(tok));
-    //set new tok settings (no stray leading/trailing commas)
-    tok.set('statusmarkers', currentMarkers.concat(newMarkers).join(','));
-    //trigger tokenChange event for other api scripts
-    notifyObservers('tokenChange', tok, prevTok);
-  };
-
-  /**
-   * Removes status markers from a token by tag (so "red" also removes "red@2"). Notifies observers only if
-   * something was removed.
-   *
-   * @param {string} tokID - Roll20 graphic (token) ID.
-   * @param {string} markerString - Comma-separated markers to remove.
-   */
-  const removeStatusMarkers = function (tokID, markerString) {
-    if (!markerString) {
-      return;
-    }
-    const tok = getObj('graphic', tokID);
-    if (!tok) {
-      return;
-    }
-    const allMarkers = splitStatusMarkers(tok.get('statusmarkers'));
-
-    //compare whole marker tags so "red@2" is removed by "red", and spaces after commas are ignored
-    const tagsToRemove = splitStatusMarkers(markerString).map(markerTag);
-    const currentMarkers = allMarkers.filter((m) => !tagsToRemove.includes(markerTag(m)));
-    if (currentMarkers.length === allMarkers.length) {
-      return;
-    }
-
-    //grab the previous token settings before setting new ones
-    const prevTok = JSON.parse(JSON.stringify(tok));
-    //set new tok settings
-    tok.set('statusmarkers', currentMarkers.join(','));
-    //trigger tokenChange event for other api scripts
-    notifyObservers('tokenChange', tok, prevTok);
-  };
-
-  /**
-   * Applies a simple arithmetic rule such as "*0.5", "/2", "+5" or "-10" to a value. Multiplication and division
-   * are rounded down. Used for save, resistance, vulnerability and immunity adjustments.
-   *
-   * @param {number} val - Value to adjust.
-   * @param {string} rule - Operator followed by a number; whitespace is ignored.
-   * @returns {number} Adjusted value.
-   */
-  const applyMathRule = function (val, rule) {
-    //rule should look like "*2", "-10", "/2", etc.
-    rule = rule.replace(/\s+/g, '');
-
-    const operator = rule.substring(0, 1);
-    const operand = parseFloat(rule.replace(operator, ''));
-
-    let retVal = val; //unknown operator: leave the value unchanged
-    switch (operator) {
-      case '*':
-        retVal = Math.floor(val * operand);
-        break;
-      case '/':
-        retVal = Math.floor(val / operand);
-        break;
-      case '+':
-        retVal = val + operand;
-        break;
-      case '-':
-        retVal = val - operand;
-        break;
-    }
-    return retVal;
-  };
-
-  // ————— RESULTS OUTPUT —————
-  //this was modified from Jakob's group-check api script
-  /**
-   * Takes the rolled saving throws, works out each target's damage (save rule plus resistances, vulnerabilities and
-   * immunities) and pass/fail markers, optionally auto-applies damage and markers, applies any caster condition, and
-   * sends the public chat card plus GM-whispered rows and damage summaries.
-   *
-   * @param {object[][]} messages - sendChat callback messages for the save rolls, one per target.
-   * @param {object[]} damageRolls - Formatted damage roll entries.
-   * @param {object[]} tokenRolls - Target entries from processTokenRolls (mutated with roll results).
-   * @param {object} aoeLink - AoE link from state.
-   */
-  const processFinalMessages = function (messages, damageRolls, tokenRolls, aoeLink) {
-    let success, publicOutput, gmOutput;
-    //roll results arrive as arrays (one entry per inline roll in the line). Turn them into numbers before doing maths:
-    //"[5] + 2" used to give "52", and a line with two rolls compared as NaN
-    const lineTotal = (vals) => [].concat(vals).reduce((sum, v) => sum + (Number(v) || 0), 0);
-    const firstRoll = (vals) => Number([].concat(vals)[0]) || 0;
-    //takes all the rolls that were processed thru the Roll20 die roller for all tokens and formats them.
-    //   then, we will format the final chat output
-    const publicDamageMessages = [];
-    const gmDamageMessages = [];
-    let autoApplyMsg = '';
-    let name; //override for ApplyDamage function
-    let whisperString = '';
-    let atLeastOneFailedSave = false;
-
-    if (aoeLink.whisperAll) {
-      whisperString = aoeLink.whisperString || '';
-    }
-
-    attachRollResults(messages, tokenRolls);
-
-    // Format rows of output
-    const outputNew = buildTitle(aoeLink.cardParameters) + buildDamageRows(damageRolls, aoeLink);
-
-    const saveHeaderRow = buildSaveHeaderRow(aoeLink.cardParameters);
-
-    //Calculate damage and status markers based on individual saving throws
-    const saveRolls = tokenRolls.map((o) => {
-      let tempDam1, tempDam2;
-      const thisDamage = [];
-      let thisMarker = '';
-      let thisSaveRoll;
-      const RVI = []; //Resistances, Vulnerabilities, Immunities
-      let RVI_string = '';
-
-      tempDam1 = lineTotal(damageRolls[0].result_1);
-
-      const damType1 = aoeLink.damageType1.toLowerCase();
-      const damType2 = aoeLink.damageType2.toLowerCase();
-
-      thisSaveRoll = firstRoll(o.result_1);
-      if (o.roll2x) {
-        RVI.push('A'); //rolling with advantage
-        if (o.result_1[0] >= o.result_2[0]) {
-          o.styled_2 = o.styled_2.replace('color:#000000', 'color:#999999');
-        } else if (o.result_2[0] > o.result_1[0]) {
-          thisSaveRoll = firstRoll(o.result_2);
-          o.styled_1 = o.styled_1.replace('color:#000000', 'color:#999999');
-        }
-      }
-
-      //Account for Vulnerabilities, resistances, and immunities for damage types 1 & 2
-      if (damType1 !== '' && o.vulnerabilities.includes(damType1)) {
-        tempDam1 = applyMathRule(tempDam1, aoeLink.vulnerableRule);
-        pushUniqueElementToArray(RVI, 'V');
-      }
-      if (damType1 !== '' && o.resistances.includes(damType1)) {
-        tempDam1 = applyMathRule(tempDam1, aoeLink.resistanceRule);
-        pushUniqueElementToArray(RVI, 'R');
-      }
-      if (damType1 !== '' && o.immunities.includes(damType1)) {
-        tempDam1 = applyMathRule(tempDam1, aoeLink.immunityRule);
-        pushUniqueElementToArray(RVI, 'I');
-      }
-      if (damageRolls.length > 1) {
-        tempDam2 = lineTotal(damageRolls[1].result_1);
-        if (damType2 !== '' && o.vulnerabilities.includes(damType2)) {
-          tempDam2 = applyMathRule(tempDam2, aoeLink.vulnerableRule);
-          pushUniqueElementToArray(RVI, 'V');
-        }
-        if (damType2 !== '' && o.resistances.includes(damType2)) {
-          tempDam2 = applyMathRule(tempDam2, aoeLink.resistanceRule);
-          pushUniqueElementToArray(RVI, 'R');
-        }
-        if (damType2 !== '' && o.immunities.includes(damType2)) {
-          tempDam2 = applyMathRule(tempDam2, aoeLink.immunityRule);
-          pushUniqueElementToArray(RVI, 'I');
-        }
-      }
-      if (RVI.length > 0) {
-        RVI_string = RVI.join(',');
-      }
-
-      //check save result
-      if (thisSaveRoll >= o.DC) {
-        success = true;
-        tempDam1 = applyMathRule(tempDam1, aoeLink.damageSaveRule);
-
-        thisDamage.push(tempDam1);
-        //check for 2nd damage type
-        if (damageRolls.length > 1) {
-          tempDam2 = applyMathRule(tempDam2, aoeLink.damageSaveRule);
-          thisDamage.push(tempDam2);
-        }
-        if (aoeLink.conditionPass && aoeLink.autoApply) {
-          addStatusMarkers(o.id, aoeLink.conditionPass);
-        }
-        thisMarker = aoeLink.conditionPass;
-      } else {
-        success = false;
-        atLeastOneFailedSave = true;
-        thisDamage.push(tempDam1);
-        if (damageRolls.length > 1) {
-          thisDamage.push(tempDam2);
-        }
-        if (aoeLink.conditionFail && aoeLink.autoApply) {
-          addStatusMarkers(o.id, aoeLink.conditionFail);
-        }
-
-        thisMarker = aoeLink.conditionFail;
-      }
-
-      if (aoeLink.hideNames) {
-        cardCounters.targets += 1;
-        name = `Target_${cardCounters.targets}`;
-      } else {
-        name = o.name;
-      }
-
-      if (aoeLink.autoApply) {
-        const damMsg = applyDamage(
-          o.id,
-          name,
-          aoeLink.damageBar,
-          thisDamage,
-          aoeLink.zeroHPmarker,
-          aoeLink.removeAtZero,
-        );
-        if (damMsg !== '') {
-          if (o.layer === 'gmlayer' || aoeLink.whisperResults) {
-            gmDamageMessages.push(damMsg);
-          } else {
-            publicDamageMessages.push(damMsg);
-          }
-        }
-      }
-
-      return buildSaveRow(
-        o.pic,
-        o.id,
-        o.layer,
-        name,
-        success,
-        o.styled_1,
-        o.styled_2,
-        o.roll2x,
-        thisDamage,
-        aoeLink.autoApply,
-        aoeLink.damageBar,
-        thisMarker,
-        RVI_string,
-        aoeLink.zeroHPmarker,
-        aoeLink.removeAtZero,
-        aoeLink.cardParameters,
-        whisperString,
-        aoeLink.whisperResults,
-      );
-    });
-
-    if (aoeLink.casterCondition && !aoeLink.casterConditionOnFail) {
-      addStatusMarkers(aoeLink.originTokID, aoeLink.casterCondition);
-    } else if (aoeLink.casterCondition && aoeLink.casterConditionOnFail && atLeastOneFailedSave) {
-      addStatusMarkers(aoeLink.originTokID, aoeLink.casterCondition);
-    }
-
-    const publicSaveRolls = saveRolls
-      .filter((r) => {
-        return r.layer !== 'gmlayer' && !aoeLink.whisperResults;
-      })
-      .map((e) => {
-        return e.output;
-      })
-      .join('');
-
-    const gmSaveRolls = saveRolls
-      .filter((r) => {
-        return r.layer === 'gmlayer' || aoeLink.whisperResults;
-      })
-      .map((e) => {
-        return e.output;
-      })
-      .join('');
-
-    const descRow = buildDescRow(aoeLink.cardParameters.descriptiontext, aoeLink.cardParameters);
-
-    publicOutput = outputNew + buildTableBody(saveHeaderRow, publicSaveRolls, descRow, aoeLink.cardParameters);
-
-    //public output
-    sendChat(scriptName, `${whisperString} ${publicOutput}`);
-
-    if (publicDamageMessages.length > 0) {
-      autoApplyMsg = `${whisperString} <br>${publicDamageMessages.join('<br>')}`;
-      sendChat(scriptName, autoApplyMsg);
-    }
-
-    //GM output
-    if (gmSaveRolls) {
-      gmOutput = buildGMOutput(gmSaveRolls, aoeLink.cardParameters);
-      sendChat(scriptName, `/w gm ${gmOutput}`);
-    }
-    if (gmDamageMessages.length > 0) {
-      autoApplyMsg = '/w gm <br>' + gmDamageMessages.join('<br>');
-      sendChat(scriptName, autoApplyMsg);
-    }
-  };
-
-  /**
-   * Posts a public chat message reporting an error that happened while processing rolls.
-   *
-   * @param {*} err - Error or message from the failed roll promise.
-   */
-  const sendErrorMessage = function (err) {
-    const errorMessage =
-      'Something went wrong when processing rolls.<br>' + `The error message generated by Roll20 is:<br>${err}`;
-    sendChat('SmartAoE', errorMessage);
-  };
-
   // ————— HELP HANDOUT —————
+
   /** Name of the GM-only help handout SmartAoE creates and keeps up to date. */
   const HANDOUT_NAME = `${scriptName} — Help & Reference`;
   // Journal icon (the handout's avatar): the plain SmartAoE icon in Roll20's file store.
@@ -5662,6 +3987,7 @@ const SmartAoE = (() => {
   //Finds the token to trigger from the chat selection. In Jumpgate the AoE squares can sit on top of the
   //control token, so clicking it may select one of the squares instead: map a selected AoE square back to
   //its link's control token. Returns undefined when nothing usable is selected.
+
   /**
    * Picks the token to trigger from the chat selection. If an AoE grid square (path) is selected instead, as can
    * happen in Jumpgate where squares sit over the control token, it maps the path back to its link's control token.
@@ -5957,264 +4283,662 @@ const SmartAoE = (() => {
     }
   };
 
+  // ————— SAVES & INLINE ROLLS —————
+
+  const saveList = {
+    '5estr': {
+      name: 'STR Save',
+      formula:
+        '[[d20 + ([[d0 + @{strength_save_bonus}@{pbd_safe}]]*(1-@{npc})) [PC] + (@{npc_str_save}*@{npc}) [NPC]]]',
+    },
+    '5edex': {
+      name: 'DEX Save',
+      formula:
+        '[[d20 + ([[d0 + @{dexterity_save_bonus}@{pbd_safe}]]*(1-@{npc})) [PC] + (@{npc_dex_save}*@{npc}) [NPC]]]',
+    },
+    '5econ': {
+      name: 'CON Save',
+      formula:
+        '[[d20 + ([[d0 + @{constitution_save_bonus}@{pbd_safe}]]*(1-@{npc})) [PC] + (@{npc_con_save}*@{npc}) [NPC]]]',
+    },
+    '5eint': {
+      name: 'INT Save',
+      formula:
+        '[[d20 + ([[d0 + @{intelligence_save_bonus}@{pbd_safe}]]*(1-@{npc})) [PC] + (@{npc_int_save}*@{npc}) [NPC]]]',
+    },
+    '5ewis': {
+      name: 'WIS Save',
+      formula: '[[d20 + ([[d0 + @{wisdom_save_bonus}@{pbd_safe}]]*(1-@{npc})) [PC] + (@{npc_wis_save}*@{npc}) [NPC]]]',
+    },
+    '5echa': {
+      name: 'CHA Save',
+      formula:
+        '[[d20 + ([[d0 + @{charisma_save_bonus}@{pbd_safe}]]*(1-@{npc})) [PC] + (@{npc_cha_save}*@{npc}) [NPC]]]',
+    },
+    pf1fort: {
+      name: 'FORT Save',
+      formula: '[[1d20+@{fortitude}[MOD]+(@{saves_condition})[CONDITION]+@{rollmod_save}[QUERY]]]',
+    },
+    pf1ref: {
+      name: 'REF Save',
+      formula: '[[1d20+@{reflex}[MOD]+(@{saves_condition})[CONDITION]+@{rollmod_save}[QUERY]]]',
+    },
+    pf1will: {
+      name: 'WILL Save',
+      formula: '[[1d20+@{will}[MOD]+(@{saves_condition})[CONDITION]+@{rollmod_save}[QUERY]]]',
+    },
+    pf2fort: {
+      name: 'FORT Save',
+      formula:
+        '[[1d20cs20cf1 + [@{saving_throws_fortitude_proficiency_display}] (@{saving_throws_fortitude})[@{text_modifier}] + (@{query_roll_bonus})[@{text_bonus}]]]',
+    },
+    pf2ref: {
+      name: 'REF Save',
+      formula:
+        '[[1d20cs20cf1 + [@{saving_throws_reflex_proficiency_display}] (@{saving_throws_reflex})[@{text_modifier}] + (@{query_roll_bonus})[@{text_bonus}]]]',
+    },
+    pf2will: {
+      name: 'WILL Save',
+      formula:
+        '[[1d20cs20cf1 + [@{saving_throws_will_proficiency_display}] (@{saving_throws_will})[@{text_modifier}] + (@{query_roll_bonus})[@{text_bonus}]]]',
+    },
+    pfcfort: {
+      name: 'FORT Save',
+      formula:
+        '[[1d20+@{total-Fort}[tot]+@{Fort-ability-mod}[mod]+@{Fort-trait}[trait]+@{Fort-resist}[res]+@{Fort-misc-mod}[misc]+@{saves-cond}[cond]+@{buff_Fort-total}[buff1]+@{buff_saves-total}[buff2]]]',
+    },
+    pfcref: {
+      name: 'REF Save',
+      formula:
+        '[[1d20+@{total-Ref}[tot]+@{Ref-ability-mod}[mod]+@{Ref-trait}[trait]+@{Ref-resist}[res]+@{Ref-misc-mod}[misc]+@{saves-cond}[cond]+@{buff_Ref-total}[buff1]+@{buff_saves-total}[buff2]]]',
+    },
+    pfcwill: {
+      name: 'WILL Save',
+      formula:
+        '[[1d20+@{total-Will}[tot]+@{Will-ability-mod}[mod]+@{Will-trait}[trait]+@{Will-resist}[res]+@{Will-misc-mod}[misc]+@{saves-cond}[cond]+@{buff_Will-total}[buff1]+@{buff_saves-total}[buff2]]]',
+    },
+    custom: {
+      name: '',
+      formula: '',
+    },
+  };
   /**
-   * Handles `!smarttrigger [controlTokenID] [targetTokenID]`. Resolves the AoE linked to the selected (or given) token:
-   * finds character tokens covered by it (respecting ignore attributes, affectsCaster and minTokArea), spawns FX,
-   * plays the trigger sound, rolls damage and saves, and continues in processMessagesMaster. With a target ID only that
-   * token is resolved. Instant AoEs are deleted afterwards.
+   * Escapes characters that Roll20 chat would otherwise read as HTML, roll or macro syntax, replacing them with HTML
+   * entities.
    *
-   * @param {object} msg - Roll20 chat message.
-   * @returns {Promise<void>}
+   * @param {string} str - Text to escape.
+   * @param {boolean} [weak] - If true, leave '<' and '>' unescaped.
+   * @returns {string} The escaped text.
    */
-  const handleTriggerCommand = async function (msg) {
-    let pageGridIncrement;
-    let tok;
-    let pageID;
-    let controlTok = {}; //hoist to top so we can set from within a callback function
-    let aoeLinks;
+  const htmlReplace = (str, weak) => {
+    const entities = {
+      '<': 'lt',
+      '>': 'gt',
+      "'": '#39',
+      '@': '#64',
+      '{': '#123',
+      '|': '#124',
+      '}': '#125',
+      '[': '#91',
+      '"': 'quot',
+      ']': '#93',
+      '*': '#42',
+      '&': 'amp',
+    };
+    const regExp = /[<>'"@{|}[*&\]]/g;
+    return str.replace(regExp, (c) => '&' + entities[c] + ';');
+  };
 
-    const { whisperString } = getCaller(msg);
-
-    const args = msg.content.split(/\s+/);
-    let singleTarget = false;
-    let targetID;
-    let targetTok;
-
-    if (args.length === 1) {
-      //no ids passed - standard trigger that affects all toks in range
-      tok = findTriggerToken(msg.selected);
-    } else {
-      tok = getObj('graphic', args[1]);
-      if (args[2]) {
-        //target id passed, this is a trigger for a single target (e.g. effect that happens on the targets turn rather than one a caster's turn)
-        targetID = args[2];
-        targetTok = getObj('graphic', targetID);
-        if (!targetTok) {
-          sendChat(scriptName, `${whisperString} Unable to find a target token with id = ${targetID}`, null, {
-            noarchive: true,
-          });
-          return;
-        }
-        singleTarget = true;
+  /**
+   * Renders a rolled expression as a Roll20-style inline-roll span showing the total, with a hover tooltip of the
+   * formula and dice. The border colour marks a crit (green), fumble (red) or both (blue).
+   *
+   * @param {object} roll - Inline roll from msg.inlinerolls (needs expression and results).
+   * @param {boolean} hideformula - If true, omit the tooltip so the formula is hidden.
+   * @returns {string} HTML <span> for the inline roll.
+   */
+  const makeInlineroll = (roll, hideformula) => {
+    const boundary = (results) => {
+      switch (detectCritical(results)) {
+        case 'crit':
+          return ';border:2px solid #3FB315';
+        case 'mixed':
+          return ';border:2px solid #4A57ED';
+        case 'fumble':
+          return ';border:2px solid #B31515';
+        default:
+          return '';
       }
-      //"!smarttrigger <controlTokenID>" with no target triggers everything in range (it used to crash)
-    }
-
-    if (!tok) {
-      sendChat(
-        scriptName,
-        `${whisperString} Select an AoE control token (or its caster) to trigger, or pass its token id.`,
-        null,
-        {
-          noarchive: true,
-        },
-      );
-      return;
-    }
-
-    resetCardCounters();
-
-    pageID = tok.get('pageid');
-    const thePage = getObj('page', pageID);
-    pageGridIncrement = thePage.get('snapping_increment');
-
-    //find links associated with the aoeControlToken
-    aoeLinks = getAoELinks(tok.get('id'));
-    if (!aoeLinks) {
-      sendChat(
-        scriptName,
-        `${whisperString} That token is not part of a SmartAoE. Select an AoE control token (or its caster).`,
-        null,
-        {
-          noarchive: true,
-        },
-      );
-      return;
-    }
-
-    let validToks = [];
-    if (singleTarget) {
-      validToks.push(getObj('graphic', targetID));
-    } else {
-      //get an array of all tokens representing characters on the page
-      validToks = findObjs({
-        _pageid: pageID,
-        _type: 'graphic',
-      });
-
-      validToks = validToks.filter((t) => {
-        return t.get('represents') !== '' && (t.get('layer') === 'objects' || t.get('layer') === 'gmlayer');
-      });
-    }
-
-    //add some key location & size params to validToks for later evaluation
-    validToks = validToks.map((t) => {
-      return {
-        tok: t,
-        center: new pt(t.get('left'), t.get('top')),
-        width: t.get('width'),
-        height: t.get('height'),
-        area: t.get('width') * t.get('height'),
-        corners: getCellCoords(t.get('left'), t.get('top'), t.get('width'), t.get('height')),
-        overlapArea: 0,
-      };
-    });
-
-    let instant = false;
-    let isOriginTok = false;
-    if (aoeLinks.indices.length > 0) {
-      const trackName = aoeLinks.links[0].triggerSound;
-      if (trackName !== '') {
-        playJukeboxTrack(trackName, whisperString);
-      }
-      //for each link associated with selected token (could be originTok or controlTok)
-      for (let a = 0; a < aoeLinks.indices.length; a++) {
-        //rolls and targets belong to this AoE only: each link posts its own card (they used to pile up across links)
-        let tokenRolls = [];
-        const damageRolls = [];
-        //an AoE whose control token hasn't moved yet has no squares (or bounding box) to test against
-        if (!aoeLinks.links[a].boundingBox || aoeLinks.links[a].boundingBox.length === 0) {
-          sendChat(
-            scriptName,
-            `${whisperString} Move the AoE's control token to draw the area before triggering it.`,
-            null,
+    };
+    const background = 'background-color: #FEF68E';
+    return (
+      '<span ' +
+      `class="showtip tipsy" title="Rolling ${htmlReplace(roll.expression)} = ${rollToText(roll.results)}" ` +
+      `style="display:inline-block;min-width:1em;color:#000000;font-size:1.2em;font-weight:bold;padding:0 3px;vertical-align:middle;${background}; ` +
+      `cursor:${'help'}${boundary(roll.results)}">${roll.results.total || '0'}</span>`
+    );
+  };
+  /**
+   * Recursively converts a Roll20 roll result tree into tooltip text, wrapping individual dice in crit/fumble styled
+   * spans.
+   *
+   * @param {object} roll - Roll20 roll result node (type 'R' dice, 'M' math, 'V' roll set, 'G' group).
+   * @returns {string} Text/HTML describing the roll; '' for unknown node types.
+   */
+  const rollToText = (roll) => {
+    switch (roll.type) {
+      case 'R': {
+        const c = (roll.mods && roll.mods.customCrit) || [
             {
-              noarchive: true,
+              comp: '==',
+              point: roll.sides,
             },
-          );
-          continue;
-        }
-
-        //first, filter for "ignore" attributes (legacy attribute objects, else the sheet item on Beacon sheets)
-        let thisValidToks = [];
-        for (const obj of validToks) {
-          const represents = obj.tok.get('represents');
-          const name = obj.tok.get('name');
-          if (!represents || name === aoeLinks.links[a].controlTokName) continue;
-          const ignoreAttr = aoeLinks.links[a].ignoreAttr;
-          const ignoreVal = aoeLinks.links[a].ignoreVal.toString();
-          const ignoreValue = ignoreAttr !== '' ? await readCharacterValue(represents, ignoreAttr) : undefined;
-          if (!ignoreValue || ignoreValue.raw !== ignoreVal) thisValidToks.push(obj);
-        }
-
-        //Next, omit origin token and any tokens that don't have at least one corner in the AoE bounding box (or at least one corner of AoE bounding box is within the token bounding box)
-        if (aoeLinks.links[a].affectsCaster) {
-          thisValidToks = thisValidToks.filter((obj) => {
-            return rectanglesOverlap(
-              obj.corners[0],
-              obj.corners[2],
-              aoeLinks.links[a].boundingBox[0],
-              aoeLinks.links[a].boundingBox[2],
-            );
+          ],
+          f = (roll.mods && roll.mods.customFumble) || [
+            {
+              comp: '==',
+              point: 1,
+            },
+          ],
+          styledRolls = roll.results.map((r) => {
+            const style = rollIsCrit(r.v, c[0].comp, c[0].point)
+              ? ' critsuccess'
+              : rollIsCrit(r.v, f[0].comp, f[0].point)
+                ? ' critfail'
+                : '';
+            return `<span class='basicdiceroll${style}'>${r.v}</span>`;
           });
-        } else {
-          thisValidToks = thisValidToks.filter((obj) => {
-            return (
-              obj.tok.get('_id') !== aoeLinks.links[a].originTokID &&
-              rectanglesOverlap(
-                obj.corners[0],
-                obj.corners[2],
-                aoeLinks.links[a].boundingBox[0],
-                aoeLinks.links[a].boundingBox[2],
-              )
-            );
-          });
-        }
-
-        //sort the linked paths by distance to originPt
-        const tempOriginPt = aoeLinks.links[a].originPts[aoeLinks.links[a].originIndex];
-        aoeLinks.links[a].pathIDs = sortPathsByDistanceToOrigin(aoeLinks.links[a].pathIDs, tempOriginPt);
-
-        controlTok = getObj('graphic', aoeLinks.links[a].controlTokID);
-        const tempControlPt = new pt(controlTok.get('left'), controlTok.get('top'));
-
-        //beam is a special fx, only fired once
-        if (aoeLinks.links[a].fxType.match(/beam/i) && aoeLinks.links[a].aoeType === 'line') {
-          spawnFxBetweenPoints(tempOriginPt, tempControlPt, aoeLinks.links[a].fxType, pageID);
-        } else if (singleTarget && aoeLinks.links[a].fxType !== '') {
-          //if a singeTarget trigger, only spawn fx at target location
-          spawnFx(targetTok.get('left'), targetTok.get('top'), aoeLinks.links[a].fxType, pageID);
-        }
-
-        //do stuff for every affected square of the linked AoE
-        for (let p = 0; p < aoeLinks.links[a].pathIDs.length; p++) {
-          const tempPath = getObj('path', aoeLinks.links[a].pathIDs[p]);
-          if (tempPath) {
-            if (tempPath.get('width') <= 70 * pageGridIncrement) {
-              //possibly spawn FX
-              if (aoeLinks.links[a].fxType !== '' && singleTarget === false) {
-                spawnFx(tempPath.get('left'), tempPath.get('top'), aoeLinks.links[a].fxType, pageID);
-              }
-              //check for tokens within affected grid square, add area overlapping with AoE
-              for (let t = 0; t < thisValidToks.length; t++) {
-                const pathRect = getCellCoords(tempPath.get('left'), tempPath.get('top'), tempPath.get('width'));
-                const overlapArea = calcRectangleOverlapArea(pathRect, thisValidToks[t].corners);
-                thisValidToks[t].overlapArea += overlapArea;
-              }
-            }
-          }
-        }
-
-        //define rolls for damage formulas 1 & 2. Each may be a roll or a plain number, independently
-        //(previously formula 2 was dropped unless both formulas were rolls)
-        const thisLink = aoeLinks.links[a];
-        damageRolls.push({
-          formula: thisLink.rollDamage1 ? thisLink.damageFormula1 : baseDamageFormula(thisLink.damageBase1),
-        });
-        if (thisLink.rollDamage2) {
-          damageRolls.push({ formula: thisLink.damageFormula2 });
-        } else if (Number.isFinite(thisLink.damageBase2) && thisLink.damageBase2 !== 0) {
-          damageRolls.push({ formula: baseDamageFormula(thisLink.damageBase2) });
-        }
-
-        let foundIndex = -1;
-        for (let t = 0; t < thisValidToks.length; t++) {
-          if (thisValidToks[t].overlapArea >= aoeLinks.links[a].minTokArea * thisValidToks[t].area) {
-            //only add unique tokenids to the array of "hit" tokens
-            foundIndex = tokenRolls.findIndex((e) => e.id === thisValidToks[t].tok.get('_id'));
-            if (foundIndex === -1) {
-              const roll = await processTokenRolls(thisValidToks[t].tok, aoeLinks.links[a]);
-              if (roll) tokenRolls.push(roll); //null when the token's character no longer exists
-            }
-          }
-        }
-
-        //sort tokenRolls by layer (descending -> "objects", "gmlayer") to put targets on gmlayer last in order
-        //(in case hideNames is used, don't want a "skipped" token number spoiling anything)
-        if (tokenRolls.length > 0) {
-          tokenRolls = sortTokenRollsByLayer(tokenRolls);
-        }
-
-        Promise.all(
-          damageRolls.map(
-            (o) =>
-              new Promise((resolve) => {
-                sendChat('', `${o.formula}`, resolve);
-              }),
-          ),
-        )
-          .then(async (messages) => processMessagesMaster(messages, damageRolls, tokenRolls, aoeLinks.links[a]))
-          .catch((err) => sendErrorMessage(err));
-
-        //finally, check for instantaneous AoE and set flag for deletion
-        if (aoeLinks.links[a].instant) {
-          instant = true;
-        }
-        if (tok.get('id') === aoeLinks.links[a].originTokID) {
-          isOriginTok = true;
-        }
-      } //end aoeLink loop
-    }
-
-    //if the AoE settings are set to instant, remove the AoE after triggering
-    if (instant) {
-      if (isOriginTok) {
-        deleteAoELinksAndControlToks(tok);
-      } else {
-        tok.remove();
+        return `(${styledRolls.join('+')})`;
       }
+      case 'M':
+        return roll.expr
+          .toString()
+          .replace(/(\+|-)/g, '$1 ')
+          .replace(/\*/g, '&' + 'ast' + ';');
+      case 'V':
+        return roll.rolls.map(rollToText).join(' ');
+      case 'G':
+        return `'(${roll.rolls.map((a) => a.map(rollToText).join(' ')).join(' ')})`;
+      default:
+        return '';
     }
   };
+  /**
+   * Recursively checks a Roll20 roll result tree for critical successes and fumbles, honouring custom crit/fumble
+   * ranges (cs/cf).
+   *
+   * @param {object} roll - Roll20 roll result node.
+   * @returns {('crit'|'fumble'|'mixed'|false)} 'mixed' if both occur, 'crit' or 'fumble' if only one does, otherwise
+   *   false.
+   */
+  const detectCritical = (roll) => {
+    let s = [];
+    if (roll.type === 'V') s = (roll.rolls || []).map(detectCritical);
+    if (roll.type === 'G') s = _.flatten(roll.rolls || []).map(detectCritical);
+    if (roll.type === 'R') {
+      const crit = (roll.mods && roll.mods.customCrit) || [
+        {
+          comp: '==',
+          point: roll.sides || 0,
+        },
+      ];
+      const fumble = (roll.mods && roll.mods.customFumble) || [
+        {
+          comp: '==',
+          point: 1,
+        },
+      ];
+      if (roll.results.some((r) => rollIsCrit(r.v, crit[0].comp, crit[0].point))) s.push('crit');
+      if (roll.results.some((r) => rollIsCrit(r.v, fumble[0].comp, fumble[0].point))) s.push('fumble');
+    }
+    const c = s.includes('crit'),
+      f = s.includes('fumble'),
+      m = s.includes('mixed') || (c && f);
+    return m ? 'mixed' : c ? 'crit' : f ? 'fumble' : false;
+  };
+  /**
+   * Compares one die value against a crit/fumble threshold.
+   *
+   * @param {number} value - Die result.
+   * @param {string} comp - Comparison operator: '==', '<=' or '>='.
+   * @param {number} point - Threshold value.
+   * @returns {boolean|undefined} Result of the comparison; undefined for an unknown operator.
+   */
+  const rollIsCrit = (value, comp, point) => {
+    switch (comp) {
+      case '==':
+        return value == point;
+      case '<=':
+        return value <= point;
+      case '>=':
+        return value >= point;
+    }
+  };
+
+  // ————— ROLL PARSING —————
+  //returns character object for given name
+
+  /**
+   * Looks up a character in the journal by name (case-insensitive). Used to find the character whose default
+   * token is spawned as the AoE control token.
+   *
+   * @param {string} charName - Character name to find.
+   * @returns {object|undefined} First matching Roll20 character, or undefined if none.
+   */
+  const getCharacterFromName = function (charName) {
+    const character = findObjs(
+      {
+        _type: 'character',
+        name: charName,
+      },
+      { caseInsensitive: true },
+    )[0];
+    return character;
+  };
+
+  //libInline HTML-encodes roll expressions (e.g. "*" -> "&#42;", "{" -> "&#123;", "<" -> "&#xFF1C;").
+  //Decode them all before re-rolling, otherwise [[2*13d6]] was re-rolled as [[2&#42;13d6]] = 2.
+  /**
+   * Decodes the HTML entities libInline puts into roll expressions (e.g. &#42; for *) so the expression can be
+   * re-rolled correctly; without this [[2*13d6]] would be re-rolled as [[2&#42;13d6]].
+   *
+   * @param {string} expr - Encoded inline-roll expression (falsy values are treated as an empty string).
+   * @returns {string} Decoded expression.
+   */
+  const decodeInlineExpression = function (expr) {
+    return String(expr || '')
+      .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+      .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)))
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&amp;/g, '&')
+      .replace(/\uFF1C/g, '<');
+  };
+
+  /**
+   * Replaces each $[[n]] placeholder in a string with that roll's total from libInline data, and collects the
+   * roll objects that were used.
+   *
+   * A placeholder with no roll data means the message lost its inline rolls on the way, which happens when another
+   * Mod such as SelectManager's !forselected sends the command on with sendChat. That is thrown as a message for the
+   * caller rather than crashing on the missing total.
+   *
+   * @param {string} [str] - Text containing $[[n]] placeholders (missing when an argument has no "|value").
+   * @param {object[]} parsedInlines - Inline roll data from libInline.getRollData.
+   * @returns {{text: string, inlines: object[]}} Substituted text and the inline rolls it referenced.
+   * @throws {string} When a placeholder has no matching inline roll.
+   */
+  const substituteInlineRolls = function (str, parsedInlines) {
+    let index;
+    const inlineArr = [];
+    const reg = /\$\[\[\d+\]\]/g;
+
+    str = str === undefined || str === null ? '' : String(str);
+    const foundInlines = str.match(reg) || [];
+
+    foundInlines.forEach((inline) => {
+      index = inline.replace(/\$\[\[/, '').replace(/\]\]/, '');
+      if (!parsedInlines[index] || parsedInlines[index].total === undefined) {
+        //Square brackets are sent as entities: sendChat would try to roll a literal [[formula]] and crash the sandbox
+        throw (
+          ` Error: Inline roll ${Number(index) + 1} has no result. Another Mod probably sent this command on without ` +
+          `its rolls, as SelectManager's !forselected does. Write the roll as &lt;&lt;formula&gt;&gt; instead of ` +
+          `&#91;&#91;formula&#93;&#93;, for example --damageFormula1|&lt;&lt;8d6&gt;&gt;, so SmartAoE rolls it itself.`
+        );
+      }
+      str = str.replace(inline, parsedInlines[index].total);
+      inlineArr.push(parsedInlines[index]);
+    });
+    return { text: str, inlines: inlineArr };
+  };
+
+  /**
+   * Parses a !smartaoe chat message into "--cmd|value" arguments, flattening {{ }} wrappers and <br/> line breaks and
+   * substituting inline-roll totals. Mutates msg.content as a side effect.
+   *
+   * @param {object} msg - Roll20 chat message.
+   * @returns {{cmd: string, params: string, inlines: object[]}[]} One entry per argument; cmd is lower-cased.
+   */
+  const parseArgs = function (msg) {
+    msg.content = msg.content.replace(/<br\/>\n/g, ' ').replace(/(\{\{(.*?)\}\})/g, ' $2 ');
+
+    const parsedInlines = libInline.getRollData(msg) || [];
+
+    //Check for inline rolls
+    let args = msg.content.split(/\s+--/);
+    args.shift();
+    args = args.map((arg) => {
+      const cmds = arg.split('|');
+      const retVals = substituteInlineRolls(cmds[1], parsedInlines);
+
+      return {
+        cmd: cmds.shift().toLowerCase().trim(),
+        params: retVals.text,
+        inlines: retVals.inlines,
+      };
+    });
+    return args;
+  };
+
+  /**
+   * Turns a value read from a character sheet into text. Beacon sheets can return numbers, booleans (true/false
+   * become '1'/'0' so they work in roll formulas) and arrays (joined with commas).
+   *
+   * @param {*} value - Value from getSheetItem or an attribute's 'current'.
+   * @returns {string} The value as text ('' when missing).
+   */
+  const sheetValueToString = function (value) {
+    if (value === null || value === undefined) return '';
+    if (typeof value === 'boolean') return value ? '1' : '0';
+    if (Array.isArray(value)) return value.map(sheetValueToString).join(',');
+    if (typeof value === 'object') return '';
+    return String(value);
+  };
+
+  /**
+   * Reads a character sheet item with getSheetItem, which also sees Beacon (e.g. D&D 2024) computed properties that
+   * findObjs and getAttrByName miss. Tries the name as given, then the Beacon custom-attribute form "user.<name>"
+   * only if the sheet has no such item: an item that exists but is empty (e.g. an NPC with no resistances) stops
+   * there, because Roll20 logs an error to the API console for every missing user.* attribute.
+   *
+   * @param {string} charID - Roll20 character ID.
+   * @param {string} attrName - Attribute or computed property name.
+   * @param {string} [type='current'] - 'current' or 'max'.
+   * @returns {Promise<{name: string, value: *}|undefined>} The name that matched and its value, or undefined if
+   *   getSheetItem is unavailable or nothing matched (or the value is empty).
+   */
+  const getSheetValue = async function (charID, attrName, type = 'current') {
+    if (typeof getSheetItem !== 'function') return undefined;
+    for (const name of [attrName, `user.${attrName}`]) {
+      let value;
+      try {
+        value = await getSheetItem(charID, name, type);
+      } catch (err) {
+        continue; //not found on this sheet; try the next name
+      }
+      if (value === '') return undefined;
+      if (value !== null && value !== undefined) return { name, value };
+    }
+    return undefined;
+  };
+
+  /**
+   * Reads one value of a character's attribute: the legacy attribute object if there is one (case-insensitive name),
+   * otherwise the sheet item (Beacon sheets). An empty legacy attribute doesn't hide a sheet item: Beacon characters
+   * can carry leftover legacy attributes (e.g. from a 2014 sheet or another mod) with the same name.
+   *
+   * @param {string} charID - Roll20 character ID.
+   * @param {string} attrName - Attribute name.
+   * @param {string} [type='current'] - 'current' or 'max'.
+   * @returns {Promise<{attr: object|undefined, sheetName: string|undefined, raw: string}|undefined>} The legacy
+   *   attribute or the sheet item name that matched, and the value as text; undefined if neither exists.
+   */
+  const readCharacterValue = async function (charID, attrName, type = 'current') {
+    const attr = findObjs(
+      {
+        _type: 'attribute',
+        name: attrName,
+        _characterid: charID,
+      },
+      { caseInsensitive: true },
+    )[0];
+    const legacyRaw = attr ? sheetValueToString(attr.get(type)) : '';
+    if (attr && legacyRaw !== '') return { attr, sheetName: undefined, raw: legacyRaw };
+    const sheetValue = await getSheetValue(charID, attrName, type);
+    if (sheetValue) return { attr: undefined, sheetName: sheetValue.name, raw: sheetValueToString(sheetValue.value) };
+    if (attr) return { attr, sheetName: undefined, raw: legacyRaw };
+    return undefined;
+  };
+
+  //replaceAttributes and processTokenRolls modified from Jakob's group-check script
+  /**
+   * Recursively expands @{attribute} references in a roll formula using the given character's attribute values.
+   * Reads through getSheetItem first (works for legacy and Beacon sheets), then getAttrByName (legacy sheet
+   * defaults). Missing attributes become empty strings.
+   *
+   * @param {string} formula - Roll formula containing @{attrName} references.
+   * @param {string} charID - Roll20 character ID to read attributes from.
+   * @returns {Promise<string>} Formula with all attribute references replaced.
+   */
+  const replaceAttributes = async function (formula, charID) {
+    const myGetAttrByName = async (attrName) => {
+      const sheetValue = await getSheetValue(charID, attrName);
+      if (sheetValue) return sheetValueToString(sheetValue.value);
+      return sheetValueToString(getAttrByName(charID, attrName));
+    };
+
+    //a pass replaces every reference; repeat while values themselves contain references
+    while (/@{(.*?)}/.test(formula)) {
+      const names = [...new Set([...formula.matchAll(/@{(.*?)}/g)].map((m) => m[1]))];
+      const values = {};
+      for (const name of names) values[name] = await myGetAttrByName(name);
+      formula = formula.replace(/@{(.*?)}/g, (_, attrName) => values[attrName]);
+    }
+    return formula;
+  };
+
+  /**
+   * Sorts target entries by layer name in descending order, so "objects" targets come before "gmlayer" ones
+   * (keeps hidden-name numbering from leaking GM-layer targets). Sorts in place.
+   *
+   * @param {object[]} tokenRolls - Target entries from processTokenRolls (each with a layer property).
+   * @returns {object[]} The same array, sorted.
+   */
+  const sortTokenRollsByLayer = function (tokenRolls) {
+    //sorts in descending order ("objects", then "gmlayer")
+    tokenRolls.sort((a, b) => {
+      const layerA = a.layer.toLowerCase(),
+        layerB = b.layer.toLowerCase();
+
+      if (layerA > layerB) {
+        return -1;
+      }
+      if (layerA < layerB) {
+        return 1;
+      }
+      return 0;
+    });
+    return tokenRolls;
+  };
+
+  /**
+   * Removes the damage types that only apply to nonmagical attacks from a resistance, vulnerability or immunity list
+   * (e.g. 2014 stat blocks' "bludgeoning, piercing, and slashing from nonmagical attacks that aren't silvered"). AoEs
+   * are treated as magical, as for Magic Resistance, so these mustn't match a bludgeoning AoE.
+   *
+   * @param {string} text - Lower-cased damage type list.
+   * @returns {string} The list without the nonmagical damage types.
+   */
+  const removeNonmagicalDamage = function (text) {
+    //"bludgeoning, piercing, and slashing", "bludgeoning or piercing", ...
+    const physical = '(?:(?:bludgeoning|piercing|slashing)(?:\\s*,\\s*(?:and\\s+|or\\s+)?|\\s+(?:and|or)\\s+)?)+';
+    return text
+      .replace(new RegExp(`${physical}\\s*(?:damage\\s+)?from\\s+non-?magical[^;]*`, 'g'), '')
+      .replace(new RegExp(`non-?magical\\s+${physical}[^;]*`, 'g'), '');
+  };
+
+  /**
+   * Checks a Beacon (D&D 2024) sheet's "store" attribute for an enabled Magic Resistance feature. Only feature names
+   * are checked: the whole store also holds item and spell text, which can mention magic resistance.
+   *
+   * @param {*} store - The current value of the character's "store" attribute (an object on Beacon sheets).
+   * @returns {boolean} True if the sheet has an enabled feature named Magic Resistance.
+   */
+  const hasBeaconMagicResistance = function (store) {
+    let data = store;
+    if (typeof data === 'string') {
+      try {
+        data = JSON.parse(data);
+      } catch (err) {
+        return false;
+      }
+    }
+    const integrants = data?.integrants?.integrants;
+    if (!integrants || typeof integrants !== 'object') return false;
+    return Object.values(integrants).some(
+      (item) =>
+        item &&
+        item._enabled !== false &&
+        typeof item.name === 'string' &&
+        item.name.toLowerCase().includes('magic resistance'),
+    );
+  };
+
+  /**
+   * Builds the saving-throw entry for one target token: reads its resistances, vulnerabilities and immunities from the
+   * link's configured attributes, detects Magic Resistance (roll twice), and expands the save formula with the
+   * character's attributes ([[0]] when the AoE has no save). Attributes not found as legacy attribute objects are
+   * read from the sheet with getSheetItem (Beacon sheets); Magic Resistance is read from a Beacon sheet's features.
+   *
+   * @param {object} token - Roll20 graphic (token) hit by the AoE.
+   * @param {object} link - AoE link from state.
+   * @returns {Promise<object|null>} Target entry (pic, name, layer, saveName, DC, roll2x, formula, id, RVI strings),
+   *   or null if the token has no character.
+   */
+  const processTokenRolls = async function (token, link) {
+    const charID = token.get('represents'),
+      character = getObj('character', charID),
+      displayName = token.get('name');
+    const tokenPic = token.get('imgsrc').replace(/(?:max|original|med)\.png/, 'thumb.png');
+    const layer = token.get('layer');
+
+    const attrs = findObjs(
+      {
+        _type: 'attribute',
+        _characterid: charID,
+      },
+      { caseInsensitive: true },
+    );
+
+    let resistances = '';
+    let vulnerabilities = '';
+    let immunities = '';
+    let roll2x = false;
+
+    /**
+     * Joins the lower-cased values of the named attributes: legacy attribute objects where they have a value,
+     * otherwise the sheet item of that name (an empty leftover legacy attribute must not hide a Beacon sheet's value).
+     *
+     * @param {string[]} attrNames - Attribute names configured on the link (e.g. resistAttrs).
+     * @returns {Promise<string>} The values joined, '' when none are found.
+     */
+    const readDamageAttrs = async (attrNames) => {
+      const values = [];
+      for (const attrName of attrNames) {
+        const legacyValues = (attrs || [])
+          .filter((att) => att.get('name') === attrName)
+          .map((e) => sheetValueToString(e.get('current')).toLowerCase())
+          .filter((v) => v !== '');
+        if (legacyValues.length > 0) {
+          values.push(...legacyValues);
+        } else {
+          const sheetValue = await getSheetValue(charID, attrName);
+          if (sheetValue) values.push(sheetValueToString(sheetValue.value).toLowerCase());
+        }
+      }
+      return values.map(removeNonmagicalDamage).join('');
+    };
+
+    if (!character) return null;
+
+    resistances = await readDamageAttrs(link.resistAttrs);
+    vulnerabilities = await readDamageAttrs(link.vulnerableAttrs);
+    immunities = await readDamageAttrs(link.immunityAttrs);
+
+    if (attrs) {
+      //Magic Resistance (likely 5e-only)
+      const tempAttrs = attrs.filter((att) => {
+        const current = att.get('current');
+        if (att.get('name') === 'store') return hasBeaconMagicResistance(current);
+        return sheetValueToString(current).toLowerCase().includes('magic resist');
+      });
+      if (tempAttrs.length > 0) {
+        roll2x = true;
+      }
+    }
+
+    let computedFormula;
+    if (link.noSave === true) {
+      computedFormula = '[[0]]';
+    } else {
+      computedFormula = await replaceAttributes(link.saveFormula, charID);
+    }
+
+    return {
+      pic: tokenPic,
+      name: displayName,
+      layer: layer,
+      //"roll2": (ro === "roll2"),
+      saveName: link.saveName,
+      DC: link.DC,
+      //"damage": damage,
+      roll2x: roll2x,
+      formula: computedFormula,
+      id: token.id,
+      resistances: resistances,
+      vulnerabilities: vulnerabilities,
+      immunities: immunities,
+    };
+  };
+
+  // Format inline rolls
+  /**
+   * Recursively sums the raw dice values in a Roll20 roll result, ignoring dropped dice and non-dice terms.
+   *
+   * @param {object} roll - Roll20 roll result node (type V, G or R).
+   * @returns {number} Sum of kept dice results (0 for other node types).
+   */
+  const extractDiceRoll = (roll) => {
+    if (roll.type === 'V' && roll.rolls) {
+      return roll.rolls.map(extractDiceRoll).reduce((m, x) => m + x, 0);
+    }
+    if (roll.type === 'G' && roll.rolls) {
+      return _.flatten(roll.rolls)
+        .map(extractDiceRoll)
+        .reduce((m, x) => m + x, 0);
+    }
+    if (roll.type === 'R') {
+      return roll.results
+        .filter((x) => x.v && !x.d)
+        .map((x) => x.v)
+        .reduce((m, x) => m + x, 0);
+    } else {
+      return 0;
+    }
+  };
+
+  /**
+   * Copies roll results from sendChat callback messages into the matching rows (damage rolls or targets), adding
+   * result_n (totals), raw_n (dice only) and styled_n (inline-roll HTML) for each line n of the rolled text.
+   *
+   * @param {object[][]} messages - Message arrays returned by sendChat callbacks, one per row.
+   * @param {object[]} rows - Rows to populate, in the same order (mutated).
+   * @returns {object[]} The populated rows.
+   */
+  const attachRollResults = function (messages, rows) {
+    messages.forEach((msgList, j) => {
+      const inlinerollData = (msgList[0].inlinerolls || []).map((roll) => {
+        return {
+          raw: extractDiceRoll(roll.results),
+          result: roll.results.total || 0,
+          styled: makeInlineroll(roll), //convert to variable later
+        };
+      });
+      msgList[0].content.split('<br>').forEach((str, n) => {
+        rows[j][`result_${n + 1}`] = [];
+        rows[j][`raw_${n + 1}`] = [];
+        rows[j][`styled_${n + 1}`] = str.replace(/\$\[\[(\d+)\]\]/g, (_, number) => {
+          rows[j][`result_${n + 1}`].push(inlinerollData[parseInt(number)].result);
+          rows[j][`raw_${n + 1}`].push(inlinerollData[parseInt(number)].raw);
+          return inlinerollData[parseInt(number)].styled;
+        });
+      });
+    });
+    return rows;
+  };
+
+  //this was modified from Jakob's group-check api script
 
   /**
    * Converts an `--offset` value from grid squares to pixels. On a token bigger than one square the offset is
@@ -7453,6 +6177,1302 @@ const SmartAoE = (() => {
     }
   };
 
+  // ————— INSTALL —————
+
+  /**
+   * Abilities given to the AoEControlToken character SmartAoE creates on first run: [name, macro action, token
+   * action?]. The AoEGenerator macro links to the AoE ones by name.
+   */
+  const CONTROL_TOKEN_ABILITIES = [
+    ['CW', '!smartrotateorigin cw', true],
+    ['CCW', '!smartrotateorigin ccw', true],
+    ['Trigger-ALL', '!smarttrigger', true],
+    ['Trigger-Target', '!smartquery @{target|Choose a Target|token_id}', true],
+    //Square, float
+    ['5ft-Square', '!smartaoe {{\n  --aoeType|square, float\n  --radius|2.5ft\n  --fx|burn-fire\n}}', false],
+    ['10ft-Square', '!smartaoe {{\n  --aoeType|square, float\n  --radius|5ft\n  --fx|burn-fire\n}}', false],
+    ['20ft-Square', '!smartaoe {{\n  --aoeType|square, float\n  --radius|10ft\n  --fx|burn-fire\n}}', false],
+    ['30ft-Square', '!smartaoe {{\n  --aoeType|square, float\n  --radius|15ft\n  --fx|burn-fire\n}}', false],
+    ['40ft-Square', '!smartaoe {{\n  --aoeType|square, float\n  --radius|20ft\n  --fx|burn-fire\n}}', false],
+    ['Variable-Square', '!smartaoe {{\n  --aoeType|square\n  --fx|burn-fire\n}}', false],
+    //Circle, float
+    [
+      '5ft-Circle',
+      '!smartaoe {{\n  --aoeType|circle, float\n  --radius|2.5ft\n  --minGridArea|0.5\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '10ft-Circle',
+      '!smartaoe {{\n  --aoeType|circle, float\n  --radius|5ft\n  --minGridArea|0.5\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '20ft-Circle',
+      '!smartaoe {{\n  --aoeType|circle, float\n  --radius|10ft\n  --minGridArea|0.5\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '30ft-Circle',
+      '!smartaoe {{\n  --aoeType|circle, float\n  --radius|15ft\n  --minGridArea|0.5\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '40ft-Circle',
+      '!smartaoe {{\n  --aoeType|circle, float\n  --radius|20ft\n  --minGridArea|0.5\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    ['Variable-Circle', '!smartaoe {{\n  --aoeType|circle\n  --minGridArea|0.5\n  --fx|burn-fire\n}}', false],
+    //PF circle, float
+    [
+      '5ft-PF-Circle',
+      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --radius|2.5ft\n  --minGridArea|0.5\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '10ft-PF-Circle',
+      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --radius|5ft\n  --minGridArea|0.5\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '20ft-PF-Circle',
+      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --radius|10ft\n  --minGridArea|0.5\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '30ft-PF-Circle',
+      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --radius|15ft\n  --minGridArea|0.5\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '40ft-PF-Circle',
+      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --radius|20ft\n  --minGridArea|0.5\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    ['Variable-PF-Circle', '!smartaoe {{\n  --aoeType|PFcircle\n  --minGridArea|0.5\n  --fx|burn-fire\n}}', false],
+    //Centered on Caster, square
+    [
+      '5ft-Square-Caster',
+      '!smartaoe {{\n  --aoeType|square, float\n  --controlTokName|self\n  --radius|5ft\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '10ft-Square-Caster',
+      '!smartaoe {{\n  --aoeType|square, float\n  --controlTokName|self\n  --radius|10ft\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '15ft-Square-Caster',
+      '!smartaoe {{\n  --aoeType|square, float\n  --controlTokName|self\n  --radius|15ft\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '20ft-Square-Caster',
+      '!smartaoe {{\n  --aoeType|square, float\n  --controlTokName|self\n  --radius|20ft\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '30ft-Square-Caster',
+      '!smartaoe {{\n  --aoeType|square, float\n  --controlTokName|self\n  --radius|30ft\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '40ft-Square-Caster',
+      '!smartaoe {{\n  --aoeType|square, float\n  --controlTokName|self\n  --radius|40ft\n  --forceIntersection|0\n}}',
+      false,
+    ],
+    //Centered on Caster, circle
+    [
+      '5ft-Circle-Caster',
+      '!smartaoe {{\n  --aoeType|circle, float\n  --controlTokName|self\n  --radius|5ft\n  --minGridArea|0.5\n --forceIntersection|0\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '10ft-Circle-Caster',
+      '!smartaoe {{\n  --aoeType|circle, float\n  --controlTokName|self\n  --radius|10ft\n  --minGridArea|0.5\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '15ft-Circle-Caster',
+      '!smartaoe {{\n  --aoeType|circle, float\n  --controlTokName|self\n  --radius|15ft\n  --minGridArea|0.5\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '20ft-Circle-Caster',
+      '!smartaoe {{\n  --aoeType|circle, float\n  --controlTokName|self\n  --radius|20ft\n  --minGridArea|0.5\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '30ft-Circle-Caster',
+      '!smartaoe {{\n  --aoeType|circle, float\n  --controlTokName|self\n  --radius|30ft\n  --minGridArea|0.5\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '40ft-Circle-Caster',
+      '!smartaoe {{\n  --aoeType|circle, float\n  --controlTokName|self\n  --radius|40ft\n  --minGridArea|0.5\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    //Centered on Caster, PF circle
+    [
+      '5ft-PF-Circle-Caster',
+      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --controlTokName|self\n  --radius|5ft\n  --minGridArea|0.5\n --forceIntersection|0\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '10ft-PF-Circle-Caster',
+      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --controlTokName|self\n  --radius|10ft\n  --minGridArea|0.5\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '15ft-PF-Circle-Caster',
+      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --controlTokName|self\n  --radius|15ft\n  --minGridArea|0.5\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '20ft-PF-Circle-Caster',
+      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --controlTokName|self\n  --radius|20ft\n  --minGridArea|0.5\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '30ft-PF-Circle-Caster',
+      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --controlTokName|self\n  --radius|30ft\n  --minGridArea|0.5\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '40ft-PF-Circle-Caster',
+      '!smartaoe {{\n  --aoeType|PFcircle, float\n  --controlTokName|self\n  --radius|40ft\n  --minGridArea|0.5\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    //Lines
+    ['30ft-Line', '!smartaoe {{\n  --aoeType|line\n  --radius|30ft\n  --fx|burn-fire\n}}', false],
+    ['60ft-Line', '!smartaoe {{\n  --aoeType|line\n  --radius|60ft\n  --fx|burn-fire\n}}', false],
+    ['100ft-Line', '!smartaoe {{\n  --aoeType|line\n  --radius|100ft\n  --fx|burn-fire\n}}', false],
+    ['Variable-Line', '!smartaoe {{\n  --aoeType|line\n  --fx|burn-fire\n}}', false],
+    //5e cones
+    [
+      '15ft-5eCone',
+      '!smartaoe {{\n  --aoeType|5econe\n  --radius|15ft\n  --origin|nearest, face\n  --minGridArea|0.25\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '30ft-5eCone',
+      '!smartaoe {{\n  --aoeType|5econe\n  --radius|30ft\n  --origin|nearest, face\n  --minGridArea|0.25\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '60ft-5eCone',
+      '!smartaoe {{\n  --aoeType|5econe\n  --radius|60ft\n  --origin|nearest, face\n  --minGridArea|0.25\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      'Variable-5eCone',
+      '!smartaoe {{\n  --aoeType|5econe\n  --origin|nearest,face\n  --minGridArea|0.25\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    //PF cones
+    [
+      '15ft-PFCone',
+      '!smartaoe {{\n  --aoeType|PFcone\n  --radius|15ft\n  --origin|nearest, face\n  --forceIntersection|0\n  --minGridArea|0.50\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '30ft-PFCone',
+      '!smartaoe {{\n  --aoeType|PFcone\n  --radius|30ft\n  --origin|nearest\n  --forceIntersection|1\n --minGridArea|0.50\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '60ft-PFCone',
+      '!smartaoe {{\n  --aoeType|PFcone\n  --radius|60ft\n  --origin|nearest\n  --forceIntersection|1\n --minGridArea|0.50\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      'Variable-PFCone',
+      '!smartaoe {{\n  --aoeType|PFcone\n  --origin|nearest\n  --forceIntersection|1\n --minGridArea|0.50\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    //Normal cones, user enters cone angle
+    [
+      '15ft-Cone',
+      '!smartaoe {{\n  --aoeType|cone, ?{Enter cone angle|90}\n  --radius|15ft\n  --minGridArea|0.50\n  --origin|nearest, face\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '30ft-Cone',
+      '!smartaoe {{\n  --aoeType|cone, ?{Enter cone angle|90}\n  --radius|30ft\n  --minGridArea|0.50\n  --origin|nearest, face\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      '60ft-Cone',
+      '!smartaoe {{\n  --aoeType|cone, ?{Enter cone angle|90}\n  --radius|60ft\n  --minGridArea|0.50\n  --origin|nearest, face\n  --forceIntersection|0\n  --fx|burn-fire\n}}',
+      false,
+    ],
+    [
+      'Variable-Cone',
+      '!smartaoe {{\n  --aoeType|cone, ?{Enter cone angle|90}\n  --minGridArea|0.50\n  --origin|nearest, face\n  --forceIntersection|1\n  --fx|burn-fire\n}}',
+      false,
+    ],
+  ];
+
+  /**
+   * Runs on startup: logs the version, creates or resets state[scriptName] when the schema version changes, and sets
+   * up the default helpers.
+   * If missing, creates the 'AoEControlToken' character (reticle default token plus CW/CCW/Trigger token actions and
+   * many preset AoE abilities) and the GM 'AoEGenerator' collections macro, and whispers the GM about what was
+   * created. Errors are logged.
+   *
+   * @returns {Promise<void>} Resolves when setup is complete.
+   */
+  async function checkInstall() {
+    log(scriptName + ' v' + version + ' initialized.');
+
+    //delete state[scriptName];
+
+    if (!_.has(state, scriptName) || state[scriptName].version !== schemaVersion) {
+      log('  > Updating Schema to v' + schemaVersion + ' <');
+      switch (state[scriptName] && state[scriptName].version) {
+        case 0.1:
+        /* falls through */
+        case 'UpdateSchemaVersion':
+          state[scriptName].version = schemaVersion;
+          break;
+
+        default:
+          resetLinks();
+          break;
+      }
+    }
+
+    //----------------------------------------------------------------------------------
+    //  Check for existence of the default control token. Create it if it doesn't exist
+    //  Also creates multiple abilities/token actions, plus a collections macro for calling up an AoE Generator chat menu
+    //----------------------------------------------------------------------------------
+    //declared outside the try block so the catch handler can name them (it threw a ReferenceError and hid the real error)
+    const charName = 'AoEControlToken';
+    const macroName = 'AoEGenerator';
+    try {
+      const URL = 'https://s3.amazonaws.com/files.d20.io/images/219939338/Q-RiO5B4NhyaPGwc1YMz9w/max.png?1620037815'; //reticle image
+
+      const controlTokenChars =
+        findObjs(
+          {
+            _type: 'character',
+            name: charName,
+          },
+          { caseInsensitive: true },
+        ) || [];
+
+      if (controlTokenChars.length === 0) {
+        log(`====> From ${scriptName}: The default ${charName} character does not exist! Creating now.`);
+
+        const charObj = {
+          avatar: URL,
+          name: charName,
+          inplayerjournals: 'all',
+          controlledby: 'all',
+        };
+        const newChar = createObj('character', charObj);
+        if (newChar) {
+          const charID = newChar.get('_id');
+          const pageID = Campaign().get('playerpageid');
+
+          //create/set the default token for the control token character
+          const tokObj = {
+            imgsrc: getCleanImgsrc(URL),
+            represents: charID,
+            name: charName,
+            has_bright_light_vision: true, //UDL
+            light_hassight: true, //LDL
+            width: 70,
+            height: 70,
+            left: 100,
+            top: 100,
+            layer: 'objects',
+            pageid: pageID,
+          };
+
+          const newTok = createObj('graphic', tokObj);
+          if (newTok) {
+            setDefaultTokenForCharacter(newChar, newTok);
+            newTok.remove();
+          }
+
+          //create common abilities for the new character
+          CONTROL_TOKEN_ABILITIES.forEach(([name, action, istokenaction]) => {
+            createObj('ability', { characterid: charID, name, action, istokenaction });
+          });
+
+          log(`====> From ${scriptName}: Character (${charName}) was created.`);
+          sendChat(
+            scriptName,
+            `/w gm \`\`SmartAoE has generated character (${charName}) with default token and abilities, for use as a control token.\`\``,
+          );
+        }
+      }
+
+      const menuMacros =
+        findObjs(
+          {
+            _type: 'macro',
+            name: macroName,
+          },
+          { caseInsensitive: true },
+        ) || [];
+
+      if (menuMacros.length === 0) {
+        log(`====> From ${scriptName}: Creating collections macro: ${macroName}`);
+
+        const arrow = `🏹`;
+        const explosion = `💥`;
+
+        const actionText =
+          `/w gm &{template:default}{{name=AoE Generator}} {{${arrow}${arrow}&nbsp;***CAST AT RANGE*** ${arrow}${arrow}&nbsp;\n` +
+          `**_____Square / Cube______**&nbsp;\n` +
+          `[5ft](~AoEControlToken|5ft-Square) [10ft](~AoEControlToken|10ft-Square) [20ft](~AoEControlToken|20ft-Square) [30ft](~AoEControlToken|30ft-Square) [40ft](~AoEControlToken|40ft-Square)\n` +
+          `**_____Circle / Sphere______**&nbsp;\n` +
+          `[5ft](~AoEControlToken|5ft-Circle) [10ft](~AoEControlToken|10ft-Circle) [20ft](~AoEControlToken|20ft-Circle) [30ft](~AoEControlToken|30ft-Circle) [40ft](~AoEControlToken|40ft-Circle)\n` +
+          `**____PF Circle / Sphere____**&nbsp;\n` +
+          `[5ft](~AoEControlToken|5ft-PF-Circle) [10ft](~AoEControlToken|10ft-PF-Circle) [20ft](~AoEControlToken|20ft-PF-Circle) [30ft](~AoEControlToken|30ft-PF-Circle) [40ft](~AoEControlToken|40ft-PF-Circle)\n` +
+          `------------------------------------------\n` +
+          `((${explosion})) ***FROM CASTER*** ((${explosion}))&nbsp;&nbsp;\n` +
+          `**_____Square / Cube______**&nbsp;\n` +
+          `[5ft](~AoEControlToken|5ft-Square-Caster) [10ft](~AoEControlToken|10ft-Square-Caster) [15ft](~AoEControlToken|15ft-Square-Caster) [20ft](~AoEControlToken|20ft-Square-Caster) [30ft](~AoEControlToken|30ft-Square-Caster)\n` +
+          `[40ft](~AoEControlToken|40ft-Square-Caster) [Variable](~AoEControlToken|Variable-Square)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
+          `**_____Circle / Sphere______**&nbsp;\n` +
+          `[5ft](~AoEControlToken|5ft-Circle-Caster) [10ft](~AoEControlToken|10ft-Circle-Caster) [15ft](~AoEControlToken|15ft-Circle-Caster) [20ft](~AoEControlToken|20ft-Circle-Caster) [30ft](~AoEControlToken|30ft-Circle-Caster)\n` +
+          `[40ft](~AoEControlToken|40ft-Circle-Caster) [Variable](~AoEControlToken|Variable-Circle)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
+          `**____PF Circle / Sphere____**&nbsp;\n` +
+          `[5ft](~AoEControlToken|5ft-PF-Circle-Caster) [10ft](~AoEControlToken|10ft-PF-Circle-Caster) [15ft](~AoEControlToken|15ft-PF-Circle-Caster) [20ft](~AoEControlToken|20ft-PF-Circle-Caster) [30ft](~AoEControlToken|30ft-PF-Circle-Caster)\n` +
+          `[40ft](~AoEControlToken|40ft-PF-Circle-Caster) [Variable](~AoEControlToken|Variable-PF-Circle)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;\n` +
+          `**__________Line__________**&nbsp;\n` +
+          `[30ft](~AoEControlToken|30ft-Line) [60ft](~AoEControlToken|60ft-Line) [100ft](~AoEControlToken|100ft-Line) [Variable](~AoEControlToken|Variable-Line)\n` +
+          `**_______Cone (Query)______**\n` +
+          `[15ft](~AoEControlToken|15ft-Cone) [30ft](~AoEControlToken|30ft-Cone) [60ft](~AoEControlToken|60ft-Cone) [Variable](~AoEControlToken|Variable-Cone)\n` +
+          `**_________5e-Cone________**\n` +
+          `[15ft](~AoEControlToken|15ft-5eCone) [30ft](~AoEControlToken|30ft-5eCone) [60ft](~AoEControlToken|60ft-5eCone) [Variable](~AoEControlToken|Variable-5eCone)\n` +
+          `**_________PF-Cone________**\n` +
+          `[15ft](~AoEControlToken|15ft-PFCone) [30ft](~AoEControlToken|30ft-PFCone) [60ft](~AoEControlToken|60ft-PFCone) [Variable](~AoEControlToken|Variable-PFCone)\n` +
+          `}}`;
+
+        const players = findObjs({ _type: 'player' }).filter((p) => playerIsGM(p.get('_id')));
+        if (players.length === 0) {
+          log(`====> From ${scriptName}: No GM found, so the collections macro (${macroName}) was not created.`);
+          return;
+        }
+        const gmID = players[0].get('_id');
+
+        const macro = createObj('macro', { playerid: gmID, name: macroName, visibleto: gmID, action: actionText });
+
+        if (macro) {
+          log(`====> From ${scriptName}: Collections macro (${macroName}) was created.`);
+          sendChat(
+            scriptName,
+            `/w gm \`\`SmartAoE has created a collections macro named (${macroName}). You may want to trim down the options depending on your game system of choice. \`\``,
+          );
+        } else {
+          log(`====> From ${scriptName}: Failed to create collections macro (${macroName}).`);
+          sendChat(scriptName, `/w gm \`\`SmartAoE failed to create a collections macro named (${macroName}) \`\``);
+        }
+      }
+    } catch (err) {
+      log(`Error creating character ${charName} and/or macro ${macroName}: ${err.message}`);
+    }
+  }
+
+  // ————— CHAT CARD OUTPUT —————
+
+  /**
+   * Builds the opening HTML of the chat card: the outer container and the title/subtitle header.
+   * The subtitle is leftsub and rightsub joined by subtitleseperator, or whichever one is non-empty. Style
+   * placeholders are filled from cardParameters.
+   *
+   * @param {object} cardParameters - Chat card style/content settings (title, leftsub, rightsub, subtitleseperator,
+   *   colours, fonts).
+   * @returns {string} HTML for the card header (outer divs are closed later by buildTableBody/buildGMOutput).
+   */
+  const buildTitle = function (cardParameters) {
+    let subtitle = '';
+    if (cardParameters.leftsub !== '' && cardParameters.rightsub !== '') {
+      subtitle = cardParameters.leftsub + cardParameters.subtitleseperator + cardParameters.rightsub;
+    }
+    if (cardParameters.leftsub !== '' && cardParameters.rightsub === '') {
+      subtitle = cardParameters.leftsub;
+    }
+    if (cardParameters.leftsub === '' && cardParameters.rightsub !== '') {
+      subtitle = cardParameters.rightsub;
+    }
+
+    let output =
+      `<div style="margin-left:!{leftmargin}">` +
+      `<div style="display: table; border: !{tableborder}; background-color: !{tablebgcolor}; width: 270px; text-align: left; border-radius: !{tableborderradius}; border-collapse: separate; box-shadow: !{tableshadow}">` +
+      `<div style="display: table-header-group; background-image: !{titlecardbackground}; border-bottom: !{titlecardbottomborder};">` +
+      `<div style="display: table-row;">` +
+      `<div style="display: table-cell; padding: 2px 2px; text-align: center; border-bottom: 2px solid #444444;border-top-left-radius: !{tableborderradius};border-top-right-radius: !{tableborderradius};">` +
+      `<span style="font-family: !{titlefontface}; font-style:normal; font-size: !{titlefontsize}; line-height: !{titlefontlineheight}; font-weight: bold; color: !{titlefontcolor}; text-shadow: -1px 1px 0 #000, 1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;">${cardParameters.title}</span>` +
+      `<br><span style="font-family: !{subtitlefontface}; font-variant: normal; font-size: !{subtitlefontsize}; font-style:normal; font-weight: bold; color: !{subtitlefontcolor}; ">${subtitle}</span>` +
+      `</div>` +
+      `</div>` +
+      `</div>`;
+    output = replaceStyleInformation(output, cardParameters);
+    return output;
+  };
+
+  //Inline roll for a plain-number damage formula. Roll20 can't start an inline roll with a negative number,
+  //so healing amounts are written as "0 - n". Non-numeric values count as 0.
+  /**
+   * Turns a plain-number damage value into an inline-roll string. Negative (healing) values are written as '0 - n'
+   * because Roll20 inline rolls cannot start with a negative number.
+   *
+   * @param {number} base - Flat damage amount; non-finite values are treated as 0.
+   * @returns {string} Inline-roll string such as '[[5]]' or '[[0 - 5]]'.
+   */
+  const baseDamageFormula = function (base) {
+    const n = Number.isFinite(base) ? base : 0;
+    return n < 0 ? `[[0 - ${Math.abs(n)}]]` : `[[${n}]]`;
+  };
+
+  //Damage row(s) for the chat card: every damage roll with a non-zero result is shown, so formula 2
+  //still appears when formula 1 is absent. Returns '' when there is no damage to show.
+  /**
+   * Builds the damage section of the chat card from the rolled damage results. Every roll with a non-zero result is
+   * shown, so damage 2 still appears when damage 1 is absent.
+   *
+   * @param {object[]} damageRolls - Damage roll results, each with styled_1 (inline-roll HTML) and result_1 (array of
+   *   totals).
+   * @param {object} aoeLink - AoE link object from state; supplies damageType1/damageType2 and cardParameters.
+   * @returns {string} HTML for the damage row, or '' when there is no damage to show.
+   */
+  const buildDamageRows = function (damageRolls, aoeLink) {
+    const shown = damageRolls
+      .map((r, idx) => {
+        return {
+          styled: r.styled_1,
+          type: idx === 0 ? aoeLink.damageType1 : aoeLink.damageType2,
+          value: r.result_1 ? r.result_1[0] : 0,
+        };
+      })
+      .filter((r) => r.value);
+    if (shown.length === 0) {
+      return '';
+    }
+    const second = shown[1] || { styled: '', type: '' };
+    return buildDamageRow(shown[0].styled, shown[0].type, second.styled, second.type, aoeLink.cardParameters);
+  };
+
+  /**
+   * Builds a one-row HTML table showing one or two damage rolls with their damage types.
+   *
+   * @param {string} damRoll1 - Inline-roll HTML for the first damage roll.
+   * @param {string} damType1 - Damage type label for the first roll.
+   * @param {string} [damRoll2=''] - Inline-roll HTML for the second damage roll; omitted from the row when empty.
+   * @param {string} [damType2=''] - Damage type label for the second roll.
+   * @param {object} cardParameters - Chat card style settings used to fill placeholders.
+   * @returns {string} HTML table for the damage row.
+   */
+  const buildDamageRow = function (damRoll1, damType1, damRoll2 = '', damType2 = '', cardParameters) {
+    const damageCell = (roll, type) =>
+      `<td style="width:270px;padding:3px;line-height: !{lineheight};width:100%;vertical-align:middle;text-align:center;font-weight:bold; font-size:!{bodyfontsize}; font-family: !{bodyfontface}">` +
+      `<span>Dmg:</span>` +
+      `${roll}` +
+      `<span>${type}</span>` +
+      `</td>`;
+
+    let rowData = damageCell(damRoll1, damType1);
+    if (damRoll2 !== '') {
+      rowData = rowData + damageCell(damRoll2, damType2);
+    }
+
+    let output =
+      `<table style="width:270px; border-collapse:collapse; table-layout:fixed; width 270px; font-size:!{bodyfontsize}; font-family: !{bodyfontface}; border-bottom: 2px solid #444444;">` +
+      `<tr style="background: !{tablebgcolor}; text-align:center">${rowData}</tr>` +
+      `</table>`;
+
+    output = replaceStyleInformation(output, cardParameters);
+    return output;
+  };
+
+  /**
+   * Colours for the next row of the saving-throw table, alternating odd/even rows via the shared row counter.
+   *
+   * @param {object} cardParameters - Chat card style settings, including odd/even row colours.
+   * @returns {{rowBackground:string, fontColor:string}} Background and text colour for the row.
+   */
+  const nextRowColors = function (cardParameters) {
+    cardCounters.rows += 1;
+    return cardCounters.rows % 2 === 0
+      ? { rowBackground: cardParameters.evenrowbackground, fontColor: cardParameters.evenrowfontcolor }
+      : { rowBackground: cardParameters.oddrowbackground, fontColor: cardParameters.oddrowfontcolor };
+  };
+
+  /**
+   * Builds the header row (Target / Roll / P/F? / Dam.) of the saving-throw table.
+   * Increments the shared row counter to choose the odd/even row colours.
+   *
+   * @param {object} cardParameters - Chat card style settings, including odd/even row colours.
+   * @returns {string} HTML <tr> for the save table header.
+   */
+  const buildSaveHeaderRow = function (cardParameters) {
+    const { rowBackground, fontColor } = nextRowColors(cardParameters);
+
+    let output =
+      `<tr style="background: ${rowBackground}; color:${fontColor}; text-align:center;border-bottom: 1px solid #444444;">` +
+      `<td style="width:150px;padding:3px;width:85%;vertical-align:middle;text-align:left;font-weight:bolder;">Target</td>` +
+      `<td style="width:30px;text-align:center;font-weight:bold;padding: 2px 2px">Roll</td>` +
+      `<td style="width:40px;text-align:center; font-weight:bold; padding: 2px 2px">P/F?</td>` +
+      `<td style="width:50px;font-weight:bold; padding: 2px 2px">Dam.</td>` +
+      `</tr>`;
+    output = replaceStyleInformation(output, cardParameters);
+    return output;
+  };
+
+  /**
+   * Wraps the GM-only save rows (e.g. tokens on the GM layer) in their own table for a separate whisper to the GM.
+   * Closes the outer card divs opened by buildTitle.
+   *
+   * @param {string} saveRows - Concatenated HTML <tr> rows for GM-only targets.
+   * @param {object} cardParameters - Chat card style settings used to fill placeholders.
+   * @returns {string} HTML table for the GM whisper.
+   */
+  const buildGMOutput = function (saveRows, cardParameters) {
+    let output =
+      `<div style="margin-left:!{leftmargin}">` +
+      `<table style="width:270px; border-collapse:collapse; table-layout:fixed; font-size:!{bodyfontsize}; font-family: !{bodyfontface}">` +
+      `<tr>` +
+      `<td style="width:150px;padding:3px;width:85%;vertical-align:middle;text-align:left;font-weight:bolder;"></td>` +
+      `<td style="width:30px;text-align:center;font-weight:bold;padding: 2px 2px"></td>` +
+      `<td style="width:40px;text-align:center; font-weight:bold; padding: 2px 2px"></td>` +
+      `<td style="width:50px;font-weight:bold; padding: 2px 2px"></td>` +
+      `</tr>` +
+      `${saveRows}` +
+      `</table></div></div>`;
+
+    output = replaceStyleInformation(output, cardParameters);
+    return output;
+  };
+
+  /**
+   * Assembles the saving-throw table from the header row, the save rows and the description row, and closes the outer
+   * card divs opened by buildTitle.
+   *
+   * @param {string} saveHeaderRow - HTML header row ('' to omit).
+   * @param {string} saveRows - Concatenated HTML save rows ('' to omit).
+   * @param {string} descRow - HTML description row ('' to omit).
+   * @param {object} cardParameters - Chat card style settings used to fill placeholders.
+   * @returns {string} HTML for the table body and card closing tags.
+   */
+  const buildTableBody = function (saveHeaderRow, saveRows, descRow, cardParameters) {
+    let output =
+      `<table style="width:270px; border-collapse:collapse; table-layout:fixed; font-size:!{bodyfontsize}; font-family: !{bodyfontface}">` +
+      `${saveHeaderRow}` +
+      `${saveRows}` +
+      `${descRow}` +
+      `</table></div></div>`;
+
+    output = replaceStyleInformation(output, cardParameters);
+    return output;
+  };
+
+  /**
+   * Builds one target's row in the saving-throw table: token image (ping-pull link), name, save roll(s), a P/F badge
+   * and the damage taken.
+   * Unless damage is auto-applied, the P/F badge is a button that runs !smartapply with the damage details.
+   * Increments the shared row counter for row colours.
+   *
+   * @param {string} imageURL - Token image URL.
+   * @param {string} id - Target token id.
+   * @param {string} layer - Token layer; 'gmlayer' makes the ping GM-only and the damage message a GM whisper.
+   * @param {string} name - Display name of the target.
+   * @param {boolean} success - True if the target passed its save.
+   * @param {string} saveInline1 - Inline-roll HTML for the first save roll.
+   * @param {string} saveInline2 - Inline-roll HTML for the second save roll (advantage/disadvantage).
+   * @param {boolean} roll2x - Whether to show the second save roll.
+   * @param {number[]} dam - Damage amounts, joined with '/'.
+   * @param {boolean} autoApply - If true, damage was already applied so no !smartapply link is added.
+   * @param {string[]} bar - Token bar(s) that damage is applied to.
+   * @param {string} markerString - Status markers to apply ('::' separators); 'n/a' if empty.
+   * @param {string} RVI - Resist/vulnerable/immune indicator shown as superscript after the name.
+   * @param {string} zeroHPmarker - Marker(s) to apply at 0 HP ('::' separators); 'n/a' if empty.
+   * @param {boolean} removeAtZero - Whether the token is removed at 0 HP.
+   * @param {object} cardParameters - Chat card style settings, including odd/even row colours.
+   * @param {string} whisperString - Whisper prefix passed to !smartapply.
+   * @param {boolean} whisperResults - Whether damage messages should be whispered to the GM.
+   * @returns {{layer:string, output:string}} The token layer and the row HTML.
+   */
+  const buildSaveRow = function (
+    imageURL,
+    id,
+    layer,
+    name,
+    success,
+    saveInline1,
+    saveInline2,
+    roll2x,
+    dam,
+    autoApply,
+    bar,
+    markerString,
+    RVI,
+    zeroHPmarker,
+    removeAtZero,
+    cardParameters,
+    whisperString,
+    whisperResults,
+  ) {
+    let damString = dam.join('/');
+    markerString = markerString.replace(/::/g, '%%');
+    zeroHPmarker = zeroHPmarker.replace(/::/g, '%%');
+    if (markerString === '') {
+      markerString = 'n/a';
+    }
+    if (zeroHPmarker === '') {
+      zeroHPmarker = 'n/a';
+    }
+    const gmWhisperDamageMsg = layer === 'gmlayer' || whisperResults ? 'true' : 'false';
+
+    const removeAtZeroMsg = removeAtZero ? 'true' : 'false';
+    const barString = bar.join(',');
+
+    //replace some problem characters before creating the !smartapply button action text. These will get un-replaced when triggered
+    const tempName = name.replace(/'/g, '%apostrophe%').replace(/`/g, '%backtick%');
+
+    const applyDamLink = autoApply
+      ? ''
+      : ` href='!smartapply --args|${id}|"${tempName}"|${barString}|${damString}|${markerString}|${zeroHPmarker}|${removeAtZeroMsg}|${gmWhisperDamageMsg}|${whisperString}'`;
+    damString = damString.replace(/\//g, ' / ');
+
+    let RVI_output = '';
+    if (RVI.length > 0) {
+      RVI_output = `<span style="font-size: 10px; vertical-align: super">${RVI}</span>`;
+    }
+
+    const { rowBackground, fontColor } = nextRowColors(cardParameters);
+
+    //P/F badge: green "P" for a pass, red "F" for a fail; a button for !smartapply unless damage was auto-applied
+    const result = `<td style="text-align:center"><a style="font-weight:bold;color:#ffffff;background:${success ? '#3FB315' : '#b50e0c'};border:1px solid black;padding:2px;cursor:pointer"${applyDamLink}>${success ? 'P' : 'F'}</a></td>`;
+
+    //ping-pull for tokens on gm layer will only be visible to gm. Otherwise, all players see ping-pull
+    const pingCmd = layer === 'gmlayer' ? '!smartpinggm' : '!smartpingall';
+
+    let output =
+      `<tr style="background: ${rowBackground}; color:${fontColor}">` +
+      `<td style="padding:3px;height:25px">` +
+      `<div style ="float:left;">` +
+      `<a style="display:inline-block;vertical-align:middle;margin-right:4px;border-style:none;margin:0px;padding:0px;background: ${rowBackground}; cursor:pointer;" href="${pingCmd} ${id}">` +
+      `<img style ="height:25px;width:25px;" src ="${imageURL}"></img>` +
+      `</a>` +
+      `</div>` +
+      `<span style="vertical-align:middle;font-weight:bolder">${name}</span>` +
+      RVI_output +
+      `</td>` +
+      `<td style="text-align:center">` +
+      `${saveInline1}${roll2x ? saveInline2 : ''}` +
+      `</td>` +
+      `${result}` +
+      `<td style="text-align:center; font-weight:bold">${damString}</td>` +
+      `</tr>`;
+
+    output = replaceStyleInformation(output, cardParameters);
+
+    return { layer: layer, output: output };
+  };
+
+  /**
+   * Builds the description row shown at the bottom of the saving-throw table.
+   *
+   * @param {string} descText - Description text or HTML.
+   * @param {object} cardParameters - Chat card style settings used to fill placeholders.
+   * @returns {string} HTML for the description row.
+   */
+  const buildDescRow = function (descText, cardParameters) {
+    let output =
+      `<desc style="background: !{tablebgcolor}; border-bottom-left-radius: !{tableborderradius};border-bottom-right-radius: !{tableborderradius};">` +
+      `<td colspan="4">` +
+      `<div style="text-align:justify;text-justify:inter-word; margin:2px 2px 2px 2px;border-top: 1px solid #444444;">${descText}</div>` +
+      `</td>` +
+      `</desc>`;
+
+    output = replaceStyleInformation(output, cardParameters);
+    return output;
+  };
+
+  /**
+   * Replaces every !{styleName} placeholder in an HTML string with the matching value from cardParameters.
+   *
+   * @param {string} outputLine - HTML containing !{...} placeholders.
+   * @param {object} cardParmeters - Chat card style settings keyed by placeholder name.
+   * @returns {string} HTML with the known placeholders filled in.
+   */
+  const replaceStyleInformation = function (outputLine, cardParmeters) {
+    const styleList = [
+      'tableborder',
+      'tablebgcolor',
+      'tableborderradius',
+      'tableshadow',
+      'titlecardbackground',
+      'titlecardbottomborder',
+      'titlefontsize',
+      'titlefontlineheight',
+      'titlefontcolor',
+      'bodyfontsize',
+      'subtitlefontsize',
+      'subtitlefontcolor',
+      'titlefontface',
+      'bodyfontface',
+      'subtitlefontface',
+      'buttonbackground',
+      'buttontextcolor',
+      'buttonbordercolor',
+      'dicefontcolor',
+      'dicefontsize',
+      'descriptiontext',
+      'leftmargin',
+    ];
+
+    for (let i = 0; i < styleList.length; i++) {
+      outputLine = outputLine.replace(new RegExp('!{' + styleList[i] + '}', 'g'), cardParmeters[styleList[i]]);
+    }
+    return outputLine;
+  };
+
+  // ————— RESULTS OUTPUT —————
+  //this was modified from Jakob's group-check api script
+
+  /**
+   * Takes the rolled saving throws, works out each target's damage (save rule plus resistances, vulnerabilities and
+   * immunities) and pass/fail markers, optionally auto-applies damage and markers, applies any caster condition, and
+   * sends the public chat card plus GM-whispered rows and damage summaries.
+   *
+   * @param {object[][]} messages - sendChat callback messages for the save rolls, one per target.
+   * @param {object[]} damageRolls - Formatted damage roll entries.
+   * @param {object[]} tokenRolls - Target entries from processTokenRolls (mutated with roll results).
+   * @param {object} aoeLink - AoE link from state.
+   */
+  const processFinalMessages = function (messages, damageRolls, tokenRolls, aoeLink) {
+    let success, publicOutput, gmOutput;
+    //roll results arrive as arrays (one entry per inline roll in the line). Turn them into numbers before doing maths:
+    //"[5] + 2" used to give "52", and a line with two rolls compared as NaN
+    const lineTotal = (vals) => [].concat(vals).reduce((sum, v) => sum + (Number(v) || 0), 0);
+    const firstRoll = (vals) => Number([].concat(vals)[0]) || 0;
+    //takes all the rolls that were processed thru the Roll20 die roller for all tokens and formats them.
+    //   then, we will format the final chat output
+    const publicDamageMessages = [];
+    const gmDamageMessages = [];
+    let autoApplyMsg = '';
+    let name; //override for ApplyDamage function
+    let whisperString = '';
+    let atLeastOneFailedSave = false;
+
+    if (aoeLink.whisperAll) {
+      whisperString = aoeLink.whisperString || '';
+    }
+
+    attachRollResults(messages, tokenRolls);
+
+    // Format rows of output
+    const outputNew = buildTitle(aoeLink.cardParameters) + buildDamageRows(damageRolls, aoeLink);
+
+    const saveHeaderRow = buildSaveHeaderRow(aoeLink.cardParameters);
+
+    //Calculate damage and status markers based on individual saving throws
+    const saveRolls = tokenRolls.map((o) => {
+      let tempDam1, tempDam2;
+      const thisDamage = [];
+      let thisMarker = '';
+      let thisSaveRoll;
+      const RVI = []; //Resistances, Vulnerabilities, Immunities
+      let RVI_string = '';
+
+      tempDam1 = lineTotal(damageRolls[0].result_1);
+
+      const damType1 = aoeLink.damageType1.toLowerCase();
+      const damType2 = aoeLink.damageType2.toLowerCase();
+
+      thisSaveRoll = firstRoll(o.result_1);
+      if (o.roll2x) {
+        RVI.push('A'); //rolling with advantage
+        if (o.result_1[0] >= o.result_2[0]) {
+          o.styled_2 = o.styled_2.replace('color:#000000', 'color:#999999');
+        } else if (o.result_2[0] > o.result_1[0]) {
+          thisSaveRoll = firstRoll(o.result_2);
+          o.styled_1 = o.styled_1.replace('color:#000000', 'color:#999999');
+        }
+      }
+
+      //Account for Vulnerabilities, resistances, and immunities for damage types 1 & 2
+      if (damType1 !== '' && o.vulnerabilities.includes(damType1)) {
+        tempDam1 = applyMathRule(tempDam1, aoeLink.vulnerableRule);
+        pushUniqueElementToArray(RVI, 'V');
+      }
+      if (damType1 !== '' && o.resistances.includes(damType1)) {
+        tempDam1 = applyMathRule(tempDam1, aoeLink.resistanceRule);
+        pushUniqueElementToArray(RVI, 'R');
+      }
+      if (damType1 !== '' && o.immunities.includes(damType1)) {
+        tempDam1 = applyMathRule(tempDam1, aoeLink.immunityRule);
+        pushUniqueElementToArray(RVI, 'I');
+      }
+      if (damageRolls.length > 1) {
+        tempDam2 = lineTotal(damageRolls[1].result_1);
+        if (damType2 !== '' && o.vulnerabilities.includes(damType2)) {
+          tempDam2 = applyMathRule(tempDam2, aoeLink.vulnerableRule);
+          pushUniqueElementToArray(RVI, 'V');
+        }
+        if (damType2 !== '' && o.resistances.includes(damType2)) {
+          tempDam2 = applyMathRule(tempDam2, aoeLink.resistanceRule);
+          pushUniqueElementToArray(RVI, 'R');
+        }
+        if (damType2 !== '' && o.immunities.includes(damType2)) {
+          tempDam2 = applyMathRule(tempDam2, aoeLink.immunityRule);
+          pushUniqueElementToArray(RVI, 'I');
+        }
+      }
+      if (RVI.length > 0) {
+        RVI_string = RVI.join(',');
+      }
+
+      //check save result
+      if (thisSaveRoll >= o.DC) {
+        success = true;
+        tempDam1 = applyMathRule(tempDam1, aoeLink.damageSaveRule);
+
+        thisDamage.push(tempDam1);
+        //check for 2nd damage type
+        if (damageRolls.length > 1) {
+          tempDam2 = applyMathRule(tempDam2, aoeLink.damageSaveRule);
+          thisDamage.push(tempDam2);
+        }
+        if (aoeLink.conditionPass && aoeLink.autoApply) {
+          addStatusMarkers(o.id, aoeLink.conditionPass);
+        }
+        thisMarker = aoeLink.conditionPass;
+      } else {
+        success = false;
+        atLeastOneFailedSave = true;
+        thisDamage.push(tempDam1);
+        if (damageRolls.length > 1) {
+          thisDamage.push(tempDam2);
+        }
+        if (aoeLink.conditionFail && aoeLink.autoApply) {
+          addStatusMarkers(o.id, aoeLink.conditionFail);
+        }
+
+        thisMarker = aoeLink.conditionFail;
+      }
+
+      if (aoeLink.hideNames) {
+        cardCounters.targets += 1;
+        name = `Target_${cardCounters.targets}`;
+      } else {
+        name = o.name;
+      }
+
+      if (aoeLink.autoApply) {
+        const damMsg = applyDamage(
+          o.id,
+          name,
+          aoeLink.damageBar,
+          thisDamage,
+          aoeLink.zeroHPmarker,
+          aoeLink.removeAtZero,
+        );
+        if (damMsg !== '') {
+          if (o.layer === 'gmlayer' || aoeLink.whisperResults) {
+            gmDamageMessages.push(damMsg);
+          } else {
+            publicDamageMessages.push(damMsg);
+          }
+        }
+      }
+
+      return buildSaveRow(
+        o.pic,
+        o.id,
+        o.layer,
+        name,
+        success,
+        o.styled_1,
+        o.styled_2,
+        o.roll2x,
+        thisDamage,
+        aoeLink.autoApply,
+        aoeLink.damageBar,
+        thisMarker,
+        RVI_string,
+        aoeLink.zeroHPmarker,
+        aoeLink.removeAtZero,
+        aoeLink.cardParameters,
+        whisperString,
+        aoeLink.whisperResults,
+      );
+    });
+
+    if (aoeLink.casterCondition && !aoeLink.casterConditionOnFail) {
+      addStatusMarkers(aoeLink.originTokID, aoeLink.casterCondition);
+    } else if (aoeLink.casterCondition && aoeLink.casterConditionOnFail && atLeastOneFailedSave) {
+      addStatusMarkers(aoeLink.originTokID, aoeLink.casterCondition);
+    }
+
+    const publicSaveRolls = saveRolls
+      .filter((r) => {
+        return r.layer !== 'gmlayer' && !aoeLink.whisperResults;
+      })
+      .map((e) => {
+        return e.output;
+      })
+      .join('');
+
+    const gmSaveRolls = saveRolls
+      .filter((r) => {
+        return r.layer === 'gmlayer' || aoeLink.whisperResults;
+      })
+      .map((e) => {
+        return e.output;
+      })
+      .join('');
+
+    const descRow = buildDescRow(aoeLink.cardParameters.descriptiontext, aoeLink.cardParameters);
+
+    publicOutput = outputNew + buildTableBody(saveHeaderRow, publicSaveRolls, descRow, aoeLink.cardParameters);
+
+    //public output
+    sendChat(scriptName, `${whisperString} ${publicOutput}`);
+
+    if (publicDamageMessages.length > 0) {
+      autoApplyMsg = `${whisperString} <br>${publicDamageMessages.join('<br>')}`;
+      sendChat(scriptName, autoApplyMsg);
+    }
+
+    //GM output
+    if (gmSaveRolls) {
+      gmOutput = buildGMOutput(gmSaveRolls, aoeLink.cardParameters);
+      sendChat(scriptName, `/w gm ${gmOutput}`);
+    }
+    if (gmDamageMessages.length > 0) {
+      autoApplyMsg = '/w gm <br>' + gmDamageMessages.join('<br>');
+      sendChat(scriptName, autoApplyMsg);
+    }
+  };
+
+  /**
+   * Posts a public chat message reporting an error that happened while processing rolls.
+   *
+   * @param {*} err - Error or message from the failed roll promise.
+   */
+  const sendErrorMessage = function (err) {
+    const errorMessage =
+      'Something went wrong when processing rolls.<br>' + `The error message generated by Roll20 is:<br>${err}`;
+    sendChat('SmartAoE', errorMessage);
+  };
+
+  /**
+   * Formats rolled damage results, then either rolls every target's save (and continues in processFinalMessages) or,
+   * if there are no targets, sends the damage-only chat card. Mutates damageRolls.
+   *
+   * @param {object[][]} messages - sendChat callback messages for the damage rolls.
+   * @param {object[]} damageRolls - Damage roll entries ({formula}) to populate.
+   * @param {object[]} tokenRolls - Target entries from processTokenRolls.
+   * @param {object} aoeLink - AoE link from state (card parameters, whisper settings, etc.).
+   */
+  const processMessagesMaster = function (messages, damageRolls, tokenRolls, aoeLink) {
+    //takes all the rolls that were processed thru the Roll20 die roller for all tokens and formats them.
+    //   then, we will format the final chat output
+    let whisperString = '';
+    attachRollResults(messages, damageRolls);
+
+    if (tokenRolls.length > 0) {
+      Promise.all(
+        tokenRolls.map(
+          (o) =>
+            new Promise((resolve) => {
+              sendChat('', `${o.formula}${o.roll2x ? `<br>${o.formula}` : ''}`, resolve);
+            }),
+        ),
+      )
+        .then(async (messages) => processFinalMessages(messages, damageRolls, tokenRolls, aoeLink))
+        .catch((err) => sendErrorMessage(err));
+    } else {
+      let output = buildTitle(aoeLink.cardParameters);
+      const damageOutput = buildDamageRows(damageRolls, aoeLink);
+
+      if (damageOutput) {
+        output = output + damageOutput;
+
+        const descRow = buildDescRow(aoeLink.cardParameters.descriptiontext, aoeLink.cardParameters);
+        output = output + buildTableBody('', '', descRow, aoeLink.cardParameters);
+
+        if (aoeLink.whisperAll) {
+          whisperString = aoeLink.whisperString;
+        }
+        sendChat(scriptName, `${whisperString} ${output}`);
+      }
+    }
+  };
+
+  /**
+   * Handles `!smarttrigger [controlTokenID] [targetTokenID]`. Resolves the AoE linked to the selected (or given) token:
+   * finds character tokens covered by it (respecting ignore attributes, affectsCaster and minTokArea), spawns FX,
+   * plays the trigger sound, rolls damage and saves, and continues in processMessagesMaster. With a target ID only that
+   * token is resolved. Instant AoEs are deleted afterwards.
+   *
+   * @param {object} msg - Roll20 chat message.
+   * @returns {Promise<void>}
+   */
+  const handleTriggerCommand = async function (msg) {
+    let pageGridIncrement;
+    let tok;
+    let pageID;
+    let controlTok = {}; //hoist to top so we can set from within a callback function
+    let aoeLinks;
+
+    const { whisperString } = getCaller(msg);
+
+    const args = msg.content.split(/\s+/);
+    let singleTarget = false;
+    let targetID;
+    let targetTok;
+
+    if (args.length === 1) {
+      //no ids passed - standard trigger that affects all toks in range
+      tok = findTriggerToken(msg.selected);
+    } else {
+      tok = getObj('graphic', args[1]);
+      if (args[2]) {
+        //target id passed, this is a trigger for a single target (e.g. effect that happens on the targets turn rather than one a caster's turn)
+        targetID = args[2];
+        targetTok = getObj('graphic', targetID);
+        if (!targetTok) {
+          sendChat(scriptName, `${whisperString} Unable to find a target token with id = ${targetID}`, null, {
+            noarchive: true,
+          });
+          return;
+        }
+        singleTarget = true;
+      }
+      //"!smarttrigger <controlTokenID>" with no target triggers everything in range (it used to crash)
+    }
+
+    if (!tok) {
+      sendChat(
+        scriptName,
+        `${whisperString} Select an AoE control token (or its caster) to trigger, or pass its token id.`,
+        null,
+        {
+          noarchive: true,
+        },
+      );
+      return;
+    }
+
+    resetCardCounters();
+
+    pageID = tok.get('pageid');
+    const thePage = getObj('page', pageID);
+    pageGridIncrement = thePage.get('snapping_increment');
+
+    //find links associated with the aoeControlToken
+    aoeLinks = getAoELinks(tok.get('id'));
+    if (!aoeLinks) {
+      sendChat(
+        scriptName,
+        `${whisperString} That token is not part of a SmartAoE. Select an AoE control token (or its caster).`,
+        null,
+        {
+          noarchive: true,
+        },
+      );
+      return;
+    }
+
+    let validToks = [];
+    if (singleTarget) {
+      validToks.push(getObj('graphic', targetID));
+    } else {
+      //get an array of all tokens representing characters on the page
+      validToks = findObjs({
+        _pageid: pageID,
+        _type: 'graphic',
+      });
+
+      validToks = validToks.filter((t) => {
+        return t.get('represents') !== '' && (t.get('layer') === 'objects' || t.get('layer') === 'gmlayer');
+      });
+    }
+
+    //add some key location & size params to validToks for later evaluation
+    validToks = validToks.map((t) => {
+      return {
+        tok: t,
+        center: new pt(t.get('left'), t.get('top')),
+        width: t.get('width'),
+        height: t.get('height'),
+        area: t.get('width') * t.get('height'),
+        corners: getCellCoords(t.get('left'), t.get('top'), t.get('width'), t.get('height')),
+        overlapArea: 0,
+      };
+    });
+
+    let instant = false;
+    let isOriginTok = false;
+    if (aoeLinks.indices.length > 0) {
+      const trackName = aoeLinks.links[0].triggerSound;
+      if (trackName !== '') {
+        playJukeboxTrack(trackName, whisperString);
+      }
+      //for each link associated with selected token (could be originTok or controlTok)
+      for (let a = 0; a < aoeLinks.indices.length; a++) {
+        //rolls and targets belong to this AoE only: each link posts its own card (they used to pile up across links)
+        let tokenRolls = [];
+        const damageRolls = [];
+        //an AoE whose control token hasn't moved yet has no squares (or bounding box) to test against
+        if (!aoeLinks.links[a].boundingBox || aoeLinks.links[a].boundingBox.length === 0) {
+          sendChat(
+            scriptName,
+            `${whisperString} Move the AoE's control token to draw the area before triggering it.`,
+            null,
+            {
+              noarchive: true,
+            },
+          );
+          continue;
+        }
+
+        //first, filter for "ignore" attributes (legacy attribute objects, else the sheet item on Beacon sheets)
+        let thisValidToks = [];
+        for (const obj of validToks) {
+          const represents = obj.tok.get('represents');
+          const name = obj.tok.get('name');
+          if (!represents || name === aoeLinks.links[a].controlTokName) continue;
+          const ignoreAttr = aoeLinks.links[a].ignoreAttr;
+          const ignoreVal = aoeLinks.links[a].ignoreVal.toString();
+          const ignoreValue = ignoreAttr !== '' ? await readCharacterValue(represents, ignoreAttr) : undefined;
+          if (!ignoreValue || ignoreValue.raw !== ignoreVal) thisValidToks.push(obj);
+        }
+
+        //Next, omit origin token and any tokens that don't have at least one corner in the AoE bounding box (or at least one corner of AoE bounding box is within the token bounding box)
+        if (aoeLinks.links[a].affectsCaster) {
+          thisValidToks = thisValidToks.filter((obj) => {
+            return rectanglesOverlap(
+              obj.corners[0],
+              obj.corners[2],
+              aoeLinks.links[a].boundingBox[0],
+              aoeLinks.links[a].boundingBox[2],
+            );
+          });
+        } else {
+          thisValidToks = thisValidToks.filter((obj) => {
+            return (
+              obj.tok.get('_id') !== aoeLinks.links[a].originTokID &&
+              rectanglesOverlap(
+                obj.corners[0],
+                obj.corners[2],
+                aoeLinks.links[a].boundingBox[0],
+                aoeLinks.links[a].boundingBox[2],
+              )
+            );
+          });
+        }
+
+        //sort the linked paths by distance to originPt
+        const tempOriginPt = aoeLinks.links[a].originPts[aoeLinks.links[a].originIndex];
+        aoeLinks.links[a].pathIDs = sortPathsByDistanceToOrigin(aoeLinks.links[a].pathIDs, tempOriginPt);
+
+        controlTok = getObj('graphic', aoeLinks.links[a].controlTokID);
+        const tempControlPt = new pt(controlTok.get('left'), controlTok.get('top'));
+
+        //beam is a special fx, only fired once
+        if (aoeLinks.links[a].fxType.match(/beam/i) && aoeLinks.links[a].aoeType === 'line') {
+          spawnFxBetweenPoints(tempOriginPt, tempControlPt, aoeLinks.links[a].fxType, pageID);
+        } else if (singleTarget && aoeLinks.links[a].fxType !== '') {
+          //if a singeTarget trigger, only spawn fx at target location
+          spawnFx(targetTok.get('left'), targetTok.get('top'), aoeLinks.links[a].fxType, pageID);
+        }
+
+        //do stuff for every affected square of the linked AoE
+        for (let p = 0; p < aoeLinks.links[a].pathIDs.length; p++) {
+          const tempPath = getObj('path', aoeLinks.links[a].pathIDs[p]);
+          if (tempPath) {
+            if (tempPath.get('width') <= 70 * pageGridIncrement) {
+              //possibly spawn FX
+              if (aoeLinks.links[a].fxType !== '' && singleTarget === false) {
+                spawnFx(tempPath.get('left'), tempPath.get('top'), aoeLinks.links[a].fxType, pageID);
+              }
+              //check for tokens within affected grid square, add area overlapping with AoE
+              for (let t = 0; t < thisValidToks.length; t++) {
+                const pathRect = getCellCoords(tempPath.get('left'), tempPath.get('top'), tempPath.get('width'));
+                const overlapArea = calcRectangleOverlapArea(pathRect, thisValidToks[t].corners);
+                thisValidToks[t].overlapArea += overlapArea;
+              }
+            }
+          }
+        }
+
+        //define rolls for damage formulas 1 & 2. Each may be a roll or a plain number, independently
+        //(previously formula 2 was dropped unless both formulas were rolls)
+        const thisLink = aoeLinks.links[a];
+        damageRolls.push({
+          formula: thisLink.rollDamage1 ? thisLink.damageFormula1 : baseDamageFormula(thisLink.damageBase1),
+        });
+        if (thisLink.rollDamage2) {
+          damageRolls.push({ formula: thisLink.damageFormula2 });
+        } else if (Number.isFinite(thisLink.damageBase2) && thisLink.damageBase2 !== 0) {
+          damageRolls.push({ formula: baseDamageFormula(thisLink.damageBase2) });
+        }
+
+        let foundIndex = -1;
+        for (let t = 0; t < thisValidToks.length; t++) {
+          if (thisValidToks[t].overlapArea >= aoeLinks.links[a].minTokArea * thisValidToks[t].area) {
+            //only add unique tokenids to the array of "hit" tokens
+            foundIndex = tokenRolls.findIndex((e) => e.id === thisValidToks[t].tok.get('_id'));
+            if (foundIndex === -1) {
+              const roll = await processTokenRolls(thisValidToks[t].tok, aoeLinks.links[a]);
+              if (roll) tokenRolls.push(roll); //null when the token's character no longer exists
+            }
+          }
+        }
+
+        //sort tokenRolls by layer (descending -> "objects", "gmlayer") to put targets on gmlayer last in order
+        //(in case hideNames is used, don't want a "skipped" token number spoiling anything)
+        if (tokenRolls.length > 0) {
+          tokenRolls = sortTokenRollsByLayer(tokenRolls);
+        }
+
+        Promise.all(
+          damageRolls.map(
+            (o) =>
+              new Promise((resolve) => {
+                sendChat('', `${o.formula}`, resolve);
+              }),
+          ),
+        )
+          .then(async (messages) => processMessagesMaster(messages, damageRolls, tokenRolls, aoeLinks.links[a]))
+          .catch((err) => sendErrorMessage(err));
+
+        //finally, check for instantaneous AoE and set flag for deletion
+        if (aoeLinks.links[a].instant) {
+          instant = true;
+        }
+        if (tok.get('id') === aoeLinks.links[a].originTokID) {
+          isOriginTok = true;
+        }
+      } //end aoeLink loop
+    }
+
+    //if the AoE settings are set to instant, remove the AoE after triggering
+    if (instant) {
+      if (isOriginTok) {
+        deleteAoELinksAndControlToks(tok);
+      } else {
+        tok.remove();
+      }
+    }
+  };
+
+  // saves, apply damage and markers, and post a results card. Requires libInline.
+  //
+  // AUTHORS:
+  //  - David M. (djmoorehead): https://app.roll20.net/users/3987469 (original author, 0.x)
+  //  - MidNiteShadow7: https://app.roll20.net/users/16506286/midniteshadow7 (1.x fixes and refactor)
+
+  /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
+
   /** Chat commands handled by SmartAoE, in the order they are checked. */
   const COMMAND_HANDLERS = [
     { match: (content) => content.indexOf('!smarthelp') === 0, run: handleHelpCommand },
@@ -7526,7 +7546,8 @@ const SmartAoE = (() => {
     populateTokenMarkerURLs();
   });
 
-  return {
+  // Public API for other Mods, published as globalThis.SmartAoE (the bundle itself is SmartAoEMod)
+  globalThis.SmartAoE = {
     ObserveTokenChange: observeTokenChange,
     //Public: marker tags SmartAoE has used as --zeroHPmarker this session (e.g. so HealthColors doesn't add its own)
     ZeroHPMarkers: () => [...knownZeroHPMarkers],

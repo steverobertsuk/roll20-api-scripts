@@ -2,7 +2,7 @@
 
 This checklist validates `SmartAoE.js` in a live Roll20 game before release. Run it after every change to the root script; the `X.Y.Z/SmartAoE.js` snapshot must be byte-identical to the root copy before you start. Test in a **Jumpgate** game and, if possible, a **legacy** game.
 
-Before the live checks, run the Node tests, which need nothing but Node.js: `node --test SmartAoE/tests/inline-rolls.test.cjs`.
+Before the live checks, build and run the Node tests in the SmartAoE folder: `npm install`, `npm run build -- --no-bump`, then `npm test`.
 
 ## Setup
 
