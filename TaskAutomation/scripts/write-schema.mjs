@@ -128,7 +128,7 @@ const overdue = {
 
 const isoInstant = {
   type: 'string',
-  pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,3})?)?(Z|[+-]\\d{2}:\\d{2})$',
+  pattern: String.raw`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$`,
 };
 const rate = {
   cooldownMs: { type: 'number', minimum: 0 },
@@ -276,8 +276,8 @@ const schema = {
             'daily',
             {
               ...timeCommon,
-              time: { type: 'string', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' },
-              offset: { type: 'string', pattern: '^[+-]\\d{2}:\\d{2}$' },
+              time: { type: 'string', pattern: String.raw`^([01]\d|2[0-3]):[0-5]\d$` },
+              offset: { type: 'string', pattern: String.raw`^[+-]\d{2}:\d{2}$` },
             },
             ['time', 'offset']
           ),
@@ -285,8 +285,8 @@ const schema = {
             'weekly',
             {
               ...timeCommon,
-              time: { type: 'string', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' },
-              offset: { type: 'string', pattern: '^[+-]\\d{2}:\\d{2}$' },
+              time: { type: 'string', pattern: String.raw`^([01]\d|2[0-3]):[0-5]\d$` },
+              offset: { type: 'string', pattern: String.raw`^[+-]\d{2}:\d{2}$` },
               days: {
                 type: 'array',
                 items: { enum: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] },
@@ -370,7 +370,7 @@ const schema = {
           properties: {
             ref: {
               type: 'string',
-              pattern: '^(param|var|event|target|run|bindings|now|args)(\\.[A-Za-z0-9_]+)*$',
+              pattern: String.raw`^(param|var|event|target|run|bindings|now|args)(\.[A-Za-z0-9_]+)*$`,
             },
             as: { enum: ['number', 'string', 'boolean'] },
             default: { type: ['string', 'number', 'boolean', 'null'] },
