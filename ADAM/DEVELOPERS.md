@@ -14,7 +14,7 @@
 - `1.0.0/ADAM.js` — versioned generated bundle.
 - `script.json` — script metadata and version.
 - `package.json` — dev dependencies and build scripts.
-- `rollup.config.mjs` — Rollup build configuration.
+- `rollup.config.js` — Rollup build configuration.
 
 ## First-Time Setup
 
@@ -47,7 +47,10 @@ Both commands keep `script.json` and `package.json` in sync automatically.
 ```bash
 npm run build              # bump version + one-time build
 npm run build -- 1.1.0    # set explicit version + build
+npm run build -- --no-bump # build without changing the version
 npm run watch              # rebuild on file save (no version bump)
+npm test                   # run the unit tests against the built ADAM.js
+npm run format             # format the sources with Prettier
 ```
 
 ### Build Notes

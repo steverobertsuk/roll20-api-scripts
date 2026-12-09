@@ -2,17 +2,17 @@
 
 ## Root
 
-| File                | Purpose                                      |
-| ------------------- | -------------------------------------------- |
-| `ADAM.js`           | Generated bundle — paste into Roll20         |
-| `script.json`       | Script metadata, version, Roll20 useroptions |
-| `package.json`      | npm build config                             |
-| `rollup.config.mjs` | Rollup build pipeline                        |
-| `README.md`         | User-facing documentation                    |
-| `DEVELOPERS.md`     | Contributor guide                            |
-| `TESTING.md`        | Manual QA checklist                          |
-| `CHANGELOG.md`      | Version history                              |
-| `MOD_FILE_MAP.md`   | This file                                    |
+| File               | Purpose                                      |
+| ------------------ | -------------------------------------------- |
+| `ADAM.js`          | Generated bundle — paste into Roll20         |
+| `script.json`      | Script metadata, version, Roll20 useroptions |
+| `package.json`     | npm build config                             |
+| `rollup.config.js` | Rollup build pipeline                        |
+| `README.md`        | User-facing documentation                    |
+| `DEVELOPERS.md`    | Contributor guide                            |
+| `TESTING.md`       | Manual QA checklist                          |
+| `CHANGELOG.md`     | Version history                              |
+| `MOD_FILE_MAP.md`  | This file                                    |
 
 ## src/
 

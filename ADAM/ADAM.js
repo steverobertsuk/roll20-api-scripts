@@ -5,14 +5,14 @@
  * Name: ADAM
  * Script: ADAM.js
  * Version: 1.0.0
- * Built: 2026-06-05T10:45:26.069Z
+ * Built: 2026-12-09T11:57:54.569Z
  */
 const ADAMMod = (() => {
   'use strict';
 
   const SCRIPT_NAME = 'ADAM';
   const ADAM_VERSION = '1.0.0';
-  const ADAM_LAST_UPDATED = '2026-06-05T10:45:26.069Z';
+  const ADAM_LAST_UPDATED = '2026-12-09T11:57:54.569Z';
 
   const COLOR_BG_DARK = '#0A1210';
   const COLOR_TEXT_LIGHT = '#C8FFF0';

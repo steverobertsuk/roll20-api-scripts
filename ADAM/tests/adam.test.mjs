@@ -1,0 +1,191 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createSandbox } from './roll20-stub.mjs';
+
+/**
+ * Starts a game with ADAM loaded and ready.
+ *
+ * @param {object} [options] Sandbox options.
+ * @returns {object} Sandbox controls.
+ */
+function game(options) {
+  const api = createSandbox(options);
+  api.ready();
+  return api;
+}
+
+test('ready sets up state and registers the chat handlers', () => {
+  const api = game();
+  assert.ok(api.adam().settings);
+  assert.equal(api.adam().settings.gridSize, 70);
+  assert.ok(api.logs.some((l) => l.includes('ADAM v')));
+});
+
+test('move shifts the token one square and faces it', () => {
+  const api = game();
+  const tok = api.token('Hero');
+  api.command('!adam --move e', [tok]);
+  assert.equal(tok.get('left'), 175);
+  assert.equal(tok.get('top'), 105);
+  assert.equal(tok.get('rotation'), 90);
+  api.command('!adam --move southwest', [tok]);
+  assert.equal(tok.get('left'), 105);
+  assert.equal(tok.get('top'), 175);
+  assert.equal(tok.get('rotation'), -135);
+});
+
+test('move uses grid size and move distance, and auto-face can be turned off', () => {
+  const api = game();
+  const tok = api.token('Hero', { left: 300, top: 300 });
+  api.command('!adam --config move-distance 2');
+  api.command('!adam --config auto-face off');
+  api.command('!adam --move n', [tok]);
+  assert.equal(tok.get('top'), 160);
+  assert.equal(tok.get('rotation'), 0);
+  api.command('!adam --config grid-size 50');
+  api.command('!adam --move w', [tok]);
+  assert.equal(tok.get('left'), 200);
+});
+
+test('move with no token or a bad direction whispers an error', () => {
+  const api = game();
+  const tok = api.token('Hero');
+  let n = api.chat.length;
+  api.command('!adam --move n');
+  assert.match(api.chatSince(n), /No token selected/);
+  n = api.chat.length;
+  api.command('!adam --move up', [tok]);
+  assert.match(api.chatSince(n), /Unknown direction/);
+  assert.equal(tok.get('top'), 105);
+});
+
+test('face rotates without moving', () => {
+  const api = game();
+  const tok = api.token('Hero');
+  api.command('!adam --face se', [tok]);
+  assert.equal(tok.get('rotation'), 135);
+  assert.equal(tok.get('left'), 105);
+  assert.equal(api.adam().tokenStates[tok.id].currentDirection, 'se');
+});
+
+test('state and action set the token state', () => {
+  const api = game();
+  const tok = api.token('Hero');
+  api.command('!adam --state rage', [tok]);
+  assert.equal(api.adam().tokenStates[tok.id].currentState, 'rage');
+  api.command('!adam --action mage-hand', [tok]);
+  assert.equal(api.adam().tokenStates[tok.id].currentState, 'spellcasting');
+  const n = api.chat.length;
+  api.command('!adam --state flying', [tok]);
+  assert.match(api.chatSince(n), /Unknown state/);
+});
+
+test('players cannot change settings, the GM can', () => {
+  const api = game();
+  let n = api.chat.length;
+  api.command('!adam --config humour off', [], 'p1');
+  assert.match(api.chatSince(n), /restricted to the GM/);
+  assert.equal(api.adam().settings.humour, true);
+  api.command('!adam --config humour off');
+  assert.equal(api.adam().settings.humour, false);
+  n = api.chat.length;
+  api.command('!adam --config', [], 'p1');
+  assert.match(api.chatSince(n), /Grid Size/);
+});
+
+test('language can be changed and reset restores the defaults', () => {
+  const api = game();
+  api.command('!adam --config language fr');
+  assert.equal(api.adam().settings.language, 'fr');
+  api.command('!adam --config language xx');
+  assert.equal(api.adam().settings.language, 'fr');
+  api.command('!adam --config reset');
+  assert.equal(api.adam().settings.language, 'en-US');
+});
+
+test('profiles: create, map sides, assign and switch sides on state and facing', () => {
+  const api = game();
+  const tok = api.token('Hero');
+  api.command('!adam --profile create hero Hero Sprites');
+  api.command('!adam --profile edit-side hero walk north 3');
+  api.command('!adam --profile edit-side hero walk south 4');
+  api.command('!adam --profile assign hero', [tok]);
+  assert.equal(api.adam().tokenProfiles[tok.id], 'hero');
+  api.command('!adam --state walk', [tok]);
+  assert.equal(tok.get('currentSide'), 3);
+  api.command('!adam --move n', [tok]);
+  assert.equal(tok.get('currentSide'), 2);
+  api.command('!adam --profile rename hero Big Hero');
+  assert.equal(api.adam().profiles.hero.displayName, 'Big Hero');
+  api.command('!adam --profile delete hero');
+  assert.equal(api.adam().profiles.hero, undefined);
+  assert.equal(api.adam().tokenProfiles[tok.id], undefined);
+});
+
+test('profiles: players need the right mode', () => {
+  const api = game();
+  let n = api.chat.length;
+  api.command('!adam --profile create mine', [], 'p1');
+  assert.match(api.chatSince(n), /restricted to the GM/);
+  api.command('!adam --config profile-creation-mode all-users');
+  api.command('!adam --profile create mine Mine', [], 'p1');
+  assert.equal(api.adam().profiles.mine.ownerId, 'p1');
+  n = api.chat.length;
+  api.command('!adam --profile edit-side mine idle south 1', [], 'p2');
+  assert.match(api.chatSince(n), /do not own/);
+});
+
+test('profiles: gm-approved drafts can be approved', () => {
+  const api = game();
+  api.command('!adam --config profile-creation-mode gm-approved');
+  const n = api.chat.length;
+  api.command('!adam --profile draft wolf Wolf', [], 'p1');
+  assert.match(api.chatSince(n), /Profile Draft Pending/i);
+  api.command('!adam --profile draft-side wolf idle south 2', [], 'p1');
+  api.command('!adam --profile approve wolf');
+  assert.equal(api.adam().profiles.wolf.ownerId, 'p1');
+  assert.equal(api.adam().profiles.wolf.states.idle.south, 2);
+});
+
+test('simon says runs the command and adds the easter egg', () => {
+  const api = game();
+  const tok = api.token('Hero');
+  const n = api.chat.length;
+  api.command('!simon says move s', [tok]);
+  assert.equal(tok.get('top'), 175);
+  assert.match(api.chatSince(n), /don't call me Simon/);
+  const m = api.chat.length;
+  api.command('!simon move s', [tok]);
+  assert.match(api.chatSince(m), /Simon says what\?/);
+});
+
+test('help, version and credits answer', () => {
+  const api = game();
+  let n = api.chat.length;
+  api.command('!adam --help');
+  assert.match(api.chatSince(n), /--move/);
+  n = api.chat.length;
+  api.command('!adam --version');
+  assert.match(api.chatSince(n), /1\.0\.0/);
+  n = api.chat.length;
+  api.command('!adam --credits');
+  assert.match(api.chatSince(n), /Simon/);
+});
+
+test('install-macro creates the shared macro once', () => {
+  const api = game();
+  api.command('!adam --install-macro');
+  assert.equal(api.sandbox.findObjs({ _type: 'macro', name: 'ADAM-Menu' }).length, 1);
+  const n = api.chat.length;
+  api.command('!adam --install-macro');
+  assert.match(api.chatSince(n), /already exists/);
+});
+
+test('menu shows the control deck', () => {
+  const api = game();
+  const tok = api.token('Hero');
+  const n = api.chat.length;
+  api.command('!adam --menu', [tok]);
+  assert.match(api.chatSince(n), /!adam --move n/);
+  assert.match(api.chatSince(n), /!adam --state idle/);
+});
