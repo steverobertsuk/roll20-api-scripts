@@ -1507,3 +1507,27 @@ VoiceMenuManager:
 TavernGames:
 - "Tavern Games"
 - "Utility"
+
+Vehicle:
+- "Vehicle"
+- "Utility"
+
+TaskAutomation:
+- "TaskAutomation"
+- "Utility"
+
+Queue:
+- "Queue"
+- "Utility"
+
+LightMeter:
+- "LightMeter"
+- "Utility"
+
+Glossary:
+- "Glossary"
+- "Utility"
+
+GMEyesOnly:
+- "GMEyesOnly"
+- "Utility"
