@@ -2,7 +2,7 @@
 
 A Stream Deck for your character sheet. Each character gets a journal handout, its **deck**, with a button for each thing the character can do. One press rolls and posts the card. A chat wizard adds and edits the buttons, and any button can be turned into a macro or token action.
 
-> **Status: 1.0.0, not yet released.** Built for the Pathfinder Second Edition by Roll20 sheet, with an engine that knows no game system. Menus and handouts are in 24 languages; the newest wording (targets, copying, shared decks, row templates) is in English only until the translations are topped up.
+> **Status: 1.0.0, not yet released.** Built for the Pathfinder Second Edition by Roll20 sheet, with an engine that knows no game system. Menus and handouts are in 24 languages.
 
 ## What a deck button can be
 
@@ -254,6 +254,40 @@ Only the GM can change settings.
 | Journal folder for decks              | A folder name, or empty                            | `Action Decks`             |
 | Character that holds master rows      | A character name or ID, or empty                   | Empty                      |
 | Master row names start with           | Any text, or empty for every row                   | `Master`                   |
+| Show the ready message at load        | On; off                                            | Off                        |
+
+When ActionDeck is first installed it whispers the GM a welcome card with **Menu**, **Create deck**, **Help** and **Settings** buttons. After that the API sandbox starts quietly, unless **Show the ready message at load** is on: then the GM gets a short ready card with **Menu**, **Help**, **Settings** and **Hide at load**. The setting is also a checkbox in Roll20's One-Click install options.
+
+## Languages
+
+Menus, cards and handouts come in 24 languages. Choose one with **Language** in the settings, `!actiondeck set language <code>`, or by clicking its code in the Languages table of the **ActionDeck - Help** handout (GM). Button and section names that come from a pack stay in English.
+
+| Code       | Language              | Native name          |
+| ---------- | --------------------- | -------------------- |
+| 🇿🇦 `af`    | Afrikaans             | Afrikaans            |
+| 🇪🇸 `ca`    | Catalan               | Català               |
+| 🇹🇼 `zh-TW` | Chinese (Traditional) | 正體中文             |
+| 🇨🇿 `cs`    | Czech                 | Čeština              |
+| 🇩🇰 `da`    | Danish                | Dansk                |
+| 🇳🇱 `nl`    | Dutch                 | Nederlands           |
+| 🇺🇸 `en-US` | English               | English              |
+| 🇫🇮 `fi`    | Finnish               | Suomeksi             |
+| 🇫🇷 `fr`    | French                | Français             |
+| 🇩🇪 `de`    | German                | Deutsch              |
+| 🇬🇷 `el`    | Greek                 | Ελληνικά             |
+| 🇮🇱 `he`    | Hebrew                | עברית                |
+| 🇭🇺 `hu`    | Hungarian             | Magyar               |
+| 🇮🇹 `it`    | Italian               | Italiano             |
+| 🇯🇵 `ja`    | Japanese              | 日本語               |
+| 🇰🇷 `ko`    | Korean                | 한국어               |
+| 🇵🇱 `pl`    | Polish                | Polski               |
+| 🇵🇹 `pt-PT` | Portuguese (Portugal) | Português - Portugal |
+| 🇧🇷 `pt-BR` | Portuguese (Brazil)   | Português - Brasil   |
+| 🇷🇺 `ru`    | Russian               | Русский              |
+| 🇪🇸 `es`    | Spanish               | Español              |
+| 🇸🇪 `sv`    | Swedish               | Svenska              |
+| 🇹🇷 `tr`    | Turkish               | Türkçe               |
+| 🇺🇦 `uk`    | Ukrainian             | Українська           |
 
 ## Other Mods
 

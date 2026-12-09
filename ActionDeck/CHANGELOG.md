@@ -1,8 +1,14 @@
 # Changelog
 
-## 1.0.0 (not released)
+All notable changes to this project will be documented in this file.
 
-First version.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - 2026-12-09
+
+First version, not yet released: a journal handout of one-press action buttons for each character, with the house look shared by MidNiteShadow7's Mods.
+
+### Added
 
 - A journal handout of buttons, a deck, for each character, shared with the GM and the players who control it.
 - Buttons for strikes, spells, cantrips, focus spells, bombs, elixirs, poisons, actions, lore skills and items on the sheet. Each posts a card built from the live sheet, or fires the sheet's own roll, with second attack, third attack, damage and critical damage buttons where they apply.
@@ -22,3 +28,6 @@ First version.
 - Shared decks of command buttons for the GM or the whole party.
 - Row templates: make a new sheet row from a master row on a template character, from a command or the wizard, with every field filled in and Roll20 codes left exactly as typed. Placeholders ask for values and for a row to pair with; the new row can get a deck button straight away; each row remembers its master and answers, so a changed master can be re-applied to every row made from it. An existing row can be adopted as a master. A master can work out numbers with `%%calc:…%%` and `%%attr:…%%`, and can list fields a re-apply never touches. Its calculations can be kept in its options (`--calc`, `--calc-from`, `--calc-store`), where the sheet cannot overwrite them, and typed in chat with bare names; `%%field:name%%` brings in another field of the new row. The format is shared with the RowForge Mod.
 - Menus and the Help handout in 24 languages.
+- The house look shared by MidNiteShadow7's Mods: the ActionDeck icon on every chat card and handout, the shared card colours with ActionDeck's purple accent, and messages that read in Roll20's light and dark themes.
+- A welcome card on first install, and a ready card at each sandbox start when the setting **Show the ready message at load** (`showReadyMessage`, off by default, also a One-Click checkbox) is on.
+- Language buttons in the Help handout: each code in the Languages table switches to that language.
