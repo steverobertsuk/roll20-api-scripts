@@ -4,6 +4,29 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from 1.0.0. Versions 0.1 to 0.8.2 keep their authors' own numbering.
 
+## [1.1.0] - 2026-12-09
+
+Blood and Honor gets the house look shared by MidNiteShadow7's Mods: a welcome card and an optional ready message, language buttons in the Help handout and the Mod icon on every chat card.
+
+### Added
+
+- **Show the ready message at load** (`showReadyMessage`, off by default): a short card each time the Mod starts, with the version and Menu, Help, Settings and **Hide at load** buttons. It is also a One-Click option.
+- A first install gets a welcome card once: what the Mod does, Menu, Status, Help and Settings buttons, and how to turn the ready message on.
+- The codes in the Help handout's Languages table are buttons that switch the Mod to that language.
+- The Mod's icon is shown before the title of every chat card.
+- The README links the how-to video and lists every language.
+
+### Changed
+
+- Chat cards and handouts use the dark-slate layout shared by MidNiteShadow7's Mods, keeping Blood and Honor's purple accent and buttons.
+- The Languages table reads Code (with flag), Language, Own name, as in every Mod.
+- **Message at start-up** (`startupMessage`) is replaced by **Show the ready message at load**. A game upgraded from 1.0.0 keeps its choice and does not get the welcome card.
+- Code tidied to clear every SonarQube finding; cards and handouts are unchanged apart from the points above.
+
+### Fixed
+
+- An unticked One-Click checkbox, which Roll20 sends as an empty string, left its setting on. It now turns the setting off.
+
 ## [1.0.0] - 2026-12-06
 
 A full rewrite by MidNiteShadow7 of John C.'s Blood and Honor 0.8.2, which had not changed since 2015 and was taken out of the Roll20 library in 2019. Nothing needs to be edited in the script any more.
