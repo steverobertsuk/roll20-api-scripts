@@ -147,7 +147,7 @@ function publishApi() {
         contract: ADAPTER_CONTRACT,
         version: existing?.version || '1',
         authority: existing?.authority || 'gm',
-        actions: { ...(existing?.actions || {}), [action]: impl },
+        actions: { ...existing?.actions, [action]: impl },
       });
     },
     /**
@@ -236,9 +236,8 @@ function checkInstall() {
   if (!['fresh', 'ok', 'migrated'].includes(loaded.status)) {
     // Fail closed: keep the stored data and run nothing.
     runtime.disabled = loaded;
-    logLine(
-      `ERROR: state not loaded (${loaded.status}${loaded.error ? `: ${loaded.error}` : ''}); no tasks will run.`
-    );
+    const errorNote = loaded.error ? `: ${loaded.error}` : '';
+    logLine(`ERROR: state not loaded (${loaded.status}${errorNote}); no tasks will run.`);
     whisper(
       null,
       SCRIPT_NAME,

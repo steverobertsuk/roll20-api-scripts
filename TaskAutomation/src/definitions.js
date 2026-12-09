@@ -219,24 +219,7 @@ export function validateBody(body) {
         warnings.push({ path: 'steps', code: 'lateBoundDefinition', vars: { id: target } });
       }
     }
-    const recursion = body.policy?.recursion;
-    if (!recursion?.allow) {
-      const callsOf = (id) => (id === body.id ? result.calls : callsInSnapshot(getSnapshot(id)));
-      const cycle = findCallCycle(body.id, callsOf);
-      if (cycle) {
-        errors.push({ path: 'steps', code: 'callCycle', vars: { cycle: cycle.join(' → ') } });
-      }
-    } else if (
-      !Number.isInteger(recursion.maxDepth) ||
-      recursion.maxDepth < 1 ||
-      recursion.maxDepth > getLimits().nestingDepth
-    ) {
-      errors.push({
-        path: 'policy.recursion.maxDepth',
-        code: 'outOfRange',
-        vars: { min: 1, max: getLimits().nestingDepth },
-      });
-    }
+    checkRecursion(body, result.calls, errors);
     for (const adapter of adaptersUsed(body)) {
       if (!maybeCall('adapterKnown', adapter)) {
         warnings.push({ path: 'steps', code: 'adapterUnknown', vars: { adapter } });
@@ -244,6 +227,36 @@ export function validateBody(body) {
     }
   }
   return { ok: errors.length === 0, errors, warnings };
+}
+
+/**
+ * Checks the recursion policy: without `allow`, the definition must not
+ * call itself through any chain; with it, `maxDepth` must be in range.
+ *
+ * @param {object} body Definition body.
+ * @param {string[]} calls IDs the body calls or starts.
+ * @param {object[]} errors Errors (appended to).
+ * @returns {void}
+ */
+function checkRecursion(body, calls, errors) {
+  const recursion = body.policy?.recursion;
+  if (!recursion?.allow) {
+    const callsOf = (id) => (id === body.id ? calls : callsInSnapshot(getSnapshot(id)));
+    const cycle = findCallCycle(body.id, callsOf);
+    if (cycle) {
+      errors.push({ path: 'steps', code: 'callCycle', vars: { cycle: cycle.join(' → ') } });
+    }
+  } else if (
+    !Number.isInteger(recursion.maxDepth) ||
+    recursion.maxDepth < 1 ||
+    recursion.maxDepth > getLimits().nestingDepth
+  ) {
+    errors.push({
+      path: 'policy.recursion.maxDepth',
+      code: 'outOfRange',
+      vars: { min: 1, max: getLimits().nestingDepth },
+    });
+  }
 }
 
 /**

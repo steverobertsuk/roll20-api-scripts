@@ -5,7 +5,7 @@
  * Name: TaskAutomation
  * Script: TaskAutomation.js
  * Version: 1.1.0
- * Built: 2026-12-09T03:07:06.169Z
+ * Built: 2026-12-09T03:13:27.874Z
  */
 const TaskAutomationMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const TaskAutomationMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TaskAutomation';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T03:07:06.169Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T03:13:27.874Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -1596,7 +1596,7 @@ const TaskAutomationMod = (() => {
        */
       add(spec) {
         if (!Number.isFinite(spec.dueAt)) {
-          throw new Error(`Job ${spec.kind} has no finite deadline`);
+          throw new TypeError(`Job ${spec.kind} has no finite deadline`);
         }
         if (spec.key) {
           this.cancelKey(spec.key);
@@ -7025,24 +7025,7 @@ const TaskAutomationMod = (() => {
           warnings.push({ path: 'steps', code: 'lateBoundDefinition', vars: { id: target } });
         }
       }
-      const recursion = body.policy?.recursion;
-      if (!recursion?.allow) {
-        const callsOf = (id) => (id === body.id ? result.calls : callsInSnapshot(getSnapshot(id)));
-        const cycle = findCallCycle(body.id, callsOf);
-        if (cycle) {
-          errors.push({ path: 'steps', code: 'callCycle', vars: { cycle: cycle.join(' → ') } });
-        }
-      } else if (
-        !Number.isInteger(recursion.maxDepth) ||
-        recursion.maxDepth < 1 ||
-        recursion.maxDepth > getLimits().nestingDepth
-      ) {
-        errors.push({
-          path: 'policy.recursion.maxDepth',
-          code: 'outOfRange',
-          vars: { min: 1, max: getLimits().nestingDepth },
-        });
-      }
+      checkRecursion(body, result.calls, errors);
       for (const adapter of adaptersUsed(body)) {
         if (!maybeCall('adapterKnown', adapter)) {
           warnings.push({ path: 'steps', code: 'adapterUnknown', vars: { adapter } });
@@ -7050,6 +7033,36 @@ const TaskAutomationMod = (() => {
       }
     }
     return { ok: errors.length === 0, errors, warnings };
+  }
+
+  /**
+   * Checks the recursion policy: without `allow`, the definition must not
+   * call itself through any chain; with it, `maxDepth` must be in range.
+   *
+   * @param {object} body Definition body.
+   * @param {string[]} calls IDs the body calls or starts.
+   * @param {object[]} errors Errors (appended to).
+   * @returns {void}
+   */
+  function checkRecursion(body, calls, errors) {
+    const recursion = body.policy?.recursion;
+    if (!recursion?.allow) {
+      const callsOf = (id) => (id === body.id ? calls : callsInSnapshot(getSnapshot(id)));
+      const cycle = findCallCycle(body.id, callsOf);
+      if (cycle) {
+        errors.push({ path: 'steps', code: 'callCycle', vars: { cycle: cycle.join(' → ') } });
+      }
+    } else if (
+      !Number.isInteger(recursion.maxDepth) ||
+      recursion.maxDepth < 1 ||
+      recursion.maxDepth > getLimits().nestingDepth
+    ) {
+      errors.push({
+        path: 'policy.recursion.maxDepth',
+        code: 'outOfRange',
+        vars: { min: 1, max: getLimits().nestingDepth },
+      });
+    }
   }
 
   /**
@@ -8291,6 +8304,74 @@ const TaskAutomationMod = (() => {
   }
 
   /**
+   * Builds the "bad value" validation error for a token property.
+   *
+   * @param {string} prop Property.
+   * @returns {Error} Task error.
+   */
+  function badTokenValue(prop) {
+    return taskError(ERROR_CODES.VALIDATION, 'badValue', { field: prop });
+  }
+
+  /**
+   * Value checks per token property kind. Each returns the converted value
+   * or throws a validation error.
+   *
+   * @type {Record<string, (value: *, prop: string) => *>}
+   */
+  const TOKEN_VALUE_CONVERTERS = {
+    /** Strict number. @param {*} value Value. @param {string} prop Property. @returns {number} Number. */
+    number(value, prop) {
+      const n = parseStrictNumber(value);
+      if (n === null) {
+        throw taskError(ERROR_CODES.VALIDATION, 'notNumber', { field: prop });
+      }
+      return n;
+    },
+    /** Finite number or short string. @param {*} value Value. @param {string} prop Property. @returns {*} Value. */
+    bar(value, prop) {
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        return value;
+      }
+      if (typeof value === 'string' && value.length <= 100) {
+        return value;
+      }
+      throw badTokenValue(prop);
+    },
+    /** Known layer. @param {*} value Value. @param {string} prop Property. @returns {string} Layer. */
+    layer(value, prop) {
+      if (!LAYERS.includes(value)) {
+        throw badTokenValue(prop);
+      }
+      return value;
+    },
+    /** Hex colour or transparent. @param {*} value Value. @param {string} prop Property. @returns {string} Colour. */
+    color(value, prop) {
+      if (
+        typeof value === 'string' &&
+        (/^#[0-9a-fA-F]{6}$/.test(value) || value === 'transparent')
+      ) {
+        return value;
+      }
+      throw badTokenValue(prop);
+    },
+    /** Boolean. @param {*} value Value. @param {string} prop Property. @returns {boolean} Flag. */
+    boolean(value, prop) {
+      if (typeof value !== 'boolean') {
+        throw badTokenValue(prop);
+      }
+      return value;
+    },
+    /** Short string. @param {*} value Value. @param {string} prop Property. @returns {string} Text. */
+    string(value, prop) {
+      if (typeof value !== 'string' || value.length > 200) {
+        throw badTokenValue(prop);
+      }
+      return value;
+    },
+  };
+
+  /**
    * Converts a value for a token property.
    *
    * @param {string} prop Property.
@@ -8303,48 +8384,13 @@ const TaskAutomationMod = (() => {
     if (TOKEN_GM_PROPERTIES.has(prop) && !hasGmAuthority$1(inst)) {
       throw taskError(ERROR_CODES.UNAUTHORIZED, 'gmProperty', { property: prop });
     }
-    switch (kind) {
-      case 'number': {
-        const n = parseStrictNumber(value);
-        if (n === null) {
-          throw taskError(ERROR_CODES.VALIDATION, 'notNumber', { field: prop });
-        }
-        return n;
-      }
-      case 'bar':
-        if (typeof value === 'number' && Number.isFinite(value)) {
-          return value;
-        }
-        if (typeof value === 'string' && value.length <= 100) {
-          return value;
-        }
-        throw taskError(ERROR_CODES.VALIDATION, 'badValue', { field: prop });
-      case 'layer':
-        if (!LAYERS.includes(value)) {
-          throw taskError(ERROR_CODES.VALIDATION, 'badValue', { field: prop });
-        }
-        return value;
-      case 'color':
-        if (
-          typeof value === 'string' &&
-          (/^#[0-9a-fA-F]{6}$/.test(value) || value === 'transparent')
-        ) {
-          return value;
-        }
-        throw taskError(ERROR_CODES.VALIDATION, 'badValue', { field: prop });
-      case 'boolean':
-        if (typeof value !== 'boolean') {
-          throw taskError(ERROR_CODES.VALIDATION, 'badValue', { field: prop });
-        }
-        return value;
-      case 'string':
-        if (typeof value !== 'string' || value.length > 200) {
-          throw taskError(ERROR_CODES.VALIDATION, 'badValue', { field: prop });
-        }
-        return value;
-      default:
-        throw taskError(ERROR_CODES.VALIDATION, 'badValue', { field: prop });
+    const convert = Object.hasOwn(TOKEN_VALUE_CONVERTERS, kind)
+      ? TOKEN_VALUE_CONVERTERS[kind]
+      : null;
+    if (!convert) {
+      throw badTokenValue(prop);
     }
+    return convert(value, prop);
   }
 
   /**
@@ -12581,8 +12627,8 @@ const TaskAutomationMod = (() => {
     const def = getSnapshot(sched.definitionId);
     const policy = {
       ...defaultOverdue(sched.spec),
-      ...(def?.policy?.overdue || {}),
-      ...(sched.overdue || {}),
+      ...def?.policy?.overdue,
+      ...sched.overdue,
     };
     return {
       mode: policy.mode,
@@ -12593,7 +12639,7 @@ const TaskAutomationMod = (() => {
         max: getLimits().catchUpPerGroup,
         maxAgeMs: 24 * 3600 * 1000,
         spacingMs: 1000,
-        ...(policy.catchUp || {}),
+        ...policy.catchUp,
       },
     };
   }
@@ -12671,6 +12717,54 @@ const TaskAutomationMod = (() => {
   }
 
   /**
+   * Returns the enabled time triggers of an enabled definition, by trigger ID.
+   *
+   * @param {object|null} def Definition snapshot.
+   * @param {object|null} record Definition record.
+   * @returns {Map<string, object>} Wanted triggers.
+   */
+  function wantedTimeTriggers(def, record) {
+    const wanted = new Map();
+    if (!def || !record.enabled) {
+      return wanted;
+    }
+    for (const trigger of def.triggers || []) {
+      if (TIME_TRIGGER_TYPES.has(trigger.type) && trigger.enabled !== false) {
+        wanted.set(trigger.id, trigger);
+      }
+    }
+    return wanted;
+  }
+
+  /**
+   * Brings one trigger-owned schedule in step with its trigger: removes it
+   * when the trigger is gone, otherwise updates a changed spec and claims the
+   * trigger from `wanted`.
+   *
+   * @param {object} sched Schedule.
+   * @param {Map<string, object>} wanted Wanted triggers (claimed entries are deleted).
+   * @returns {void}
+   */
+  function syncTriggerSchedule(sched, wanted) {
+    const trigger = wanted.get(sched.triggerId);
+    if (!trigger) {
+      removeSchedule(sched.id, null);
+      return;
+    }
+    wanted.delete(sched.triggerId);
+    const built = specFromTrigger(trigger, sched.spec.anchor ?? now());
+    if (built.ok && JSON.stringify(built.spec) !== JSON.stringify(sched.spec)) {
+      sched.spec = built.spec;
+      sched.revision += 1;
+      sched.rev += 1;
+      sched.cursor.nextDueAt = nextAtOrAfter(sched.spec, now());
+      sched.ended = sched.cursor.nextDueAt === null;
+      armSchedule(sched);
+    }
+    sched.overdue = trigger.overdue || null;
+  }
+
+  /**
    * Keeps definition time triggers and schedule records in step after a
    * publish, enable or disable. Changed specs get a new revision, which
    * invalidates occurrences queued for the old one.
@@ -12682,34 +12776,12 @@ const TaskAutomationMod = (() => {
     const s = getState();
     const record = getRecord(defId);
     const def = record ? getSnapshot(defId) : null;
-    const wanted = new Map();
-    if (def && record.enabled) {
-      for (const trigger of def.triggers || []) {
-        if (TIME_TRIGGER_TYPES.has(trigger.type) && trigger.enabled !== false) {
-          wanted.set(trigger.id, trigger);
-        }
-      }
-    }
+    const wanted = wantedTimeTriggers(def, record);
     const existing = Object.values(s.schedules).filter(
       (sc) => sc.definitionId === defId && sc.triggerId
     );
     for (const sched of existing) {
-      const trigger = wanted.get(sched.triggerId);
-      if (!trigger) {
-        removeSchedule(sched.id, null);
-        continue;
-      }
-      wanted.delete(sched.triggerId);
-      const built = specFromTrigger(trigger, sched.spec.anchor ?? now());
-      if (built.ok && JSON.stringify(built.spec) !== JSON.stringify(sched.spec)) {
-        sched.spec = built.spec;
-        sched.revision += 1;
-        sched.rev += 1;
-        sched.cursor.nextDueAt = nextAtOrAfter(sched.spec, now());
-        sched.ended = sched.cursor.nextDueAt === null;
-        armSchedule(sched);
-      }
-      sched.overdue = trigger.overdue || null;
+      syncTriggerSchedule(sched, wanted);
     }
     for (const trigger of wanted.values()) {
       const built = specFromTrigger(trigger, now());
@@ -13126,11 +13198,12 @@ const TaskAutomationMod = (() => {
    *
    * @param {string} id Schedule ID.
    * @param {string} by Player ID.
-   * @param {'skipPausedRange'|'catchUp'} mode Resume mode.
+   * @param {'skipPausedRange'|'catchUp'} [mode] Resume mode (default `skipPausedRange`).
    * @param {number} [expectedRev] Stale-link guard.
    * @returns {{ok: boolean, skipped?: number, summary?: object, error?: string, vars?: object}} Result.
    */
-  function resumeSchedule(id, by, mode = 'skipPausedRange', expectedRev) {
+  function resumeSchedule(id, by, mode, expectedRev) {
+    const resumeMode = mode === undefined ? 'skipPausedRange' : mode;
     const sched = getState().schedules[id];
     if (!sched) {
       return { ok: false, error: 'scheduleNotFound', vars: { id } };
@@ -13144,8 +13217,8 @@ const TaskAutomationMod = (() => {
     sched.paused = false;
     sched.rev += 1;
     const at = now();
-    audit('schedule.resume', { schedule: id, by, mode });
-    if (mode === 'catchUp') {
+    audit('schedule.resume', { schedule: id, by, mode: resumeMode });
+    if (resumeMode === 'catchUp') {
       const summary = handleOverdue(sched, 'pause');
       return { ok: true, summary };
     }
@@ -13387,6 +13460,17 @@ const TaskAutomationMod = (() => {
   }
 
   /**
+   * Builds one table row.
+   *
+   * @param {string[]} cells Cells (trusted HTML).
+   * @returns {string} HTML.
+   */
+  function tableRow$1(cells) {
+    const tds = cells.map((c) => `<td style="${S.td}">${c}</td>`).join('');
+    return `<tr>${tds}</tr>`;
+  }
+
+  /**
    * Builds a table.
    *
    * @param {string[]} headings Headings.
@@ -13398,9 +13482,7 @@ const TaskAutomationMod = (() => {
       return '';
     }
     const head = headings.map((h) => `<th style="${S.th}">${escapeHtml(h)}</th>`).join('');
-    const body = rows
-      .map((cells) => `<tr>${cells.map((c) => `<td style="${S.td}">${c}</td>`).join('')}</tr>`)
-      .join('');
+    const body = rows.map(tableRow$1).join('');
     return `<table style="${S.table}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   }
 
@@ -13467,7 +13549,8 @@ const TaskAutomationMod = (() => {
       return '—';
     }
     const left = at - renderedAt;
-    return `${escapeHtml(formatUtc(at))}<br><span style="${S.muted}">${escapeHtml(left >= 0 ? `in ${formatDuration(left)}` : `${formatDuration(-left)} ago`)}</span>`;
+    const relative = left >= 0 ? `in ${formatDuration(left)}` : `${formatDuration(-left)} ago`;
+    return `${escapeHtml(formatUtc(at))}<br><span style="${S.muted}">${escapeHtml(relative)}</span>`;
   }
 
   /**
@@ -13499,11 +13582,40 @@ const TaskAutomationMod = (() => {
    * @returns {string} Text.
    */
   function triggerSummary(def) {
-    return (def?.triggers || [])
-      .map((tr) =>
-        tr.type === 'event' ? tr.event : tr.type === 'signal' ? `signal:${tr.name}` : tr.type
-      )
-      .join(', ');
+    return (def?.triggers || []).map(triggerLabel).join(', ');
+  }
+
+  /**
+   * Labels one trigger for the summary.
+   *
+   * @param {object} tr Trigger.
+   * @returns {string} Label.
+   */
+  function triggerLabel(tr) {
+    if (tr.type === 'event') {
+      return tr.event;
+    }
+    if (tr.type === 'signal') {
+      return `signal:${tr.name}`;
+    }
+    return tr.type;
+  }
+
+  /**
+   * Renders the Mod's running state as a coloured label.
+   *
+   * @param {object} s Mod state.
+   * @param {string} lang Locale.
+   * @returns {string} HTML.
+   */
+  function runtimeStatusHtml(s, lang) {
+    if (runtime.disabled) {
+      return `<span style="${S.warn}">${escapeHtml(t('dashboard.statusDisabled', lang))}</span>`;
+    }
+    if (s.halted) {
+      return `<span style="${S.warn}">${escapeHtml(t('dashboard.statusHalted', lang))}</span>`;
+    }
+    return `<span style="${S.ok}">${escapeHtml(t('dashboard.statusRunning', lang))}</span>`;
   }
 
   /**
@@ -13524,11 +13636,7 @@ const TaskAutomationMod = (() => {
         v === view ? S.navOn : S.btnAlt
       )
     ).join('');
-    const status = runtime.disabled
-      ? `<span style="${S.warn}">${escapeHtml(t('dashboard.statusDisabled', lang))}</span>`
-      : s.halted
-        ? `<span style="${S.warn}">${escapeHtml(t('dashboard.statusHalted', lang))}</span>`
-        : `<span style="${S.ok}">${escapeHtml(t('dashboard.statusRunning', lang))}</span>`;
+    const status = runtimeStatusHtml(s, lang);
     const controls = [
       commandLink(t('dashboard.refresh', lang), ['dashboard', 'refresh'], S.btnAlt),
       s.halted
@@ -13651,9 +13759,38 @@ const TaskAutomationMod = (() => {
     if (getState().dashboard.drift) {
       items.push(t('dashboard.warnDrift', lang));
     }
-    return items.length
-      ? `<h2 style="${S.h2}">${escapeHtml(t('dashboard.warnings', lang))}</h2>${items.map((x) => `<p style="${S.warn}">${escapeHtml(x)}</p>`).join('')}`
-      : '';
+    if (!items.length) {
+      return '';
+    }
+    const paragraphs = items.map((x) => `<p style="${S.warn}">${escapeHtml(x)}</p>`).join('');
+    return `<h2 style="${S.h2}">${escapeHtml(t('dashboard.warnings', lang))}</h2>${paragraphs}`;
+  }
+
+  /**
+   * Builds the disable (or enable) link for a definition row. A disabled
+   * definition with no published snapshot gets no link.
+   *
+   * @param {object} record Definition record.
+   * @param {object|null} def Definition snapshot.
+   * @param {string} lang Locale.
+   * @returns {string} HTML.
+   */
+  function toggleLink(record, def, lang) {
+    if (record.enabled) {
+      return commandLink(
+        t('buttons.disable', lang),
+        ['definition', 'disable', '--id', record.id, '--rev', String(record.rev)],
+        S.btnAlt
+      );
+    }
+    if (def) {
+      return commandLink(
+        t('buttons.enable', lang),
+        ['definition', 'enable', '--id', record.id, '--rev', String(record.rev)],
+        S.btnAlt
+      );
+    }
+    return '';
   }
 
   /**
@@ -13674,19 +13811,7 @@ const TaskAutomationMod = (() => {
         def && record.enabled
           ? commandLink(t('buttons.start', lang), ['instance', 'start', '--definition', record.id])
           : '',
-        record.enabled
-          ? commandLink(
-              t('buttons.disable', lang),
-              ['definition', 'disable', '--id', record.id, '--rev', String(record.rev)],
-              S.btnAlt
-            )
-          : def
-            ? commandLink(
-                t('buttons.enable', lang),
-                ['definition', 'enable', '--id', record.id, '--rev', String(record.rev)],
-                S.btnAlt
-              )
-            : '',
+        toggleLink(record, def, lang),
         commandLink(t('buttons.show', lang), ['definition', 'show', '--id', record.id], S.btnAlt),
       ].join('');
       const state = record.enabled
@@ -13801,9 +13926,14 @@ const TaskAutomationMod = (() => {
       inst.latenessMs > getConfig().graceMs
         ? `<br><span style="${S.muted}">${escapeHtml(t('dashboard.late', lang, { late: formatDuration(inst.latenessMs) }))}</span>`
         : '';
+    const statusKey = `statuses.${inst.status}`;
+    const statusText = escapeHtml(t(statusKey, lang));
+    const waitNote = wait.text
+      ? `<br><span style="${S.muted}">${escapeHtml(wait.text)}</span>`
+      : '';
     return [
       `${escapeHtml(inst.id)}<br><span style="${S.muted}">${escapeHtml(inst.definitionId)} r${inst.definitionRevision}</span>`,
-      `${escapeHtml(t(`statuses.${inst.status}`, lang))}${wait.text ? `<br><span style="${S.muted}">${escapeHtml(wait.text)}</span>` : ''}${late}`,
+      `${statusText}${waitNote}${late}`,
       escapeHtml(
         targets.slice(0, 3).map(targetLabel).join(', ') +
           (targets.length > 3 ? ` +${targets.length - 3}` : '')
@@ -13935,9 +14065,7 @@ const TaskAutomationMod = (() => {
           incident.id,
           '--mode',
           'runOnce',
-        ])
-      );
-      actions.push(
+        ]),
         commandLink(
           t('buttons.recoverSkip', lang),
           ['recovery', 'preview', '--incident', incident.id, '--mode', 'skip'],
@@ -13958,9 +14086,14 @@ const TaskAutomationMod = (() => {
     const range = incident.range
       ? `${formatUtc(incident.range.from)} → ${formatUtc(incident.range.to)}`
       : '—';
+    const statusKey = `incidentStatus.${incident.status}`;
+    const causeKey = `causes.${incident.cause}`;
+    const policyNote = incident.policy
+      ? `<br><span style="${S.muted}">${escapeHtml(incident.policy)}</span>`
+      : '';
     return [
-      `${escapeHtml(incident.id)}<br><span style="${S.muted}">${escapeHtml(target)} · ${escapeHtml(t(`incidentStatus.${incident.status}`, lang))}</span>`,
-      `${escapeHtml(t(`causes.${incident.cause}`, lang))}${incident.policy ? `<br><span style="${S.muted}">${escapeHtml(incident.policy)}</span>` : ''}`,
+      `${escapeHtml(incident.id)}<br><span style="${S.muted}">${escapeHtml(target)} · ${escapeHtml(t(statusKey, lang))}</span>`,
+      `${escapeHtml(t(causeKey, lang))}${policyNote}`,
       escapeHtml(range),
       escapeHtml(String(incident.count)),
       actions.join(''),
@@ -13989,6 +14122,45 @@ const TaskAutomationMod = (() => {
   }
 
   /**
+   * Renders the error note of a finished run, or an empty string.
+   *
+   * @param {object|null} error Run error.
+   * @param {string} lang Locale.
+   * @returns {string} HTML.
+   */
+  function historyErrorNote(error, lang) {
+    if (!error) {
+      return '';
+    }
+    const reasonKey = `runErrors.${error.reason}`;
+    const reason = escapeHtml(truncate(t(reasonKey, lang, error.vars || {}), 120));
+    const step = error.stepId ? ` @ ${escapeHtml(error.stepId)}` : '';
+    return `<br><span style="${S.muted}">${reason}${step}</span>`;
+  }
+
+  /**
+   * Renders one history row.
+   *
+   * @param {object} h History entry.
+   * @param {string} lang Locale.
+   * @returns {string[]} Cells.
+   */
+  function historyRow(h, lang) {
+    const statusKey = `statuses.${h.status}`;
+    const uncertain = h.uncertain
+      ? ` / ${t('dashboard.uncertain', lang, { count: h.uncertain })}`
+      : '';
+    return [
+      `${escapeHtml(h.id)}<br><span style="${S.muted}">${escapeHtml(h.definitionId)} r${h.revision}</span>`,
+      `${escapeHtml(t(statusKey, lang))}${historyErrorNote(h.error, lang)}`,
+      escapeHtml(formatUtc(h.completedAt)),
+      escapeHtml(formatDuration(h.durationMs)),
+      escapeHtml(`${h.effects}${uncertain}`),
+      commandLink(t('buttons.rerun', lang), ['instance', 'rerun', '--id', h.id], S.btnAlt),
+    ];
+  }
+
+  /**
    * History view: recent finished runs.
    *
    * @param {number} page Page.
@@ -13998,16 +14170,7 @@ const TaskAutomationMod = (() => {
   function renderHistory(page, lang) {
     const items = [...getState().history].reverse();
     const paged = paginate(items, page);
-    const rows = paged.items.map((h) => [
-      `${escapeHtml(h.id)}<br><span style="${S.muted}">${escapeHtml(h.definitionId)} r${h.revision}</span>`,
-      `${escapeHtml(t(`statuses.${h.status}`, lang))}${h.error ? `<br><span style="${S.muted}">${escapeHtml(truncate(t(`runErrors.${h.error.reason}`, lang, h.error.vars || {}), 120))}${h.error.stepId ? ` @ ${escapeHtml(h.error.stepId)}` : ''}</span>` : ''}`,
-      escapeHtml(formatUtc(h.completedAt)),
-      escapeHtml(formatDuration(h.durationMs)),
-      escapeHtml(
-        `${h.effects}${h.uncertain ? ` / ${t('dashboard.uncertain', lang, { count: h.uncertain })}` : ''}`
-      ),
-      commandLink(t('buttons.rerun', lang), ['instance', 'rerun', '--id', h.id], S.btnAlt),
-    ]);
+    const rows = paged.items.map((h) => historyRow(h, lang));
     return [
       `<h2 style="${S.h2}">${escapeHtml(t('dashboard.views.history', lang))}</h2>`,
       rows.length
@@ -14792,32 +14955,53 @@ const TaskAutomationMod = (() => {
   function buildTriggerIndex() {
     const index = new Map();
     for (const record of listRecords()) {
-      if (!record.enabled || !record.current) {
-        continue;
-      }
-      const def = getSnapshot(record.id);
-      for (const trigger of def?.triggers || []) {
-        if (trigger.enabled === false) {
-          continue;
-        }
-        const type =
-          trigger.type === 'event'
-            ? trigger.event
-            : trigger.type === 'signal'
-              ? 'signal'
-              : trigger.type === 'chat'
-                ? 'chat'
-                : null;
-        if (!type) {
-          continue;
-        }
-        if (!index.has(type)) {
-          index.set(type, []);
-        }
-        index.get(type).push({ defId: record.id, trigger, def });
+      if (record.enabled && record.current) {
+        indexDefinitionTriggers(index, record);
       }
     }
     return index;
+  }
+
+  /**
+   * Returns the event type a trigger is indexed under, or null when it is not
+   * an event, signal or chat trigger.
+   *
+   * @param {object} trigger Trigger.
+   * @returns {string|null} Event type.
+   */
+  function triggerIndexType(trigger) {
+    if (trigger.type === 'event') {
+      return trigger.event;
+    }
+    if (trigger.type === 'signal' || trigger.type === 'chat') {
+      return trigger.type;
+    }
+    return null;
+  }
+
+  /**
+   * Adds the enabled event, signal and chat triggers of one definition to the
+   * trigger index.
+   *
+   * @param {Map<string, object[]>} index Index (added to).
+   * @param {object} record Definition record.
+   * @returns {void}
+   */
+  function indexDefinitionTriggers(index, record) {
+    const def = getSnapshot(record.id);
+    for (const trigger of def?.triggers || []) {
+      if (trigger.enabled === false) {
+        continue;
+      }
+      const type = triggerIndexType(trigger);
+      if (!type) {
+        continue;
+      }
+      if (!index.has(type)) {
+        index.set(type, []);
+      }
+      index.get(type).push({ defId: record.id, trigger, def });
+    }
   }
 
   /**
@@ -14971,6 +15155,36 @@ const TaskAutomationMod = (() => {
   }
 
   /**
+   * Picks current and max from previous attribute values (plain or object).
+   *
+   * @param {object} [src] Previous values.
+   * @returns {{current: *, max: *}|null} Values.
+   */
+  function pickAttributeValues(src) {
+    return src
+      ? { current: src.current ?? src.get?.('current'), max: src.max ?? src.get?.('max') }
+      : null;
+  }
+
+  /**
+   * Returns the "old" snapshot for an attribute event.
+   *
+   * @param {string} type attribute.add / change / destroy.
+   * @param {object} obj Roll20 attribute.
+   * @param {object} [prev] Previous values.
+   * @returns {{current: *, max: *}|null} Snapshot.
+   */
+  function attributeOldSnap(type, obj, prev) {
+    if (type === 'attribute.change') {
+      return pickAttributeValues(prev);
+    }
+    if (type === 'attribute.destroy') {
+      return { current: obj.get('current'), max: obj.get('max') };
+    }
+    return null;
+  }
+
+  /**
    * Routes attribute events.
    *
    * @param {string} type attribute.add / change / destroy.
@@ -14979,18 +15193,9 @@ const TaskAutomationMod = (() => {
    * @returns {void}
    */
   function onAttribute(type, obj, prev) {
-    const pick = (src) =>
-      src
-        ? { current: src.current ?? src.get?.('current'), max: src.max ?? src.get?.('max') }
-        : null;
     const newSnap =
       type === 'attribute.destroy' ? null : { current: obj.get('current'), max: obj.get('max') };
-    const oldSnap =
-      type === 'attribute.change'
-        ? pick(prev)
-        : type === 'attribute.destroy'
-          ? { current: obj.get('current'), max: obj.get('max') }
-          : null;
+    const oldSnap = attributeOldSnap(type, obj, prev);
     const changed = type === 'attribute.change' ? changedProps(oldSnap, newSnap) : [];
     if (type === 'attribute.change' && !changed.length) {
       return;
@@ -15185,27 +15390,49 @@ const TaskAutomationMod = (() => {
       msg.target !== undefined;
     for (const entry of entries) {
       const trigger = entry.trigger;
-      const channels = trigger.channels || ['general', 'emote', 'desc'];
-      if (!channels.includes(msg.type) && !(isPrivate && trigger.private)) {
-        continue;
-      }
-      if (isPrivate && !(trigger.private && getConfig().privateChatTriggers)) {
+      if (!chatTriggerListens(trigger, msg.type, isPrivate)) {
         continue;
       }
       const text = truncate(toText(msg.content), 500);
-      const lower = text.toLowerCase();
-      const m = trigger.match;
-      const hit =
-        (typeof m.equals === 'string' && lower === m.equals.toLowerCase()) ||
-        (typeof m.contains === 'string' && lower.includes(m.contains.toLowerCase())) ||
-        (typeof m.startsWith === 'string' && lower.startsWith(m.startsWith.toLowerCase()));
-      if (hit) {
+      if (chatTextMatches(trigger.match, text.toLowerCase())) {
         handleTrigger(
           entry,
           envelope({ type: 'chat', name: msg.type, value: text, actor: msg.playerid || null })
         );
       }
     }
+  }
+
+  /**
+   * Returns true when a chat trigger listens to a message of this type and
+   * privacy.
+   *
+   * @param {object} trigger Chat trigger.
+   * @param {string} msgType Roll20 message type.
+   * @param {boolean} isPrivate True for whispers, rolls and targeted messages.
+   * @returns {boolean} True when the trigger listens.
+   */
+  function chatTriggerListens(trigger, msgType, isPrivate) {
+    const channels = trigger.channels || ['general', 'emote', 'desc'];
+    if (!channels.includes(msgType) && !(isPrivate && trigger.private)) {
+      return false;
+    }
+    return !(isPrivate && !(trigger.private && getConfig().privateChatTriggers));
+  }
+
+  /**
+   * Returns true when lower-cased chat text meets a chat trigger's match.
+   *
+   * @param {{equals?: string, contains?: string, startsWith?: string}} m Match.
+   * @param {string} lower Lower-cased text.
+   * @returns {boolean} True on a hit.
+   */
+  function chatTextMatches(m, lower) {
+    return (
+      (typeof m.equals === 'string' && lower === m.equals.toLowerCase()) ||
+      (typeof m.contains === 'string' && lower.includes(m.contains.toLowerCase())) ||
+      (typeof m.startsWith === 'string' && lower.startsWith(m.startsWith.toLowerCase()))
+    );
   }
 
   /**
@@ -15384,11 +15611,44 @@ const TaskAutomationMod = (() => {
     if (!filter) {
       return true;
     }
-    const inList = (list, value) => !Array.isArray(list) || list.includes(value);
-    if (!inList(filter.objectIds, event.objectId) || !inList(filter.pageIds, event.pageId)) {
+    return (
+      matchesIdentity(filter, event) &&
+      matchesChanges(filter, event) &&
+      matchesCrossing(filter.crossing, event) &&
+      matchesBinding(filter, event, scope) &&
+      matchesCondition(filter.condition, event, scope)
+    );
+  }
+
+  /**
+   * Returns true when a value is in a filter list, or the list is not set.
+   *
+   * @param {*} list Filter list.
+   * @param {*} value Value.
+   * @returns {boolean} True when allowed.
+   */
+  function inFilterList(list, value) {
+    return !Array.isArray(list) || list.includes(value);
+  }
+
+  /**
+   * Checks the ID, name, signal, definition and adapter parts of a filter.
+   *
+   * @param {object} filter Filter.
+   * @param {object} event Event.
+   * @returns {boolean} True on a match.
+   */
+  function matchesIdentity(filter, event) {
+    if (
+      !inFilterList(filter.objectIds, event.objectId) ||
+      !inFilterList(filter.pageIds, event.pageId)
+    ) {
       return false;
     }
-    if (!inList(filter.characterIds, event.characterId) || !inList(filter.names, event.name)) {
+    if (
+      !inFilterList(filter.characterIds, event.characterId) ||
+      !inFilterList(filter.names, event.name)
+    ) {
       return false;
     }
     if (filter.attribute !== undefined && event.name !== filter.attribute) {
@@ -15400,9 +15660,18 @@ const TaskAutomationMod = (() => {
     if (filter.definitionId !== undefined && event.name !== filter.definitionId) {
       return false;
     }
-    if (filter.adapter !== undefined && event.adapter !== filter.adapter) {
-      return false;
-    }
+    return !(filter.adapter !== undefined && event.adapter !== filter.adapter);
+  }
+
+  /**
+   * Checks the changed-property, `changedTo` and `changedFrom` parts of a
+   * filter.
+   *
+   * @param {object} filter Filter.
+   * @param {object} event Event.
+   * @returns {boolean} True on a match.
+   */
+  function matchesChanges(filter, event) {
     if (
       Array.isArray(filter.properties) &&
       !(event.changed || []).some((p) => filter.properties.includes(p))
@@ -15419,76 +15688,113 @@ const TaskAutomationMod = (() => {
         return false;
       }
     }
-    if (filter.crossing) {
-      const { property, direction, threshold } = filter.crossing;
-      const before = parseStrictNumber(event.old?.[property]);
-      const after = parseStrictNumber(event.new?.[property]);
-      if (before === null || after === null) {
-        return false;
-      }
-      // Crossing only: staying below (or above) the threshold does not fire again.
-      const crossed =
-        direction === 'below'
-          ? before > threshold && after <= threshold
-          : before < threshold && after >= threshold;
-      if (!crossed) {
-        return false;
-      }
-    }
-    if (filter.binding !== undefined) {
-      const ids = scope.inst?.bindings?.[filter.binding] || [];
-      if (!ids.includes(event.objectId) && !ids.includes(event.characterId)) {
-        return false;
-      }
-    }
-    if (filter.condition !== undefined) {
-      const value = evaluate(filter.condition, {
-        resolve: (path) => {
-          const parts = path.split('.');
-          const root = parts.shift();
-          if (root === 'event') {
-            return readPath(event, parts);
-          }
-          if (root === 'now') {
-            return { found: true, value: now() };
-          }
-          if (root === 'param' && scope.inst) {
-            return readPath(scope.inst.params, parts);
-          }
-          if (root === 'var' && scope.branch) {
-            return readPath(scope.branch.variables, parts);
-          }
-          if (root === 'run' && scope.inst && parts[0] === 'id') {
-            return { found: true, value: scope.inst.id };
-          }
-          return { found: false };
-        },
-      });
-      if (value === MISSING || !truthy(value)) {
-        return false;
-      }
-    }
     return true;
   }
 
   /**
-   * Applies a trigger's filters and rate controls, then admits a run.
+   * Checks a threshold crossing filter.
    *
-   * @param {{defId: string, trigger: object, def: object}} entry Index entry.
+   * @param {{property: string, direction: string, threshold: number}} [crossing] Crossing.
    * @param {object} event Event.
-   * @returns {void}
+   * @returns {boolean} True on a match (or no crossing filter).
    */
-  function handleTrigger(entry, event) {
-    const { defId, trigger } = entry;
+  function matchesCrossing(crossing, event) {
+    if (!crossing) {
+      return true;
+    }
+    const { property, direction, threshold } = crossing;
+    const before = parseStrictNumber(event.old?.[property]);
+    const after = parseStrictNumber(event.new?.[property]);
+    if (before === null || after === null) {
+      return false;
+    }
+    // Crossing only: staying below (or above) the threshold does not fire again.
+    return direction === 'below'
+      ? before > threshold && after <= threshold
+      : before < threshold && after >= threshold;
+  }
+
+  /**
+   * Checks a binding filter against the run's bound IDs.
+   *
+   * @param {object} filter Filter.
+   * @param {object} event Event.
+   * @param {{inst?: object}} scope Run scope.
+   * @returns {boolean} True on a match (or no binding filter).
+   */
+  function matchesBinding(filter, event, scope) {
+    if (filter.binding === undefined) {
+      return true;
+    }
+    const ids = scope.inst?.bindings?.[filter.binding] || [];
+    return ids.includes(event.objectId) || ids.includes(event.characterId);
+  }
+
+  /**
+   * Checks a filter's condition expression.
+   *
+   * @param {*} condition Condition expression.
+   * @param {object} event Event.
+   * @param {{inst?: object, branch?: object}} scope Run scope.
+   * @returns {boolean} True on a match (or no condition).
+   */
+  function matchesCondition(condition, event, scope) {
+    if (condition === undefined) {
+      return true;
+    }
+    const value = evaluate(condition, { resolve: (path) => resolveFilterPath(path, event, scope) });
+    return !(value === MISSING || !truthy(value));
+  }
+
+  /**
+   * Resolves a path in a filter condition.
+   *
+   * @param {string} path Dotted path.
+   * @param {object} event Event.
+   * @param {{inst?: object, branch?: object}} scope Run scope.
+   * @returns {{found: boolean, value?: *}} Lookup result.
+   */
+  function resolveFilterPath(path, event, scope) {
+    const parts = path.split('.');
+    const root = parts.shift();
+    if (root === 'event') {
+      return readPath(event, parts);
+    }
+    if (root === 'now') {
+      return { found: true, value: now() };
+    }
+    if (root === 'param' && scope.inst) {
+      return readPath(scope.inst.params, parts);
+    }
+    if (root === 'var' && scope.branch) {
+      return readPath(scope.branch.variables, parts);
+    }
+    if (root === 'run' && scope.inst && parts[0] === 'id') {
+      return { found: true, value: scope.inst.id };
+    }
+    return { found: false };
+  }
+
+  /**
+   * Returns true when an enabled definition's trigger accepts an event: the
+   * source is allowed, a signal matches by name and player rights, and an
+   * event trigger's filter matches.
+   *
+   * @param {string} defId Definition ID.
+   * @param {object} trigger Trigger.
+   * @param {object} event Event.
+   * @returns {boolean} True when accepted.
+   */
+  function triggerAccepts(defId, trigger, event) {
     const record = getRecord(defId);
     if (!record?.enabled) {
-      return;
+      return false;
     }
     if (!allowSource(event, defId, trigger)) {
-      return;
+      return false;
     }
     if (trigger.type === 'signal' && event.name !== trigger.name) {
-      return;
+      return false;
     }
     if (
       trigger.type === 'signal' &&
@@ -15496,26 +15802,44 @@ const TaskAutomationMod = (() => {
       !isGm(event.actor) &&
       !trigger.players
     ) {
-      return;
+      return false;
     }
-    if (trigger.type === 'event' && !matchFilter(trigger.filter, event)) {
-      return;
-    }
-    const s = getState();
-    const coalesce = trigger.coalesce === 'objectId' && event.objectId ? `:${event.objectId}` : '';
-    const key = `${defId}/${trigger.id}${coalesce}`;
-    const ts =
-      s.triggerState[key] ||
-      (s.triggerState[key] = {
+    return !(trigger.type === 'event' && !matchFilter(trigger.filter, event));
+  }
+
+  /**
+   * Returns the stored state for a trigger key, creating it on first use.
+   *
+   * @param {object} s Mod state.
+   * @param {string} key Trigger state key.
+   * @returns {object} Trigger state.
+   */
+  function triggerStateFor(s, key) {
+    if (!s.triggerState[key]) {
+      s.triggerState[key] = {
         cooldownUntil: 0,
         burst: null,
         debounce: null,
         suppressed: 0,
         dropped: 0,
         fired: 0,
-      });
-    const at = now();
-    // Burst cap: aggregate drops instead of logging each one.
+      };
+    }
+    return s.triggerState[key];
+  }
+
+  /**
+   * Counts an event against the trigger's burst cap. Drops are aggregated:
+   * only the first drop in a window raises an incident.
+   *
+   * @param {object} ts Trigger state.
+   * @param {object} trigger Trigger.
+   * @param {string} defId Definition ID.
+   * @param {string} key Trigger state key.
+   * @param {number} at Current time.
+   * @returns {boolean} True when the event is dropped.
+   */
+  function burstCapped(ts, trigger, defId, key, at) {
     const burst = trigger.burst || { count: getLimits().burstPerTrigger, windowMs: 10000 };
     if (!ts.burst || at - ts.burst.start > burst.windowMs) {
       ts.burst = { start: at, count: 0 };
@@ -15534,6 +15858,28 @@ const TaskAutomationMod = (() => {
           range: { from: ts.burst.start, to: at },
         });
       }
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Applies a trigger's filters and rate controls, then admits a run.
+   *
+   * @param {{defId: string, trigger: object, def: object}} entry Index entry.
+   * @param {object} event Event.
+   * @returns {void}
+   */
+  function handleTrigger(entry, event) {
+    const { defId, trigger } = entry;
+    if (!triggerAccepts(defId, trigger, event)) {
+      return;
+    }
+    const coalesce = trigger.coalesce === 'objectId' && event.objectId ? `:${event.objectId}` : '';
+    const key = `${defId}/${trigger.id}${coalesce}`;
+    const ts = triggerStateFor(getState(), key);
+    const at = now();
+    if (burstCapped(ts, trigger, defId, key, at)) {
       return;
     }
     if (trigger.debounceMs) {
@@ -18854,6 +19200,17 @@ const TaskAutomationMod = (() => {
   };
 
   /**
+   * Builds one table row.
+   *
+   * @param {string[]} cells Cells (trusted HTML).
+   * @returns {string} HTML.
+   */
+  function tableRow(cells) {
+    const tds = cells.map((c) => `<td style="${STYLE.td}">${c}</td>`).join('');
+    return `<tr>${tds}</tr>`;
+  }
+
+  /**
    * Builds a table.
    *
    * @param {string[]} headings Headings (escaped).
@@ -18862,9 +19219,7 @@ const TaskAutomationMod = (() => {
    */
   function table(headings, rows) {
     const head = headings.map((h) => `<th style="${STYLE.th}">${escapeHtml(h)}</th>`).join('');
-    const body = rows
-      .map((cells) => `<tr>${cells.map((c) => `<td style="${STYLE.td}">${c}</td>`).join('')}</tr>`)
-      .join('');
+    const body = rows.map(tableRow).join('');
     return `<table style="${STYLE.table}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   }
 
@@ -18877,7 +19232,10 @@ const TaskAutomationMod = (() => {
    */
   function list(items, ordered = false) {
     const tag = ordered ? 'ol' : 'ul';
-    return `<${tag}>${(Array.isArray(items) ? items : []).map((item) => `<li style="${STYLE.li}">${escapeHtml(item)}</li>`).join('')}</${tag}>`;
+    const entries = (Array.isArray(items) ? items : [])
+      .map((item) => `<li style="${STYLE.li}">${escapeHtml(item)}</li>`)
+      .join('');
+    return `<${tag}>${entries}</${tag}>`;
   }
 
   /**
@@ -18890,7 +19248,10 @@ const TaskAutomationMod = (() => {
     const lang = getLocale(locale);
     const h = (key, vars) => escapeHtml(t(`handout.${key}`, lang, vars));
     const code = (text) => `<span style="${STYLE.code}">${escapeHtml(text)}</span>`;
-    const section = (key, body) => `<h2 style="${STYLE.h2}">${h(`${key}.heading`)}</h2>${body}`;
+    const section = (key, body) => {
+      const headingKey = `${key}.heading`;
+      return `<h2 style="${STYLE.h2}">${h(headingKey)}</h2>${body}`;
+    };
     const commands = HELP_COMMANDS.map(([text, key]) => [
       code(`${COMMAND} ${text}`.trim()),
       escapeHtml(t(`help.${key}`, lang)),
@@ -19248,7 +19609,7 @@ const TaskAutomationMod = (() => {
           contract: ADAPTER_CONTRACT,
           version: existing?.version || '1',
           authority: existing?.authority || 'gm',
-          actions: { ...(existing?.actions || {}), [action]: impl },
+          actions: { ...existing?.actions, [action]: impl },
         });
       },
       /**
@@ -19337,9 +19698,8 @@ const TaskAutomationMod = (() => {
     if (!['fresh', 'ok', 'migrated'].includes(loaded.status)) {
       // Fail closed: keep the stored data and run nothing.
       runtime.disabled = loaded;
-      logLine(
-        `ERROR: state not loaded (${loaded.status}${loaded.error ? `: ${loaded.error}` : ''}); no tasks will run.`
-      );
+      const errorNote = loaded.error ? `: ${loaded.error}` : '';
+      logLine(`ERROR: state not loaded (${loaded.status}${errorNote}); no tasks will run.`);
       whisper(
         null,
         SCRIPT_NAME,
