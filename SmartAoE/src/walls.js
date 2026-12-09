@@ -200,7 +200,7 @@ export const getBarrierSegments = function (pageID) {
  * @returns {boolean} True when blocked.
  */
 export const isLineBlocked = function (from, to, segments) {
-  return segments.some((s) => getIntersectionPt(from.x, from.y, to.x, to.y, s.a.x, s.a.y, s.b.x, s.b.y) !== null);
+  return segments.some((s) => getIntersectionPt(from, to, s.a, s.b) !== null);
 };
 
 /**
@@ -301,24 +301,12 @@ export const filterLocationsByWalls = function (locations, mode, originPt, caste
  * @param {object} oTok - Roll20 graphic for the origin token.
  * @param {pt} originPtPx - Origin point.
  * @param {pt} controlPtPx - Control point.
- * @param {number} offsetX - Origin x offset from the token centre.
- * @param {number} offsetY - Origin y offset from the token centre.
- * @param {number} pageGridIncrement - Page snapping_increment.
- * @param {number} pageScaleNumber - Page scale_number.
- * @param {object} [wallParams] - From getWallParams; needed only for walls.
+ * @param {object} ctx - offsetX and offsetY (the origin's offset from the token centre), gridIncrement (page
+ *   snapping_increment), scale (page scale_number) and wallParams (from getWallParams; needed only for walls).
  * @returns {{xVals:number[], yVals:number[]}|undefined} Pixel centres of the covered cells.
  */
-export const getPathLocations = function (
-  link,
-  oTok,
-  originPtPx,
-  controlPtPx,
-  offsetX,
-  offsetY,
-  pageGridIncrement,
-  pageScaleNumber,
-  wallParams,
-) {
+export const getPathLocations = function (link, oTok, originPtPx, controlPtPx, ctx) {
+  const { offsetX, offsetY, gridIncrement: pageGridIncrement, scale: pageScaleNumber, wallParams } = ctx;
   let locationsArr; //return value - array of pts (x & y)
   let coneDirection = 0; //angle (in degrees) between originPt & controlPt
   let rad = 0; //radius of effect in pixels
@@ -342,6 +330,7 @@ export const getPathLocations = function (
       );
     }
   }
+  const area = { pageGridCenters, pageGridIncrement, pageScaleNumber, offsetX, offsetY };
   if (page) {
     const originPtU = convertPtPixels2Units(originPtPx, pageGridIncrement);
     let controlPtU = convertPtPixels2Units(controlPtPx, pageGridIncrement);
@@ -363,19 +352,10 @@ export const getPathLocations = function (
           rad = link.radius;
         }
         locationsArr = getConeLocations(
-          pageGridCenters,
-          link.aoeType,
-          link.minGridArea,
+          area,
+          { aoeType: link.aoeType, minGridArea: link.minGridArea, coneDirection, coneWidth: link.coneWidth, rad },
           originPtPx,
-          coneDirection,
-          link.coneWidth,
-          rad,
-          pageGridIncrement,
-          pageScaleNumber,
-          offsetX,
-          offsetY,
-          oWidth,
-          oHeight,
+          { width: oWidth, height: oHeight },
         );
         break;
       case 'square':
@@ -405,16 +385,9 @@ export const getPathLocations = function (
           rad = distBetweenPts(originPtPx, controlPtPx);
         }
         locationsArr = getCircleLocations(
-          pageGridCenters,
-          link.aoeType,
-          link.minGridArea,
+          area,
+          { aoeType: link.aoeType, minGridArea: link.minGridArea, rad, forceIntersection: link.forceIntersection },
           originPtPx,
-          rad,
-          pageGridIncrement,
-          pageScaleNumber,
-          offsetX,
-          offsetY,
-          link.forceIntersection,
         );
         break;
       case 'line':

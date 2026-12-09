@@ -58,6 +58,27 @@ export const getNewControlPt = function (oPt, rad, angle) {
 };
 
 /**
+ * The bearing from one point to another in radians, 0 = straight up, increasing clockwise (Roll20 y grows
+ * downward). The angle from the horizontal is added to or taken from 90 degrees (right) or 270 (left) depending on
+ * the quadrant. The points must differ.
+ *
+ * @param {{x:number, y:number}} oPt - From.
+ * @param {{x:number, y:number}} cPt - To.
+ * @returns {number} Bearing in radians in [0, 2 pi).
+ */
+const bearingRadians = function (oPt, cPt) {
+  const deg2rad = Math.PI / 180;
+  const down = cPt.y > oPt.y;
+  if (cPt.x === oPt.x) {
+    return (down ? 180 : 0) * deg2rad; //straight down or up
+  }
+  const smallAngle = Math.atan(Math.abs(cPt.y - oPt.y) / Math.abs(cPt.x - oPt.x));
+  const right = cPt.x > oPt.x;
+  const sign = right === down ? 1 : -1;
+  return (right ? 90 : 270) * deg2rad + sign * smallAngle;
+};
+
+/**
  * Returns the bearing from the origin point to the control point, used as the AoE direction. Degrees, 0 = straight
  * up, increasing clockwise (Roll20 y grows downward).
  *
@@ -66,19 +87,10 @@ export const getNewControlPt = function (oPt, rad, angle) {
  * @returns {number} Bearing in degrees in [0, 360); NaN if the two points coincide.
  */
 export const getAngle2ControlToken = function (oPt, cPt) {
-  const deg2rad = Math.PI / 180;
   if (cPt.x === oPt.x && cPt.y === oPt.y) {
     return 0; //same point: no direction, treat as straight up (was NaN)
   }
-  const down = cPt.y > oPt.y;
-  if (cPt.x === oPt.x) {
-    return ((down ? 180 : 0) * deg2rad) / deg2rad; //straight down or up
-  }
-  //the angle from the horizontal, added to or taken from 90 (right) or 270 (left) depending on the quadrant
-  const smallAngle = Math.atan(Math.abs(cPt.y - oPt.y) / Math.abs(cPt.x - oPt.x));
-  const right = cPt.x > oPt.x;
-  const sign = right === down ? 1 : -1;
-  return ((right ? 90 : 270) * deg2rad + sign * smallAngle) / deg2rad; //angle expressed in degrees
+  return bearingRadians(oPt, cPt) / (Math.PI / 180); //angle expressed in degrees
 };
 
 /**
@@ -398,85 +410,28 @@ export const isPointInWall = function (P, polygon) {
  * distances in pixels. A 3% tolerance is applied to the radius, and a point at the origin always counts as inside.
  * For flat (5e) cones the limit is the straight outer edge rather than the arc.
  *
- * @param {{x:number, y:number}} pt - Point to test.
+ * @param {{x:number, y:number}} p - Point to test.
  * @param {{x:number, y:number}} oPt - Cone origin.
- * @param {number} rad - Cone length in pixels.
- * @param {number} coneDirection - Centre-line bearing in degrees.
- * @param {number} coneWidth - Full cone angle in degrees.
- * @param {boolean} isFlatCone - True for a 5e-style triangular cone.
- * @param {string} [calcType='Euclidean'] - 'Euclidean' or 'PF' distance rules.
- * @param {number} [gridIncrement=-999] - Page snapping_increment; needed for 'PF'.
- * @param {number} [scaleNumber=-999] - Page scale_number; needed for 'PF'.
+ * @param {object} cone - rad (length in pixels), coneDirection (centre-line bearing in degrees), coneWidth (full
+ *   angle in degrees) and isFlatCone (true for a 5e-style triangular cone).
  * @returns {boolean} True if the point is inside the cone.
  */
-export const isPointInCone = function (
-  pt,
-  oPt,
-  rad,
-  coneDirection,
-  coneWidth,
-  isFlatCone,
-  calcType = 'Euclidean',
-  gridIncrement = -999,
-  scaleNumber = -999,
-) {
+export const isPointInCone = function (p, oPt, cone) {
+  const { rad, coneDirection, coneWidth, isFlatCone } = cone;
   const deg2rad = Math.PI / 180;
-  let pAngle; //the angle between the cone origin and the test pt
-  let smallAngle;
   const startAngle = deg2rad * Math.floor(normalizeTo360deg(coneDirection - coneWidth / 2)); //round down to nearest degree to account for flotaing pt errors
   let endAngle = deg2rad * Math.ceil(normalizeTo360deg(coneDirection + coneWidth / 2)); //round down to nearest degree to account for flotaing pt errors
   const centerAngle = deg2rad * normalizeTo360deg(coneDirection);
   let criticalDist;
 
   //special case: Angle calcs will fail when the pt to check is same as origin point - count this as in the cone.
-  if (Math.round(pt.x) === Math.round(oPt.x) && Math.round(pt.y) === Math.round(oPt.y)) {
+  if (Math.round(p.x) === Math.round(oPt.x) && Math.round(p.y) === Math.round(oPt.y)) {
     return true;
   }
 
   // Calculate polar co-ordinates
-  let polarRadius;
-
-  if (calcType === 'PF' && gridIncrement !== -999 && scaleNumber !== -999) {
-    polarRadius = distBetweenPts(oPt, pt, calcType, gridIncrement, scaleNumber);
-  } else {
-    polarRadius = distBetweenPts(oPt, pt);
-  }
-
-  const dX = Math.abs(pt.x - oPt.x);
-  const dY = Math.abs(pt.y - oPt.y);
-
-  //calculate "smallAngle" - this does not take into account the quadrant in which the angle lies. More tests req'd to determine correct relative angle
-  if (dX === 0) {
-    smallAngle = 90 * deg2rad;
-  } else {
-    smallAngle = Math.atan(dY / dX);
-  }
-
-  if (pt.x < oPt.x && pt.y < oPt.y) {
-    //UL quadrant
-    pAngle = 270 * deg2rad + smallAngle;
-  } else if (pt.x > oPt.x && pt.y < oPt.y) {
-    //UR quadrant
-    pAngle = 90 * deg2rad - smallAngle;
-  } else if (pt.x > oPt.x && pt.y > oPt.y) {
-    //LR quadrant
-    pAngle = 90 * deg2rad + smallAngle;
-  } else if (pt.x < oPt.x && pt.y > oPt.y) {
-    //LL quadrant
-    pAngle = 270 * deg2rad - smallAngle;
-  } else if (pt.x === oPt.x && pt.y < oPt.y) {
-    //straight up
-    pAngle = 0 * deg2rad;
-  } else if (pt.x > oPt.x && pt.y === oPt.y) {
-    //straight right
-    pAngle = 90 * deg2rad;
-  } else if (pt.x === oPt.x && pt.y > oPt.y) {
-    //straight down
-    pAngle = 180 * deg2rad;
-  } else if (pt.x < oPt.x && pt.y === oPt.y) {
-    //straight left
-    pAngle = 270 * deg2rad;
-  }
+  const polarRadius = distBetweenPts(oPt, p);
+  const pAngle = bearingRadians(oPt, p); //the angle between the cone origin and the test pt
 
   //2nd test angle: Add 360deg to pAngle (to handle cases where startAngle is a negative value and endAngle is positive)
   const pAngle360 = pAngle + 360 * deg2rad;
@@ -508,37 +463,28 @@ export const isPointInCone = function (
 /**
  * Finds the point where two line segments cross, used to clip grid cells against AoE edges.
  *
- * @param {number} p0_x - Segment 1 start x.
- * @param {number} p0_y - Segment 1 start y.
- * @param {number} p1_x - Segment 1 end x.
- * @param {number} p1_y - Segment 1 end y.
- * @param {number} p2_x - Segment 2 start x.
- * @param {number} p2_y - Segment 2 start y.
- * @param {number} p3_x - Segment 2 end x.
- * @param {number} p3_y - Segment 2 end y.
+ * @param {{x:number, y:number}} p0 - Segment 1 start.
+ * @param {{x:number, y:number}} p1 - Segment 1 end.
+ * @param {{x:number, y:number}} p2 - Segment 2 start.
+ * @param {{x:number, y:number}} p3 - Segment 2 end.
  * @returns {{x:number, y:number}|null} The intersection, or null if the segments do not cross (parallel or
  *   overlapping segments also give null).
  */
-export const getIntersectionPt = function (p0_x, p0_y, p1_x, p1_y, p2_x, p2_y, p3_x, p3_y) {
-  const s1_x = p1_x - p0_x;
-  const s1_y = p1_y - p0_y;
-  const s2_x = p3_x - p2_x;
-  const s2_y = p3_y - p2_y;
+export const getIntersectionPt = function (p0, p1, p2, p3) {
+  const s1_x = p1.x - p0.x;
+  const s1_y = p1.y - p0.y;
+  const s2_x = p3.x - p2.x;
+  const s2_y = p3.y - p2.y;
 
-  const s = (-s1_y * (p0_x - p2_x) + s1_x * (p0_y - p2_y)) / (-s2_x * s1_y + s1_x * s2_y);
-  const t = (s2_x * (p0_y - p2_y) - s2_y * (p0_x - p2_x)) / (-s2_x * s1_y + s1_x * s2_y);
+  const s = (-s1_y * (p0.x - p2.x) + s1_x * (p0.y - p2.y)) / (-s2_x * s1_y + s1_x * s2_y);
+  const t = (s2_x * (p0.y - p2.y) - s2_y * (p0.x - p2.x)) / (-s2_x * s1_y + s1_x * s2_y);
 
   if (s >= 0 && s <= 1 && t >= 0 && t <= 1) {
     // intersection at one point
-    const intX = p0_x + t * s1_x;
-    const intY = p0_y + t * s1_y;
-    return { x: intX, y: intY };
-    //    // overlapping vertical lines
-    //    // overlapping horizontal lines
-  } else {
-    // No intersection
-    return null;
+    return { x: p0.x + t * s1_x, y: p0.y + t * s1_y };
   }
+  // No intersection
+  return null;
 };
 
 /**
@@ -980,7 +926,7 @@ export const getCoveredCells = function (shape, bounds, minGridArea, pageGridInc
  * @returns {Array<pt|null>} One entry per edge (null where they don't cross).
  */
 export const getSegmentCrossings = function (a, b, edges) {
-  return edges.map(([p, q]) => getIntersectionPt(a.x, a.y, b.x, b.y, p.x, p.y, q.x, q.y));
+  return edges.map(([p, q]) => getIntersectionPt(a, b, p, q));
 };
 
 /**
@@ -1002,30 +948,16 @@ export const cellsToCoords = function (cells) {
  * inside it keeps that cell. For 'PFcircle', cells must also pass a Pathfinder distance check (cell centre, or
  * farthest corner if forceIntersection). All values in pixels.
  *
- * @param {pt[]} pageGridCenters - Every grid-cell centre on the page.
- * @param {string} aoeType - 'circle' or 'PFcircle'.
- * @param {number} minGridArea - Minimum covered fraction of a cell (0-1).
+ * @param {object} area - The page: pageGridCenters (every grid-cell centre), pageGridIncrement, pageScaleNumber (for
+ *   PF distances), and offsetX and offsetY (the origin's offset from the token centre, which widens the search box).
+ * @param {object} circle - aoeType ('circle' or 'PFcircle'), minGridArea (minimum covered fraction of a cell, 0-1),
+ *   rad (radius in pixels) and forceIntersection (for 'PFcircle', test the farthest corner instead of the centre).
  * @param {pt} oPt - Circle centre.
- * @param {number} rad - Radius in pixels.
- * @param {number} pageGridIncrement - Page snapping_increment.
- * @param {number} pageScaleNumber - Page scale_number, for PF distances.
- * @param {number} offsetX - Horizontal origin offset from the token centre; widens the search box.
- * @param {number} offsetY - Vertical origin offset; widens the search box.
- * @param {boolean} forceIntersection - For 'PFcircle', test the farthest corner instead of the centre.
  * @returns {{xVals:number[], yVals:number[]}} Pixel centres of the covered cells.
  */
-export const getCircleLocations = function (
-  pageGridCenters,
-  aoeType,
-  minGridArea,
-  oPt,
-  rad,
-  pageGridIncrement,
-  pageScaleNumber,
-  offsetX,
-  offsetY,
-  forceIntersection,
-) {
+export const getCircleLocations = function (area, circle, oPt) {
+  const { pageGridCenters, pageGridIncrement, pageScaleNumber, offsetX, offsetY } = area;
+  const { aoeType, minGridArea, rad, forceIntersection } = circle;
   const cellArea = 70 * 70 * pageGridIncrement * pageGridIncrement;
   const bounds = getOriginGridBounds(oPt, rad, rad, offsetX, offsetY, pageGridCenters, pageGridIncrement);
   let cells = getCoveredCells(
@@ -1149,36 +1081,17 @@ export const getSquareLocations = function (
  * inside are kept; partly covered cells are clipped to the cone and kept if the covered area is at least
  * minGridArea of a cell. All values in pixels.
  *
- * @param {pt[]} pageGridCenters - Every grid-cell centre on the page.
- * @param {string} aoeType - 'cone', '5econe' or 'PFcone'.
- * @param {number} minGridArea - Minimum covered fraction of a cell (0-1).
+ * @param {object} area - The page, as for getCircleLocations.
+ * @param {object} cone - aoeType ('cone', '5econe' or 'PFcone'), minGridArea (minimum covered fraction of a cell,
+ *   0-1), coneDirection (centre-line bearing in degrees, 0 = up, clockwise), coneWidth (full angle in degrees) and
+ *   rad (length in pixels).
  * @param {pt} oPt - Cone origin.
- * @param {number} coneDirection - Centre-line bearing in degrees (0 = up, clockwise).
- * @param {number} coneWidth - Full cone angle in degrees.
- * @param {number} rad - Cone length in pixels.
- * @param {number} pageGridIncrement - Page snapping_increment.
- * @param {number} pageScaleNumber - Page scale_number, for PF distances.
- * @param {number} offsetX - Horizontal origin offset from the token centre; widens the search box.
- * @param {number} offsetY - Vertical origin offset; widens the search box.
- * @param {number} oWidth - Origin token width in pixels (pads the search box for round cones).
- * @param {number} oHeight - Origin token height in pixels.
+ * @param {{width:number, height:number}} oSize - Origin token size in pixels (pads the search box for round cones).
  * @returns {{xVals:number[], yVals:number[]}} Pixel centres of the covered cells.
  */
-export const getConeLocations = function (
-  pageGridCenters,
-  aoeType,
-  minGridArea,
-  oPt,
-  coneDirection,
-  coneWidth,
-  rad,
-  pageGridIncrement,
-  pageScaleNumber,
-  offsetX,
-  offsetY,
-  oWidth,
-  oHeight,
-) {
+export const getConeLocations = function (area, cone, oPt, oSize) {
+  const { pageGridCenters, pageGridIncrement, pageScaleNumber, offsetX, offsetY } = area;
+  const { aoeType, minGridArea, coneDirection, coneWidth, rad } = cone;
   const isFlatCone = aoeType === '5econe';
   let bbRadX;
   let bbRadY;
@@ -1202,11 +1115,11 @@ export const getConeLocations = function (
     bbRadY = Math.ceil((sizeY * 1.5) / (70 * pageGridIncrement)) * 70 * pageGridIncrement;
   } else {
     coneEndPts = getConeEndPts2(aoeType, oPt, coneDirection, coneWidth, rad, 0);
-    bbRadX = rad + oWidth / 2;
-    bbRadY = rad + oHeight / 2;
+    bbRadX = rad + oSize.width / 2;
+    bbRadY = rad + oSize.height / 2;
   }
 
-  const inCone = (p) => isPointInCone(p, oPt, rad, coneDirection, coneWidth, isFlatCone);
+  const inCone = (p) => isPointInCone(p, oPt, { rad, coneDirection, coneWidth, isFlatCone });
   const coneSides = [
     [oPt, coneEndPts[1]],
     [oPt, coneEndPts[2]],

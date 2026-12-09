@@ -16,6 +16,52 @@ export const removeToken = function (tokID) {
 };
 
 /**
+ * Takes damage from the bars in order: each bar goes no lower than 0, and only damage left over moves to the next.
+ *
+ * @param {number[]} currentHP - Each bar's value.
+ * @param {number} damage - The damage (0 or more).
+ * @param {number} barCount - How many bars take damage.
+ * @returns {number[]} The new values of the bars that changed, in order.
+ */
+const damageBars = function (currentHP, damage, barCount) {
+  const newHP = [];
+  let remaining = damage;
+  for (let i = 0; i < currentHP.length; i++) {
+    newHP.push(Math.max(currentHP[i] - remaining, 0));
+    if (remaining <= currentHP[i] || barCount <= i + 1) {
+      break;
+    }
+    remaining -= currentHP[i];
+  }
+  return newHP;
+};
+
+/**
+ * Heals the first bar up to its max, then moves only the leftover healing to the next bar. A bar already above its
+ * max (e.g. temp HP) is left as it is rather than reduced to max.
+ *
+ * @param {number[]} currentHP - Each bar's value.
+ * @param {number[]} maxHP - Each bar's max.
+ * @param {number} heal - The healing (more than 0).
+ * @returns {{newHP: number[], amountHealed: number}} The new values of the bars that changed, and the total healed.
+ */
+const healBars = function (currentHP, maxHP, heal) {
+  const newHP = [];
+  let remainingHeal = heal;
+  let amountHealed = 0;
+  for (let i = 0; i < currentHP.length; i++) {
+    if (i > 0 && remainingHeal <= 0) {
+      break;
+    }
+    const healed = Math.min(remainingHeal, Math.max(maxHP[i] - currentHP[i], 0));
+    newHP.push(currentHP[i] + healed);
+    amountHealed += healed;
+    remainingHeal -= healed;
+  }
+  return { newHP, amountHealed };
+};
+
+/**
  * Applies damage (or healing, if negative) to a token's bar(s), cascading leftover damage or healing to the next bar;
  * damage never goes below 0 and healing never goes above max. Adds or removes the 0 HP marker, optionally removes
  * the token at 0 HP, and otherwise updates the bars and notifies observers.
@@ -35,9 +81,7 @@ export const applyDamage = function (tokID, name, bar, damageArr, zeroHPmarker, 
   const tok = getObj('graphic', tokID);
   const currentHP = [];
   const maxHP = [];
-  const newHP = [];
-  let amountHealed;
-  let remainingDamage;
+  let newHP;
 
   //Multiple bar values may be present. bar is an array of 1 to 3 elements. Damage will apply to them in order, cascading down if more damage remains.
   if (bar.length > 0) {
@@ -53,38 +97,15 @@ export const applyDamage = function (tokID, name, bar, damageArr, zeroHPmarker, 
   const damage = damageArr.map((e) => Number.parseInt(e)).reduce((a, b) => a + b, 0);
 
   if (damage >= 0) {
-    //damage can't reduce below 0
-    //first bar value
-    newHP.push(Math.max(currentHP[0] - damage, 0));
-    if (damage > currentHP[0] && bar.length > 1) {
-      remainingDamage = damage - currentHP[0];
-      //second bar value
-      newHP.push(Math.max(currentHP[1] - remainingDamage, 0));
-      if (remainingDamage > currentHP[1] && bar.length > 2) {
-        remainingDamage = remainingDamage - currentHP[1];
-        //third bar value
-        newHP.push(Math.max(currentHP[2] - remainingDamage, 0));
-      }
-    }
+    newHP = damageBars(currentHP, damage, bar.length);
     returnString = `Applied ${damage} damage to ${name}`;
   } else {
-    //negative damage = healing! Can't heal above max.
-    //Heal the first bar up to its max, then cascade only the leftover healing to the next bar.
-    //A bar already above its max (e.g. temp HP) is left as-is rather than reduced to max.
-    let remainingHeal = Math.abs(damage);
-    amountHealed = 0;
-    for (let i = 0; i < currentHP.length; i++) {
-      if (i > 0 && remainingHeal <= 0) {
-        break;
-      }
-      const healed = Math.min(remainingHeal, Math.max(maxHP[i] - currentHP[i], 0));
-      newHP.push(currentHP[i] + healed);
-      amountHealed += healed;
-      remainingHeal -= healed;
-    }
+    const healed = healBars(currentHP, maxHP, Math.abs(damage));
+    newHP = healed.newHP;
     //newHP and maxHP are arrays, so compare bar by bar (newHP===maxHP was never true)
     const atMax = newHP.every((hp, idx) => hp >= maxHP[idx]);
-    returnString = atMax ? `Healed ${name} by ${amountHealed} (@Max)` : `Healed ${name} by ${amountHealed}`;
+    const amount = healed.amountHealed;
+    returnString = atMax ? `Healed ${name} by ${amount} (@Max)` : `Healed ${name} by ${amount}`;
   }
 
   if (zeroHPmarker && newHP[bar.length - 1] === 0) {

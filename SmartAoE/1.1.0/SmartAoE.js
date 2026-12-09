@@ -5,7 +5,7 @@
  * Name: SmartAoE
  * Script: SmartAoE.js
  * Version: 1.1.0
- * Built: 2026-12-09T06:03:57.444Z
+ * Built: 2026-12-09T06:12:18.195Z
  */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 const SmartAoEMod = (() => {
@@ -151,6 +151,52 @@ const SmartAoEMod = (() => {
   };
 
   /**
+   * Takes damage from the bars in order: each bar goes no lower than 0, and only damage left over moves to the next.
+   *
+   * @param {number[]} currentHP - Each bar's value.
+   * @param {number} damage - The damage (0 or more).
+   * @param {number} barCount - How many bars take damage.
+   * @returns {number[]} The new values of the bars that changed, in order.
+   */
+  const damageBars = function (currentHP, damage, barCount) {
+    const newHP = [];
+    let remaining = damage;
+    for (let i = 0; i < currentHP.length; i++) {
+      newHP.push(Math.max(currentHP[i] - remaining, 0));
+      if (remaining <= currentHP[i] || barCount <= i + 1) {
+        break;
+      }
+      remaining -= currentHP[i];
+    }
+    return newHP;
+  };
+
+  /**
+   * Heals the first bar up to its max, then moves only the leftover healing to the next bar. A bar already above its
+   * max (e.g. temp HP) is left as it is rather than reduced to max.
+   *
+   * @param {number[]} currentHP - Each bar's value.
+   * @param {number[]} maxHP - Each bar's max.
+   * @param {number} heal - The healing (more than 0).
+   * @returns {{newHP: number[], amountHealed: number}} The new values of the bars that changed, and the total healed.
+   */
+  const healBars = function (currentHP, maxHP, heal) {
+    const newHP = [];
+    let remainingHeal = heal;
+    let amountHealed = 0;
+    for (let i = 0; i < currentHP.length; i++) {
+      if (i > 0 && remainingHeal <= 0) {
+        break;
+      }
+      const healed = Math.min(remainingHeal, Math.max(maxHP[i] - currentHP[i], 0));
+      newHP.push(currentHP[i] + healed);
+      amountHealed += healed;
+      remainingHeal -= healed;
+    }
+    return { newHP, amountHealed };
+  };
+
+  /**
    * Applies damage (or healing, if negative) to a token's bar(s), cascading leftover damage or healing to the next bar;
    * damage never goes below 0 and healing never goes above max. Adds or removes the 0 HP marker, optionally removes
    * the token at 0 HP, and otherwise updates the bars and notifies observers.
@@ -170,9 +216,7 @@ const SmartAoEMod = (() => {
     const tok = getObj('graphic', tokID);
     const currentHP = [];
     const maxHP = [];
-    const newHP = [];
-    let amountHealed;
-    let remainingDamage;
+    let newHP;
 
     //Multiple bar values may be present. bar is an array of 1 to 3 elements. Damage will apply to them in order, cascading down if more damage remains.
     if (bar.length > 0) {
@@ -188,38 +232,15 @@ const SmartAoEMod = (() => {
     const damage = damageArr.map((e) => Number.parseInt(e)).reduce((a, b) => a + b, 0);
 
     if (damage >= 0) {
-      //damage can't reduce below 0
-      //first bar value
-      newHP.push(Math.max(currentHP[0] - damage, 0));
-      if (damage > currentHP[0] && bar.length > 1) {
-        remainingDamage = damage - currentHP[0];
-        //second bar value
-        newHP.push(Math.max(currentHP[1] - remainingDamage, 0));
-        if (remainingDamage > currentHP[1] && bar.length > 2) {
-          remainingDamage = remainingDamage - currentHP[1];
-          //third bar value
-          newHP.push(Math.max(currentHP[2] - remainingDamage, 0));
-        }
-      }
+      newHP = damageBars(currentHP, damage, bar.length);
       returnString = `Applied ${damage} damage to ${name}`;
     } else {
-      //negative damage = healing! Can't heal above max.
-      //Heal the first bar up to its max, then cascade only the leftover healing to the next bar.
-      //A bar already above its max (e.g. temp HP) is left as-is rather than reduced to max.
-      let remainingHeal = Math.abs(damage);
-      amountHealed = 0;
-      for (let i = 0; i < currentHP.length; i++) {
-        if (i > 0 && remainingHeal <= 0) {
-          break;
-        }
-        const healed = Math.min(remainingHeal, Math.max(maxHP[i] - currentHP[i], 0));
-        newHP.push(currentHP[i] + healed);
-        amountHealed += healed;
-        remainingHeal -= healed;
-      }
+      const healed = healBars(currentHP, maxHP, Math.abs(damage));
+      newHP = healed.newHP;
       //newHP and maxHP are arrays, so compare bar by bar (newHP===maxHP was never true)
       const atMax = newHP.every((hp, idx) => hp >= maxHP[idx]);
-      returnString = atMax ? `Healed ${name} by ${amountHealed} (@Max)` : `Healed ${name} by ${amountHealed}`;
+      const amount = healed.amountHealed;
+      returnString = atMax ? `Healed ${name} by ${amount} (@Max)` : `Healed ${name} by ${amount}`;
     }
 
     if (zeroHPmarker && newHP[bar.length - 1] === 0) {
@@ -507,6 +528,27 @@ const SmartAoEMod = (() => {
   };
 
   /**
+   * The bearing from one point to another in radians, 0 = straight up, increasing clockwise (Roll20 y grows
+   * downward). The angle from the horizontal is added to or taken from 90 degrees (right) or 270 (left) depending on
+   * the quadrant. The points must differ.
+   *
+   * @param {{x:number, y:number}} oPt - From.
+   * @param {{x:number, y:number}} cPt - To.
+   * @returns {number} Bearing in radians in [0, 2 pi).
+   */
+  const bearingRadians = function (oPt, cPt) {
+    const deg2rad = Math.PI / 180;
+    const down = cPt.y > oPt.y;
+    if (cPt.x === oPt.x) {
+      return (down ? 180 : 0) * deg2rad; //straight down or up
+    }
+    const smallAngle = Math.atan(Math.abs(cPt.y - oPt.y) / Math.abs(cPt.x - oPt.x));
+    const right = cPt.x > oPt.x;
+    const sign = right === down ? 1 : -1;
+    return (right ? 90 : 270) * deg2rad + sign * smallAngle;
+  };
+
+  /**
    * Returns the bearing from the origin point to the control point, used as the AoE direction. Degrees, 0 = straight
    * up, increasing clockwise (Roll20 y grows downward).
    *
@@ -515,19 +557,10 @@ const SmartAoEMod = (() => {
    * @returns {number} Bearing in degrees in [0, 360); NaN if the two points coincide.
    */
   const getAngle2ControlToken = function (oPt, cPt) {
-    const deg2rad = Math.PI / 180;
     if (cPt.x === oPt.x && cPt.y === oPt.y) {
       return 0; //same point: no direction, treat as straight up (was NaN)
     }
-    const down = cPt.y > oPt.y;
-    if (cPt.x === oPt.x) {
-      return ((down ? 180 : 0) * deg2rad) / deg2rad; //straight down or up
-    }
-    //the angle from the horizontal, added to or taken from 90 (right) or 270 (left) depending on the quadrant
-    const smallAngle = Math.atan(Math.abs(cPt.y - oPt.y) / Math.abs(cPt.x - oPt.x));
-    const right = cPt.x > oPt.x;
-    const sign = right === down ? 1 : -1;
-    return ((right ? 90 : 270) * deg2rad + sign * smallAngle) / deg2rad; //angle expressed in degrees
+    return bearingRadians(oPt, cPt) / (Math.PI / 180); //angle expressed in degrees
   };
 
   /**
@@ -847,85 +880,28 @@ const SmartAoEMod = (() => {
    * distances in pixels. A 3% tolerance is applied to the radius, and a point at the origin always counts as inside.
    * For flat (5e) cones the limit is the straight outer edge rather than the arc.
    *
-   * @param {{x:number, y:number}} pt - Point to test.
+   * @param {{x:number, y:number}} p - Point to test.
    * @param {{x:number, y:number}} oPt - Cone origin.
-   * @param {number} rad - Cone length in pixels.
-   * @param {number} coneDirection - Centre-line bearing in degrees.
-   * @param {number} coneWidth - Full cone angle in degrees.
-   * @param {boolean} isFlatCone - True for a 5e-style triangular cone.
-   * @param {string} [calcType='Euclidean'] - 'Euclidean' or 'PF' distance rules.
-   * @param {number} [gridIncrement=-999] - Page snapping_increment; needed for 'PF'.
-   * @param {number} [scaleNumber=-999] - Page scale_number; needed for 'PF'.
+   * @param {object} cone - rad (length in pixels), coneDirection (centre-line bearing in degrees), coneWidth (full
+   *   angle in degrees) and isFlatCone (true for a 5e-style triangular cone).
    * @returns {boolean} True if the point is inside the cone.
    */
-  const isPointInCone = function (
-    pt,
-    oPt,
-    rad,
-    coneDirection,
-    coneWidth,
-    isFlatCone,
-    calcType = 'Euclidean',
-    gridIncrement = -999,
-    scaleNumber = -999,
-  ) {
+  const isPointInCone = function (p, oPt, cone) {
+    const { rad, coneDirection, coneWidth, isFlatCone } = cone;
     const deg2rad = Math.PI / 180;
-    let pAngle; //the angle between the cone origin and the test pt
-    let smallAngle;
     const startAngle = deg2rad * Math.floor(normalizeTo360deg(coneDirection - coneWidth / 2)); //round down to nearest degree to account for flotaing pt errors
     let endAngle = deg2rad * Math.ceil(normalizeTo360deg(coneDirection + coneWidth / 2)); //round down to nearest degree to account for flotaing pt errors
     const centerAngle = deg2rad * normalizeTo360deg(coneDirection);
     let criticalDist;
 
     //special case: Angle calcs will fail when the pt to check is same as origin point - count this as in the cone.
-    if (Math.round(pt.x) === Math.round(oPt.x) && Math.round(pt.y) === Math.round(oPt.y)) {
+    if (Math.round(p.x) === Math.round(oPt.x) && Math.round(p.y) === Math.round(oPt.y)) {
       return true;
     }
 
     // Calculate polar co-ordinates
-    let polarRadius;
-
-    if (calcType === 'PF' && gridIncrement !== -999 && scaleNumber !== -999) {
-      polarRadius = distBetweenPts(oPt, pt, calcType, gridIncrement, scaleNumber);
-    } else {
-      polarRadius = distBetweenPts(oPt, pt);
-    }
-
-    const dX = Math.abs(pt.x - oPt.x);
-    const dY = Math.abs(pt.y - oPt.y);
-
-    //calculate "smallAngle" - this does not take into account the quadrant in which the angle lies. More tests req'd to determine correct relative angle
-    if (dX === 0) {
-      smallAngle = 90 * deg2rad;
-    } else {
-      smallAngle = Math.atan(dY / dX);
-    }
-
-    if (pt.x < oPt.x && pt.y < oPt.y) {
-      //UL quadrant
-      pAngle = 270 * deg2rad + smallAngle;
-    } else if (pt.x > oPt.x && pt.y < oPt.y) {
-      //UR quadrant
-      pAngle = 90 * deg2rad - smallAngle;
-    } else if (pt.x > oPt.x && pt.y > oPt.y) {
-      //LR quadrant
-      pAngle = 90 * deg2rad + smallAngle;
-    } else if (pt.x < oPt.x && pt.y > oPt.y) {
-      //LL quadrant
-      pAngle = 270 * deg2rad - smallAngle;
-    } else if (pt.x === oPt.x && pt.y < oPt.y) {
-      //straight up
-      pAngle = 0 * deg2rad;
-    } else if (pt.x > oPt.x && pt.y === oPt.y) {
-      //straight right
-      pAngle = 90 * deg2rad;
-    } else if (pt.x === oPt.x && pt.y > oPt.y) {
-      //straight down
-      pAngle = 180 * deg2rad;
-    } else if (pt.x < oPt.x && pt.y === oPt.y) {
-      //straight left
-      pAngle = 270 * deg2rad;
-    }
+    const polarRadius = distBetweenPts(oPt, p);
+    const pAngle = bearingRadians(oPt, p); //the angle between the cone origin and the test pt
 
     //2nd test angle: Add 360deg to pAngle (to handle cases where startAngle is a negative value and endAngle is positive)
     const pAngle360 = pAngle + 360 * deg2rad;
@@ -957,37 +933,28 @@ const SmartAoEMod = (() => {
   /**
    * Finds the point where two line segments cross, used to clip grid cells against AoE edges.
    *
-   * @param {number} p0_x - Segment 1 start x.
-   * @param {number} p0_y - Segment 1 start y.
-   * @param {number} p1_x - Segment 1 end x.
-   * @param {number} p1_y - Segment 1 end y.
-   * @param {number} p2_x - Segment 2 start x.
-   * @param {number} p2_y - Segment 2 start y.
-   * @param {number} p3_x - Segment 2 end x.
-   * @param {number} p3_y - Segment 2 end y.
+   * @param {{x:number, y:number}} p0 - Segment 1 start.
+   * @param {{x:number, y:number}} p1 - Segment 1 end.
+   * @param {{x:number, y:number}} p2 - Segment 2 start.
+   * @param {{x:number, y:number}} p3 - Segment 2 end.
    * @returns {{x:number, y:number}|null} The intersection, or null if the segments do not cross (parallel or
    *   overlapping segments also give null).
    */
-  const getIntersectionPt = function (p0_x, p0_y, p1_x, p1_y, p2_x, p2_y, p3_x, p3_y) {
-    const s1_x = p1_x - p0_x;
-    const s1_y = p1_y - p0_y;
-    const s2_x = p3_x - p2_x;
-    const s2_y = p3_y - p2_y;
+  const getIntersectionPt = function (p0, p1, p2, p3) {
+    const s1_x = p1.x - p0.x;
+    const s1_y = p1.y - p0.y;
+    const s2_x = p3.x - p2.x;
+    const s2_y = p3.y - p2.y;
 
-    const s = (-s1_y * (p0_x - p2_x) + s1_x * (p0_y - p2_y)) / (-s2_x * s1_y + s1_x * s2_y);
-    const t = (s2_x * (p0_y - p2_y) - s2_y * (p0_x - p2_x)) / (-s2_x * s1_y + s1_x * s2_y);
+    const s = (-s1_y * (p0.x - p2.x) + s1_x * (p0.y - p2.y)) / (-s2_x * s1_y + s1_x * s2_y);
+    const t = (s2_x * (p0.y - p2.y) - s2_y * (p0.x - p2.x)) / (-s2_x * s1_y + s1_x * s2_y);
 
     if (s >= 0 && s <= 1 && t >= 0 && t <= 1) {
       // intersection at one point
-      const intX = p0_x + t * s1_x;
-      const intY = p0_y + t * s1_y;
-      return { x: intX, y: intY };
-      //    // overlapping vertical lines
-      //    // overlapping horizontal lines
-    } else {
-      // No intersection
-      return null;
+      return { x: p0.x + t * s1_x, y: p0.y + t * s1_y };
     }
+    // No intersection
+    return null;
   };
 
   /**
@@ -1429,7 +1396,7 @@ const SmartAoEMod = (() => {
    * @returns {Array<pt|null>} One entry per edge (null where they don't cross).
    */
   const getSegmentCrossings = function (a, b, edges) {
-    return edges.map(([p, q]) => getIntersectionPt(a.x, a.y, b.x, b.y, p.x, p.y, q.x, q.y));
+    return edges.map(([p, q]) => getIntersectionPt(a, b, p, q));
   };
 
   /**
@@ -1451,30 +1418,16 @@ const SmartAoEMod = (() => {
    * inside it keeps that cell. For 'PFcircle', cells must also pass a Pathfinder distance check (cell centre, or
    * farthest corner if forceIntersection). All values in pixels.
    *
-   * @param {pt[]} pageGridCenters - Every grid-cell centre on the page.
-   * @param {string} aoeType - 'circle' or 'PFcircle'.
-   * @param {number} minGridArea - Minimum covered fraction of a cell (0-1).
+   * @param {object} area - The page: pageGridCenters (every grid-cell centre), pageGridIncrement, pageScaleNumber (for
+   *   PF distances), and offsetX and offsetY (the origin's offset from the token centre, which widens the search box).
+   * @param {object} circle - aoeType ('circle' or 'PFcircle'), minGridArea (minimum covered fraction of a cell, 0-1),
+   *   rad (radius in pixels) and forceIntersection (for 'PFcircle', test the farthest corner instead of the centre).
    * @param {pt} oPt - Circle centre.
-   * @param {number} rad - Radius in pixels.
-   * @param {number} pageGridIncrement - Page snapping_increment.
-   * @param {number} pageScaleNumber - Page scale_number, for PF distances.
-   * @param {number} offsetX - Horizontal origin offset from the token centre; widens the search box.
-   * @param {number} offsetY - Vertical origin offset; widens the search box.
-   * @param {boolean} forceIntersection - For 'PFcircle', test the farthest corner instead of the centre.
    * @returns {{xVals:number[], yVals:number[]}} Pixel centres of the covered cells.
    */
-  const getCircleLocations = function (
-    pageGridCenters,
-    aoeType,
-    minGridArea,
-    oPt,
-    rad,
-    pageGridIncrement,
-    pageScaleNumber,
-    offsetX,
-    offsetY,
-    forceIntersection,
-  ) {
+  const getCircleLocations = function (area, circle, oPt) {
+    const { pageGridCenters, pageGridIncrement, pageScaleNumber, offsetX, offsetY } = area;
+    const { aoeType, minGridArea, rad, forceIntersection } = circle;
     const cellArea = 70 * 70 * pageGridIncrement * pageGridIncrement;
     const bounds = getOriginGridBounds(oPt, rad, rad, offsetX, offsetY, pageGridCenters, pageGridIncrement);
     let cells = getCoveredCells(
@@ -1590,36 +1543,17 @@ const SmartAoEMod = (() => {
    * inside are kept; partly covered cells are clipped to the cone and kept if the covered area is at least
    * minGridArea of a cell. All values in pixels.
    *
-   * @param {pt[]} pageGridCenters - Every grid-cell centre on the page.
-   * @param {string} aoeType - 'cone', '5econe' or 'PFcone'.
-   * @param {number} minGridArea - Minimum covered fraction of a cell (0-1).
+   * @param {object} area - The page, as for getCircleLocations.
+   * @param {object} cone - aoeType ('cone', '5econe' or 'PFcone'), minGridArea (minimum covered fraction of a cell,
+   *   0-1), coneDirection (centre-line bearing in degrees, 0 = up, clockwise), coneWidth (full angle in degrees) and
+   *   rad (length in pixels).
    * @param {pt} oPt - Cone origin.
-   * @param {number} coneDirection - Centre-line bearing in degrees (0 = up, clockwise).
-   * @param {number} coneWidth - Full cone angle in degrees.
-   * @param {number} rad - Cone length in pixels.
-   * @param {number} pageGridIncrement - Page snapping_increment.
-   * @param {number} pageScaleNumber - Page scale_number, for PF distances.
-   * @param {number} offsetX - Horizontal origin offset from the token centre; widens the search box.
-   * @param {number} offsetY - Vertical origin offset; widens the search box.
-   * @param {number} oWidth - Origin token width in pixels (pads the search box for round cones).
-   * @param {number} oHeight - Origin token height in pixels.
+   * @param {{width:number, height:number}} oSize - Origin token size in pixels (pads the search box for round cones).
    * @returns {{xVals:number[], yVals:number[]}} Pixel centres of the covered cells.
    */
-  const getConeLocations = function (
-    pageGridCenters,
-    aoeType,
-    minGridArea,
-    oPt,
-    coneDirection,
-    coneWidth,
-    rad,
-    pageGridIncrement,
-    pageScaleNumber,
-    offsetX,
-    offsetY,
-    oWidth,
-    oHeight,
-  ) {
+  const getConeLocations = function (area, cone, oPt, oSize) {
+    const { pageGridCenters, pageGridIncrement, pageScaleNumber, offsetX, offsetY } = area;
+    const { aoeType, minGridArea, coneDirection, coneWidth, rad } = cone;
     const isFlatCone = aoeType === '5econe';
     let bbRadX;
     let bbRadY;
@@ -1643,11 +1577,11 @@ const SmartAoEMod = (() => {
       bbRadY = Math.ceil((sizeY * 1.5) / (70 * pageGridIncrement)) * 70 * pageGridIncrement;
     } else {
       coneEndPts = getConeEndPts2(aoeType, oPt, coneDirection, coneWidth, rad, 0);
-      bbRadX = rad + oWidth / 2;
-      bbRadY = rad + oHeight / 2;
+      bbRadX = rad + oSize.width / 2;
+      bbRadY = rad + oSize.height / 2;
     }
 
-    const inCone = (p) => isPointInCone(p, oPt, rad, coneDirection, coneWidth, isFlatCone);
+    const inCone = (p) => isPointInCone(p, oPt, { rad, coneDirection, coneWidth, isFlatCone });
     const coneSides = [
       [oPt, coneEndPts[1]],
       [oPt, coneEndPts[2]],
@@ -2675,7 +2609,7 @@ const SmartAoEMod = (() => {
    * @returns {boolean} True when blocked.
    */
   const isLineBlocked = function (from, to, segments) {
-    return segments.some((s) => getIntersectionPt(from.x, from.y, to.x, to.y, s.a.x, s.a.y, s.b.x, s.b.y) !== null);
+    return segments.some((s) => getIntersectionPt(from, to, s.a, s.b) !== null);
   };
 
   /**
@@ -2776,24 +2710,12 @@ const SmartAoEMod = (() => {
    * @param {object} oTok - Roll20 graphic for the origin token.
    * @param {pt} originPtPx - Origin point.
    * @param {pt} controlPtPx - Control point.
-   * @param {number} offsetX - Origin x offset from the token centre.
-   * @param {number} offsetY - Origin y offset from the token centre.
-   * @param {number} pageGridIncrement - Page snapping_increment.
-   * @param {number} pageScaleNumber - Page scale_number.
-   * @param {object} [wallParams] - From getWallParams; needed only for walls.
+   * @param {object} ctx - offsetX and offsetY (the origin's offset from the token centre), gridIncrement (page
+   *   snapping_increment), scale (page scale_number) and wallParams (from getWallParams; needed only for walls).
    * @returns {{xVals:number[], yVals:number[]}|undefined} Pixel centres of the covered cells.
    */
-  const getPathLocations = function (
-    link,
-    oTok,
-    originPtPx,
-    controlPtPx,
-    offsetX,
-    offsetY,
-    pageGridIncrement,
-    pageScaleNumber,
-    wallParams,
-  ) {
+  const getPathLocations = function (link, oTok, originPtPx, controlPtPx, ctx) {
+    const { offsetX, offsetY, gridIncrement: pageGridIncrement, scale: pageScaleNumber, wallParams } = ctx;
     let locationsArr; //return value - array of pts (x & y)
     let coneDirection = 0; //angle (in degrees) between originPt & controlPt
     let rad = 0; //radius of effect in pixels
@@ -2817,6 +2739,7 @@ const SmartAoEMod = (() => {
         );
       }
     }
+    const area = { pageGridCenters, pageGridIncrement, pageScaleNumber, offsetX, offsetY };
     if (page) {
       const originPtU = convertPtPixels2Units(originPtPx, pageGridIncrement);
       let controlPtU = convertPtPixels2Units(controlPtPx, pageGridIncrement);
@@ -2838,19 +2761,10 @@ const SmartAoEMod = (() => {
             rad = link.radius;
           }
           locationsArr = getConeLocations(
-            pageGridCenters,
-            link.aoeType,
-            link.minGridArea,
+            area,
+            { aoeType: link.aoeType, minGridArea: link.minGridArea, coneDirection, coneWidth: link.coneWidth, rad },
             originPtPx,
-            coneDirection,
-            link.coneWidth,
-            rad,
-            pageGridIncrement,
-            pageScaleNumber,
-            offsetX,
-            offsetY,
-            oWidth,
-            oHeight,
+            { width: oWidth, height: oHeight },
           );
           break;
         case 'square':
@@ -2880,16 +2794,9 @@ const SmartAoEMod = (() => {
             rad = distBetweenPts(originPtPx, controlPtPx);
           }
           locationsArr = getCircleLocations(
-            pageGridCenters,
-            link.aoeType,
-            link.minGridArea,
+            area,
+            { aoeType: link.aoeType, minGridArea: link.minGridArea, rad, forceIntersection: link.forceIntersection },
             originPtPx,
-            rad,
-            pageGridIncrement,
-            pageScaleNumber,
-            offsetX,
-            offsetY,
-            link.forceIntersection,
           );
           break;
         case 'line':
@@ -3024,17 +2931,7 @@ const SmartAoEMod = (() => {
    */
   const drawSquares = function (link, oTok, originPtPx, controlPtPx, wallParams, ctx) {
     //This function returns the coords of the grid area paths (the individual squares)
-    let pathLocations = getPathLocations(
-      link,
-      oTok,
-      originPtPx,
-      controlPtPx,
-      ctx.offsetX,
-      ctx.offsetY,
-      ctx.gridIncrement,
-      ctx.scale,
-      wallParams,
-    );
+    let pathLocations = getPathLocations(link, oTok, originPtPx, controlPtPx, { ...ctx, wallParams });
     //cut the AoE off at walls and closed doors (--blockedBy|walls)
     if (link.blockedBy === 'line' || link.blockedBy === 'spread') {
       pathLocations = filterLocationsByWalls(

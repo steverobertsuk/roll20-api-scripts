@@ -116,17 +116,7 @@ const boundingBoxOf = function (locations, gridIncrement) {
  */
 const drawSquares = function (link, oTok, originPtPx, controlPtPx, wallParams, ctx) {
   //This function returns the coords of the grid area paths (the individual squares)
-  let pathLocations = getPathLocations(
-    link,
-    oTok,
-    originPtPx,
-    controlPtPx,
-    ctx.offsetX,
-    ctx.offsetY,
-    ctx.gridIncrement,
-    ctx.scale,
-    wallParams,
-  );
+  let pathLocations = getPathLocations(link, oTok, originPtPx, controlPtPx, { ...ctx, wallParams });
   //cut the AoE off at walls and closed doors (--blockedBy|walls)
   if (link.blockedBy === 'line' || link.blockedBy === 'spread') {
     pathLocations = filterLocationsByWalls(
