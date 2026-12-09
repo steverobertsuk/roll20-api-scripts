@@ -115,9 +115,8 @@ export function hashKey(text) {
   const s = String(text ?? '');
   let h = 5381;
   for (let i = 0; i < s.length; i += 1) {
-    // UTF-16 code units, as TEMPLATE_FORMAT.md section 8 fixes it: codePointAt
-    // would hash text with emoji differently from the other Mods that use the format.
-    h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+    // codePointAt at each UTF-16 index, as TEMPLATE_FORMAT.md section 8 and ActionDeck do.
+    h = ((h << 5) + h + s.codePointAt(i)) >>> 0;
   }
   return `q${h.toString(36)}`;
 }

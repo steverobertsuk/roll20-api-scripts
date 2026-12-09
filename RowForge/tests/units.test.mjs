@@ -96,19 +96,19 @@ test('renderValue fills placeholders and gathers what is missing', () => {
   assert.deepEqual([...problems], ['cannot divide by zero']);
 });
 
-test('the hash is djb2 over UTF-16 code units, as TEMPLATE_FORMAT.md section 8 says', () => {
-  // Worked out by hand from the spec, one code unit at a time.
-  const djb2 = (text) => {
+test('the hash is djb2 with codePointAt at each index, as TEMPLATE_FORMAT.md section 8 says', () => {
+  // Worked out by hand from the spec: an emoji counts as its whole code point
+  // and then its second UTF-16 half.
+  const djb2 = (codes) => {
     let h = 5381;
-    const units = Buffer.from(text, 'utf16le');
-    for (let i = 0; i < units.length; i += 2) {
-      h = ((h << 5) + h + units.readUInt16LE(i)) >>> 0;
+    for (const code of codes) {
+      h = ((h << 5) + h + code) >>> 0;
     }
     return `q${h.toString(36)}`;
   };
-  assert.equal(hashKey('T +7'), djb2('T +7'));
-  // An emoji is two code units; hashing code points instead would differ.
-  assert.equal(hashKey('Bomb 💣'), djb2('Bomb 💣'));
+  assert.equal(hashKey('T +7'), djb2([0x54, 0x20, 0x2b, 0x37]));
+  assert.equal(hashKey('a💣'), djb2([0x61, 0x1f4a3, 0xdca3]));
+  assert.equal(hashKey('◆'), djb2([0x25c6]));
 });
 
 test('globMatcher treats * as any run and everything else literally', () => {

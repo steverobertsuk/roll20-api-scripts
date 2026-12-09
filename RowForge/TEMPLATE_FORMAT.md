@@ -210,17 +210,19 @@ A placeholder that has no stored answer (the master gained a new `%%ask:…%%` s
 
 ## 8. The hash
 
-The hash of a value is `q` followed by a base-36 number, from the djb2 algorithm over the value's UTF-16 code units:
+The hash of a value is `q` followed by a base-36 number, from the djb2 algorithm run over the value with `codePointAt` at each UTF-16 index (as ActionDeck and RowForge do). For text without emoji or other characters outside the Basic Multilingual Plane this is the same as hashing the code units; for such a character the first step takes the whole code point and the next step its second half.
 
 ```js
 function hashKey(text) {
   let h = 5381;
   for (let i = 0; i < text.length; i += 1) {
-    h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
+    h = ((h << 5) + h + text.codePointAt(i)) >>> 0;
   }
   return `q${h.toString(36)}`;
 }
 ```
+
+Until 2026-12-09 the format used `charCodeAt`. A row written before then whose field holds such a character reads as changed on the sheet at its next re-apply, so that field is kept unless the re-apply is forced.
 
 ## 9. Turning an existing row into a master
 
