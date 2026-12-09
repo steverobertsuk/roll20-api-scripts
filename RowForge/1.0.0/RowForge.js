@@ -5,7 +5,7 @@
  * Name: RowForge
  * Script: RowForge.js
  * Version: 1.0.0
- * Built: 2026-12-08T17:58:06.726Z
+ * Built: 2026-12-09T12:10:09.351Z
  */
 const RowForgeMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const RowForgeMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'RowForge';
   const SCRIPT_VERSION = '1.0.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-08T17:58:06.726Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T12:10:09.351Z';
 
   const STATE_KEY = SCRIPT_NAME;
   const SCHEMA_VERSION = 1;
@@ -160,7 +160,7 @@ const RowForgeMod = (() => {
    * @returns {string} Safe label.
    */
   function escapeQueryLabel(text) {
-    return String(text).replaceAll(/[|,{}&()]/g, (c) => `&#${c.charCodeAt(0)};`);
+    return String(text).replaceAll(/[|,{}&()]/g, (c) => `&#${c.codePointAt(0)};`);
   }
 
   /**
@@ -185,6 +185,8 @@ const RowForgeMod = (() => {
     const s = String(text ?? '');
     let h = 5381;
     for (let i = 0; i < s.length; i += 1) {
+      // UTF-16 code units, as TEMPLATE_FORMAT.md section 8 fixes it: codePointAt
+      // would hash text with emoji differently from the other Mods that use the format.
       h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
     }
     return `q${h.toString(36)}`;
@@ -214,7 +216,7 @@ const RowForgeMod = (() => {
         new RegExp(
           `^${pattern
             .split('*')
-            .map((part) => part.replaceAll(/[.+?^${}()|[\]\\]/g, '\\$&'))
+            .map((part) => part.replaceAll(/[.+?^${}()|[\]\\]/g, String.raw`\$&`))
             .join('.*')}$`,
           'i'
         )
@@ -232,9 +234,22 @@ const RowForgeMod = (() => {
     try {
       const value = JSON.parse(String(text ?? ''));
       return isRecord(value) ? value : null;
-    } catch (e) {
+    } catch {
+      // Text that is not JSON is simply not a record.
       return null;
     }
+  }
+
+  /**
+   * Reads a record's own value for a key typed by a user, so that names such
+   * as "constructor" never reach the object's built-in properties.
+   *
+   * @param {object|null|undefined} record The record.
+   * @param {string} key The key.
+   * @returns {*} The value, or undefined when the record has no such key of its own.
+   */
+  function ownValue(record, key) {
+    return record && Object.hasOwn(record, key) ? record[key] : undefined;
   }
 
   const CHAT_CARD_STYLE = [
@@ -1441,10 +1456,183 @@ const RowForgeMod = (() => {
     min: Math.min,
     max: Math.max,
   };
-  const CALC_TOKEN =
-    /\s*(?:(\d+(?:\.\d+)?|\.\d+)|@\{([^}|]+)(?:\|(max))?\}|([a-z_]\w*)|(<=|>=|==|!=|[-+*/(),<>]))/iy;
+  // The kinds of token in a calculation, tried in this order at each position.
+  const CALC_TOKENS = [
+    [/(\d+(?:\.\d+)?|\.\d+)/y, (m) => ({ type: 'num', value: Number(m[1]) })],
+    [
+      /@\{([^}|]+)(?:\|(max))?\}/iy,
+      (m) => ({ type: 'ref', name: m[1].trim(), which: m[2] ? 'max' : 'current' }),
+    ],
+    [/([a-z_]\w*)/iy, (m) => ({ type: 'id', value: m[1] })],
+    [/(<=|>=|==|!=|[-+*/(),<>])/y, (m) => ({ type: 'op', value: m[1] })],
+  ];
+  const CALC_SPACE = /\s+/y;
+  // Comparisons give 1 or 0.
+  const CALC_OPERATORS = {
+    '+': (a, b) => a + b,
+    '-': (a, b) => a - b,
+    '*': (a, b) => a * b,
+    '/': (a, b) => {
+      if (b === 0) {
+        throw new Error('cannot divide by zero');
+      }
+      return a / b;
+    },
+    '<': (a, b) => Number(a < b),
+    '>': (a, b) => Number(a > b),
+    '<=': (a, b) => Number(a <= b),
+    '>=': (a, b) => Number(a >= b),
+    '==': (a, b) => Number(a === b),
+    '!=': (a, b) => Number(a !== b),
+  };
   // How many times a value that is itself one reference is followed.
   const CALC_FOLLOW = 5;
+  // A plain number, as text.
+  const PLAIN_NUMBER = /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+
+  /**
+   * Reads the token that starts at a position.
+   *
+   * @param {string} source The calculation.
+   * @param {number} at Where the token starts.
+   * @returns {{token: object, end: number}|null} The token and where it ends, or null.
+   */
+  function readCalcToken(source, at) {
+    for (const [re, make] of CALC_TOKENS) {
+      re.lastIndex = at;
+      const m = re.exec(source);
+      if (m) {
+        return { token: make(m), end: re.lastIndex };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Splits a calculation into tokens.
+   *
+   * @param {string} source The calculation.
+   * @returns {object[]|null} The tokens, or null when some text is not a token.
+   */
+  function tokenizeCalc(source) {
+    const tokens = [];
+    let at = 0;
+    while (at < source.length) {
+      CALC_SPACE.lastIndex = at;
+      if (CALC_SPACE.exec(source)) {
+        at = CALC_SPACE.lastIndex;
+        continue;
+      }
+      const read = readCalcToken(source, at);
+      if (!read) {
+        return null;
+      }
+      tokens.push(read.token);
+      at = read.end;
+    }
+    return tokens;
+  }
+
+  /**
+   * A recursive-descent reader over calculation tokens.
+   */
+  class CalcParser {
+    /**
+     * @param {object[]} tokens The tokens.
+     */
+    constructor(tokens) {
+      this.tokens = tokens;
+      this.pos = 0;
+    }
+
+    fail() {
+      throw new Error('syntax');
+    }
+
+    take(value) {
+      const token = this.tokens[this.pos];
+      if (token?.type === 'op' && token.value === value) {
+        this.pos += 1;
+        return true;
+      }
+      return false;
+    }
+
+    expect(value) {
+      if (!this.take(value)) {
+        this.fail();
+      }
+    }
+
+    binary(next, ops) {
+      let left = next();
+      while (this.tokens[this.pos]?.type === 'op' && ops.includes(this.tokens[this.pos].value)) {
+        const op = this.tokens[this.pos].value;
+        this.pos += 1;
+        left = { op, left, right: next() };
+      }
+      return left;
+    }
+
+    comparison() {
+      return this.binary(() => this.sum(), ['<', '>', '<=', '>=', '==', '!=']);
+    }
+
+    sum() {
+      return this.binary(() => this.product(), ['+', '-']);
+    }
+
+    product() {
+      return this.binary(() => this.primary(), ['*', '/']);
+    }
+
+    // A name is a function only when a bracket follows; otherwise it is a reference.
+    nameOrCall(name) {
+      const fn = name.toLowerCase();
+      if (!Object.hasOwn(CALC_FUNCTIONS, fn) || !this.take('(')) {
+        return { ref: name, which: 'current' };
+      }
+      const args = [];
+      do {
+        args.push(this.comparison());
+      } while (this.take(','));
+      this.expect(')');
+      return { fn, args };
+    }
+
+    primary() {
+      const token = this.tokens[this.pos];
+      if (!token) {
+        return this.fail();
+      }
+      this.pos += 1;
+      switch (token.type) {
+        case 'num':
+          return { num: token.value };
+        case 'ref':
+          return { ref: token.name, which: token.which };
+        case 'id':
+          return this.nameOrCall(token.value);
+        default:
+          return this.operator(token.value);
+      }
+    }
+
+    operator(value) {
+      if (value === '(') {
+        const inner = this.comparison();
+        this.expect(')');
+        return inner;
+      }
+      if (value === '-') {
+        return { op: '*', left: { num: -1 }, right: this.primary() };
+      }
+      if (value === '+') {
+        return this.primary();
+      }
+      return this.fail();
+    }
+  }
 
   /**
    * Reads a calculation into a tree. Numbers, + - * /, brackets, comparisons
@@ -1456,93 +1644,16 @@ const RowForgeMod = (() => {
    * @returns {object|null} The tree, or null when the text is not a calculation.
    */
   function parseCalc(text) {
-    const tokens = [];
-    CALC_TOKEN.lastIndex = 0;
-    let at = 0;
-    const source = String(text ?? '');
-    while (at < source.length) {
-      if (/^\s*$/.test(source.slice(at))) {
-        break;
-      }
-      CALC_TOKEN.lastIndex = at;
-      const m = CALC_TOKEN.exec(source);
-      if (!m) {
-        return null;
-      }
-      at = CALC_TOKEN.lastIndex;
-      if (m[1] !== undefined) {
-        tokens.push({ type: 'num', value: Number(m[1]) });
-      } else if (m[2] !== undefined) {
-        tokens.push({ type: 'ref', name: m[2].trim(), which: m[3] ? 'max' : 'current' });
-      } else if (m[4] !== undefined) {
-        tokens.push({ type: 'id', value: m[4] });
-      } else {
-        tokens.push({ type: 'op', value: m[5] });
-      }
+    const tokens = tokenizeCalc(String(text ?? ''));
+    if (!tokens) {
+      return null;
     }
-    let pos = 0;
-    const peek = (value) => tokens[pos]?.type === 'op' && tokens[pos].value === value;
-    const take = (value) => (peek(value) ? ((pos += 1), true) : false);
-    const fail = () => {
-      throw new Error('syntax');
-    };
-    let additive;
-    const primary = () => {
-      const token = tokens[pos];
-      if (!token) {
-        fail();
-      }
-      pos += 1;
-      if (token.type === 'num') {
-        return { num: token.value };
-      }
-      if (token.type === 'ref') {
-        return { ref: token.name, which: token.which };
-      }
-      if (token.type === 'id') {
-        const fn = token.value.toLowerCase();
-        // A name is a function only when a bracket follows; otherwise it is a reference.
-        if (!Object.hasOwn(CALC_FUNCTIONS, fn) || !take('(')) {
-          return { ref: token.value, which: 'current' };
-        }
-        const args = [];
-        do {
-          args.push(additive());
-        } while (take(','));
-        if (!take(')')) {
-          fail();
-        }
-        return { fn, args };
-      }
-      if (token.value === '(') {
-        const inner = additive();
-        if (!take(')')) {
-          fail();
-        }
-        return inner;
-      }
-      if (token.value === '-' || token.value === '+') {
-        const operand = primary();
-        return token.value === '-' ? { op: '*', left: { num: -1 }, right: operand } : operand;
-      }
-      return fail();
-    };
-    const binary = (next, ops) => () => {
-      let left = next();
-      while (tokens[pos]?.type === 'op' && ops.includes(tokens[pos].value)) {
-        const op = tokens[pos].value;
-        pos += 1;
-        left = { op, left, right: next() };
-      }
-      return left;
-    };
-    const multiplicative = binary(primary, ['*', '/']);
-    const sum = binary(multiplicative, ['+', '-']);
-    additive = binary(sum, ['<', '>', '<=', '>=', '==', '!=']);
+    const parser = new CalcParser(tokens);
     try {
-      const tree = additive();
-      return pos === tokens.length ? tree : null;
-    } catch (e) {
+      const tree = parser.comparison();
+      return parser.pos === tokens.length ? tree : null;
+    } catch {
+      // A parse error means the calculation is not valid: the caller reports it.
       return null;
     }
   }
@@ -1563,7 +1674,7 @@ const RowForgeMod = (() => {
       if (text === '') {
         return 0;
       }
-      if (/^[-+]?(\d+\.?\d*|\.\d+)$/.test(text)) {
+      if (PLAIN_NUMBER.test(text)) {
         return Number(text);
       }
       const again = /^@\{([^}|]+)(?:\|(max))?\}$/.exec(text);
@@ -1592,33 +1703,10 @@ const RowForgeMod = (() => {
     if ('fn' in tree) {
       return CALC_FUNCTIONS[tree.fn](...tree.args.map((arg) => evaluateCalc(arg, lookup)));
     }
-    const a = evaluateCalc(tree.left, lookup);
-    const b = evaluateCalc(tree.right, lookup);
-    switch (tree.op) {
-      case '+':
-        return a + b;
-      case '-':
-        return a - b;
-      case '*':
-        return a * b;
-      case '/':
-        if (b === 0) {
-          throw new Error('cannot divide by zero');
-        }
-        return a / b;
-      case '<':
-        return a < b ? 1 : 0;
-      case '>':
-        return a > b ? 1 : 0;
-      case '<=':
-        return a <= b ? 1 : 0;
-      case '>=':
-        return a >= b ? 1 : 0;
-      case '==':
-        return a === b ? 1 : 0;
-      default:
-        return a !== b ? 1 : 0;
-    }
+    return CALC_OPERATORS[tree.op](
+      evaluateCalc(tree.left, lookup),
+      evaluateCalc(tree.right, lookup)
+    );
   }
 
   /**
@@ -1643,40 +1731,80 @@ const RowForgeMod = (() => {
     if (SIMPLE.has(kind)) {
       return body === undefined ? { kind } : null;
     }
-    if (body === undefined) {
+    if (body === undefined || !Object.hasOwn(PLACEHOLDER_READERS, kind)) {
       return null;
     }
-    if (kind === 'calc') {
-      const tree = parseCalc(body);
-      return tree ? { kind, tree } : null;
-    }
-    if (kind === 'field') {
-      const name = body.trim();
-      return /^[\w-]+$/.test(name) ? { kind, name } : null;
-    }
-    if (kind === 'attr') {
-      const m = /^([^|{}]+?)\s*(?:\|\s*(max)\s*)?$/i.exec(body.trim());
-      return m ? { kind, attr: m[1].trim(), which: m[2] ? 'max' : 'current' } : null;
-    }
+    return PLACEHOLDER_READERS[kind](body);
+  }
+
+  /**
+   * Splits a placeholder body at its bars, checking the part before the first.
+   *
+   * @param {string} body The text after the colon.
+   * @returns {{first: string, rest: string[]}|null} The parts, or null when the first is not a label.
+   */
+  function labelParts(body) {
     const [head, ...rest] = body.split('|');
     const first = head.trim();
-    if (!first || BAD_LABEL.test(first)) {
+    return !first || BAD_LABEL.test(first) ? null : { first, rest };
+  }
+
+  /**
+   * Reads the body of %%attr:name%% or %%attr:name|max%%.
+   *
+   * @param {string} body The text after the colon.
+   * @returns {Placeholder|null} The placeholder.
+   */
+  function readAttrPlaceholder(body) {
+    const parts = body.trim().split('|');
+    const attr = parts[0].trim();
+    if (!attr || /[{}]/.test(attr) || parts.length > 2) {
       return null;
     }
-    if (kind === 'ask') {
-      return { kind, label: first, options: rest };
+    if (parts.length === 2 && parts[1].trim().toLowerCase() !== 'max') {
+      return null;
     }
-    if (kind === 'pick') {
-      const field = (rest[0] || '').trim();
-      if (rest.length > 1 || !/^[^_#\s]+(#\w+)?$/.test(first) || (rest.length === 1 && !field)) {
-        return null;
-      }
-      const [section, tag] = first.split('#');
-      const key = tag ? `${section.toLowerCase()}#${tag}` : section.toLowerCase();
-      return { kind, key, section, field };
-    }
-    return null;
+    return { kind: 'attr', attr, which: parts.length === 2 ? 'max' : 'current' };
   }
+
+  /**
+   * Reads the body of %%pick:section%%, %%pick:section#tag%% or %%pick:section|field%%.
+   *
+   * @param {string} body The text after the colon.
+   * @returns {Placeholder|null} The placeholder.
+   */
+  function readPickPlaceholder(body) {
+    const parts = labelParts(body);
+    if (!parts) {
+      return null;
+    }
+    const { first, rest } = parts;
+    const field = (rest[0] || '').trim();
+    if (rest.length > 1 || !/^[^_#\s]+(#\w+)?$/.test(first) || (rest.length === 1 && !field)) {
+      return null;
+    }
+    const [section, tag] = first.split('#');
+    const key = tag ? `${section.toLowerCase()}#${tag}` : section.toLowerCase();
+    return { kind: 'pick', key, section, field };
+  }
+
+  // Readers for placeholders that need a body, by kind.
+  const PLACEHOLDER_READERS = {
+    calc: (body) => {
+      const tree = parseCalc(body);
+      return tree ? { kind: 'calc', tree } : null;
+    },
+    field: (body) => {
+      const name = body.trim();
+      return /^[\w-]+$/.test(name) ? { kind: 'field', name } : null;
+    },
+    attr: readAttrPlaceholder,
+    ask: (body) => {
+      const parts = labelParts(body);
+      return parts ? { kind: 'ask', label: parts.first, options: parts.rest } : null;
+    },
+    pick: readPickPlaceholder,
+  };
 
   /**
    * Lists what a set of values asks for.
@@ -1737,49 +1865,53 @@ const RowForgeMod = (() => {
       if (!found) {
         return whole;
       }
-      if (found.kind === 'ask') {
-        if (ctx.ask && Object.hasOwn(ctx.ask, found.label)) {
-          return String(ctx.ask[found.label]);
-        }
-        missing?.add(`ask:${found.label}`);
-        return whole;
-      }
-      if (found.kind === 'pick') {
-        const rowId = ctx.pick?.[found.key];
-        if (!rowId) {
-          missing?.add(`pick:${found.key}`);
-          return whole;
-        }
-        if (!found.field) {
-          return rowId;
-        }
-        return ctx.readField?.(found.section, rowId, found.field) ?? '';
-      }
-      if (found.kind === 'attr') {
-        return ctx.readAttr?.(found.attr, found.which) ?? '';
-      }
-      if (found.kind === 'field') {
-        try {
-          return ctx.field?.(found.name) ?? '';
-        } catch (e) {
-          problems?.add(e.message);
-          return whole;
-        }
-      }
-      if (found.kind === 'calc') {
-        try {
-          return calcText(evaluateCalc(found.tree, ctx.lookup || (() => undefined)));
-        } catch (e) {
-          problems?.add(e.message);
-          return whole;
-        }
-      }
-      if (found.kind === 'characterid') {
-        return ctx.characterId ?? '';
-      }
-      return ctx[found.kind] ?? '';
+      const render = PLACEHOLDER_RENDERERS[found.kind];
+      return render ? render(found, ctx, whole, missing, problems) : (ctx[found.kind] ?? '');
     });
   }
+
+  /**
+   * Wraps a renderer that can fail: the reason is gathered and the placeholder left.
+   *
+   * @param {(found: Placeholder, ctx: RenderContext) => string} fn The renderer.
+   * @returns {Function} The wrapped renderer.
+   */
+  function reporting(fn) {
+    return (found, ctx, whole, missing, problems) => {
+      try {
+        return fn(found, ctx);
+      } catch (e) {
+        problems?.add(e.message);
+        return whole;
+      }
+    };
+  }
+
+  // How each placeholder kind is filled in; the plain kinds read ctx[kind].
+  const PLACEHOLDER_RENDERERS = {
+    ask: (found, ctx, whole, missing) => {
+      if (ctx.ask && Object.hasOwn(ctx.ask, found.label)) {
+        return String(ctx.ask[found.label]);
+      }
+      missing?.add(`ask:${found.label}`);
+      return whole;
+    },
+    pick: (found, ctx, whole, missing) => {
+      const rowId =
+        ctx.pick && Object.hasOwn(ctx.pick, found.key) ? ctx.pick[found.key] : undefined;
+      if (!rowId) {
+        missing?.add(`pick:${found.key}`);
+        return whole;
+      }
+      return found.field ? (ctx.readField?.(found.section, rowId, found.field) ?? '') : rowId;
+    },
+    attr: (found, ctx) => ctx.readAttr?.(found.attr, found.which) ?? '',
+    field: reporting((found, ctx) => ctx.field?.(found.name) ?? ''),
+    calc: reporting((found, ctx) =>
+      calcText(evaluateCalc(found.tree, ctx.lookup || (() => undefined)))
+    ),
+    characterid: (found, ctx) => ctx.characterId ?? '',
+  };
 
   /**
    * Escapes text for use inside a regular expression.
@@ -1788,7 +1920,7 @@ const RowForgeMod = (() => {
    * @returns {string} Escaped text.
    */
   function escapeRegExp(text) {
-    return text.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
   }
 
   /**
@@ -2126,7 +2258,7 @@ const RowForgeMod = (() => {
     for (const section of [...sections].sort()) {
       for (const row of listRows(character.id, section)) {
         const name = rowName(row, candidates);
-        if (name && name.toLowerCase().startsWith(prefix)) {
+        if (name?.toLowerCase().startsWith(prefix)) {
           masters.push(toMaster(character, row));
         }
       }
@@ -2365,7 +2497,10 @@ const RowForgeMod = (() => {
    */
   function badPicks(target, picks, chosen) {
     return picks
-      .filter(({ key, section }) => chosen[key] && !getRow(target.id, section, chosen[key]))
+      .filter(({ key, section }) => {
+        const rowId = ownValue(chosen, key);
+        return rowId && !getRow(target.id, section, rowId);
+      })
       .map(({ key }) => key);
   }
 
@@ -2413,8 +2548,9 @@ const RowForgeMod = (() => {
       }
     }
     for (const { key } of needs.picks) {
-      if (answers.pick?.[key]) {
-        pick[key] = String(answers.pick[key]);
+      const chosen = ownValue(answers.pick, key);
+      if (chosen) {
+        pick[key] = String(chosen);
       }
     }
     return { ask, pick };
@@ -2541,6 +2677,72 @@ const RowForgeMod = (() => {
   }
 
   /**
+   * Decides what a re-apply does with one value of one field: leave it (it
+   * already holds the master's text), write it, or keep a hand-made change.
+   *
+   * @param {import('./sheet.js').Row} row The row.
+   * @param {string} field Field name.
+   * @param {'current'|'max'} which Which value.
+   * @param {string} value The master's text for it.
+   * @param {Record<string, string>} applied Hashes of what was last written; updated here.
+   * @param {boolean} force Overwrite hand-made changes.
+   * @returns {'same'|'write'|'keep'|'skip'} What to do.
+   */
+  function compareValue(row, field, which, value, applied, force) {
+    const key = which === 'max' ? `${field}|max` : field;
+    const now = fieldValue(row, field, which);
+    if (which === 'max' && value === '' && !now) {
+      return 'skip';
+    }
+    if (now === value) {
+      applied[key] = hashKey(value);
+      return 'same';
+    }
+    if (force || !now || applied[key] === hashKey(now)) {
+      applied[key] = hashKey(value);
+      return 'write';
+    }
+    return 'keep';
+  }
+
+  /**
+   * Works out, field by field, what a re-apply writes and keeps.
+   *
+   * @param {Master} master Master.
+   * @param {import('./sheet.js').Row} row The row.
+   * @param {{field: string, current: string, max: string}[]} fields The master's text for each field.
+   * @param {Record<string, string>} applied Hashes of what was last written; updated here.
+   * @param {boolean} force Overwrite hand-made changes.
+   * @returns {{writes: {field: string, values: object}[], written: string[], kept: string[], same: number}} The plan.
+   */
+  function planReapply(master, row, fields, applied, force) {
+    const plan = { writes: [], written: [], kept: [], same: 0 };
+    const once = onceTest(master);
+    for (const { field, current, max } of fields.filter(({ field: f }) => !once(f))) {
+      const values = {};
+      for (const [which, value] of [
+        ['current', current],
+        ['max', max],
+      ]) {
+        const key = which === 'max' ? `${field}|max` : field;
+        const action = compareValue(row, field, which, value, applied, force);
+        if (action === 'same') {
+          plan.same += 1;
+        } else if (action === 'write') {
+          values[which] = value;
+          plan.written.push(key);
+        } else if (action === 'keep') {
+          plan.kept.push(key);
+        }
+      }
+      if (Object.keys(values).length) {
+        plan.writes.push({ field, values });
+      }
+    }
+    return plan;
+  }
+
+  /**
    * Pushes a master's current text to a row made from it. Fields changed by
    * hand since they were last written are left alone unless forced.
    *
@@ -2571,40 +2773,11 @@ const RowForgeMod = (() => {
       return { ok: false, error: 'badCalc', problems, name: ctx.name };
     }
     const applied = isRecord(tracking.applied) ? { ...tracking.applied } : {};
-    const written = [];
-    const kept = [];
-    let same = 0;
-    const once = onceTest(master);
-    for (const { field, current, max } of fields) {
-      if (once(field)) {
-        continue;
-      }
-      const values = {};
-      for (const [which, value] of [
-        ['current', current],
-        ['max', max],
-      ]) {
-        const key = which === 'max' ? `${field}|max` : field;
-        const now = fieldValue(row, field, which);
-        if (which === 'max' && value === '' && !now) {
-          continue;
-        }
-        if (now === value) {
-          same += 1;
-          applied[key] = hashKey(value);
-        } else if (force || !now || (applied[key] && applied[key] === hashKey(now))) {
-          values[which] = value;
-          written.push(key);
-          applied[key] = hashKey(value);
-        } else {
-          kept.push(key);
-        }
-      }
-      if (!preview && Object.keys(values).length) {
+    const { writes, written, kept, same } = planReapply(master, row, fields, applied, force);
+    if (!preview) {
+      for (const { field, values } of writes) {
         writeField(character.id, row, field, values);
       }
-    }
-    if (!preview) {
       const record = { ...tracking, applied, by: `${SCRIPT_NAME} ${SCRIPT_VERSION}` };
       record.master = trackingRecord(master, {}, {}, false).master;
       writeField(character.id, row, TRACK_FIELD, { current: JSON.stringify(record) }, true);
@@ -2638,7 +2811,7 @@ const RowForgeMod = (() => {
       ...needs.asks
         .filter(({ label }) => !Object.hasOwn(used.ask, label))
         .map((a) => `ask:${a.label}`),
-      ...needs.picks.filter(({ key }) => !used.pick[key]).map((p) => `pick:${p.key}`),
+      ...needs.picks.filter(({ key }) => !ownValue(used.pick, key)).map((p) => `pick:${p.key}`),
     ];
     if (missing.length) {
       return { ok: false, error: 'missing', missing };
@@ -2787,7 +2960,7 @@ const RowForgeMod = (() => {
    * @returns {string} Safe text.
    */
   function queryText(text) {
-    return String(text).replaceAll(/[{}]/g, (c) => `&#${c.charCodeAt(0)};`);
+    return String(text).replaceAll(/[{}]/g, (c) => `&#${c.codePointAt(0)};`);
   }
 
   /**
@@ -2997,6 +3170,55 @@ const RowForgeMod = (() => {
   }
 
   /**
+   * Groups rows made from masters by the master they came from.
+   *
+   * @param {{tracking: object}[]} rows Tracked rows.
+   * @returns {Map<string, object[]>} Rows by a title naming their master.
+   */
+  function groupByMaster(rows) {
+    const groups = new Map();
+    for (const item of rows) {
+      const ref = item.tracking.master;
+      const key = `${ref.name} (${ref.character} · ${ref.section})`;
+      if (!groups.has(key)) {
+        groups.set(key, []);
+      }
+      groups.get(key).push(item);
+    }
+    return groups;
+  }
+
+  /**
+   * Builds one line of the rows list: the row's name and its buttons.
+   *
+   * @param {{character: object, row: object, tracking: object}} item Tracked row.
+   * @param {string[]} candidates Name fields.
+   * @param {string} lang Language.
+   * @returns {string} HTML.
+   */
+  function rowLine({ character, row, tracking }, candidates, lang) {
+    const ref = refOf(character, row);
+    const buttons = [
+      buildSecondaryButton(t('buttons.reapply', lang), `${COMMAND} reapply --row ${ref}`),
+      buildSecondaryButton(t('buttons.forget', lang), `${COMMAND} forget --row ${ref}`),
+    ];
+    if (!tracking.attached) {
+      const prompt = `?{${queryText(t('prompts.delete', lang))}|${t('prompts.no', lang)},no|${t('prompts.yes', lang)},yes}`;
+      buttons.push(
+        buildSecondaryButton(
+          t('buttons.delete', lang),
+          `${COMMAND} delete --row ${ref} --confirm ${prompt}`
+        )
+      );
+    }
+    return buildRow(
+      `${character.get('name')}: ${rowName(row, candidates) || row.id}`,
+      buttons.join(''),
+      true
+    );
+  }
+
+  /**
    * Shows the rows made from masters, with their buttons.
    *
    * @param {string} playerId Who asked.
@@ -3011,49 +3233,19 @@ const RowForgeMod = (() => {
     if (rows.length === 0) {
       body.push(`<div>${escapeForChat(t('messages.noRows', lang))}</div>`);
     }
-    const groups = new Map();
-    for (const item of rows) {
-      const ref = item.tracking.master;
-      const key = `${ref.name} (${ref.character} · ${ref.section})`;
-      if (!groups.has(key)) {
-        groups.set(key, []);
-      }
-      groups.get(key).push(item);
-    }
     let shown = 0;
-    for (const [title, items] of groups) {
+    for (const [title, items] of groupByMaster(rows)) {
       body.push(buildSectionLabel(title));
       if (!masterOf(items[0].tracking)) {
         body.push(
           `<div style="font-size:0.85em">${escapeForChat(t('messages.masterGone', lang))}</div>`
         );
       }
-      for (const { character, row, tracking } of items) {
-        if (shown >= LIST_LIMIT) {
-          continue;
-        }
-        shown += 1;
-        const ref = refOf(character, row);
-        const buttons = [
-          buildSecondaryButton(t('buttons.reapply', lang), `${COMMAND} reapply --row ${ref}`),
-          buildSecondaryButton(t('buttons.forget', lang), `${COMMAND} forget --row ${ref}`),
-        ];
-        if (!tracking.attached) {
-          buttons.push(
-            buildSecondaryButton(
-              t('buttons.delete', lang),
-              `${COMMAND} delete --row ${ref} --confirm ?{${queryText(t('prompts.delete', lang))}|${t('prompts.no', lang)},no|${t('prompts.yes', lang)},yes}`
-            )
-          );
-        }
-        body.push(
-          buildRow(
-            `${character.get('name')}: ${rowName(row, candidates) || row.id}`,
-            buttons.join(''),
-            true
-          )
-        );
+      const room = Math.max(0, LIST_LIMIT - shown);
+      for (const item of items.slice(0, room)) {
+        body.push(rowLine(item, candidates, lang));
       }
+      shown += Math.min(room, items.length);
     }
     if (rows.length > shown) {
       body.push(
@@ -3085,6 +3277,7 @@ const RowForgeMod = (() => {
         continue;
       }
       const label = t(`settings.${key}.label`, lang);
+      const help = escapeForChat(t(`settings.${key}.help`, lang));
       body.push(
         buildRow(
           `${label}: ${settings[key] || '—'}`,
@@ -3094,7 +3287,7 @@ const RowForgeMod = (() => {
           ),
           true
         ),
-        `<div style="font-size:0.85em;margin-bottom:4px">${escapeForChat(t(`settings.${key}.help`, lang))}</div>`
+        `<div style="font-size:0.85em;margin-bottom:4px">${help}</div>`
       );
     }
     body.push(
@@ -3115,10 +3308,11 @@ const RowForgeMod = (() => {
    */
   function showHelp(playerId) {
     const lang = getLang();
-    const lines = COMMAND_LIST.map(
-      ([cmd, key]) =>
-        `<div style="margin:2px 0"><code>${escapeForChat(`${COMMAND} ${cmd}`.trim())}</code><br><span style="font-size:0.85em">${escapeForChat(t(`help.${key}`, lang))}</span></div>`
-    );
+    const lines = COMMAND_LIST.map(([cmd, key]) => {
+      const usage = escapeForChat(`${COMMAND} ${cmd}`.trim());
+      const text = escapeForChat(t(`help.${key}`, lang));
+      return `<div style="margin:2px 0"><code>${usage}</code><br><span style="font-size:0.85em">${text}</span></div>`;
+    });
     const handout = findObjs({ _type: 'handout', name: HANDOUT_HELP_NAME })[0];
     const link = handout
       ? buildButtonGrid(
@@ -3168,9 +3362,8 @@ const RowForgeMod = (() => {
    */
   function table(headings, rows) {
     const head = headings.map((h) => `<th style="${STYLE.th}">${escapeHtml(h)}</th>`).join('');
-    const body = rows
-      .map((cells) => `<tr>${cells.map((c) => `<td style="${STYLE.td}">${c}</td>`).join('')}</tr>`)
-      .join('');
+    const cell = (c) => `<td style="${STYLE.td}">${c}</td>`;
+    const body = rows.map((cells) => `<tr>${cells.map(cell).join('')}</tr>`).join('');
     return `<table style="${STYLE.table}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   }
 
@@ -3202,7 +3395,10 @@ const RowForgeMod = (() => {
     const code = (text) => `<span style="${STYLE.code}">${escapeHtml(text)}</span>`;
     const pre = (text) => `<div style="${STYLE.pre}">${escapeHtml(text)}</div>`;
     const p = (key) => `<p style="${STYLE.p}">${h(key)}</p>`;
-    const section = (key, body) => `<h2 style="${STYLE.h2}">${h(`${key}.heading`)}</h2>${body}`;
+    const section = (key, body) => {
+      const heading = h(`${key}.heading`);
+      return `<h2 style="${STYLE.h2}">${heading}</h2>${body}`;
+    };
     const pairs = (key) =>
       (Array.isArray(raw(key)) ? raw(key) : []).map(([a, b]) => [code(a), escapeHtml(b)]);
     const commands = COMMAND_LIST.map(([cmd, key]) => [
@@ -3218,6 +3414,7 @@ const RowForgeMod = (() => {
       ]);
     const { maintainer } = AUTHOR_LINKS;
     const example = raw('example') || {};
+    const adoptCommand = `${COMMAND} ${t('handout.adopt.command', lang)}`;
 
     return `<div style="${STYLE.outer}${getDirectionStyle(lang)}">
     <div style="${STYLE.header}">
@@ -3232,7 +3429,7 @@ const RowForgeMod = (() => {
       `${p('example.intro')}${p('example.before')}${pre(example.beforeText || '')}${p('example.after')}${pre(example.afterText || '')}${list(example.steps, true)}${p('example.result')}${pre(example.resultText || '')}`
     )}
     ${section('reapply', list(raw('reapply.points')))}
-    ${section('adopt', `${p('adopt.intro')}${pre(`${COMMAND} ${t('handout.adopt.command', lang)}`)}${list(raw('adopt.points'))}`)}
+    ${section('adopt', `${p('adopt.intro')}${pre(adoptCommand)}${list(raw('adopt.points'))}`)}
     ${section('skipped', list(raw('skipped.points')))}
     ${section('commands', `${p('commands.intro')}${table([t('handout.commands.colCommand', lang), t('handout.commands.colDesc', lang)], commands)}`)}
     ${section('settings', `${p('settings.intro')}${table([t('handout.settings.colKey', lang), t('handout.settings.colDesc', lang), t('handout.settings.colDefault', lang)], settings)}`)}
@@ -3265,6 +3462,42 @@ const RowForgeMod = (() => {
   // Chat commands: the one command word and its sub-commands.
 
   /**
+   * Splits a flag value at its first bar.
+   *
+   * @param {string} value Flag value.
+   * @returns {[string, string]|null} The text before and after the bar, or null when no text comes before one.
+   */
+  function splitAtBar(value) {
+    const bar = value.indexOf('|');
+    return bar > 0 ? [value.slice(0, bar), value.slice(bar + 1)] : null;
+  }
+
+  // Flags that may be given many times, each gathered into its own record.
+  const FLAG_READERS = {
+    a: (parsed, value) => {
+      const parts = splitAtBar(value);
+      if (parts) {
+        parsed.ask[parts[0].trim()] = parts[1];
+      }
+    },
+    p: (parsed, value) => {
+      const parts = splitAtBar(value);
+      if (parts) {
+        parsed.pick[parts[0].trim().toLowerCase()] = parts[1].trim();
+      }
+    },
+    calc: (parsed, value) => {
+      const parts = splitAtBar(value);
+      const field = parts?.[0].trim();
+      if (parts && /^[\w-]+$/.test(field)) {
+        parsed.calc[field] = parts[1].trim();
+      } else {
+        parsed.badCalc = true;
+      }
+    },
+  };
+
+  /**
    * Splits a command line into words and --flags. A flag's value runs to the
    * next " --", so values can hold spaces. --a (an answer), --p (a chosen row)
    * and --calc (a field the master works out) may be given many times, each as
@@ -3274,41 +3507,29 @@ const RowForgeMod = (() => {
    * @returns {{command: string, words: string[], flags: Record<string, string>, ask: Record<string, string>, pick: Record<string, string>, calc: Record<string, string>, badCalc: boolean}} Parts.
    */
   function parseCommand(content) {
-    const [head, ...rest] = String(content ?? '').split(/\s+--/);
+    // Split at "--" after a space; each value is trimmed, so extra spaces do not matter.
+    const [head, ...rest] = String(content ?? '').split(/\s--/);
     const words = head.trim().split(/\s+/);
-    const command = (words.shift() || '').toLowerCase();
-    const flags = {};
-    const ask = {};
-    const pick = {};
-    const calc = {};
-    let badCalc = false;
+    const parsed = {
+      command: (words.shift() || '').toLowerCase(),
+      words,
+      flags: {},
+      ask: {},
+      pick: {},
+      calc: {},
+      badCalc: false,
+    };
     for (const part of rest) {
       const space = part.search(/\s/);
       const name = (space < 0 ? part : part.slice(0, space)).toLowerCase();
       const value = space < 0 ? '' : part.slice(space + 1).trim();
-      if (name === 'a' || name === 'p') {
-        const bar = value.indexOf('|');
-        if (bar > 0) {
-          const key = value.slice(0, bar).trim();
-          if (name === 'a') {
-            ask[key] = value.slice(bar + 1);
-          } else {
-            pick[key.toLowerCase()] = value.slice(bar + 1).trim();
-          }
-        }
-      } else if (name === 'calc') {
-        const bar = value.indexOf('|');
-        const field = (bar < 0 ? value : value.slice(0, bar)).trim();
-        if (bar > 0 && /^[\w-]+$/.test(field)) {
-          calc[field] = value.slice(bar + 1).trim();
-        } else {
-          badCalc = true;
-        }
+      if (Object.hasOwn(FLAG_READERS, name)) {
+        FLAG_READERS[name](parsed, value);
       } else if (name) {
-        flags[name] = value;
+        parsed.flags[name] = value;
       }
     }
-    return { command, words, flags, ask, pick, calc, badCalc };
+    return parsed;
   }
 
   /**
@@ -3450,6 +3671,69 @@ const RowForgeMod = (() => {
   }
 
   /**
+   * Works out which rows a re-apply is for, and the flags that name them again.
+   *
+   * @param {object} msg Chat message.
+   * @param {Record<string, string>} flags Flags.
+   * @returns {{rows: {character: object, row: object}[], again: string}|null} The rows, or null when the command could not name them (already explained).
+   */
+  function reapplyTargets(msg, flags) {
+    if (toText(flags.row)) {
+      const found = rowFor(msg, flags.row);
+      return found && { rows: [found], again: `--row ${refOf(found.character, found.row)}` };
+    }
+    if (toText(flags.master)) {
+      const master = masterFor(msg, flags.master);
+      return (
+        master && {
+          rows: trackedRows(master),
+          again: `--master ${refOf(master.character, master.row)}`,
+        }
+      );
+    }
+    if ('all' in flags) {
+      return { rows: trackedRows(), again: '--all' };
+    }
+    explain(msg, { error: 'reapplyWhat' });
+    return null;
+  }
+
+  /**
+   * Describes what a re-apply did (or would do) to one row.
+   *
+   * @param {object} result What reapplyRow returned.
+   * @param {string} label The row's name, as HTML.
+   * @param {boolean} preview Whether nothing was written.
+   * @param {string} lang Language.
+   * @returns {string} HTML.
+   */
+  function reapplyLine(result, label, preview, lang) {
+    if (!result.ok) {
+      const reason = t(`errors.${result.error}`, lang, {
+        missing: describeMissing(result.missing || []),
+        problems: (result.problems || []).join('; '),
+        command: COMMAND,
+      });
+      return `<div>${label}<br>${escapeForChat(reason)}</div>`;
+    }
+    const parts = [];
+    if (result.written.length) {
+      const said = t(preview ? 'messages.wouldChange' : 'messages.changed', lang, {
+        count: result.written.length,
+      });
+      parts.push(`${said}: ${escapeForChat(result.written.join(', '))}`);
+    }
+    if (result.kept.length) {
+      const said = t('messages.kept', lang, { count: result.kept.length });
+      parts.push(`${said}: ${escapeForChat(result.kept.join(', '))}`);
+    }
+    if (parts.length === 0) {
+      parts.push(t('messages.upToDate', lang));
+    }
+    return `<div style="margin:3px 0">${label}<br>${parts.join('<br>')}</div>`;
+  }
+
+  /**
    * Handles `reapply`: pushes masters to the rows made from them.
    *
    * @param {object} msg Chat message.
@@ -3461,29 +3745,11 @@ const RowForgeMod = (() => {
     const { flags } = parsed;
     const preview = 'preview' in flags;
     const force = 'force' in flags;
-    let rows;
-    let again = '';
-    if (toText(flags.row)) {
-      const found = rowFor(msg, flags.row);
-      if (!found) {
-        return;
-      }
-      rows = [found];
-      again = `--row ${refOf(found.character, found.row)}`;
-    } else if (toText(flags.master)) {
-      const master = masterFor(msg, flags.master);
-      if (!master) {
-        return;
-      }
-      rows = trackedRows(master);
-      again = `--master ${refOf(master.character, master.row)}`;
-    } else if ('all' in flags) {
-      rows = trackedRows();
-      again = '--all';
-    } else {
-      explain(msg, { error: 'reapplyWhat' });
+    const targets = reapplyTargets(msg, flags);
+    if (!targets) {
       return;
     }
+    const { rows, again } = targets;
     if (rows.length === 0) {
       whisper(msg.playerid, t('titles.reapply', lang), `<div>${t('messages.noRows', lang)}</div>`);
       return;
@@ -3494,43 +3760,22 @@ const RowForgeMod = (() => {
     let anyWritten = false;
     for (const { character, row } of rows) {
       const result = reapplyRow(character, row, { preview, force });
-      const label = `<b>${escapeForChat(character.get('name'))}: ${escapeForChat(result.name || rowName(row, candidates) || row.id)}</b>`;
-      if (!result.ok) {
-        const reason = t(`errors.${result.error}`, lang, {
-          missing: describeMissing(result.missing || []),
-          problems: (result.problems || []).join('; '),
-          command: COMMAND,
-        });
-        lines.push(`<div>${label}<br>${escapeForChat(reason)}</div>`);
-        continue;
-      }
-      anyKept = anyKept || result.kept.length > 0;
-      anyWritten = anyWritten || result.written.length > 0;
-      const parts = [];
-      if (result.written.length) {
-        parts.push(
-          `${t(preview ? 'messages.wouldChange' : 'messages.changed', lang, { count: result.written.length })}: ${escapeForChat(result.written.join(', '))}`
-        );
-      }
-      if (result.kept.length) {
-        parts.push(
-          `${t('messages.kept', lang, { count: result.kept.length })}: ${escapeForChat(result.kept.join(', '))}`
-        );
-      }
-      if (parts.length === 0) {
-        parts.push(t('messages.upToDate', lang));
-      }
-      lines.push(`<div style="margin:3px 0">${label}<br>${parts.join('<br>')}</div>`);
+      const name = result.name || rowName(row, candidates) || row.id;
+      const label = `<b>${escapeForChat(character.get('name'))}: ${escapeForChat(name)}</b>`;
+      lines.push(reapplyLine(result, label, preview, lang));
+      anyKept = anyKept || (result.ok && result.kept.length > 0);
+      anyWritten = anyWritten || (result.ok && result.written.length > 0);
     }
     const buttons = [];
     if (preview && anyWritten) {
       buttons.push(buildButton(t('buttons.reapplyNow', lang), `${COMMAND} reapply ${again}`));
     }
     if (anyKept) {
+      const tail = preview ? ' --preview' : '';
       buttons.push(
         buildSecondaryButton(
           t('buttons.overwrite', lang),
-          `${COMMAND} reapply ${again} --force${preview ? ' --preview' : ''}`
+          `${COMMAND} reapply ${again} --force${tail}`
         )
       );
       lines.push(`<div style="font-size:0.85em">${t('messages.keptHint', lang)}</div>`);
@@ -3539,6 +3784,63 @@ const RowForgeMod = (() => {
       ...lines,
       buildButtonGrid(buttons),
     ]);
+  }
+
+  /**
+   * Reads the master's two field lists from --skip and --once: "default" goes
+   * back to the setting, "none" empties the list.
+   *
+   * @param {Record<string, string>} flags Flags.
+   * @param {object} changes Changes to the master's options; filled in here.
+   * @returns {boolean} False when a list holds a name that is not a field name or pattern.
+   */
+  function readFieldLists(flags, changes) {
+    for (const key of ['skip', 'once'].filter((k) => k in flags)) {
+      const text = toText(flags[key]).toLowerCase();
+      if (text === 'default' || text === '') {
+        changes[key] = null;
+      } else if (text === 'none') {
+        changes[key] = [];
+      } else {
+        const items = splitList(flags[key]);
+        if (!items.every((item) => /^[\w*-]+$/.test(item))) {
+          return false;
+        }
+        changes[key] = items;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Works out the master's new calculations: copied from another master, set
+   * one at a time (an empty text removes one).
+   *
+   * @param {object} msg Chat message.
+   * @param {ReturnType<typeof parseCommand>} parsed Parsed command.
+   * @param {import('./forge.js').Master} master Master.
+   * @returns {{ok: boolean, calc?: Record<string, string>|null}} The new map (null for no change), or not ok when --calc-from named no master (already explained).
+   */
+  function readCalcChanges(msg, parsed, master) {
+    let calc = null;
+    if (toText(parsed.flags['calc-from'])) {
+      const from = masterFor(msg, parsed.flags['calc-from']);
+      if (!from) {
+        return { ok: false };
+      }
+      calc = { ...from.options.calc };
+    }
+    for (const [field, text] of Object.entries(parsed.calc)) {
+      calc = calc || { ...master.options.calc };
+      const known = Object.keys(calc).find((k) => k.toLowerCase() === field.toLowerCase());
+      if (known) {
+        delete calc[known];
+      }
+      if (text) {
+        calc[field] = text;
+      }
+    }
+    return { ok: true, calc };
   }
 
   /**
@@ -3557,48 +3859,19 @@ const RowForgeMod = (() => {
     if (toText(parsed.flags.name)) {
       changes.name = toText(parsed.flags.name);
     }
-    // The two field lists: "default" goes back to the setting, "none" empties the list.
-    for (const key of ['skip', 'once']) {
-      if (!(key in parsed.flags)) {
-        continue;
-      }
-      const text = toText(parsed.flags[key]).toLowerCase();
-      if (text === 'default' || text === '') {
-        changes[key] = null;
-      } else if (text === 'none') {
-        changes[key] = [];
-      } else {
-        const items = splitList(parsed.flags[key]);
-        if (!items.every((item) => /^[\w*-]+$/.test(item))) {
-          explain(msg, { error: 'badSkip' });
-          return;
-        }
-        changes[key] = items;
-      }
+    if (!readFieldLists(parsed.flags, changes)) {
+      explain(msg, { error: 'badSkip' });
+      return;
     }
     // Fields the master works out: copied from another master, set one at a
-    // time (an empty text removes one), or moved out of the row's own fields.
+    // time, or moved out of the row's own fields (--calc-store).
     if (parsed.badCalc) {
       explain(msg, { error: 'badCalcOption' }, { command: COMMAND });
       return;
     }
-    let calc = null;
-    if (toText(parsed.flags['calc-from'])) {
-      const from = masterFor(msg, parsed.flags['calc-from']);
-      if (!from) {
-        return;
-      }
-      calc = { ...from.options.calc };
-    }
-    for (const [field, text] of Object.entries(parsed.calc)) {
-      calc = calc || { ...master.options.calc };
-      const known = Object.keys(calc).find((k) => k.toLowerCase() === field.toLowerCase());
-      if (known) {
-        delete calc[known];
-      }
-      if (text) {
-        calc[field] = text;
-      }
+    const { ok, calc } = readCalcChanges(msg, parsed, master);
+    if (!ok) {
+      return;
     }
     if (calc) {
       changes.calc = calc;
