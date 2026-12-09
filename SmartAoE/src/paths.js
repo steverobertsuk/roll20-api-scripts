@@ -422,20 +422,21 @@ export async function deleteLinkedPaths(pathIDs) {
  * Creates a Roll20 path object on the given page with the supplied geometry and styling. Side effect: adds a new
  * path to the tabletop.
  *
- * @param {string} pathstring - Roll20 path data (JSON-encoded array of SVG-like commands, e.g.
+ * @param {object} spec - The path:
+ * @param {string} spec.pathstring - Roll20 path data (JSON-encoded array of SVG-like commands, e.g.
  *   [["M",x,y],["L",x,y]]).
- * @param {string} pageID - ID of the page to draw on.
- * @param {string} layer - Layer name ('objects', 'map', 'gmlayer', 'walls').
- * @param {string} fillColor - Fill colour (hex or 'transparent').
- * @param {string} strokeColor - Stroke colour (hex or 'transparent').
- * @param {number} strokeWidth - Stroke width in pixels.
- * @param {number} height - Bounding-box height in pixels.
- * @param {number} width - Bounding-box width in pixels.
- * @param {number} left - X of the path centre in pixels.
- * @param {number} top - Y of the path centre in pixels.
+ * @param {string} spec.pageID - ID of the page to draw on.
+ * @param {string} spec.layer - Layer name ('objects', 'map', 'gmlayer', 'walls').
+ * @param {string} spec.fillColor - Fill colour (hex or 'transparent').
+ * @param {string} spec.strokeColor - Stroke colour (hex or 'transparent').
+ * @param {number} spec.strokeWidth - Stroke width in pixels.
+ * @param {number} spec.height - Bounding-box height in pixels.
+ * @param {number} spec.width - Bounding-box width in pixels.
+ * @param {number} spec.left - X of the path centre in pixels.
+ * @param {number} spec.top - Y of the path centre in pixels.
  * @returns {object} The created Roll20 path object.
  */
-export const createPath = function (
+export const createPath = function ({
   pathstring,
   pageID,
   layer,
@@ -446,7 +447,7 @@ export const createPath = function (
   width,
   left,
   top,
-) {
+}) {
   const path = createObj('path', {
     pageid: pageID,
     path: pathstring,

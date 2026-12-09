@@ -253,18 +253,18 @@ const defaultForceIntersection = function (o, gridIncrement) {
  */
 const drawFirstSquare = function (controlToks, oTok, o, pageID, gridIncrement) {
   const square = 70 * gridIncrement;
-  const path = createPath(
-    buildSquarePath(35 * gridIncrement),
+  const path = createPath({
+    pathstring: buildSquarePath(35 * gridIncrement),
     pageID,
-    o.aoeLayer,
-    o.aoeColor,
-    o.gridColor,
-    2,
-    square,
-    square,
-    controlToks[0].get('left'),
-    controlToks[0].get('top'),
-  );
+    layer: o.aoeLayer,
+    fillColor: o.aoeColor,
+    strokeColor: o.gridColor,
+    strokeWidth: 2,
+    height: square,
+    width: square,
+    left: controlToks[0].get('left'),
+    top: controlToks[0].get('top'),
+  });
   if (!path) {
     return undefined;
   }

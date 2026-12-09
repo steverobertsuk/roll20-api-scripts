@@ -5,7 +5,7 @@
  * Name: SmartAoE
  * Script: SmartAoE.js
  * Version: 1.1.0
- * Built: 2026-12-09T05:43:05.696Z
+ * Built: 2026-12-09T05:48:55.582Z
  */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 const SmartAoEMod = (() => {
@@ -2435,20 +2435,21 @@ const SmartAoEMod = (() => {
    * Creates a Roll20 path object on the given page with the supplied geometry and styling. Side effect: adds a new
    * path to the tabletop.
    *
-   * @param {string} pathstring - Roll20 path data (JSON-encoded array of SVG-like commands, e.g.
+   * @param {object} spec - The path:
+   * @param {string} spec.pathstring - Roll20 path data (JSON-encoded array of SVG-like commands, e.g.
    *   [["M",x,y],["L",x,y]]).
-   * @param {string} pageID - ID of the page to draw on.
-   * @param {string} layer - Layer name ('objects', 'map', 'gmlayer', 'walls').
-   * @param {string} fillColor - Fill colour (hex or 'transparent').
-   * @param {string} strokeColor - Stroke colour (hex or 'transparent').
-   * @param {number} strokeWidth - Stroke width in pixels.
-   * @param {number} height - Bounding-box height in pixels.
-   * @param {number} width - Bounding-box width in pixels.
-   * @param {number} left - X of the path centre in pixels.
-   * @param {number} top - Y of the path centre in pixels.
+   * @param {string} spec.pageID - ID of the page to draw on.
+   * @param {string} spec.layer - Layer name ('objects', 'map', 'gmlayer', 'walls').
+   * @param {string} spec.fillColor - Fill colour (hex or 'transparent').
+   * @param {string} spec.strokeColor - Stroke colour (hex or 'transparent').
+   * @param {number} spec.strokeWidth - Stroke width in pixels.
+   * @param {number} spec.height - Bounding-box height in pixels.
+   * @param {number} spec.width - Bounding-box width in pixels.
+   * @param {number} spec.left - X of the path centre in pixels.
+   * @param {number} spec.top - Y of the path centre in pixels.
    * @returns {object} The created Roll20 path object.
    */
-  const createPath = function (
+  const createPath = function ({
     pathstring,
     pageID,
     layer,
@@ -2459,7 +2460,7 @@ const SmartAoEMod = (() => {
     width,
     left,
     top,
-  ) {
+  }) {
     const path = createObj('path', {
       pageid: pageID,
       path: pathstring,
@@ -2917,6 +2918,210 @@ const SmartAoEMod = (() => {
 
   // ————— MAP UPDATES —————
 
+  /** Floating AoEs of these shapes are centred on the control token rather than the caster. */
+  const CENTRED_ON_CONTROL = new Set(['square', 'circle', 'PFcircle']);
+
+  /**
+   * Finds where an AoE starts. A floating circle or square starts at its control token. With recalcNearest a cone, or
+   * a wall that does not snap to intersections, with --originType|nearest starts at the corner (or face) of the caster
+   * nearest the control token; the offset from the caster's centre is then kept in ctx. Without recalcNearest the
+   * origin stored in the link is reused.
+   *
+   * @param {object} link - The AoE link (its originPts and originIndex may be updated).
+   * @param {object} oTok - The origin (caster) token.
+   * @param {pt} controlPtPx - The control token's centre.
+   * @param {boolean} recalcNearest - Whether to pick the origin again.
+   * @param {object} ctx - Shared across the links: offsetX, offsetY, gridIncrement and scale (set from the page).
+   * @returns {pt} The origin in pixels.
+   */
+  const findAoEOrigin = function (link, oTok, controlPtPx, recalcNearest, ctx) {
+    let originPtPx = new pt(oTok.get('left'), oTok.get('top'));
+    if (link.aoeFloat === true && CENTRED_ON_CONTROL.has(link.aoeType)) {
+      originPtPx.x = controlPtPx.x;
+      originPtPx.y = controlPtPx.y;
+    }
+    const page = getObj('page', link.pageID);
+    if (!page) {
+      return originPtPx;
+    }
+    ctx.gridIncrement = page.get('snapping_increment');
+    ctx.scale = page.get('scale_number');
+    if (!recalcNearest) {
+      //use the originPt found in state object link
+      return link.originPts[link.originIndex];
+    }
+    const nearest =
+      /nearest/i.exec(link.originType) &&
+      (/cone/i.exec(link.aoeType) || (/wall/i.exec(link.aoeType) && link.forceIntersection === false));
+    if (!nearest) {
+      link.originPts = [originPtPx];
+      link.originIndex = 0;
+      return originPtPx;
+    }
+    const oWidth = oTok.get('width');
+    const oHeight = oTok.get('height');
+    const possibleOrigins = getPossibleOriginPts(
+      originPtPx,
+      oHeight,
+      oWidth,
+      ctx.gridIncrement,
+      /face/i.exec(link.originType),
+    );
+    link.originPts = possibleOrigins.map((x) => x);
+    const oX = originPtPx.x;
+    const oY = originPtPx.y;
+    originPtPx = getNearestOriginPt(
+      controlPtPx,
+      oX - oWidth / 2,
+      oY - oHeight / 2,
+      oX + oWidth / 2,
+      oY + oHeight / 2,
+      possibleOrigins,
+    );
+    link.originIndex = getIndexFromPtArray(possibleOrigins, originPtPx);
+    ctx.offsetX = originPtPx.x - oX;
+    ctx.offsetY = originPtPx.y - oY;
+    return originPtPx;
+  };
+
+  /**
+   * The corner points [UL, UR, LR, LL] of the grid squares an AoE covers.
+   *
+   * @param {{xVals: number[], yVals: number[]}} locations - Centres of the squares.
+   * @param {number} gridIncrement - Page snapping increment.
+   * @returns {pt[]} The bounding box.
+   */
+  const boundingBoxOf = function (locations, gridIncrement) {
+    const half = 35 * gridIncrement;
+    const left = Math.min(...locations.xVals) - half;
+    const right = Math.max(...locations.xVals) + half;
+    const top = Math.min(...locations.yVals) - half;
+    const bottom = Math.max(...locations.yVals) + half;
+    return [new pt(left, top), new pt(right, top), new pt(right, bottom), new pt(left, bottom)];
+  };
+
+  /**
+   * Draws the grid squares an AoE covers (cut off at walls with --blockedBy) and records their bounding box.
+   *
+   * @param {object} link - The AoE link (its boundingBox is set).
+   * @param {object} oTok - The origin token.
+   * @param {pt} originPtPx - The AoE's origin.
+   * @param {pt} controlPtPx - The control token's centre.
+   * @param {object} wallParams - From getWallParams, for a wall.
+   * @param {object} ctx - offsetX, offsetY, gridIncrement and scale.
+   * @returns {string[]} The new squares' path ids.
+   */
+  const drawSquares = function (link, oTok, originPtPx, controlPtPx, wallParams, ctx) {
+    //This function returns the coords of the grid area paths (the individual squares)
+    let pathLocations = getPathLocations(
+      link,
+      oTok,
+      originPtPx,
+      controlPtPx,
+      ctx.offsetX,
+      ctx.offsetY,
+      ctx.gridIncrement,
+      ctx.scale,
+      wallParams,
+    );
+    //cut the AoE off at walls and closed doors (--blockedBy|walls)
+    if (link.blockedBy === 'line' || link.blockedBy === 'spread') {
+      pathLocations = filterLocationsByWalls(
+        pathLocations,
+        link.blockedBy,
+        originPtPx,
+        new pt(oTok.get('left'), oTok.get('top')),
+        link.pageID,
+        ctx.gridIncrement,
+      );
+    }
+    link.boundingBox = boundingBoxOf(pathLocations, ctx.gridIncrement);
+
+    const square = 70 * ctx.gridIncrement;
+    return pathLocations.xVals.map((x, p) =>
+      createPath({
+        pathstring: buildSquarePath(35 * ctx.gridIncrement),
+        pageID: link.pageID,
+        layer: link.aoeLayer,
+        fillColor: link.aoeColor,
+        strokeColor: link.gridColor,
+        strokeWidth: 2,
+        height: square,
+        width: square,
+        left: x,
+        top: pathLocations.yVals[p],
+      }).get('_id'),
+    );
+  };
+
+  /**
+   * The AoE's radius: the distance to the control token for a variable radius, else the fixed one.
+   *
+   * @param {object} link - The AoE link.
+   * @param {pt} originPtPx - The AoE's origin.
+   * @param {pt} controlPtPx - The control token's centre.
+   * @returns {number} The radius in pixels.
+   */
+  const radiusOf = (link, originPtPx, controlPtPx) =>
+    link.radius === 'variable' ? distBetweenPts(originPtPx, controlPtPx) : link.radius;
+
+  /**
+   * Works out the path that outlines an AoE's true shape.
+   *
+   * @param {object} link - The AoE link.
+   * @param {pt} originPtPx - The AoE's origin.
+   * @param {pt} controlPtPx - The control token's centre.
+   * @param {object} wallParams - From getWallParams, for a wall.
+   * @returns {{pathstring: string, height: number, width: number, left: number, top: number}|undefined} The outline,
+   *   or undefined for a line (which has none).
+   */
+  const outlineOf = function (link, originPtPx, controlPtPx, wallParams) {
+    switch (link.aoeType) {
+      case '5econe': {
+        const rad = radiusOf(link, originPtPx, controlPtPx);
+        const z = rad / (2 * Math.sin(Math.atan(0.5))) - rad;
+        const pathstring = build5eCone(rad, z, 53.14, getAngle2ControlToken(originPtPx, controlPtPx));
+        return { pathstring, height: rad * 2, width: rad * 2, left: originPtPx.x - z, top: originPtPx.y - z };
+      }
+      case 'cone':
+      case 'PFcone': {
+        const coneDirection = getAngle2ControlToken(originPtPx, controlPtPx);
+        const rad = radiusOf(link, originPtPx, controlPtPx);
+        const pathstring = buildCirclePath(rad, link.coneWidth, coneDirection);
+        return { pathstring, height: rad * 2, width: rad * 2, left: originPtPx.x, top: originPtPx.y };
+      }
+      case 'square': {
+        let rad = link.radius;
+        if (link.radius === 'variable' && !link.aoeFloat) {
+          rad = Math.max(Math.abs(originPtPx.x - controlPtPx.x), Math.abs(originPtPx.y - controlPtPx.y));
+        }
+        return {
+          pathstring: buildSquarePath(rad),
+          height: rad * 2,
+          width: rad * 2,
+          left: originPtPx.x,
+          top: originPtPx.y,
+        };
+      }
+      case 'circle':
+      case 'PFcircle': {
+        const rad = radiusOf(link, originPtPx, controlPtPx);
+        const pathstring = buildCirclePath(rad, 360, 0);
+        return { pathstring, height: rad * 2, width: rad * 2, left: originPtPx.x, top: originPtPx.y };
+      }
+      case 'wall':
+        return {
+          pathstring: buildWallPath(wallParams),
+          height: wallParams.heightBB,
+          width: wallParams.widthBB,
+          left: wallParams.pCenter.x,
+          top: wallParams.pCenter.y,
+        };
+      default:
+        return undefined;
+    }
+  };
+
   /**
    * Redraws every AoE in the given link set: deletes the old grid-square and outline paths, recalculates the origin
    * point (optionally re-picking the nearest corner/face), creates new Roll20 paths for the affected cells and the true
@@ -2932,291 +3137,41 @@ const SmartAoEMod = (() => {
    * @returns {Promise<void>} Resolves once all paths have been created and state updated.
    */
   async function updateMapWithAoE(aoeLinks, recalcNearest = true, offsetX = 0, offsetY = 0) {
-    let pageScaleNumber, originIndex, pathstring, path;
-    let pathLocations;
-    let newPaths = [];
-    let pageGridIncrement;
-    let rad;
-
-    //delete the linked paths and clear the pathIDs array from the state object
-
-    //do for each matching link in state object
-    for (let a = 0; a < aoeLinks.indices.length; a++) {
-      newPaths = [];
-
-      //generate new paths based on aoeType and current posiitons or originTok and controlTok
-      const oTok = getObj('graphic', aoeLinks.links[a].originTokID);
-      const oHeight = oTok.get('height');
-      const oWidth = oTok.get('width');
-
-      const cTok = getObj('graphic', aoeLinks.links[a].controlTokID);
-
-      let originPtPx = new pt(oTok.get('left'), oTok.get('top')); //the origin coords of the effect (in pixels) - this may be different than the origin token center
-      const controlPtPx = new pt(cTok.get('left'), cTok.get('top')); //the coords of the control pt of the effect (in pixels) - this may be different than the control token center
-
-      const pageID = aoeLinks.links[a].pageID;
-      const page = getObj('page', pageID);
+    //the offsets (and the page's grid, if a link's page is missing) carry from one link to the next
+    const ctx = { offsetX, offsetY, gridIncrement: undefined, scale: undefined };
+    aoeLinks.links.forEach((link, a) => {
+      const oTok = getObj('graphic', link.originTokID);
+      const cTok = getObj('graphic', link.controlTokID);
+      //the control pt of the effect (in pixels) - this may be different than the control token center
+      const controlPtPx = new pt(cTok.get('left'), cTok.get('top'));
 
       //physically delete existing paths
-      deleteLinkedPaths(aoeLinks.links[a].pathIDs);
+      deleteLinkedPaths(link.pathIDs);
+      const originPtPx = findAoEOrigin(link, oTok, controlPtPx, recalcNearest, ctx);
 
-      if (
-        aoeLinks.links[a].aoeFloat === true &&
-        (aoeLinks.links[a].aoeType === 'square' ||
-          aoeLinks.links[a].aoeType === 'circle' ||
-          aoeLinks.links[a].aoeType === 'PFcircle')
-      ) {
-        originPtPx.x = controlPtPx.x;
-        originPtPx.y = controlPtPx.y;
-      }
-
-      if (page && recalcNearest) {
-        let oX, oY;
-        pageGridIncrement = page.get('snapping_increment');
-        pageScaleNumber = page.get('scale_number');
-
-        //possibly shift origin pt
-        if (
-          aoeLinks.links[a].originType.match(/nearest/i) &&
-          (aoeLinks.links[a].aoeType.match(/cone/i) ||
-            (aoeLinks.links[a].aoeType.match(/wall/i) && aoeLinks.links[a].forceIntersection === false))
-        ) {
-          const possibleOrigins = getPossibleOriginPts(
-            originPtPx,
-            oHeight,
-            oWidth,
-            pageGridIncrement,
-            aoeLinks.links[a].originType.match(/face/i),
-          );
-          aoeLinks.links[a].originPts = possibleOrigins.map((x) => x);
-
-          oX = originPtPx.x;
-          oY = originPtPx.y;
-          originPtPx = getNearestOriginPt(
-            controlPtPx,
-            originPtPx.x - oWidth / 2,
-            originPtPx.y - oHeight / 2,
-            originPtPx.x + oWidth / 2,
-            originPtPx.y + oHeight / 2,
-            possibleOrigins,
-          );
-          aoeLinks.links[a].originIndex = getIndexFromPtArray(possibleOrigins, originPtPx);
-
-          offsetX = originPtPx.x - oX;
-          offsetY = originPtPx.y - oY;
-        } else {
-          aoeLinks.links[a].originPts = [originPtPx];
-          aoeLinks.links[a].originIndex = 0;
-        }
-      } else if (page) {
-        pageGridIncrement = page.get('snapping_increment');
-        pageScaleNumber = page.get('scale_number');
-        //use the originPt found in state object link
-        originIndex = aoeLinks.links[a].originIndex;
-        originPtPx = aoeLinks.links[a].originPts[originIndex];
-      }
-
-      //walls are handled a bit differently. We're going to pre-calculate some parameters, which get used twice: once for grid area paths and once for aoe outline path
-      let wallParams;
-      if (aoeLinks.links[a].aoeType === 'wall') {
-        wallParams = getWallParams(originPtPx, controlPtPx, aoeLinks.links[a].radius, aoeLinks.links[a].wallWidth);
-      }
-
-      if (aoeLinks.links[a].outlineOnly === false) {
-        //This function returns the coords of the grid area paths (the individual squares)
-        pathLocations = getPathLocations(
-          aoeLinks.links[a],
-          oTok,
-          originPtPx,
-          controlPtPx,
-          offsetX,
-          offsetY,
-          pageGridIncrement,
-          pageScaleNumber,
-          wallParams,
-        );
-
-        //cut the AoE off at walls and closed doors (--blockedBy|walls)
-        if (aoeLinks.links[a].blockedBy === 'line' || aoeLinks.links[a].blockedBy === 'spread') {
-          pathLocations = filterLocationsByWalls(
-            pathLocations,
-            aoeLinks.links[a].blockedBy,
-            originPtPx,
-            new pt(oTok.get('left'), oTok.get('top')),
-            pageID,
-            pageGridIncrement,
-          );
-        }
-
-        //define the bounding box of affected grid squares
-        const ptUL = new pt(
-          Math.min(...pathLocations.xVals) - 35 * pageGridIncrement,
-          Math.min(...pathLocations.yVals) - 35 * pageGridIncrement,
-        );
-        const ptUR = new pt(
-          Math.max(...pathLocations.xVals) + 35 * pageGridIncrement,
-          Math.min(...pathLocations.yVals) - 35 * pageGridIncrement,
-        );
-        const ptLR = new pt(
-          Math.max(...pathLocations.xVals) + 35 * pageGridIncrement,
-          Math.max(...pathLocations.yVals) + 35 * pageGridIncrement,
-        );
-        const ptLL = new pt(
-          Math.min(...pathLocations.xVals) - 35 * pageGridIncrement,
-          Math.max(...pathLocations.yVals) + 35 * pageGridIncrement,
-        );
-        aoeLinks.links[a].boundingBox = [ptUL, ptUR, ptLR, ptLL];
-
-        let path;
-        let pathstring;
-
-        for (let p = 0; p < pathLocations.xVals.length; p++) {
-          pathstring = buildSquarePath(35 * pageGridIncrement);
-          path = await new Promise(function (resolve) {
-            const thePath = createPath(
-              pathstring,
-              pageID,
-              aoeLinks.links[a].aoeLayer,
-              aoeLinks.links[a].aoeColor,
-              aoeLinks.links[a].gridColor,
-              2,
-              70 * pageGridIncrement,
-              70 * pageGridIncrement,
-              pathLocations.xVals[p],
-              pathLocations.yVals[p],
-            );
-            resolve(thePath);
-          });
-          newPaths.push(path.get('_id'));
-        }
-      }
+      //walls are pre-calculated once, for both the grid area paths and the outline path
+      const wallParams =
+        link.aoeType === 'wall' ? getWallParams(originPtPx, controlPtPx, link.radius, link.wallWidth) : undefined;
+      const newPaths =
+        link.outlineOnly === false ? drawSquares(link, oTok, originPtPx, controlPtPx, wallParams, ctx) : [];
 
       //create a path with the true outline of the AoE
-      if (aoeLinks.links[a].aoeType === '5econe') {
-        //
-        const coneDirection = getAngle2ControlToken(originPtPx, controlPtPx);
-        if (aoeLinks.links[a].radius === 'variable') {
-          rad = distBetweenPts(originPtPx, controlPtPx);
-        } else {
-          rad = aoeLinks.links[a].radius;
-        }
-        const coneWidth = 53.14; //hardcode
-        const z = rad / (2 * Math.sin(Math.atan(0.5))) - rad;
-
-        pathstring = build5eCone(rad, z, coneWidth, coneDirection);
-        path = await new Promise(function (resolve) {
-          const thePath = createPath(
-            pathstring,
-            pageID,
-            aoeLinks.links[a].aoeLayer,
-            'transparent',
-            aoeLinks.links[a].aoeOutlineColor,
-            3,
-            rad * 2,
-            rad * 2,
-            originPtPx.x - z,
-            originPtPx.y - z,
-          );
-          resolve(thePath);
-        });
-        newPaths.push(path.get('_id'));
-      } else if (aoeLinks.links[a].aoeType === 'cone' || aoeLinks.links[a].aoeType === 'PFcone') {
-        //
-        const coneDirection = getAngle2ControlToken(originPtPx, controlPtPx);
-        if (aoeLinks.links[a].radius === 'variable') {
-          rad = distBetweenPts(originPtPx, controlPtPx);
-        } else {
-          rad = aoeLinks.links[a].radius;
-        }
-        pathstring = buildCirclePath(rad, aoeLinks.links[a].coneWidth, coneDirection);
-        path = await new Promise(function (resolve) {
-          const thePath = createPath(
-            pathstring,
-            pageID,
-            aoeLinks.links[a].aoeLayer,
-            'transparent',
-            aoeLinks.links[a].aoeOutlineColor,
-            3,
-            rad * 2,
-            rad * 2,
-            originPtPx.x,
-            originPtPx.y,
-          );
-          resolve(thePath);
-        });
-        newPaths.push(path.get('_id'));
-      } else if (aoeLinks.links[a].aoeType === 'square') {
-        //
-        rad = aoeLinks.links[a].radius;
-        if (aoeLinks.links[a].radius === 'variable' && !aoeLinks.links[a].aoeFloat) {
-          rad = Math.max(Math.abs(originPtPx.x - controlPtPx.x), Math.abs(originPtPx.y - controlPtPx.y));
-        }
-
-        pathstring = buildSquarePath(rad);
-        path = await new Promise(function (resolve) {
-          const thePath = createPath(
-            pathstring,
-            pageID,
-            aoeLinks.links[a].aoeLayer,
-            'transparent',
-            aoeLinks.links[a].aoeOutlineColor,
-            3,
-            rad * 2,
-            rad * 2,
-            originPtPx.x,
-            originPtPx.y,
-          );
-          resolve(thePath);
-        });
-        newPaths.push(path.get('_id'));
-      } else if (aoeLinks.links[a].aoeType === 'circle' || aoeLinks.links[a].aoeType === 'PFcircle') {
-        //
-        if (aoeLinks.links[a].radius === 'variable') {
-          rad = distBetweenPts(originPtPx, controlPtPx);
-        } else {
-          rad = aoeLinks.links[a].radius;
-        }
-        pathstring = buildCirclePath(rad, 360, 0);
-        path = await new Promise(function (resolve) {
-          const thePath = createPath(
-            pathstring,
-            pageID,
-            aoeLinks.links[a].aoeLayer,
-            'transparent',
-            aoeLinks.links[a].aoeOutlineColor,
-            3,
-            rad * 2,
-            rad * 2,
-            originPtPx.x,
-            originPtPx.y,
-          );
-          resolve(thePath);
-        });
-        newPaths.push(path.get('_id'));
-      } else if (aoeLinks.links[a].aoeType === 'wall') {
-        //
-        pathstring = buildWallPath(wallParams);
-        path = await new Promise(function (resolve) {
-          const thePath = createPath(
-            pathstring,
-            pageID,
-            aoeLinks.links[a].aoeLayer,
-            'transparent',
-            aoeLinks.links[a].aoeOutlineColor,
-            3,
-            wallParams.heightBB,
-            wallParams.widthBB,
-            wallParams.pCenter.x,
-            wallParams.pCenter.y,
-          );
-          resolve(thePath);
+      const outline = outlineOf(link, originPtPx, controlPtPx, wallParams);
+      if (outline) {
+        const path = createPath({
+          ...outline,
+          pageID: link.pageID,
+          layer: link.aoeLayer,
+          fillColor: 'transparent',
+          strokeColor: link.aoeOutlineColor,
+          strokeWidth: 3,
         });
         newPaths.push(path.get('_id'));
       }
 
       //Update the State object with new paths, originIndex, and bounding box array
-      updateAoELink(aoeLinks.indices[a], newPaths, aoeLinks.links[a].originIndex, aoeLinks.links[a].boundingBox);
-    }
+      updateAoELink(aoeLinks.indices[a], newPaths, link.originIndex, link.boundingBox);
+    });
   }
 
   /**
@@ -5660,18 +5615,18 @@ const SmartAoEMod = (() => {
    */
   const drawFirstSquare = function (controlToks, oTok, o, pageID, gridIncrement) {
     const square = 70 * gridIncrement;
-    const path = createPath(
-      buildSquarePath(35 * gridIncrement),
+    const path = createPath({
+      pathstring: buildSquarePath(35 * gridIncrement),
       pageID,
-      o.aoeLayer,
-      o.aoeColor,
-      o.gridColor,
-      2,
-      square,
-      square,
-      controlToks[0].get('left'),
-      controlToks[0].get('top'),
-    );
+      layer: o.aoeLayer,
+      fillColor: o.aoeColor,
+      strokeColor: o.gridColor,
+      strokeWidth: 2,
+      height: square,
+      width: square,
+      left: controlToks[0].get('left'),
+      top: controlToks[0].get('top'),
+    });
     if (!path) {
       return undefined;
     }
