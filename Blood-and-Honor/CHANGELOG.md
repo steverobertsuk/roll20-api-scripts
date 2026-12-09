@@ -19,6 +19,7 @@ Blood and Honor gets the house look shared by MidNiteShadow7's Mods: a welcome c
 ### Changed
 
 - Chat cards and handouts use the dark-slate layout shared by MidNiteShadow7's Mods, keeping Blood and Honor's purple accent and buttons.
+- Every button in a chat card or handout is the same size as its neighbours and lines up with them: menu buttons sit in grids of equal columns, the settings, levels, amounts and images cards keep their buttons in straight columns of one width and height, and the Command Deck and the language buttons follow suit. Long values wrap inside the button instead of widening it.
 - The Languages table reads Code (with flag), Language, Own name, as in every Mod.
 - **Message at start-up** (`startupMessage`) is replaced by **Show the ready message at load**. A game upgraded from 1.0.0 keeps its choice and does not get the welcome card.
 - Code tidied to clear every SonarQube finding; cards and handouts are unchanged apart from the points above.

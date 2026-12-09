@@ -67,7 +67,7 @@ A quick reference for where to find each feature in the source.
 | Rules for a character       | `src/state.js`        | `getRule`, `setRule`                                                                            |
 | Pages switched off          | `src/state.js`        | `isPageOff`, `setPageOff`                                                                       |
 | Help and Command Deck       | `src/journals.js`     | handout builders                                                                                |
-| Chat cards and buttons      | `src/chat.js`         | `whisper`, `buildButton`                                                                        |
+| Chat cards and buttons      | `src/chat.js`         | `whisper`, `button`, `buildButtonGrid`, `buildButtonRows`                                       |
 | Text in each language       | `src/locales/locale/` | `en-US.js` is the source                                                                        |
 
 ## Tests
