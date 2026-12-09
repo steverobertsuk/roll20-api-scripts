@@ -227,3 +227,40 @@ test('every chat message and the Help handout set their own background and text 
   assert.match(first(notes), /background/);
   assert.match(first(notes), /(^|;)\s*color:/);
 });
+
+test('every button in a chat card is a fixed-size cell, and the buttons of a row share one height', async () => {
+  const g = await game({ state: { ConditionTracker: { notices: { installed: false } } } });
+  g.ctState().config.showReadyMessage = true;
+  await g.command(`${C} --menu`);
+  await g.command(`${C} --prompt`);
+  await g.command(
+    `${C} --prompt --source ${g.aria.token.id} --target ${g.gob.token.id} --condition Grappled`
+  );
+  await g.command(
+    `${C} --source Aria --target Goblin --condition Grappled --duration until removed`
+  );
+  await g.command(`${C} --menu remove`);
+  await g.edit(g.orc.token, { bar1_value: 0 });
+  let buttons = 0;
+  for (const { text } of g.chat) {
+    assert.doesNotMatch(
+      text,
+      /<a style="[^"]*display:inline-block/,
+      `inline button: ${text.slice(0, 160)}`
+    );
+    for (const row of text.match(/<tr>.*?<\/tr>/g) || []) {
+      const heights = [...row.matchAll(/<td[^>]*style="[^"]*height:([\d.]+em)[^"]*"><a /g)].map(
+        (m) => m[1]
+      );
+      buttons += heights.length;
+      assert.ok(new Set(heights).size <= 1, `uneven row: ${row.slice(0, 200)}`);
+    }
+  }
+  assert.ok(buttons > 20, `buttons laid out: ${buttons}`);
+  const notes = g.handout(HELP_HANDOUT).attrs.notes;
+  const widths = [...notes.matchAll(/--config language [^"]*" style="[^"]*width:([^;]+);/g)].map(
+    (m) => m[1]
+  );
+  assert.equal(widths.length, 24);
+  assert.equal(new Set(widths).size, 1);
+});

@@ -1,5 +1,6 @@
 import {
   buildButton,
+  buildButtonGrid,
   heading,
   htmlTable,
   rawHtml,
@@ -386,13 +387,14 @@ function buildEffectCard(effect, locale) {
   const promoteCmd = buildCmd([`--saved promote ${effect.id}`]);
   const snoozeCmd = buildCmd([`--saved snooze ${effect.id}`]);
 
-  const buttons = rawHtml(
+  const buttons = buildButtonGrid(
     [
-      buildButton(t('ui.btn.promoteSaved', locale), promoteCmd).__trustedHtml,
-      buildButton(t('ui.btn.editSaved', locale), editCmd).__trustedHtml,
-      buildButton(t('ui.btn.removeSaved', locale), removeCmd).__trustedHtml,
-      buildButton(t('ui.btn.snoozeSaved', locale), snoozeCmd).__trustedHtml,
-    ].join(' ')
+      buildButton(t('ui.btn.promoteSaved', locale), promoteCmd),
+      buildButton(t('ui.btn.editSaved', locale), editCmd),
+      buildButton(t('ui.btn.removeSaved', locale), removeCmd),
+      buildButton(t('ui.btn.snoozeSaved', locale), snoozeCmd),
+    ],
+    2
   );
 
   return [titleLine, buttons];
@@ -1102,13 +1104,14 @@ function buildReminderCard(effects, tokenName, locale) {
     const snoozeCmd = buildCmd([`--saved snooze ${effect.id}`]);
 
     lines.push(
-      rawHtml(
+      buildButtonGrid(
         [
-          buildButton(t('ui.btn.promoteSaved', locale), promoteCmd).__trustedHtml,
-          buildButton(t('ui.btn.editSaved', locale), editCmd).__trustedHtml,
-          buildButton(t('ui.btn.removeSaved', locale), removeCmd).__trustedHtml,
-          buildButton(t('ui.btn.snoozeSaved', locale), snoozeCmd).__trustedHtml,
-        ].join(' ')
+          buildButton(t('ui.btn.promoteSaved', locale), promoteCmd),
+          buildButton(t('ui.btn.editSaved', locale), editCmd),
+          buildButton(t('ui.btn.removeSaved', locale), removeCmd),
+          buildButton(t('ui.btn.snoozeSaved', locale), snoozeCmd),
+        ],
+        2
       )
     );
   }
