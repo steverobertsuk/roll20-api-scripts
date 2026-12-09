@@ -3,6 +3,7 @@
 import {
   buildButton,
   buildButtonGrid,
+  buildNote,
   buildSecondaryButton,
   whisper,
   whisperError,
@@ -25,7 +26,15 @@ import {
 } from './forge.js';
 import { t } from './i18n.js';
 import { installHandouts } from './journals.js';
-import { refOf, showHelp, showMaster, showMenu, showRows, showSettings } from './menu.js';
+import {
+  refOf,
+  settingText,
+  showHelp,
+  showMaster,
+  showMenu,
+  showRows,
+  showSettings,
+} from './menu.js';
 import { findCharacter, rowName, selectedCharacters } from './sheet.js';
 import { getLang, getSettings, setSetting } from './state.js';
 import { escapeForChat, splitList, toText } from './utils.js';
@@ -222,9 +231,7 @@ function handleCreate(msg, parsed) {
     };
     const body = [`<div>${t('messages.created', lang, vars)}</div>`];
     if (result.unknown.length) {
-      body.push(
-        `<div style="font-size:0.85em">${escapeForChat(t('messages.unknown', lang))} ${escapeForChat(result.unknown.join(', '))}</div>`
-      );
+      body.push(buildNote(`${t('messages.unknown', lang)} ${result.unknown.join(', ')}`));
     }
     body.push(
       buildButtonGrid([
@@ -347,7 +354,7 @@ function handleReapply(msg, parsed) {
         `${COMMAND} reapply ${again} --force${tail}`
       )
     );
-    lines.push(`<div style="font-size:0.85em">${t('messages.keptHint', lang)}</div>`);
+    lines.push(buildNote(t('messages.keptHint', lang)));
   }
   whisper(msg.playerid, t(preview ? 'titles.preview' : 'titles.reapply', lang), [
     ...lines,
@@ -619,7 +626,7 @@ function handleSet(msg, words) {
     SCRIPT_NAME,
     `<div>${t('messages.settingSaved', lang, {
       setting: escapeForChat(t(`settings.${key}.label`, lang)),
-      value: escapeForChat(getSettings()[key] || '—'),
+      value: escapeForChat(settingText(key, getSettings()[key], lang)),
     })}</div>`
   );
   if (key === 'language') {

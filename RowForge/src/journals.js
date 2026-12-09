@@ -19,7 +19,7 @@ import {
   SCRIPT_VERSION,
 } from './constants.js';
 import { getDirectionStyle, getLocale, t, tRaw } from './i18n.js';
-import { COMMAND_LIST } from './menu.js';
+import { COMMAND_LIST, settingText } from './menu.js';
 import { getLang } from './state.js';
 import { ensureIcon, escapeHtml } from './utils.js';
 
@@ -97,7 +97,7 @@ export function buildHelpHtml(locale) {
     .map((key) => [
       code(key),
       escapeHtml(t(`settings.${key}.help`, lang)),
-      code(DEFAULT_SETTINGS[key] || '—'),
+      code(settingText(key, DEFAULT_SETTINGS[key], lang)),
     ]);
   const { maintainer } = AUTHOR_LINKS;
   const example = raw('example') || {};

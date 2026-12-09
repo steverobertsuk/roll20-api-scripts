@@ -22,6 +22,8 @@ export const HANDOUT_ICON_PATH = '';
 export const HANDOUT_ICON = HANDOUT_ICON_PATH
   ? `https://files.d20.io${HANDOUT_ICON_PATH}thumb.webp`
   : '';
+// A chat link to this opens a handout in the journal.
+export const HANDOUT_URL = 'http://journal.roll20.net/handout/';
 
 export const AUTHOR_LINKS = {
   maintainer: {
@@ -61,7 +63,16 @@ export const DEFAULT_SETTINGS = {
   // Fields written when a row is made and never by a re-apply: what the sheet
   // goes on to calculate for itself. A master can have its own list.
   onceFields: '',
+  // Whisper the GM a ready card with Menu, Help and Settings buttons each time
+  // the API sandbox starts (house pattern: off by default).
+  showReadyMessage: false,
 };
+
+// Settings that are on or off.
+export const BOOLEAN_SETTINGS = Object.freeze(['showReadyMessage']);
+
+// Settings that One-Click install options (script.json useroptions) can set.
+export const USEROPTION_KEYS = Object.freeze(['showReadyMessage']);
 
 // House colours shared by MidNiteShadow7's Mods: the dark slate card, border
 // and text, with RowForge's own forge orange as the accent and primary button.

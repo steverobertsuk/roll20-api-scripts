@@ -1,5 +1,12 @@
 // English. The source for every other language.
 export default {
+  welcome: {
+    body: '<b>RowForge {version}</b> is installed. It copies master rows from a template character to other characters as new rows. Start by choosing the template character: select its token and press the button below.',
+  },
+  ready: {
+    body: '<b>RowForge {version}</b> is ready.',
+    hint: 'To see a card like this each time the API starts, turn on "{setting}" in Settings.',
+  },
   titles: {
     ready: 'RowForge is ready',
     master: 'Master: {name}',
@@ -48,6 +55,8 @@ export default {
     undo: 'Undo: delete this row',
     reapplyNow: 'Re-apply now',
     overwrite: 'Overwrite hand-made changes too',
+    useSelectedShort: 'Use selected as template',
+    hideReady: 'Hide at load',
   },
   prompts: {
     pick: 'Which {section} row',
@@ -56,8 +65,6 @@ export default {
     yes: 'Yes',
   },
   messages: {
-    readyHint:
-      'Type <b>{command}</b> for the menu. The Help handout in the journal explains masters and placeholders.',
     noTemplate:
       'No template character is chosen yet. That is the character whose sheet holds your master rows. Select its token and press the button, or set its name in Settings.',
     noMasters:
@@ -179,6 +186,11 @@ export default {
     onceFields: {
       label: 'Fields written once',
       help: 'Fields written when a row is made and never by a re-apply: numbers the sheet goes on to work out for itself, such as a total attack bonus. * stands for any run of characters. Type none for an empty list.',
+    },
+    showReadyMessage: {
+      label: 'Show the ready message at load',
+      help: 'Whisper the GM a card with Menu, Help and Settings buttons each time the API sandbox starts.',
+      options: { on: 'On', off: 'Off' },
     },
   },
   handout: {

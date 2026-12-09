@@ -4,12 +4,14 @@ import {
   buildButton,
   buildButtonGrid,
   buildDivider,
+  buildNote,
   buildRow,
   buildSecondaryButton,
   buildSectionLabel,
   whisper,
 } from './chat.js';
 import {
+  BOOLEAN_SETTINGS,
   COMMAND,
   DEFAULT_NAME_PATTERN,
   DEFAULT_SETTINGS,
@@ -30,7 +32,7 @@ import {
 import { t } from './i18n.js';
 import { listRows, rowName } from './sheet.js';
 import { getLang, getSettings } from './state.js';
-import { escapeForChat, escapeQueryLabel, truncate } from './utils.js';
+import { escapeForChat, escapeQueryLabel, toText, truncate } from './utils.js';
 
 // Every sub-command with its help key, for the menu's help and the handout.
 export const COMMAND_LIST = [
@@ -123,9 +125,7 @@ function masterButtons(masters, target) {
   for (const master of masters) {
     if (master.section !== section) {
       section = master.section;
-      parts.push(
-        `<div style="font-size:0.85em;margin-top:4px">${escapeForChat(t('labels.section', lang, { section }))}</div>`
-      );
+      parts.push(buildNote(t('labels.section', lang, { section })));
     }
     const { command, blocked } = createCommand(master, target);
     const details = buildSecondaryButton(
@@ -258,13 +258,13 @@ export function showMaster(playerId, master) {
           ([field, text]) =>
             `<div style="font-size:0.9em"><b>${escapeForChat(field)}</b>: ${escapeForChat(truncate(text, 120))}</div>`
         )
-      : [`<div style="font-size:0.85em">${escapeForChat(t('messages.calcNone', lang))}</div>`]),
+      : [buildNote(t('messages.calcNone', lang))]),
     buildSectionLabel(t('labels.once', lang)),
     `<div style="font-size:0.9em">${list(onceFields(master))}</div>`,
-    `<div style="font-size:0.85em">${escapeForChat(t(master.options.once ? 'messages.listOwn' : 'messages.onceDefault', lang))}</div>`,
+    buildNote(t(master.options.once ? 'messages.listOwn' : 'messages.onceDefault', lang)),
     buildSectionLabel(t('labels.skipped', lang)),
     `<div style="font-size:0.9em">${list(skipped)}</div>`,
-    `<div style="font-size:0.85em">${escapeForChat(t(master.options.skip ? 'messages.listOwn' : 'messages.skipDefault', lang))}</div>`,
+    buildNote(t(master.options.skip ? 'messages.listOwn' : 'messages.skipDefault', lang)),
     buildDivider(),
     buildButtonGrid([
       buildSecondaryButton(t('buttons.rows', lang), `${COMMAND} rows --master ${ref}`),
@@ -347,9 +347,7 @@ export function showRows(playerId, master) {
   for (const [title, items] of groupByMaster(rows)) {
     body.push(buildSectionLabel(title));
     if (!masterOf(items[0].tracking)) {
-      body.push(
-        `<div style="font-size:0.85em">${escapeForChat(t('messages.masterGone', lang))}</div>`
-      );
+      body.push(buildNote(t('messages.masterGone', lang)));
     }
     const room = Math.max(0, LIST_LIMIT - shown);
     for (const item of items.slice(0, room)) {
@@ -373,6 +371,40 @@ export function showRows(playerId, master) {
 }
 
 /**
+ * Writes a setting's value for a person to read.
+ *
+ * @param {string} key Setting name.
+ * @param {*} value Its value.
+ * @param {string} lang Language.
+ * @returns {string} Text.
+ */
+export function settingText(key, value, lang) {
+  if (BOOLEAN_SETTINGS.includes(key)) {
+    return t(`settings.${key}.options.${value ? 'on' : 'off'}`, lang);
+  }
+  return toText(value) || '—';
+}
+
+/**
+ * Builds the command a setting's Change button sends, with a Roll20 prompt
+ * for the new value: On or Off for a setting that is on or off, otherwise a
+ * text box holding the value now.
+ *
+ * @param {string} key Setting name.
+ * @param {*} value Its value now.
+ * @param {string} label Its label.
+ * @param {string} lang Language.
+ * @returns {string} Chat command.
+ */
+function settingCommand(key, value, label, lang) {
+  if (BOOLEAN_SETTINGS.includes(key)) {
+    const option = (c) => `${t(`settings.${key}.options.${c}`, lang)},${c}`;
+    return `${COMMAND} set ${key} ?{${queryText(label)}|${option('on')}|${option('off')}}`;
+  }
+  return `${COMMAND} set ${key} ?{${queryText(label)}|${queryText(value)}}`;
+}
+
+/**
  * Shows the settings.
  *
  * @param {string} playerId Who asked.
@@ -382,22 +414,18 @@ export function showSettings(playerId) {
   const lang = getLang();
   const settings = getSettings();
   const body = [];
-  for (const key of Object.keys(DEFAULT_SETTINGS)) {
-    if (key === 'language') {
-      continue;
-    }
+  for (const key of Object.keys(DEFAULT_SETTINGS).filter((k) => k !== 'language')) {
     const label = t(`settings.${key}.label`, lang);
-    const help = escapeForChat(t(`settings.${key}.help`, lang));
     body.push(
       buildRow(
-        `${label}: ${settings[key] || '—'}`,
+        `${label}: ${settingText(key, settings[key], lang)}`,
         buildSecondaryButton(
           t('buttons.change', lang),
-          `${COMMAND} set ${key} ?{${queryText(label)}|${queryText(settings[key])}}`
+          settingCommand(key, settings[key], label, lang)
         ),
         true
       ),
-      `<div style="font-size:0.85em;margin-bottom:4px">${help}</div>`
+      buildNote(t(`settings.${key}.help`, lang))
     );
   }
   body.push(

@@ -1,8 +1,7 @@
 // RowForge: start-up, event wiring and the public RowForge object.
 
-import { whisper } from './chat.js';
 import { handleChat } from './commands.js';
-import { COMMAND, SCRIPT_LAST_UPDATED, SCRIPT_NAME, SCRIPT_VERSION } from './constants.js';
+import { SCRIPT_LAST_UPDATED, SCRIPT_NAME, SCRIPT_VERSION } from './constants.js';
 import {
   createRow,
   listMasters,
@@ -12,10 +11,10 @@ import {
   resolveRow,
   trackedRows,
 } from './forge.js';
-import { t } from './i18n.js';
 import { installHandouts } from './journals.js';
 import { findCharacter, forgetAttrs } from './sheet.js';
-import { getLang, initialiseState } from './state.js';
+import { sendStartMessage } from './ready.js';
+import { applyGlobalConfig, initialiseState } from './state.js';
 import { renderValue, scanValues } from './template.js';
 
 let started = false;
@@ -57,7 +56,8 @@ function start() {
     return;
   }
   started = true;
-  const { fresh } = initialiseState();
+  initialiseState();
+  applyGlobalConfig();
   on('chat:message', guarded('chat:message', handleChat));
   on('change:attribute', guarded('change:attribute', handleAttribute));
   on('add:attribute', guarded('add:attribute', handleAttribute));
@@ -65,14 +65,7 @@ function start() {
   guarded('handouts', installHandouts)();
 
   log(`-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] <=-`);
-  if (fresh) {
-    const lang = getLang();
-    whisper(
-      null,
-      t('titles.ready', lang),
-      `<div>${t('messages.readyHint', lang, { command: COMMAND })}</div>`
-    );
-  }
+  guarded('ready message', sendStartMessage)();
 }
 
 on('ready', start);
