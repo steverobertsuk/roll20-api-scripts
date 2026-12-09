@@ -106,22 +106,8 @@ function handoutLink(handoutId, label) {
 export function showMenu(msg) {
   const lang = getLang();
   const tr = (key, vars) => t(key, lang, vars);
-  const parts = [];
   const selected = selectedCharacters(msg).filter((c) => controls(msg.playerid, c));
-  if (selected.length > 0) {
-    parts.push(buildSectionLabel(tr('menu.selected')));
-    for (const character of selected) {
-      const deck = getDeck(character.id);
-      const name = character.get('name');
-      const action = deck
-        ? buildButton(tr('buttons.manage'), `${COMMAND} deck ${character.id}`)
-        : canEdit(msg.playerid, character)
-          ? buildButton(tr('buttons.createDeck'), `${COMMAND} create ${character.id}`)
-          : '';
-      parts.push(buildRow(name, action));
-    }
-    parts.push(buildDivider());
-  }
+  const parts = selected.length > 0 ? selectedRows(msg, selected, tr) : [];
   const decks = Object.keys(getState().decks)
     .map((id) => getObj('character', id))
     .filter((c) => c && controls(msg.playerid, c))
@@ -140,33 +126,73 @@ export function showMenu(msg) {
       )
     );
   }
-  parts.push(buildDivider());
-  const tools = [buildSecondaryButton(tr('buttons.help'), `${COMMAND} help`)];
-  if (playerIsGM(msg.playerid)) {
-    tools.unshift(
-      buildSecondaryButton(tr('buttons.settings'), `${COMMAND} settings`),
-      buildSecondaryButton(tr('buttons.rebuildAll'), `${COMMAND} rebuild all`),
-      buildSecondaryButton(tr('buttons.macros'), `${COMMAND} macros`),
-      buildSecondaryButton(tr('buttons.packs'), `${COMMAND} pack list`),
-      buildSecondaryButton(tr('buttons.shared'), `${COMMAND} shared`),
-      buildSecondaryButton(tr('buttons.templates'), `${COMMAND} templates`)
-    );
-  }
-  parts.push(buildButtonGrid(tools));
-  const folder = playerIsGM(msg.playerid) ? folderReport() : null;
-  if (folder && folder.outside.length > 0) {
-    parts.push(buildDivider());
-    parts.push(
-      `<div style="font-size:0.9em">${tr(
-        folder.exists ? 'menu.folderOutside' : 'menu.folderMissing',
-        {
-          folder: escapeForChat(folder.folder),
-          decks: escapeForChat(folder.outside.join(', ')),
-        }
-      )}</div>`
-    );
-  }
+  parts.push(buildDivider(), buildButtonGrid(menuTools(msg, tr)), ...folderNotice(msg, tr));
   whisper(msg.playerid, `${SCRIPT_NAME} v${SCRIPT_VERSION}`, parts);
+}
+
+/**
+ * The main menu's rows for the selected tokens: Manage, or Create a deck.
+ *
+ * @param {object} msg Chat message.
+ * @param {object[]} selected Characters of the selected tokens.
+ * @param {Function} tr Translator.
+ * @returns {string[]} Parts.
+ */
+function selectedRows(msg, selected, tr) {
+  const parts = [buildSectionLabel(tr('menu.selected'))];
+  for (const character of selected) {
+    let action = '';
+    if (getDeck(character.id)) {
+      action = buildButton(tr('buttons.manage'), `${COMMAND} deck ${character.id}`);
+    } else if (canEdit(msg.playerid, character)) {
+      action = buildButton(tr('buttons.createDeck'), `${COMMAND} create ${character.id}`);
+    }
+    parts.push(buildRow(character.get('name'), action));
+  }
+  parts.push(buildDivider());
+  return parts;
+}
+
+/**
+ * The main menu's tool buttons: Help, and the GM's tools.
+ *
+ * @param {object} msg Chat message.
+ * @param {Function} tr Translator.
+ * @returns {string[]} Buttons.
+ */
+function menuTools(msg, tr) {
+  const help = buildSecondaryButton(tr('buttons.help'), `${COMMAND} help`);
+  if (!playerIsGM(msg.playerid)) {
+    return [help];
+  }
+  return [
+    buildSecondaryButton(tr('buttons.settings'), `${COMMAND} settings`),
+    buildSecondaryButton(tr('buttons.rebuildAll'), `${COMMAND} rebuild all`),
+    buildSecondaryButton(tr('buttons.macros'), `${COMMAND} macros`),
+    buildSecondaryButton(tr('buttons.packs'), `${COMMAND} pack list`),
+    buildSecondaryButton(tr('buttons.shared'), `${COMMAND} shared`),
+    buildSecondaryButton(tr('buttons.templates'), `${COMMAND} templates`),
+    help,
+  ];
+}
+
+/**
+ * The GM's reminder about decks outside the journal folder, if any.
+ *
+ * @param {object} msg Chat message.
+ * @param {Function} tr Translator.
+ * @returns {string[]} Parts: none, or a divider and the reminder.
+ */
+function folderNotice(msg, tr) {
+  const folder = playerIsGM(msg.playerid) ? folderReport() : null;
+  if (!folder || folder.outside.length === 0) {
+    return [];
+  }
+  const text = tr(folder.exists ? 'menu.folderOutside' : 'menu.folderMissing', {
+    folder: escapeForChat(folder.folder),
+    decks: escapeForChat(folder.outside.join(', ')),
+  });
+  return [buildDivider(), `<div style="font-size:0.9em">${text}</div>`];
 }
 
 /**
@@ -280,8 +306,8 @@ export function showAddMenu(msg, character) {
   parts.push(buildButtonGrid(sections) || `<div>${tr('wizard.noSections')}</div>`);
   const groups = [...new Set(Object.values(pack.checks || {}).map((c) => c.group || 'Checks'))];
   if (groups.length > 0) {
-    parts.push(buildSectionLabel(tr('wizard.checks')));
     parts.push(
+      buildSectionLabel(tr('wizard.checks')),
       buildButtonGrid(
         groups.map((g) => buildButton(g, `${COMMAND} add ${id} checks ${g.replaceAll(' ', '_')}`))
       )
@@ -300,22 +326,20 @@ export function showAddMenu(msg, character) {
       `${COMMAND} add ${id} attr --attr ?{${tr('prompts.attrName')}} --label ?{${tr('prompts.label')}}`
     )
   );
-  parts.push(buildButtonGrid(counters));
-  parts.push(buildSectionLabel(tr('wizard.commands')));
+  const commandButton = buildSecondaryButton(
+    tr('buttons.commandButton'),
+    `${COMMAND} add ${id} command --label ?{${tr('prompts.label')}} --cmd ?{${tr('prompts.command')}}`
+  );
   parts.push(
-    `<div>${buildSecondaryButton(
-      tr('buttons.commandButton'),
-      `${COMMAND} add ${id} command --label ?{${tr('prompts.label')}} --cmd ?{${tr('prompts.command')}}`
-    )}</div>`
+    buildButtonGrid(counters),
+    buildSectionLabel(tr('wizard.commands')),
+    `<div>${commandButton}</div>`
   );
   if (playerIsGM(msg.playerid)) {
-    parts.push(buildSectionLabel(tr('wizard.templates')));
-    parts.push(
-      `<div>${buildSecondaryButton(tr('buttons.newRow'), `${COMMAND} templates ${id}`)}</div>`
-    );
+    const newRow = buildSecondaryButton(tr('buttons.newRow'), `${COMMAND} templates ${id}`);
+    parts.push(buildSectionLabel(tr('wizard.templates')), `<div>${newRow}</div>`);
   }
-  parts.push(buildDivider());
-  parts.push(buildSecondaryButton(tr('buttons.back'), `${COMMAND} deck ${id}`));
+  parts.push(buildDivider(), buildSecondaryButton(tr('buttons.back'), `${COMMAND} deck ${id}`));
   whisper(msg.playerid, tr('titles.add', { character: character.get('name') }), parts);
 }
 
@@ -352,8 +376,8 @@ export function showRows(msg, character, section) {
   if (rows === 0) {
     parts.push(`<div>${t('wizard.noRows', lang)}</div>`);
   }
-  parts.push(buildDivider());
   parts.push(
+    buildDivider(),
     buildButtonGrid([
       rows > 1
         ? buildSecondaryButton(t('buttons.addAll', lang), `${COMMAND} scan ${id} ${section}`)
@@ -392,8 +416,7 @@ export function showChecks(msg, character, group) {
       )
     );
   }
-  parts.push(buildDivider());
-  parts.push(buildSecondaryButton(t('buttons.back', lang), `${COMMAND} add ${id}`));
+  parts.push(buildDivider(), buildSecondaryButton(t('buttons.back', lang), `${COMMAND} add ${id}`));
   whisper(msg.playerid, wanted, parts);
 }
 
@@ -441,6 +464,94 @@ export function showItems(msg, character, entryId) {
 }
 
 /**
+ * The edit card's rows for a button that rolls: card or sheet roll, and ammunition.
+ *
+ * @param {string} id Character ID.
+ * @param {object} entry Row or check entry.
+ * @param {string} ref "<character id> <entry id>".
+ * @param {Function} tr Translator.
+ * @returns {string[]} Rows.
+ */
+function rollControls(id, entry, ref, tr) {
+  const sheet = entry.mode === ENTRY_MODE.SHEET;
+  const rows = [
+    buildRow(
+      tr('entry.mode'),
+      buildSecondaryButton(
+        tr(sheet ? 'entry.modeSheet' : 'entry.modeCard'),
+        `${COMMAND} mode ${ref} ${sheet ? 'card' : 'sheet'}`
+      )
+    ),
+  ];
+  const section = packFor(id).sections[entry.section];
+  if (section?.ammo || section?.quantityField) {
+    rows.push(
+      buildRow(
+        tr('entry.ammo'),
+        buildSecondaryButton(
+          entry.ammoAttr ? entry.ammoLabel : tr('entry.ammoNone'),
+          `${COMMAND} ammo ${ref}`
+        )
+      )
+    );
+  }
+  return rows;
+}
+
+/**
+ * The edit card's rows for a sheet row: targets, the whole section, and the
+ * GM's row recipes.
+ *
+ * @param {object} msg Chat message.
+ * @param {string} id Character ID.
+ * @param {object} entry Row entry.
+ * @param {string} ref "<character id> <entry id>".
+ * @param {Function} tr Translator.
+ * @returns {string[]} Rows.
+ */
+function rowControls(msg, id, entry, ref, tr) {
+  const rows = [];
+  if (packFor(id).sections[entry.section]?.targets && packFor(id).outcome) {
+    rows.push(
+      buildRow(
+        tr('entry.target'),
+        buildSecondaryButton(
+          tr(entry.target ? 'entry.targetOn' : 'entry.targetOff'),
+          `${COMMAND} target ${ref} ${entry.target ? 'off' : 'on'}`
+        )
+      )
+    );
+  }
+  rows.push(
+    buildRow(
+      tr('entry.likeSection'),
+      buildSecondaryButton(tr('buttons.likeSection'), `${COMMAND} likesection ${ref}`)
+    )
+  );
+  if (!playerIsGM(msg.playerid)) {
+    return rows;
+  }
+  if (isConverted(id, entry)) {
+    rows.push(
+      buildRow(
+        tr('entry.converted'),
+        buildSecondaryButton(tr('buttons.revert'), `${COMMAND} revert ${ref}`)
+      )
+    );
+    return rows;
+  }
+  for (const recipe of recipesFor(id, entry)) {
+    rows.push(
+      buildRow(
+        recipe.label,
+        buildSecondaryButton(tr('buttons.convert'), `${COMMAND} convert ${ref} ${recipe.id}`)
+      )
+    );
+  }
+  return rows;
+}
+
+/**
  * Shows the edit card for one entry.
  *
  * @param {object} msg Chat message.
@@ -453,73 +564,18 @@ export function showEntry(msg, character, entry) {
   const tr = (key, vars) => t(key, lang, vars);
   const id = character.id;
   const ref = `${id} ${entry.id}`;
-  const parts = [];
-  parts.push(buildRow(tr('entry.kind'), tr(`entry.kinds.${entry.kind}`)));
-  parts.push(buildRow(tr('entry.group'), escapeForChat(entry.group || '-')));
+  const parts = [
+    buildRow(tr('entry.kind'), tr(`entry.kinds.${entry.kind}`)),
+    buildRow(tr('entry.group'), escapeForChat(entry.group || '-')),
+  ];
   if (entry.kind === ENTRY_KIND.ROW || entry.kind === ENTRY_KIND.CHECK) {
-    const sheet = entry.mode === ENTRY_MODE.SHEET;
-    parts.push(
-      buildRow(
-        tr('entry.mode'),
-        buildSecondaryButton(
-          tr(sheet ? 'entry.modeSheet' : 'entry.modeCard'),
-          `${COMMAND} mode ${ref} ${sheet ? 'card' : 'sheet'}`
-        )
-      )
-    );
-    const section = packFor(id).sections[entry.section];
-    if (section?.ammo || section?.quantityField) {
-      parts.push(
-        buildRow(
-          tr('entry.ammo'),
-          buildSecondaryButton(
-            entry.ammoAttr ? entry.ammoLabel : tr('entry.ammoNone'),
-            `${COMMAND} ammo ${ref}`
-          )
-        )
-      );
-    }
-    if (entry.kind === ENTRY_KIND.ROW && section?.targets && packFor(id).outcome) {
-      parts.push(
-        buildRow(
-          tr('entry.target'),
-          buildSecondaryButton(
-            tr(entry.target ? 'entry.targetOn' : 'entry.targetOff'),
-            `${COMMAND} target ${ref} ${entry.target ? 'off' : 'on'}`
-          )
-        )
-      );
-    }
-    if (entry.kind === ENTRY_KIND.ROW) {
-      parts.push(
-        buildRow(
-          tr('entry.likeSection'),
-          buildSecondaryButton(tr('buttons.likeSection'), `${COMMAND} likesection ${ref}`)
-        )
-      );
-    }
-    if (entry.kind === ENTRY_KIND.ROW && playerIsGM(msg.playerid)) {
-      if (isConverted(id, entry)) {
-        parts.push(
-          buildRow(
-            tr('entry.converted'),
-            buildSecondaryButton(tr('buttons.revert'), `${COMMAND} revert ${ref}`)
-          )
-        );
-      } else {
-        for (const recipe of recipesFor(id, entry)) {
-          parts.push(
-            buildRow(
-              recipe.label,
-              buildSecondaryButton(tr('buttons.convert'), `${COMMAND} convert ${ref} ${recipe.id}`)
-            )
-          );
-        }
-      }
-    }
+    parts.push(...rollControls(id, entry, ref, tr));
   }
-  parts.push(buildDivider());
+  if (entry.kind === ENTRY_KIND.ROW) {
+    parts.push(...rowControls(msg, id, entry, ref, tr));
+  }
   parts.push(
+    buildDivider(),
     buildButtonGrid([
       buildSecondaryButton(
         tr('buttons.rename'),
@@ -571,9 +627,8 @@ export function showSettings(playerId) {
         `${COMMAND} set pack ?{${label}|${options}}`
       );
     } else if (SETTING_CHOICES[key]) {
-      const options = SETTING_CHOICES[key]
-        .map((c) => `${t(`settings.${key}.options.${c}`, lang)},${c}`)
-        .join('|');
+      const optionText = (c) => t(`settings.${key}.options.${c}`, lang);
+      const options = SETTING_CHOICES[key].map((c) => `${optionText(c)},${c}`).join('|');
       control = buildSecondaryButton(
         t(`settings.${key}.options.${settings[key]}`, lang),
         `${COMMAND} set ${key} ?{${label}|${options}}`
@@ -644,9 +699,8 @@ export function showPacks(playerId) {
   const loaded = getState().packs;
   const parts = [`<div>${t('packs.intro', lang)}</div>`, buildDivider()];
   for (const pack of Object.values(allPacks())) {
-    const tag = loaded[pack.id]
-      ? ` (${t(BUILT_IN_PACKS[pack.id] ? 'packs.replaced' : 'packs.loaded', lang)})`
-      : '';
+    const tagKey = BUILT_IN_PACKS[pack.id] ? 'packs.replaced' : 'packs.loaded';
+    const tag = loaded[pack.id] ? ` (${t(tagKey, lang)})` : '';
     const buttons = [
       buildSecondaryButton(t('buttons.packExport', lang), `${COMMAND} pack export ${pack.id}`),
       buildSecondaryButton(t('buttons.packLoad', lang), `${COMMAND} pack load ${pack.id}`),
@@ -656,11 +710,13 @@ export function showPacks(playerId) {
         buildSecondaryButton(t('buttons.remove', lang), `${COMMAND} pack remove ${pack.id}`)
       );
     }
-    parts.push(`<div><strong>${escapeForChat(pack.name)}</strong>${tag}</div>`);
-    parts.push(buildButtonGrid(buttons, buttons.length));
+    parts.push(
+      `<div><strong>${escapeForChat(pack.name)}</strong>${tag}</div>`,
+      buildButtonGrid(buttons, buttons.length)
+    );
   }
-  parts.push(buildDivider());
   parts.push(
+    buildDivider(),
     buildSecondaryButton(
       t('buttons.packLoadNew', lang),
       `${COMMAND} pack load ?{${t('prompts.packId', lang)}}`
