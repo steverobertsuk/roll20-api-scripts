@@ -5,7 +5,7 @@
  * Name: TokenController
  * Script: TokenController.js
  * Version: 5.1.0
- * Built: 2026-12-09T05:21:46.813Z
+ * Built: 2026-12-09T05:48:50.264Z
  */
 const TokenControllerMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const TokenControllerMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TokenController';
   const SCRIPT_VERSION = '5.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T05:21:46.813Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T05:48:50.264Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -465,9 +465,7 @@ const TokenControllerMod = (() => {
    * @returns {number[][]} Array of [x, y].
    */
   function parseLastMove(raw) {
-    const numbers = toText(raw)
-      .split(',')
-      .map((n) => Number(n));
+    const numbers = toText(raw).split(',').map(Number);
     const points = [];
     for (let i = 0; i + 1 < numbers.length; i += 2) {
       if (Number.isFinite(numbers[i]) && Number.isFinite(numbers[i + 1])) {
@@ -475,6 +473,21 @@ const TokenControllerMod = (() => {
       }
     }
     return points;
+  }
+
+  /**
+   * Returns the route mode for a version 4 path: run once, cycle (loop) or
+   * back and forth.
+   *
+   * @param {boolean} runOnce Version 4 runOnce flag.
+   * @param {boolean} cycles Version 4 isCycle flag.
+   * @returns {string} 'once', 'loop' or 'pingpong'.
+   */
+  function legacyRouteMode(runOnce, cycles) {
+    if (runOnce) {
+      return 'once';
+    }
+    return cycles ? 'loop' : 'pingpong';
   }
 
   const CHAT_CARD_STYLE = [
@@ -15263,6 +15276,21 @@ const TokenControllerMod = (() => {
   const CODE_SEPARATOR = /[\s,;]+/y;
 
   /**
+   * Returns the step-code letter for movement along one axis.
+   *
+   * @param {number} delta Movement along the axis.
+   * @param {string} negative Letter for movement towards smaller values.
+   * @param {string} positive Letter for movement towards larger values.
+   * @returns {string} The letter, or '' when there is no movement.
+   */
+  function axisLetter(delta, negative, positive) {
+    if (delta < 0) {
+      return negative;
+    }
+    return delta > 0 ? positive : '';
+  }
+
+  /**
    * Parses a step code such as "U2R2D2L2", "UR3 W2 DL3" or "U0WWS".
    *
    * Directions are U, D, L, R and the diagonals UL, UR, DL, DR, each followed by
@@ -15626,7 +15654,7 @@ const TokenControllerMod = (() => {
           representable = false;
           break;
         }
-        const dir = `${ry < 0 ? 'U' : ry > 0 ? 'D' : ''}${rx < 0 ? 'L' : rx > 0 ? 'R' : ''}`;
+        const dir = axisLetter(ry, 'U', 'D') + axisLetter(rx, 'L', 'R');
         const distance = Math.max(Math.abs(rx), Math.abs(ry));
         const previous = steps.at(-1);
         if (previous?.type === 'move' && previous.dir === dir) {
@@ -16040,7 +16068,7 @@ const TokenControllerMod = (() => {
         name: p.name,
         kind: ROUTE_KIND_CODE,
         code,
-        mode: p.runOnce === true ? 'once' : cycles ? 'loop' : 'pingpong',
+        mode: legacyRouteMode(p.runOnce === true, cycles),
         interval: p.intervalOverride,
         maxTokens: p.maxTokens,
         randomStart: p.randomStart === true,
@@ -16168,11 +16196,7 @@ const TokenControllerMod = (() => {
             ...pos,
             marker: toText(value.marker) || 'none',
             // Locks saved before modes were stored undo moves, unless native.
-            mode: LOCK_MODE_OPTIONS.includes(value.mode)
-              ? value.mode
-              : value.native === true
-                ? 'native'
-                : 'revert',
+            mode: savedLockMode(value),
             native: value.native === true,
           };
         }
@@ -16233,6 +16257,20 @@ const TokenControllerMod = (() => {
       fresh.notices = { ...raw.notices };
     }
     return { state: fresh, migratedFrom: null };
+  }
+
+  /**
+   * Returns a saved lock's mode. Locks saved before modes were stored undo
+   * moves, unless they used Roll20's own lock.
+   *
+   * @param {object} lock Saved lock.
+   * @returns {string} Lock mode.
+   */
+  function savedLockMode(lock) {
+    if (LOCK_MODE_OPTIONS.includes(lock.mode)) {
+      return lock.mode;
+    }
+    return lock.native === true ? 'native' : 'revert';
   }
 
   // ---------------------------------------------------------------------------
@@ -16959,29 +16997,31 @@ const TokenControllerMod = (() => {
   /**
    * Returns the signed area of the triangle a, b, c (twice over).
    *
-   * @param {number[]} a Point.
-   * @param {number[]} b Point.
-   * @param {number[]} c Point.
+   * @param {number[]} origin Point.
+   * @param {number[]} end Point.
+   * @param {number[]} point Point.
    * @returns {number} Cross product.
    */
-  function cross(a, b, c) {
-    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  function cross(origin, end, point) {
+    return (
+      (end[0] - origin[0]) * (point[1] - origin[1]) - (end[1] - origin[1]) * (point[0] - origin[0])
+    );
   }
 
   /**
    * Returns true when point p, known to be in line with a and b, lies between them.
    *
-   * @param {number[]} a Segment start.
-   * @param {number[]} b Segment end.
+   * @param {number[]} start Segment start.
+   * @param {number[]} end Segment end.
    * @param {number[]} p Point.
    * @returns {boolean} True when on the segment.
    */
-  function onSegment(a, b, p) {
+  function onSegment(start, end, p) {
     return (
-      Math.min(a[0], b[0]) - EPSILON <= p[0] &&
-      p[0] <= Math.max(a[0], b[0]) + EPSILON &&
-      Math.min(a[1], b[1]) - EPSILON <= p[1] &&
-      p[1] <= Math.max(a[1], b[1]) + EPSILON
+      Math.min(start[0], end[0]) - EPSILON <= p[0] &&
+      p[0] <= Math.max(start[0], end[0]) + EPSILON &&
+      Math.min(start[1], end[1]) - EPSILON <= p[1] &&
+      p[1] <= Math.max(start[1], end[1]) + EPSILON
     );
   }
 
@@ -17479,7 +17519,8 @@ const TokenControllerMod = (() => {
    * @returns {void}
    */
   function notifyGm(key, vars) {
-    whisper(null, SCRIPT_NAME, `<div>${escapeHtml(tr$1(`messages.${key}`, vars))}</div>`);
+    const text = tr$1(`messages.${key}`, vars);
+    whisper(null, SCRIPT_NAME, `<div>${escapeHtml(text)}</div>`);
   }
 
   /**
@@ -18638,7 +18679,9 @@ const TokenControllerMod = (() => {
   function table(headings, rows) {
     const head = headings.map((h) => `<th style="${STYLE.th}">${escapeHtml(h)}</th>`).join('');
     const body = rows
-      .map((cells) => `<tr>${cells.map((c) => `<td style="${STYLE.td}">${c}</td>`).join('')}</tr>`)
+      .map(
+        (cells) => '<tr>' + cells.map((c) => `<td style="${STYLE.td}">${c}</td>`).join('') + '</tr>'
+      )
       .join('');
     return `<table style="${STYLE.table}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   }
@@ -18711,7 +18754,7 @@ const TokenControllerMod = (() => {
     const h = (key, vars) => escapeHtml(t(`handout.${key}`, lang, vars));
     const raw = (key) => tRaw(`handout.${key}`, lang);
     const code = (text) => `<span style="${STYLE.code}">${escapeHtml(text)}</span>`;
-    const section = (key, body) => `<h2 style="${STYLE.h2}">${h(`${key}.heading`)}</h2>${body}`;
+    const section = (key, body) => `<h2 style="${STYLE.h2}">${h(key + '.heading')}</h2>${body}`;
 
     const commands = HELP_COMMANDS.map(([text, key]) => [
       code(`${COMMAND} ${text}`.trim()),
@@ -18798,8 +18841,11 @@ const TokenControllerMod = (() => {
     const lang = getLocale(locale);
     const tr = (key, vars) => t(key, lang, vars);
     const q = (key, fallback = '') => `?{${tr(key).replaceAll(/[|}]/g, '')}|${fallback}}`;
-    const btn = (key, args, dark = false) =>
-      `<a href="${escapeHtml(`${COMMAND} ${args}`.trim())}" style="${dark ? STYLE.btnDark : STYLE.btn}">${escapeHtml(tr(`buttons.${key}`))}</a>`;
+    const btn = (key, args, dark = false) => {
+      const href = escapeHtml(`${COMMAND} ${args}`.trim());
+      const label = escapeHtml(tr('buttons.' + key));
+      return `<a href="${href}" style="${dark ? STYLE.btnDark : STYLE.btn}">${label}</a>`;
+    };
     const group = (titleKey, descKey, buttons) =>
       `<div style="${STYLE.section}">${escapeHtml(tr(titleKey))}</div><div style="${STYLE.desc}">${escapeHtml(tr(descKey))}</div><div>${buttons.join('')}</div>`;
 
@@ -18868,6 +18914,9 @@ const TokenControllerMod = (() => {
   // Translates v4 `!tc` / `!token-control` subcommands into v5 commands, so
   // existing macros, the T-Cntrl_ macros and old chat buttons keep working.
   // v5 subcommands typed after `!tc` pass through unchanged.
+
+  // v4 draft operations that have another name in v5.
+  const DRAFT_OPS = { set: 'save', rmv: 'cancel' };
 
   /**
    * Builds an unquoted word.
@@ -18970,7 +19019,7 @@ const TokenControllerMod = (() => {
         }
         const [name, op, units] = rest;
         const opText = op.text.toLowerCase();
-        const mapped = opText === 'set' ? 'save' : opText === 'rmv' ? 'cancel' : op.text;
+        const mapped = Object.hasOwn(DRAFT_OPS, opText) ? DRAFT_OPS[opText] : op.text;
         return { words: [word('record'), name, word(mapped), ...(units ? [units] : [])] };
       }
       case 'unit':
@@ -19061,9 +19110,9 @@ const TokenControllerMod = (() => {
   ];
 
   // Settings whose values are shown with a translated label.
-  const OPTION_KEYS = SETTING_ROWS.filter((row) => row.options).map((row) => row.key);
+  const OPTION_KEYS = new Set(SETTING_ROWS.filter((row) => row.options).map((row) => row.key));
 
-  const RECORD_OPS = ['undo', 'save', 'cancel', 'w', 's'];
+  const RECORD_OPS = new Set(['undo', 'save', 'cancel', 'w', 's']);
   const MAX_LISTED_TOKENS = 30;
 
   /**
@@ -19108,7 +19157,8 @@ const TokenControllerMod = (() => {
    * @returns {void}
    */
   function done(playerId, key, vars) {
-    whisper(playerId, SCRIPT_NAME, `<div>${escapeHtml(tr(`messages.${key}`, vars))}</div>`);
+    const text = tr(`messages.${key}`, vars);
+    whisper(playerId, SCRIPT_NAME, `<div>${escapeHtml(text)}</div>`);
   }
 
   /**
@@ -19138,7 +19188,7 @@ const TokenControllerMod = (() => {
     if ((key === 'lockMarker' || key === 'stopMarkers') && value === 'none') {
       return tr('values.none');
     }
-    if (OPTION_KEYS.includes(key)) {
+    if (OPTION_KEYS.has(key)) {
       return tr(`values.${key}.${value}`);
     }
     return String(value);
@@ -19372,10 +19422,10 @@ const TokenControllerMod = (() => {
     }
     const pageId = getPlayerPageId(msg.playerid);
     const lower = text.toLowerCase();
-    const named = findObjs({ _type: 'graphic', _subtype: 'token', _pageid: pageId }).filter(
+    const named = findObjs({ _type: 'graphic', _subtype: 'token', _pageid: pageId }).find(
       (tok) => toText(tok.get('name')).toLowerCase() === lower
     );
-    return named[0] || null;
+    return named || null;
   }
 
   /**
@@ -19397,74 +19447,82 @@ const TokenControllerMod = (() => {
   // ---------------------------------------------------------------------------
 
   /**
-   * Shows the main menu.
+   * Returns the main menu's status line.
    *
-   * @param {string|null} playerId Player ID, or null for every GM.
-   * @returns {void}
+   * @param {number} routeCount Number of routes.
+   * @returns {string} HTML.
    */
-  function showMainMenu(playerId) {
+  function menuStatusLine(routeCount) {
     const s = getState();
-    const routes = listRoutes();
-    const patrolCount = Object.keys(s.patrols).length;
-    const lines = [];
-
     let statusKey = 'menu.statusRunning';
     if (s.paused) {
       statusKey = 'menu.statusPaused';
     } else if (isCombatActive() && getConfig().combatBehaviour !== 'ignore') {
       statusKey = `menu.statusCombat.${getConfig().combatBehaviour}`;
     }
-    lines.push(
-      `<div style="font-size:0.9em">${escapeHtml(tr(statusKey, { patrols: patrolCount, routes: routes.length }))}</div>`
-    );
+    const text = tr(statusKey, { patrols: Object.keys(s.patrols).length, routes: routeCount });
+    return `<div style="font-size:0.9em">${escapeHtml(text)}</div>`;
+  }
 
-    lines.push(buildSectionLabel(tr('menu.routes')));
+  /**
+   * Returns the main menu's rows of routes, each with Start, Stop and more.
+   *
+   * @param {object[]} routes Route records.
+   * @returns {string[]} HTML lines.
+   */
+  function menuRouteLines(routes) {
     if (routes.length === 0) {
-      lines.push(`<div style="font-size:0.9em">${escapeHtml(tr('menu.noRoutes'))}</div>`);
+      return [`<div style="font-size:0.9em">${escapeHtml(tr('menu.noRoutes'))}</div>`];
     }
-    for (const route of routes) {
+    return routes.map((route) => {
       const count = tokensOnRoute(route.id).length;
       const label = count > 0 ? `${route.name} (${count})` : route.name;
-      lines.push(
-        buildRow(
-          label,
-          buildButton(tr('buttons.start'), cmd(`start #${route.id}`)) +
-            buildSecondaryButton(tr('buttons.stop'), cmd(`stop #${route.id}`)) +
-            buildSecondaryButton('⋯', cmd(`show #${route.id}`))
-        )
+      return buildRow(
+        label,
+        buildButton(tr('buttons.start'), cmd(`start #${route.id}`)) +
+          buildSecondaryButton(tr('buttons.stop'), cmd(`stop #${route.id}`)) +
+          buildSecondaryButton('⋯', cmd(`show #${route.id}`))
       );
-    }
+    });
+  }
 
-    lines.push(buildSectionLabel(tr('menu.create')));
-    lines.push(
-      [
-        buildButton(
-          tr('buttons.add'),
-          cmd(
-            `add ${query(tr('prompts.name'), null)} ${query(tr('prompts.code'), null, 'U2R2D2L2')}`
-          )
-        ),
-        buildButton(tr('buttons.draw'), cmd(`draw ${query(tr('prompts.name'), null)}`)),
-        buildButton(tr('buttons.bounce'), cmd(`bounce ${query(tr('prompts.name'), null)}`)),
-        buildButton(tr('buttons.record'), cmd(`record ${query(tr('prompts.name'), null)}`)),
-        buildSecondaryButton(tr('buttons.examples'), cmd('examples')),
-      ].join('')
-    );
+  /**
+   * Returns the main menu's buttons for making routes.
+   *
+   * @returns {string} HTML.
+   */
+  function menuCreateButtons() {
+    const name = query(tr('prompts.name'), null);
+    return [
+      buildButton(
+        tr('buttons.add'),
+        cmd(`add ${name} ${query(tr('prompts.code'), null, 'U2R2D2L2')}`)
+      ),
+      buildButton(tr('buttons.draw'), cmd(`draw ${name}`)),
+      buildButton(tr('buttons.bounce'), cmd(`bounce ${name}`)),
+      buildButton(tr('buttons.record'), cmd(`record ${name}`)),
+      buildSecondaryButton(tr('buttons.examples'), cmd('examples')),
+    ].join('');
+  }
 
-    lines.push(buildSectionLabel(tr('menu.selected')));
-    lines.push(
-      [
-        buildSecondaryButton(tr('buttons.stop'), cmd('stop')),
-        buildSecondaryButton(tr('buttons.reset'), cmd('reset')),
-        buildSecondaryButton(tr('buttons.lock'), cmd('lock')),
-        buildSecondaryButton(tr('buttons.unlock'), cmd('unlock')),
-        buildSecondaryButton(tr('buttons.leader'), cmd('leader')),
-        buildSecondaryButton(tr('buttons.follow'), cmd('follow')),
-        buildSecondaryButton(tr('buttons.unfollow'), cmd('unfollow')),
-      ].join('')
-    );
+  /**
+   * Returns the main menu's buttons for the selected tokens.
+   *
+   * @returns {string} HTML.
+   */
+  function menuSelectedButtons() {
+    return ['stop', 'reset', 'lock', 'unlock', 'leader', 'follow', 'unfollow']
+      .map((key) => buildSecondaryButton(tr(`buttons.${key}`), cmd(key)))
+      .join('');
+  }
 
-    lines.push(buildSectionLabel(tr('menu.tools')));
+  /**
+   * Returns the main menu's tool buttons: pause or resume, combat, and more.
+   *
+   * @returns {string} HTML.
+   */
+  function menuToolButtons() {
+    const s = getState();
     const tools = [
       s.paused
         ? buildButton(tr('buttons.resume'), cmd('resume'))
@@ -19484,17 +19542,64 @@ const TokenControllerMod = (() => {
       buildSecondaryButton(tr('buttons.status'), cmd('status')),
       buildSecondaryButton(tr('buttons.help'), cmd('help'))
     );
-    lines.push(tools.join(''));
+    return tools.join('');
+  }
 
+  /**
+   * Returns the main menu's open recordings, if any.
+   *
+   * @returns {string[]} HTML lines.
+   */
+  function menuRecordingLines() {
     const recordings = Object.values(getRecordings());
-    if (recordings.length > 0) {
-      lines.push(buildSectionLabel(tr('menu.recordings')));
-      for (const rec of recordings) {
-        lines.push(buildRow(rec.name, buildButton(tr('buttons.open'), cmd(`record #${rec.id}`))));
-      }
+    if (recordings.length === 0) {
+      return [];
     }
+    return [
+      buildSectionLabel(tr('menu.recordings')),
+      ...recordings.map((rec) =>
+        buildRow(rec.name, buildButton(tr('buttons.open'), cmd(`record #${rec.id}`)))
+      ),
+    ];
+  }
 
+  /**
+   * Shows the main menu.
+   *
+   * @param {string|null} playerId Player ID, or null for every GM.
+   * @returns {void}
+   */
+  function showMainMenu(playerId) {
+    const routes = listRoutes();
+    const lines = [
+      menuStatusLine(routes.length),
+      buildSectionLabel(tr('menu.routes')),
+      ...menuRouteLines(routes),
+      buildSectionLabel(tr('menu.create')),
+      menuCreateButtons(),
+      buildSectionLabel(tr('menu.selected')),
+      menuSelectedButtons(),
+      buildSectionLabel(tr('menu.tools')),
+      menuToolButtons(),
+      ...menuRecordingLines(),
+    ];
     whisper(playerId, `${SCRIPT_NAME} v${SCRIPT_VERSION}`, lines);
+  }
+
+  /**
+   * Describes a page grid's cell size for the status card.
+   *
+   * @param {object} grid Page grid.
+   * @returns {string} Size in pixels, such as "70.0" or "60.6 × 70.0".
+   */
+  function cellSizeText(grid) {
+    if (grid.kind === 'hex') {
+      return `${grid.colStep.toFixed(1)} × ${grid.rowStep.toFixed(1)}`;
+    }
+    if (grid.kind === 'iso') {
+      return `${grid.width.toFixed(1)} × ${grid.height.toFixed(1)}`;
+    }
+    return grid.unit.toFixed(1);
   }
 
   /**
@@ -19547,7 +19652,7 @@ const TokenControllerMod = (() => {
         buildSecondaryButton(
           route.walls
             ? tr(`values.wallMode.${route.walls}`)
-            : `${tr('values.default')} (${tr(`values.wallMode.${getConfig().wallMode}`)})`,
+            : `${tr('values.default')} (${tr('values.wallMode.' + getConfig().wallMode)})`,
           cmd(`route ${ref} walls ${query(tr('route.walls'), ['default', ...WALL_MODE_OPTIONS])}`)
         )
       ),
@@ -19601,10 +19706,11 @@ const TokenControllerMod = (() => {
     const token = getObj('graphic', recording.tokenId);
     const moves = recording.entries.length - 1;
     const dirButton = (dir) => buildButton(dir, cmd(`record ${ref} ${dir} ${step}`));
+    const waitButton = buildSecondaryButton(tr('buttons.wait'), cmd(`record ${ref} W`));
     const lines = [
       `<div style="font-size:0.9em">${escapeHtml(tr('record.intro', { token: tokenLabel(token, recording.tokenId), count: moves }))}</div>`,
       `<div style="text-align:center">${dirButton('UL')}${dirButton('U')}${dirButton('UR')}</div>`,
-      `<div style="text-align:center">${dirButton('L')}${buildSecondaryButton(tr('buttons.wait'), cmd(`record ${ref} W`))}${dirButton('R')}</div>`,
+      `<div style="text-align:center">${dirButton('L')}${waitButton}${dirButton('R')}</div>`,
       `<div style="text-align:center">${dirButton('DL')}${dirButton('D')}${dirButton('DR')}</div>`,
       buildRow(
         tr('settings.buttonStep.label'),
@@ -19975,8 +20081,7 @@ const TokenControllerMod = (() => {
     const route = requireRoute(msg, names[0]);
     const name = route && checkNewName(msg, names[1]);
     if (route && name) {
-      const { id, ...fields } = route;
-      createRoute(msg, { ...JSON.parse(JSON.stringify(fields)), name });
+      createRoute(msg, { ...JSON.parse(JSON.stringify(exportRecord(route))), name });
     }
   }
 
@@ -20036,7 +20141,8 @@ const TokenControllerMod = (() => {
    * @returns {object} Export record.
    */
   function exportRecord(route) {
-    const { id, ...fields } = route;
+    const fields = { ...route };
+    delete fields.id;
     return fields;
   }
 
@@ -20058,7 +20164,7 @@ const TokenControllerMod = (() => {
     }
     const json = JSON.stringify(routes.map(exportRecord));
     whisper(msg.playerid, tr('titles.export'), [
-      `<div style="font-size:0.85em">${escapeHtml(tr('messages.exportHint', { command: `${COMMAND} import` }))}</div>`,
+      `<div style="font-size:0.85em">${escapeHtml(tr('messages.exportHint', { command: COMMAND + ' import' }))}</div>`,
       `<div style="font-family:monospace;word-break:break-all;font-size:0.8em">${escapeHtml(json)}</div>`,
     ]);
   }
@@ -20099,7 +20205,7 @@ const TokenControllerMod = (() => {
           name: item.name,
           kind: ROUTE_KIND_CODE,
           code: item.path,
-          mode: item.runOnce ? 'once' : item.isCycle ? 'loop' : 'pingpong',
+          mode: legacyRouteMode(item.runOnce, item.isCycle),
           interval: item.intervalOverride,
           maxTokens: item.maxTokens,
           randomStart: item.randomStart === true,
@@ -20141,7 +20247,8 @@ const TokenControllerMod = (() => {
         started.push(token);
         offPage = Math.max(offPage, result.offPage);
       } else {
-        (failures[result.reason] ||= []).push(token);
+        failures[result.reason] ||= [];
+        failures[result.reason].push(token);
       }
     }
     if (started.length > 0) {
@@ -20375,7 +20482,7 @@ const TokenControllerMod = (() => {
       amount = parseStrictInt(words.at(-1).text);
     }
     const op = words[opIndex]?.text.toUpperCase();
-    const isOp = op && (DIRECTIONS[op] || RECORD_OPS.includes(op.toLowerCase()));
+    const isOp = op && (DIRECTIONS[op] || RECORD_OPS.has(op.toLowerCase()));
     const recording =
       words.length >= 2 && isOp ? findRecording(joinWords(words.slice(0, opIndex))) : null;
     if (recording) {
@@ -20545,7 +20652,11 @@ const TokenControllerMod = (() => {
   function commandCombat(msg, words) {
     const value = words[0]?.text.toLowerCase();
     const combat = getState().combat;
-    combat.manual = value === 'on' ? true : value === 'off' ? false : !combat.manual;
+    if (value === 'on' || value === 'off') {
+      combat.manual = value === 'on';
+    } else {
+      combat.manual = !combat.manual;
+    }
     if (getConfig().combatDetection === 'tracker') {
       whisperWarning(msg.playerid, tr('warnings.combatTrackerOnly'));
     }
@@ -20627,12 +20738,7 @@ const TokenControllerMod = (() => {
     ];
     if (ctx) {
       const grid = ctx.grid;
-      const cell =
-        grid.kind === 'hex'
-          ? `${grid.colStep.toFixed(1)} × ${grid.rowStep.toFixed(1)}`
-          : grid.kind === 'iso'
-            ? `${grid.width.toFixed(1)} × ${grid.height.toFixed(1)}`
-            : grid.unit.toFixed(1);
+      const cell = cellSizeText(grid);
       lines.push(
         buildDivider(),
         buildRow(tr('status.page'), escapeHtml(toText(ctx.page.get('name')))),

@@ -90,6 +90,7 @@ import {
   tokenize,
   tokenLabel,
   toText,
+  legacyRouteMode,
 } from './utils.js';
 
 // Settings shown in the menu, in order, with how to prompt for them.
@@ -114,9 +115,9 @@ const SETTING_ROWS = [
 ];
 
 // Settings whose values are shown with a translated label.
-const OPTION_KEYS = SETTING_ROWS.filter((row) => row.options).map((row) => row.key);
+const OPTION_KEYS = new Set(SETTING_ROWS.filter((row) => row.options).map((row) => row.key));
 
-const RECORD_OPS = ['undo', 'save', 'cancel', 'w', 's'];
+const RECORD_OPS = new Set(['undo', 'save', 'cancel', 'w', 's']);
 const MAX_LISTED_TOKENS = 30;
 
 /**
@@ -161,7 +162,8 @@ function fail(playerId, key, vars) {
  * @returns {void}
  */
 function done(playerId, key, vars) {
-  whisper(playerId, SCRIPT_NAME, `<div>${escapeHtml(tr(`messages.${key}`, vars))}</div>`);
+  const text = tr(`messages.${key}`, vars);
+  whisper(playerId, SCRIPT_NAME, `<div>${escapeHtml(text)}</div>`);
 }
 
 /**
@@ -191,7 +193,7 @@ function formatValue(key, value) {
   if ((key === 'lockMarker' || key === 'stopMarkers') && value === 'none') {
     return tr('values.none');
   }
-  if (OPTION_KEYS.includes(key)) {
+  if (OPTION_KEYS.has(key)) {
     return tr(`values.${key}.${value}`);
   }
   return String(value);
@@ -425,10 +427,10 @@ function findToken(msg, ref) {
   }
   const pageId = getPlayerPageId(msg.playerid);
   const lower = text.toLowerCase();
-  const named = findObjs({ _type: 'graphic', _subtype: 'token', _pageid: pageId }).filter(
+  const named = findObjs({ _type: 'graphic', _subtype: 'token', _pageid: pageId }).find(
     (tok) => toText(tok.get('name')).toLowerCase() === lower
   );
-  return named[0] || null;
+  return named || null;
 }
 
 /**
@@ -450,72 +452,82 @@ function namesOf(tokens) {
 // ---------------------------------------------------------------------------
 
 /**
- * Shows the main menu.
+ * Returns the main menu's status line.
  *
- * @param {string|null} playerId Player ID, or null for every GM.
- * @returns {void}
+ * @param {number} routeCount Number of routes.
+ * @returns {string} HTML.
  */
-export function showMainMenu(playerId) {
+function menuStatusLine(routeCount) {
   const s = getState();
-  const routes = listRoutes();
-  const patrolCount = Object.keys(s.patrols).length;
-  const lines = [];
-
   let statusKey = 'menu.statusRunning';
   if (s.paused) {
     statusKey = 'menu.statusPaused';
   } else if (isCombatActive() && getConfig().combatBehaviour !== 'ignore') {
     statusKey = `menu.statusCombat.${getConfig().combatBehaviour}`;
   }
-  lines.push(
-    `<div style="font-size:0.9em">${escapeHtml(tr(statusKey, { patrols: patrolCount, routes: routes.length }))}</div>`
-  );
+  const text = tr(statusKey, { patrols: Object.keys(s.patrols).length, routes: routeCount });
+  return `<div style="font-size:0.9em">${escapeHtml(text)}</div>`;
+}
 
-  lines.push(buildSectionLabel(tr('menu.routes')));
+/**
+ * Returns the main menu's rows of routes, each with Start, Stop and more.
+ *
+ * @param {object[]} routes Route records.
+ * @returns {string[]} HTML lines.
+ */
+function menuRouteLines(routes) {
   if (routes.length === 0) {
-    lines.push(`<div style="font-size:0.9em">${escapeHtml(tr('menu.noRoutes'))}</div>`);
+    return [`<div style="font-size:0.9em">${escapeHtml(tr('menu.noRoutes'))}</div>`];
   }
-  for (const route of routes) {
+  return routes.map((route) => {
     const count = tokensOnRoute(route.id).length;
     const label = count > 0 ? `${route.name} (${count})` : route.name;
-    lines.push(
-      buildRow(
-        label,
-        buildButton(tr('buttons.start'), cmd(`start #${route.id}`)) +
-          buildSecondaryButton(tr('buttons.stop'), cmd(`stop #${route.id}`)) +
-          buildSecondaryButton('⋯', cmd(`show #${route.id}`))
-      )
+    return buildRow(
+      label,
+      buildButton(tr('buttons.start'), cmd(`start #${route.id}`)) +
+        buildSecondaryButton(tr('buttons.stop'), cmd(`stop #${route.id}`)) +
+        buildSecondaryButton('⋯', cmd(`show #${route.id}`))
     );
-  }
+  });
+}
 
-  lines.push(buildSectionLabel(tr('menu.create')));
-  lines.push(
-    [
-      buildButton(
-        tr('buttons.add'),
-        cmd(`add ${query(tr('prompts.name'), null)} ${query(tr('prompts.code'), null, 'U2R2D2L2')}`)
-      ),
-      buildButton(tr('buttons.draw'), cmd(`draw ${query(tr('prompts.name'), null)}`)),
-      buildButton(tr('buttons.bounce'), cmd(`bounce ${query(tr('prompts.name'), null)}`)),
-      buildButton(tr('buttons.record'), cmd(`record ${query(tr('prompts.name'), null)}`)),
-      buildSecondaryButton(tr('buttons.examples'), cmd('examples')),
-    ].join('')
-  );
+/**
+ * Returns the main menu's buttons for making routes.
+ *
+ * @returns {string} HTML.
+ */
+function menuCreateButtons() {
+  const name = query(tr('prompts.name'), null);
+  return [
+    buildButton(
+      tr('buttons.add'),
+      cmd(`add ${name} ${query(tr('prompts.code'), null, 'U2R2D2L2')}`)
+    ),
+    buildButton(tr('buttons.draw'), cmd(`draw ${name}`)),
+    buildButton(tr('buttons.bounce'), cmd(`bounce ${name}`)),
+    buildButton(tr('buttons.record'), cmd(`record ${name}`)),
+    buildSecondaryButton(tr('buttons.examples'), cmd('examples')),
+  ].join('');
+}
 
-  lines.push(buildSectionLabel(tr('menu.selected')));
-  lines.push(
-    [
-      buildSecondaryButton(tr('buttons.stop'), cmd('stop')),
-      buildSecondaryButton(tr('buttons.reset'), cmd('reset')),
-      buildSecondaryButton(tr('buttons.lock'), cmd('lock')),
-      buildSecondaryButton(tr('buttons.unlock'), cmd('unlock')),
-      buildSecondaryButton(tr('buttons.leader'), cmd('leader')),
-      buildSecondaryButton(tr('buttons.follow'), cmd('follow')),
-      buildSecondaryButton(tr('buttons.unfollow'), cmd('unfollow')),
-    ].join('')
-  );
+/**
+ * Returns the main menu's buttons for the selected tokens.
+ *
+ * @returns {string} HTML.
+ */
+function menuSelectedButtons() {
+  return ['stop', 'reset', 'lock', 'unlock', 'leader', 'follow', 'unfollow']
+    .map((key) => buildSecondaryButton(tr(`buttons.${key}`), cmd(key)))
+    .join('');
+}
 
-  lines.push(buildSectionLabel(tr('menu.tools')));
+/**
+ * Returns the main menu's tool buttons: pause or resume, combat, and more.
+ *
+ * @returns {string} HTML.
+ */
+function menuToolButtons() {
+  const s = getState();
   const tools = [
     s.paused
       ? buildButton(tr('buttons.resume'), cmd('resume'))
@@ -535,17 +547,64 @@ export function showMainMenu(playerId) {
     buildSecondaryButton(tr('buttons.status'), cmd('status')),
     buildSecondaryButton(tr('buttons.help'), cmd('help'))
   );
-  lines.push(tools.join(''));
+  return tools.join('');
+}
 
+/**
+ * Returns the main menu's open recordings, if any.
+ *
+ * @returns {string[]} HTML lines.
+ */
+function menuRecordingLines() {
   const recordings = Object.values(getRecordings());
-  if (recordings.length > 0) {
-    lines.push(buildSectionLabel(tr('menu.recordings')));
-    for (const rec of recordings) {
-      lines.push(buildRow(rec.name, buildButton(tr('buttons.open'), cmd(`record #${rec.id}`))));
-    }
+  if (recordings.length === 0) {
+    return [];
   }
+  return [
+    buildSectionLabel(tr('menu.recordings')),
+    ...recordings.map((rec) =>
+      buildRow(rec.name, buildButton(tr('buttons.open'), cmd(`record #${rec.id}`)))
+    ),
+  ];
+}
 
+/**
+ * Shows the main menu.
+ *
+ * @param {string|null} playerId Player ID, or null for every GM.
+ * @returns {void}
+ */
+export function showMainMenu(playerId) {
+  const routes = listRoutes();
+  const lines = [
+    menuStatusLine(routes.length),
+    buildSectionLabel(tr('menu.routes')),
+    ...menuRouteLines(routes),
+    buildSectionLabel(tr('menu.create')),
+    menuCreateButtons(),
+    buildSectionLabel(tr('menu.selected')),
+    menuSelectedButtons(),
+    buildSectionLabel(tr('menu.tools')),
+    menuToolButtons(),
+    ...menuRecordingLines(),
+  ];
   whisper(playerId, `${SCRIPT_NAME} v${SCRIPT_VERSION}`, lines);
+}
+
+/**
+ * Describes a page grid's cell size for the status card.
+ *
+ * @param {object} grid Page grid.
+ * @returns {string} Size in pixels, such as "70.0" or "60.6 × 70.0".
+ */
+function cellSizeText(grid) {
+  if (grid.kind === 'hex') {
+    return `${grid.colStep.toFixed(1)} × ${grid.rowStep.toFixed(1)}`;
+  }
+  if (grid.kind === 'iso') {
+    return `${grid.width.toFixed(1)} × ${grid.height.toFixed(1)}`;
+  }
+  return grid.unit.toFixed(1);
 }
 
 /**
@@ -598,7 +657,7 @@ function showRoute(playerId, route) {
       buildSecondaryButton(
         route.walls
           ? tr(`values.wallMode.${route.walls}`)
-          : `${tr('values.default')} (${tr(`values.wallMode.${getConfig().wallMode}`)})`,
+          : `${tr('values.default')} (${tr('values.wallMode.' + getConfig().wallMode)})`,
         cmd(`route ${ref} walls ${query(tr('route.walls'), ['default', ...WALL_MODE_OPTIONS])}`)
       )
     ),
@@ -652,10 +711,11 @@ function showRecording(playerId, recording) {
   const token = getObj('graphic', recording.tokenId);
   const moves = recording.entries.length - 1;
   const dirButton = (dir) => buildButton(dir, cmd(`record ${ref} ${dir} ${step}`));
+  const waitButton = buildSecondaryButton(tr('buttons.wait'), cmd(`record ${ref} W`));
   const lines = [
     `<div style="font-size:0.9em">${escapeHtml(tr('record.intro', { token: tokenLabel(token, recording.tokenId), count: moves }))}</div>`,
     `<div style="text-align:center">${dirButton('UL')}${dirButton('U')}${dirButton('UR')}</div>`,
-    `<div style="text-align:center">${dirButton('L')}${buildSecondaryButton(tr('buttons.wait'), cmd(`record ${ref} W`))}${dirButton('R')}</div>`,
+    `<div style="text-align:center">${dirButton('L')}${waitButton}${dirButton('R')}</div>`,
     `<div style="text-align:center">${dirButton('DL')}${dirButton('D')}${dirButton('DR')}</div>`,
     buildRow(
       tr('settings.buttonStep.label'),
@@ -1026,9 +1086,7 @@ function commandCopy(msg, words) {
   const route = requireRoute(msg, names[0]);
   const name = route && checkNewName(msg, names[1]);
   if (route && name) {
-    const { id, ...fields } = route;
-    void id;
-    createRoute(msg, { ...JSON.parse(JSON.stringify(fields)), name });
+    createRoute(msg, { ...JSON.parse(JSON.stringify(exportRecord(route))), name });
   }
 }
 
@@ -1088,8 +1146,8 @@ function commandExamples(msg) {
  * @returns {object} Export record.
  */
 function exportRecord(route) {
-  const { id, ...fields } = route;
-  void id;
+  const fields = { ...route };
+  delete fields.id;
   return fields;
 }
 
@@ -1111,7 +1169,7 @@ function commandExport(msg, words) {
   }
   const json = JSON.stringify(routes.map(exportRecord));
   whisper(msg.playerid, tr('titles.export'), [
-    `<div style="font-size:0.85em">${escapeHtml(tr('messages.exportHint', { command: `${COMMAND} import` }))}</div>`,
+    `<div style="font-size:0.85em">${escapeHtml(tr('messages.exportHint', { command: COMMAND + ' import' }))}</div>`,
     `<div style="font-family:monospace;word-break:break-all;font-size:0.8em">${escapeHtml(json)}</div>`,
   ]);
 }
@@ -1152,7 +1210,7 @@ function commandImport(msg, raw) {
         name: item.name,
         kind: ROUTE_KIND_CODE,
         code: item.path,
-        mode: item.runOnce ? 'once' : item.isCycle ? 'loop' : 'pingpong',
+        mode: legacyRouteMode(item.runOnce, item.isCycle),
         interval: item.intervalOverride,
         maxTokens: item.maxTokens,
         randomStart: item.randomStart === true,
@@ -1194,7 +1252,8 @@ function commandStart(msg, words) {
       started.push(token);
       offPage = Math.max(offPage, result.offPage);
     } else {
-      (failures[result.reason] ||= []).push(token);
+      failures[result.reason] ||= [];
+      failures[result.reason].push(token);
     }
   }
   if (started.length > 0) {
@@ -1420,7 +1479,7 @@ function commandRecord(msg, words) {
     amount = parseStrictInt(words.at(-1).text);
   }
   const op = words[opIndex]?.text.toUpperCase();
-  const isOp = op && (DIRECTIONS[op] || RECORD_OPS.includes(op.toLowerCase()));
+  const isOp = op && (DIRECTIONS[op] || RECORD_OPS.has(op.toLowerCase()));
   const recording =
     words.length >= 2 && isOp ? findRecording(joinWords(words.slice(0, opIndex))) : null;
   if (recording) {
@@ -1590,7 +1649,11 @@ function commandSet(msg, words) {
 function commandCombat(msg, words) {
   const value = words[0]?.text.toLowerCase();
   const combat = getState().combat;
-  combat.manual = value === 'on' ? true : value === 'off' ? false : !combat.manual;
+  if (value === 'on' || value === 'off') {
+    combat.manual = value === 'on';
+  } else {
+    combat.manual = !combat.manual;
+  }
   if (getConfig().combatDetection === 'tracker') {
     whisperWarning(msg.playerid, tr('warnings.combatTrackerOnly'));
   }
@@ -1672,12 +1735,7 @@ function commandStatus(msg) {
   ];
   if (ctx) {
     const grid = ctx.grid;
-    const cell =
-      grid.kind === 'hex'
-        ? `${grid.colStep.toFixed(1)} × ${grid.rowStep.toFixed(1)}`
-        : grid.kind === 'iso'
-          ? `${grid.width.toFixed(1)} × ${grid.height.toFixed(1)}`
-          : grid.unit.toFixed(1);
+    const cell = cellSizeText(grid);
     lines.push(
       buildDivider(),
       buildRow(tr('status.page'), escapeHtml(toText(ctx.page.get('name')))),

@@ -68,7 +68,8 @@ function tr(key, vars) {
  * @returns {void}
  */
 function notifyGm(key, vars) {
-  whisper(null, SCRIPT_NAME, `<div>${escapeHtml(tr(`messages.${key}`, vars))}</div>`);
+  const text = tr(`messages.${key}`, vars);
+  whisper(null, SCRIPT_NAME, `<div>${escapeHtml(text)}</div>`);
 }
 
 /**

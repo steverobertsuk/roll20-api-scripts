@@ -29,6 +29,21 @@ const CODE_TOKEN = /(UL|UR|DL|DR|U|D|L|R)(\d+)?|(W)(\d+)?|(S)/iy;
 const CODE_SEPARATOR = /[\s,;]+/y;
 
 /**
+ * Returns the step-code letter for movement along one axis.
+ *
+ * @param {number} delta Movement along the axis.
+ * @param {string} negative Letter for movement towards smaller values.
+ * @param {string} positive Letter for movement towards larger values.
+ * @returns {string} The letter, or '' when there is no movement.
+ */
+function axisLetter(delta, negative, positive) {
+  if (delta < 0) {
+    return negative;
+  }
+  return delta > 0 ? positive : '';
+}
+
+/**
  * Parses a step code such as "U2R2D2L2", "UR3 W2 DL3" or "U0WWS".
  *
  * Directions are U, D, L, R and the diagonals UL, UR, DL, DR, each followed by
@@ -392,7 +407,7 @@ export function recordingToRoute(entries, grid) {
         representable = false;
         break;
       }
-      const dir = `${ry < 0 ? 'U' : ry > 0 ? 'D' : ''}${rx < 0 ? 'L' : rx > 0 ? 'R' : ''}`;
+      const dir = axisLetter(ry, 'U', 'D') + axisLetter(rx, 'L', 'R');
       const distance = Math.max(Math.abs(rx), Math.abs(ry));
       const previous = steps.at(-1);
       if (previous?.type === 'move' && previous.dir === dir) {

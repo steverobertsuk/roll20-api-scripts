@@ -5,6 +5,9 @@
 import { DEFAULT_CONFIG } from './constants.js';
 import { getConfig, findRoute } from './state.js';
 
+// v4 draft operations that have another name in v5.
+const DRAFT_OPS = { set: 'save', rmv: 'cancel' };
+
 /**
  * Builds an unquoted word.
  *
@@ -106,7 +109,7 @@ export function translateLegacy(words) {
       }
       const [name, op, units] = rest;
       const opText = op.text.toLowerCase();
-      const mapped = opText === 'set' ? 'save' : opText === 'rmv' ? 'cancel' : op.text;
+      const mapped = Object.hasOwn(DRAFT_OPS, opText) ? DRAFT_OPS[opText] : op.text;
       return { words: [word('record'), name, word(mapped), ...(units ? [units] : [])] };
     }
     case 'unit':

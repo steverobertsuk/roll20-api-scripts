@@ -29,7 +29,15 @@ import {
 } from './constants.js';
 import { normalizeLocale } from './i18n.js';
 import { parseCode, stepsReturnToStart } from './routes.js';
-import { clamp, isRecord, parseBoolean, parseMarkerList, parseStrictInt, toText } from './utils.js';
+import {
+  clamp,
+  isRecord,
+  legacyRouteMode,
+  parseBoolean,
+  parseMarkerList,
+  parseStrictInt,
+  toText,
+} from './utils.js';
 
 // ---------------------------------------------------------------------------
 // Value validation (pure)
@@ -428,7 +436,7 @@ function migrateV4(vars) {
       name: p.name,
       kind: ROUTE_KIND_CODE,
       code,
-      mode: p.runOnce === true ? 'once' : cycles ? 'loop' : 'pingpong',
+      mode: legacyRouteMode(p.runOnce === true, cycles),
       interval: p.intervalOverride,
       maxTokens: p.maxTokens,
       randomStart: p.randomStart === true,
@@ -556,11 +564,7 @@ export function migrateState(raw) {
           ...pos,
           marker: toText(value.marker) || 'none',
           // Locks saved before modes were stored undo moves, unless native.
-          mode: LOCK_MODE_OPTIONS.includes(value.mode)
-            ? value.mode
-            : value.native === true
-              ? 'native'
-              : 'revert',
+          mode: savedLockMode(value),
           native: value.native === true,
         };
       }
@@ -621,6 +625,20 @@ export function migrateState(raw) {
     fresh.notices = { ...raw.notices };
   }
   return { state: fresh, migratedFrom: null };
+}
+
+/**
+ * Returns a saved lock's mode. Locks saved before modes were stored undo
+ * moves, unless they used Roll20's own lock.
+ *
+ * @param {object} lock Saved lock.
+ * @returns {string} Lock mode.
+ */
+function savedLockMode(lock) {
+  if (LOCK_MODE_OPTIONS.includes(lock.mode)) {
+    return lock.mode;
+  }
+  return lock.native === true ? 'native' : 'revert';
 }
 
 // ---------------------------------------------------------------------------
