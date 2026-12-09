@@ -12,6 +12,7 @@ import {
   tickSaves,
 } from './helpers.mjs';
 import { createSandbox } from './roll20-stub.mjs';
+import { button, buildButtonGrid, buildButtonRows, buttonLines } from '../src/buttons.js';
 
 test('loads, publishes the DeathTracker object and builds the handouts', () => {
   const api = start();
@@ -697,24 +698,61 @@ test('every chat message and handout sets its own background and text colour (li
   }
 });
 
-test('buttons line up: setting buttons share one width and height, values wrap', () => {
+test('every button in chat and handouts is drawn by its cell, with a set height', () => {
+  const api = start();
+  addPc(api, { name: 'Ada', hp: 0 });
+  api.command('!deathtracker set showReadyMessage on');
+  for (const cmd of ['', 'settings', 'status all', 'check all', 'help']) {
+    api.command(`!deathtracker ${cmd}`.trim());
+  }
+  const html = api.chat.map((c) => c.text);
+  for (const h of api.ofType('handout')) {
+    html.push(h.get('notes'));
+  }
+  const all = html.join('\n');
+  assert.doesNotMatch(all, /\[object Object\]/);
+  assert.doesNotMatch(all, /<a [^>]*display:inline-block/);
+  const cellButtons =
+    all.match(/<td[^>]*style="[^"]*height:[\d.]+em[^"]*"><a href="![^"]*"/g) || [];
+  assert.ok(cellButtons.length > 40, `found ${cellButtons.length} cell buttons`);
+});
+
+test('the settings menu puts its buttons in one fixed-width column of one height', () => {
   const api = start();
   api.command('!deathtracker settings');
   const card = api.lastChat();
-  const cells = card.match(/<td style="[^"]*height:[\d.]+em;width:120px"><a /g) || [];
-  assert.ok(cells.length > 20, `found ${cells.length} setting buttons`);
-  const heights = new Set(cells.map((c) => c.match(/height:([\d.]+)em/)[1]));
-  assert.equal(heights.size, 1, `heights ${[...heights]}`);
-  assert.doesNotMatch(card, /…|text-overflow:ellipsis/);
-  assert.match(card, /white-space:normal/);
-  const deck = api.ofType('handout').find((h) => h.get('name') === 'DeathTracker - Command Deck');
-  const grids = deck.get('notes').match(/<table[\s\S]*?<\/table>/g) || [];
-  let total = 0;
-  for (const grid of grids) {
-    const gridCells = grid.match(/<td[^>]*style="[^"]*height:[\d.]+em[^"]*"><a /g) || [];
-    total += gridCells.length;
-    const gridHeights = new Set(gridCells.map((c) => c.match(/height:([\d.]+)em/)[1]));
-    assert.ok(gridHeights.size <= 1, `grid heights ${[...gridHeights]}`);
-  }
-  assert.ok(total >= 15, `found ${total} deck buttons`);
+  const cells = [
+    ...card.matchAll(
+      /<td style="[^"]*width:120px"><table[^>]*><tr><td style="[^"]*height:([\d.]+em)"/g
+    ),
+  ];
+  assert.ok(cells.length >= 15, `found ${cells.length} button cells`);
+  assert.equal(new Set(cells.map((m) => m[1])).size, 1);
+  assert.doesNotMatch(card, /…|text-overflow/);
+});
+
+test('buildButtonGrid gives equal columns, one height, and a leftover button the whole row', () => {
+  const grid = buildButtonGrid([
+    button('One', '!x', { primary: true }),
+    button('Two', '!y'),
+    button('A much longer label that wraps over lines', '!z'),
+  ]);
+  assert.equal((grid.match(/<\/table><\/td><\/tr>/g) || []).length, 2);
+  assert.equal((grid.match(/<table/g) || []).length, 4);
+  assert.match(grid, /<td colspan="2" style="/);
+  assert.equal((grid.match(/width:50\.00%/g) || []).length, 2);
+  assert.equal(new Set(grid.match(/height:[\d.]+em/g)).size, 1);
+  assert.equal(buildButtonGrid(['', null]), '');
+});
+
+test('buildButtonRows keeps every button at the same width and right edge, and wraps long values', () => {
+  const rows = buildButtonRows([
+    { label: 'Language', buttons: [button('en-US', '!a')] },
+    { label: 'Who sees death saves', buttons: [button('GM and controlling players', '!b')] },
+  ]);
+  assert.equal((rows.match(/width:120px"><table/g) || []).length, 2);
+  assert.equal(new Set(rows.match(/height:[\d.]+em/g)).size, 1);
+  assert.doesNotMatch(rows, /…|text-overflow/);
+  assert.equal(buttonLines([button('On', '!x')], 120), 1);
+  assert.ok(buttonLines([button('GM and controlling players', '!x')], 120) >= 2);
 });

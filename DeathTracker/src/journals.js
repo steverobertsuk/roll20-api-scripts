@@ -2,15 +2,11 @@
 // every start and when the language changes, so they always match the
 // installed version.
 
-import { button, buildButtonGrid, buildLocaleFlag } from './chat.js';
+import { button, buildButtonGrid, buildLocaleFlag, HANDOUT_BODY_PX } from './chat.js';
 import {
   AUTHOR_LINKS,
   COLOR_ACCENT,
   COLOR_BORDER,
-  COLOR_BUTTON_ALT_BG,
-  COLOR_BUTTON_ALT_BORDER,
-  COLOR_BUTTON_BG,
-  COLOR_BUTTON_TEXT,
   COLOR_CARD_BG_BOTTOM,
   COLOR_HEADER_BG,
   COLOR_HEADER_TEXT,
@@ -46,8 +42,6 @@ const STYLE = {
   code: 'font-family:monospace;color:#ffd58a;white-space:nowrap;',
   link: `color:${COLOR_ACCENT};`,
   footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:16px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
-  btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
-  btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
   section: `background:${COLOR_HEADER_BG};color:${COLOR_ACCENT};padding:4px 8px;font-variant:small-caps;font-weight:bold;letter-spacing:0.05em;border-left:3px solid ${COLOR_ACCENT};margin:12px 0 4px 0;`,
   desc: `color:${COLOR_MUTED};font-size:0.85em;margin:0 0 4px 8px;`,
 };
@@ -76,18 +70,19 @@ export function handoutHeader(title, subtitle) {
  * @returns {string} HTML anchor.
  */
 export function buildLocaleButton(locale, current) {
-  const style = locale.code === current ? STYLE.btn : STYLE.btnDark;
-  const command = `${COMMAND} set language ${locale.code}`;
-  return `<a href="${escapeHtml(command)}" style="${style}${LOCALE_BUTTON_LAYOUT}">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
+  const code = button(locale.code, `${COMMAND} set language ${locale.code}`, {
+    primary: locale.code === current,
+    prefixHtml: buildLocaleFlag(locale),
+  });
+  // A one-button grid in a fixed-width box, so every code button is one size.
+  return `<div style="width:${LOCALE_BUTTON_PX}px">${buildButtonGrid([code], 1, LOCALE_BUTTON_PX)}</div>`;
 }
 
-// Aligned buttons: the Command Deck's groups are grids of four equal columns
-// (the handout body is about 460 px wide), and every language button in the
-// Help handout has one width.
+// Aligned buttons: the Command Deck's groups are grids of four equal columns,
+// and every language button in the Help handout is a one-button grid of one
+// width.
 const DECK_COLUMNS = 4;
-const HANDOUT_BODY_PX = 460;
-const LOCALE_BUTTON_LAYOUT =
-  'display:block;width:6em;box-sizing:border-box;text-align:center;margin:0;white-space:nowrap;';
+const LOCALE_BUTTON_PX = 80;
 
 /**
  * Builds a table.
