@@ -398,7 +398,7 @@ export function settingText(key, value, lang) {
  */
 function settingCommand(key, value, label, lang) {
   if (BOOLEAN_SETTINGS.includes(key)) {
-    const option = (c) => `${t(`settings.${key}.options.${c}`, lang)},${c}`;
+    const option = (c) => `${settingText(key, c === 'on', lang)},${c}`;
     return `${COMMAND} set ${key} ?{${queryText(label)}|${option('on')}|${option('off')}}`;
   }
   return `${COMMAND} set ${key} ?{${queryText(label)}|${queryText(value)}}`;
