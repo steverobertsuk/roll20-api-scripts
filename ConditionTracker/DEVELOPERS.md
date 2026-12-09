@@ -239,6 +239,8 @@ Boolean settings are listed once in `BOOLEAN_SETTINGS` (`src/state.js`); `mergeC
 
 The house style shared by MidNiteShadow7's Mods. Every card and line starts with a box that sets its own background and `color:`, so it reads the same in Roll20's light and dark themes; a test checks this for every chat message and the Help handout. Whispers are sent with `noarchive`.
 
+Buttons line up (house rule, Blood and Honor's method). `buildButton` and `buildSecondaryButton` return trusted HTML that also carries a button description. The card lays them out: consecutive button lines become one `buildButtonGrid` (two equal columns, or one when a label is longer than 26 characters; a single leftover spans the row), and `htmlTable` draws button cells at one fixed width per column (120 px beside text, 34 px for icon buttons such as 🗑, equal shares when every cell is a button). The table cell draws the button, so a row's buttons share one height, set from the longest label; labels wrap and are never cut short. Pass buttons as lines or cells, not as `__trustedHtml` strings, or they fall back to inline buttons. A test checks that every chat button is a fixed-size cell and that each row's buttons share one height.
+
 ### Conditions: `src/conditions.js`
 
 Condition type definitions, system profiles, and condition metadata.

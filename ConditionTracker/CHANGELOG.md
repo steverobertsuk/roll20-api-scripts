@@ -19,7 +19,8 @@ Condition Tracker gets the house look shared by MidNiteShadow7's Mods, an option
 
 ### Changed
 
-- Chat cards and the Help handout use the house look shared by MidNiteShadow7's Mods. Every card sets its own background and text colour, so it reads the same in Roll20's light and dark themes, and carries the Mod's icon in its header.
+- Chat cards and the Help handout use the house look shared by MidNiteShadow7's Mods. Every card sets its own background and text colour, so it reads the same in Roll20's light and dark themes. Chat cards carry the Mod's icon in their header.
+- Every button in a chat card is the same size as its neighbours and lines up with them: menus and wizard steps use grids of equal columns, and buttons beside text sit in one fixed-width column. Long labels wrap inside the button, and the buttons of a row share one height. The language buttons in the Help handout share one width.
 - The Help handout uses the Mod's icon as its journal picture instead of a logo in the page.
 - The Available Translations table now has Code, Language and Native name columns.
 - GM whispers are no longer kept in the chat archive.

@@ -16,6 +16,7 @@ This checklist validates `ConditionTracker.js` in a live Roll20 VTT game before 
    - Expected: API console logs readiness. In a game that never had the Mod, the GM gets one welcome message with Menu, Open Wizard, Help and Settings buttons; after that, restarts are quiet.
    - Run `!condition-tracker --config showReadyMessage true` and restart: the GM gets a ready message with Menu, Help, Settings and **Hide at Load** buttons. **Hide at Load** turns it off again.
    - In both Roll20 themes (light and dark), every card is readable.
+   - In every card, the buttons are the same size as their neighbours and line up; long labels wrap inside the button.
 2. Run `!condition-tracker --help`.
    - Expected: Help is whispered, no token selection is required, and the available translations table is present without a translation-file column.
    - In the Help handout, the Available Translations table has Code, Language and Native name columns; clicking a code switches the language and rebuilds the handout.
