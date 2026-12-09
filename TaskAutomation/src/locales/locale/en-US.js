@@ -693,6 +693,7 @@ const TRANSLATION = {
         'Click Templates and add one of the worked examples.',
         'Select any tokens it needs and click Start.',
         'Watch it on the dashboard; pause, resume or cancel it there.',
+        'For a ready card with Menu, Help and Settings buttons each time the API sandbox starts, type !taskautomation config set showReadyMessage on (or turn on Show Ready Message on the Mod page).',
       ],
     },
     concepts: {

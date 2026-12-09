@@ -5,7 +5,7 @@
  * Name: TaskAutomation
  * Script: TaskAutomation.js
  * Version: 1.1.0
- * Built: 2026-12-09T03:47:58.096Z
+ * Built: 2026-12-09T03:51:57.752Z
  */
 const TaskAutomationMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const TaskAutomationMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TaskAutomation';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T03:47:58.096Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T03:51:57.752Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -2446,6 +2446,7 @@ const TaskAutomationMod = (() => {
           'Click Templates and add one of the worked examples.',
           'Select any tokens it needs and click Start.',
           'Watch it on the dashboard; pause, resume or cancel it there.',
+          'For a ready card with Menu, Help and Settings buttons each time the API sandbox starts, type !taskautomation config set showReadyMessage on (or turn on Show Ready Message on the Mod page).',
         ],
       },
       concepts: {
