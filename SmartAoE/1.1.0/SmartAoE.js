@@ -19,7 +19,6 @@ const SmartAoE = (() => {
   const version = '1.1.0';
   const schemaVersion = '0.1';
 
-  let cardParameters = {};
   const tokenMarkerURLs = {};
 
   const defaultParameters = {
@@ -86,8 +85,14 @@ const SmartAoE = (() => {
       ' text-align: center; font-size: 100%; display: inline-block; font-weight: bold; height: 1em; min-width: 1.75em; margin-top: -1px; margin-bottom: 1px; padding: 0px 2px; border: 1px solid; border-radius: 3px; background-color: #8FA4D4; border-color: #061539; color: #061539;',
   };
 
-  let tableLineCounter = 0;
-  let targetNum = 0;
+  //Counters for one results card: odd/even row colours and names for unnamed targets
+  const cardCounters = { rows: 0, targets: 0 };
+
+  /** Starts the row and target counters again for a new results card. */
+  const resetCardCounters = function () {
+    cardCounters.rows = 0;
+    cardCounters.targets = 0;
+  };
 
   // ————— OBSERVERS (PUBLIC HOOKS) —————
   //---------------------------------------------------------------------------------------
@@ -335,21 +340,21 @@ const SmartAoE = (() => {
   };
 
   /**
-   * Colours for the next row of the saving-throw table, alternating odd/even rows via the shared tableLineCounter.
+   * Colours for the next row of the saving-throw table, alternating odd/even rows via the shared row counter.
    *
    * @param {object} cardParameters - Chat card style settings, including odd/even row colours.
    * @returns {{rowBackground:string, fontColor:string}} Background and text colour for the row.
    */
   const nextRowColors = function (cardParameters) {
-    tableLineCounter += 1;
-    return tableLineCounter % 2 === 0
+    cardCounters.rows += 1;
+    return cardCounters.rows % 2 === 0
       ? { rowBackground: cardParameters.evenrowbackground, fontColor: cardParameters.evenrowfontcolor }
       : { rowBackground: cardParameters.oddrowbackground, fontColor: cardParameters.oddrowfontcolor };
   };
 
   /**
    * Builds the header row (Target / Roll / P/F? / Dam.) of the saving-throw table.
-   * Increments the shared tableLineCounter to choose the odd/even row colours.
+   * Increments the shared row counter to choose the odd/even row colours.
    *
    * @param {object} cardParameters - Chat card style settings, including odd/even row colours.
    * @returns {string} HTML <tr> for the save table header.
@@ -419,7 +424,7 @@ const SmartAoE = (() => {
    * Builds one target's row in the saving-throw table: token image (ping-pull link), name, save roll(s), a P/F badge
    * and the damage taken.
    * Unless damage is auto-applied, the P/F badge is a button that runs !smartapply with the damage details.
-   * Increments the shared tableLineCounter for row colours.
+   * Increments the shared row counter for row colours.
    *
    * @param {string} imageURL - Token image URL.
    * @param {string} id - Target token id.
@@ -5105,8 +5110,8 @@ const SmartAoE = (() => {
       }
 
       if (aoeLink.hideNames) {
-        targetNum += 1;
-        name = `Target_${targetNum}`;
+        cardCounters.targets += 1;
+        name = `Target_${cardCounters.targets}`;
       } else {
         name = o.name;
       }
@@ -6007,8 +6012,7 @@ const SmartAoE = (() => {
       return;
     }
 
-    tableLineCounter = 0;
-    targetNum = 0;
+    resetCardCounters();
 
     pageID = tok.get('pageid');
     const thePage = getObj('page', pageID);
@@ -6327,7 +6331,7 @@ const SmartAoE = (() => {
 
     const retVal = [];
     //Initialize output formatting
-    cardParameters = {};
+    const cardParameters = {};
     Object.assign(cardParameters, defaultParameters);
 
     //Parse msg into an array of argument objects [{cmd:params}]
