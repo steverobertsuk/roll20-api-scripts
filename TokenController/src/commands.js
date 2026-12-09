@@ -982,6 +982,58 @@ function commandBounce(msg, words) {
 }
 
 /**
+ * Sets or clears a route's fixed start. Setting it uses the one selected token.
+ *
+ * @param {object} msg Chat message.
+ * @param {object} route Route record.
+ * @param {string} value 'clear', or anything else to set the start.
+ * @returns {boolean} True when the route changed.
+ */
+function setRouteStart(msg, route, value) {
+  if (value.toLowerCase() === 'clear') {
+    updateRoute(route.id, { start: null });
+    return true;
+  }
+  const tokens = readSelection(msg).tokens;
+  if (tokens.length !== 1) {
+    fail(msg.playerid, 'selectOneToken');
+    return false;
+  }
+  const [token] = tokens;
+  updateRoute(route.id, {
+    start: {
+      pageId: token.get('_pageid'),
+      left: token.get('left'),
+      top: token.get('top'),
+      rotation: token.get('rotation'),
+    },
+  });
+  return true;
+}
+
+/**
+ * Sets one route option from its text value. Random Start also takes 'toggle'.
+ *
+ * @param {object} msg Chat message.
+ * @param {object} route Route record.
+ * @param {string} key Route option key.
+ * @param {string} option Option as typed, for the error message.
+ * @param {string} value Value as typed.
+ * @returns {boolean} True when the route changed.
+ */
+function setRouteValue(msg, route, key, option, value) {
+  const raw =
+    key === 'randomStart' && value.toLowerCase() === 'toggle' ? !route.randomStart : value;
+  const result = validateRouteOption(key, raw);
+  if (!result.valid) {
+    fail(msg.playerid, 'badRouteValue', { option, value });
+    return false;
+  }
+  updateRoute(route.id, { [key]: result.value });
+  return true;
+}
+
+/**
  * `route <route> <option> <value>`: change a route option.
  *
  * @param {object} msg Chat message.
@@ -1015,35 +1067,12 @@ function commandRouteOption(msg, words) {
     return;
   }
 
-  if (key === 'start') {
-    const mode = value.toLowerCase();
-    if (mode === 'clear') {
-      updateRoute(route.id, { start: null });
-    } else {
-      const tokens = readSelection(msg).tokens;
-      if (tokens.length !== 1) {
-        fail(msg.playerid, 'selectOneToken');
-        return;
-      }
-      const [token] = tokens;
-      updateRoute(route.id, {
-        start: {
-          pageId: token.get('_pageid'),
-          left: token.get('left'),
-          top: token.get('top'),
-          rotation: token.get('rotation'),
-        },
-      });
-    }
-  } else {
-    const raw =
-      key === 'randomStart' && value.toLowerCase() === 'toggle' ? !route.randomStart : value;
-    const result = validateRouteOption(key, raw);
-    if (!result.valid) {
-      fail(msg.playerid, 'badRouteValue', { option, value });
-      return;
-    }
-    updateRoute(route.id, { [key]: result.value });
+  const changed =
+    key === 'start'
+      ? setRouteStart(msg, route, value)
+      : setRouteValue(msg, route, key, option, value);
+  if (!changed) {
+    return;
   }
   clearTrackCache();
   showRoute(msg.playerid, findRoute(`#${route.id}`));
@@ -1445,33 +1474,31 @@ function commandUnfollow(msg) {
 // ---------------------------------------------------------------------------
 
 /**
- * `record …`: start a recording, or work on one.
- *
- *   record <name>                start recording the selected token
- *   record <tokenId> <name>      start recording a token (v4 `build`)
- *   record <ref> <dir> [cells]   move the token and record it
- *   record <ref> W | S           record a wait or a stealth toggle
- *   record <ref> undo|save|cancel
- *   record status                list recordings
+ * Shows every recording, or says there are none.
  *
  * @param {object} msg Chat message.
- * @param {object[]} words Arguments.
  * @returns {void}
  */
-function commandRecord(msg, words) {
-  if (words.length === 0 || (words.length === 1 && words[0].text.toLowerCase() === 'status')) {
-    const recordings = Object.values(getRecordings());
-    if (recordings.length === 0) {
-      done(msg.playerid, 'noRecordings');
-    }
-    for (const rec of recordings) {
-      showRecording(msg.playerid, rec);
-    }
-    return;
+function showRecordings(msg) {
+  const recordings = Object.values(getRecordings());
+  if (recordings.length === 0) {
+    done(msg.playerid, 'noRecordings');
   }
+  for (const rec of recordings) {
+    showRecording(msg.playerid, rec);
+  }
+}
 
-  // An operation on an existing recording: the last word (or the one before a
-  // number) is a direction or operation, and the rest names the recording.
+/**
+ * Reads an operation on an existing recording: the last word (or the one
+ * before a number) is a direction or operation, and the rest names the
+ * recording.
+ *
+ * @param {object[]} words Arguments.
+ * @returns {{recording: object, op: string, amount: number|null}|null} The
+ *          operation, or null when the words do not name one.
+ */
+function parseRecordingOp(words) {
   let opIndex = words.length - 1;
   let amount = null;
   if (words.length >= 3 && parseStrictInt(words.at(-1).text) !== null) {
@@ -1482,32 +1509,44 @@ function commandRecord(msg, words) {
   const isOp = op && (DIRECTIONS[op] || RECORD_OPS.has(op.toLowerCase()));
   const recording =
     words.length >= 2 && isOp ? findRecording(joinWords(words.slice(0, opIndex))) : null;
-  if (recording) {
-    runRecordOp(msg, recording, op, amount);
-    return;
-  }
+  return recording ? { recording, op, amount } : null;
+}
 
-  const onlyRecording = words.length === 1 ? findRecording(words[0].text) : null;
-  if (onlyRecording) {
-    showRecording(msg.playerid, onlyRecording);
-    return;
-  }
-
-  // Start a new recording.
-  let token = null;
-  let nameWords = words;
+/**
+ * Works out which token a new recording is for: a token ID before the name
+ * (v4 `build`), or the one selected token.
+ *
+ * @param {object} msg Chat message.
+ * @param {object[]} words Arguments.
+ * @returns {{token: object, nameWords: object[]}|null} Token and the words of
+ *          the name, or null (after telling the GM) when no single token is selected.
+ */
+function recordingTarget(msg, words) {
   const byId = getObj('graphic', words[0].text);
   if (isToken(byId) && words.length > 1) {
-    token = byId;
-    nameWords = words.slice(1);
-  } else {
-    const tokens = readSelection(msg).tokens;
-    if (tokens.length !== 1) {
-      fail(msg.playerid, 'selectOneToken');
-      return;
-    }
-    [token] = tokens;
+    return { token: byId, nameWords: words.slice(1) };
   }
+  const tokens = readSelection(msg).tokens;
+  if (tokens.length !== 1) {
+    fail(msg.playerid, 'selectOneToken');
+    return null;
+  }
+  return { token: tokens[0], nameWords: words };
+}
+
+/**
+ * Starts recording a new route.
+ *
+ * @param {object} msg Chat message.
+ * @param {object[]} words Arguments: an optional token ID, then the name.
+ * @returns {void}
+ */
+function startRecording(msg, words) {
+  const target = recordingTarget(msg, words);
+  if (!target) {
+    return;
+  }
+  const { token, nameWords } = target;
   const name = checkNewName(msg, joinWords(nameWords));
   if (!name) {
     return;
@@ -1523,6 +1562,41 @@ function commandRecord(msg, words) {
     Number(token.get('top')) || 0,
   ]);
   showRecording(msg.playerid, created);
+}
+
+/**
+ * `record …`: start a recording, or work on one.
+ *
+ *   record <name>                start recording the selected token
+ *   record <tokenId> <name>      start recording a token (v4 `build`)
+ *   record <ref> <dir> [cells]   move the token and record it
+ *   record <ref> W | S           record a wait or a stealth toggle
+ *   record <ref> undo|save|cancel
+ *   record status                list recordings
+ *
+ * @param {object} msg Chat message.
+ * @param {object[]} words Arguments.
+ * @returns {void}
+ */
+function commandRecord(msg, words) {
+  if (words.length === 0 || (words.length === 1 && words[0].text.toLowerCase() === 'status')) {
+    showRecordings(msg);
+    return;
+  }
+
+  const operation = parseRecordingOp(words);
+  if (operation) {
+    runRecordOp(msg, operation.recording, operation.op, operation.amount);
+    return;
+  }
+
+  const onlyRecording = words.length === 1 ? findRecording(words[0].text) : null;
+  if (onlyRecording) {
+    showRecording(msg.playerid, onlyRecording);
+    return;
+  }
+
+  startRecording(msg, words);
 }
 
 /**
@@ -1809,6 +1883,68 @@ function commandPause(msg, paused) {
 // ---------------------------------------------------------------------------
 
 /**
+ * `show <route>`: show a route's card.
+ *
+ * @param {object} msg Chat message.
+ * @param {object[]} words Arguments.
+ * @returns {void}
+ */
+function commandShow(msg, words) {
+  const route = requireRoute(msg, joinWords(words));
+  if (route) {
+    showRoute(msg.playerid, route);
+  }
+}
+
+/**
+ * `journal`: rebuild the Help and Command Deck handouts.
+ *
+ * @param {object} msg Chat message.
+ * @returns {void}
+ */
+function commandJournal(msg) {
+  installHandouts();
+  done(msg.playerid, 'journalRebuilt', { help: HANDOUT_HELP_NAME, deck: HANDOUT_DECK_NAME });
+}
+
+// Handlers for each subcommand, taking the chat message, the arguments and
+// the raw text after the subcommand (for import).
+const SUBCOMMANDS = {
+  menu: (msg) => showMainMenu(msg.playerid),
+  help: (msg) => showHelp(msg.playerid),
+  start: commandStart,
+  stop: commandStop,
+  reset: commandReset,
+  pause: (msg) => commandPause(msg, true),
+  resume: (msg) => commandPause(msg, false),
+  lock: (msg, args) => commandLock(msg, true, args),
+  unlock: (msg, args) => commandLock(msg, false, args),
+  leader: (msg) => commandLeader(msg),
+  follow: commandFollow,
+  unfollow: (msg) => commandUnfollow(msg),
+  add: commandAdd,
+  edit: commandEdit,
+  draw: commandDraw,
+  bounce: commandBounce,
+  record: commandRecord,
+  route: commandRouteOption,
+  show: commandShow,
+  rename: commandRename,
+  copy: commandCopy,
+  remove: commandRemove,
+  list: commandList,
+  examples: (msg) => commandExamples(msg),
+  export: commandExport,
+  import: (msg, args, rawRest) => commandImport(msg, rawRest),
+  combat: commandCombat,
+  set: commandSet,
+  calibrate: commandCalibrate,
+  status: (msg) => commandStatus(msg),
+  journal: commandJournal,
+  unitpx: (msg) => whisperWarning(msg.playerid, tr('warnings.unitPx')),
+};
+
+/**
  * Runs a command.
  *
  * @param {object} msg Chat message.
@@ -1819,111 +1955,11 @@ function commandPause(msg, paused) {
 function routeCommand(msg, words, rawRest) {
   const [first, ...args] = words;
   const sub = first ? first.text.toLowerCase() : 'menu';
-  switch (sub) {
-    case 'menu':
-      showMainMenu(msg.playerid);
-      break;
-    case 'help':
-      showHelp(msg.playerid);
-      break;
-    case 'start':
-      commandStart(msg, args);
-      break;
-    case 'stop':
-      commandStop(msg, args);
-      break;
-    case 'reset':
-      commandReset(msg, args);
-      break;
-    case 'pause':
-      commandPause(msg, true);
-      break;
-    case 'resume':
-      commandPause(msg, false);
-      break;
-    case 'lock':
-      commandLock(msg, true, args);
-      break;
-    case 'unlock':
-      commandLock(msg, false, args);
-      break;
-    case 'leader':
-      commandLeader(msg);
-      break;
-    case 'follow':
-      commandFollow(msg, args);
-      break;
-    case 'unfollow':
-      commandUnfollow(msg);
-      break;
-    case 'add':
-      commandAdd(msg, args);
-      break;
-    case 'edit':
-      commandEdit(msg, args);
-      break;
-    case 'draw':
-      commandDraw(msg, args);
-      break;
-    case 'bounce':
-      commandBounce(msg, args);
-      break;
-    case 'record':
-      commandRecord(msg, args);
-      break;
-    case 'route':
-      commandRouteOption(msg, args);
-      break;
-    case 'show': {
-      const route = requireRoute(msg, joinWords(args));
-      if (route) {
-        showRoute(msg.playerid, route);
-      }
-      break;
-    }
-    case 'rename':
-      commandRename(msg, args);
-      break;
-    case 'copy':
-      commandCopy(msg, args);
-      break;
-    case 'remove':
-      commandRemove(msg, args);
-      break;
-    case 'list':
-      commandList(msg, args);
-      break;
-    case 'examples':
-      commandExamples(msg);
-      break;
-    case 'export':
-      commandExport(msg, args);
-      break;
-    case 'import':
-      commandImport(msg, rawRest);
-      break;
-    case 'combat':
-      commandCombat(msg, args);
-      break;
-    case 'set':
-      commandSet(msg, args);
-      break;
-    case 'calibrate':
-      commandCalibrate(msg, args);
-      break;
-    case 'status':
-      commandStatus(msg);
-      break;
-    case 'journal':
-      installHandouts();
-      done(msg.playerid, 'journalRebuilt', { help: HANDOUT_HELP_NAME, deck: HANDOUT_DECK_NAME });
-      break;
-    case 'unitpx':
-      whisperWarning(msg.playerid, tr('warnings.unitPx'));
-      break;
-    default:
-      fail(msg.playerid, 'unknownCommand', { command: first.text });
+  if (!Object.hasOwn(SUBCOMMANDS, sub)) {
+    fail(msg.playerid, 'unknownCommand', { command: first.text });
+    return;
   }
+  SUBCOMMANDS[sub](msg, args, rawRest);
 }
 
 /**
