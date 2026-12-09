@@ -2,6 +2,7 @@
 //returns character object for given name
 
 import { makeInlineroll } from './rolls.js';
+import { splitBeforeFlag, unwrapDoubleBraces } from './utils.js';
 
 /**
  * Looks up a character in the journal by name (case-insensitive). Used to find the character whose default
@@ -30,10 +31,12 @@ export const getCharacterFromName = function (charName) {
  * @param {string} expr - Encoded inline-roll expression (falsy values are treated as an empty string).
  * @returns {string} Decoded expression.
  */
+const codePointText = (whole, code) => (code <= 0x10ffff ? String.fromCodePoint(code) : whole);
+
 export const decodeInlineExpression = function (expr) {
   return String(expr || '')
-    .replaceAll(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(Number.parseInt(hex, 16)))
-    .replaceAll(/&#(\d+);/g, (_, dec) => String.fromCharCode(Number.parseInt(dec, 10)))
+    .replaceAll(/&#x([0-9a-f]+);/gi, (whole, hex) => codePointText(whole, Number.parseInt(hex, 16)))
+    .replaceAll(/&#(\d+);/g, (whole, dec) => codePointText(whole, Number.parseInt(dec, 10)))
     .replaceAll(/&lt;/g, '<')
     .replaceAll(/&gt;/g, '>')
     .replaceAll(/&quot;/g, '"')
@@ -86,12 +89,12 @@ export const substituteInlineRolls = function (str, parsedInlines) {
  * @returns {{cmd: string, params: string, inlines: object[]}[]} One entry per argument; cmd is lower-cased.
  */
 export const parseArgs = function (msg) {
-  msg.content = msg.content.replaceAll(/<br\/>\n/g, ' ').replaceAll(/(\{\{(.*?)\}\})/g, ' $2 ');
+  msg.content = unwrapDoubleBraces(msg.content.replaceAll('<br/>\n', ' '));
 
   const parsedInlines = libInline.getRollData(msg) || [];
 
   //Check for inline rolls
-  let args = msg.content.split(/\s+--/);
+  let args = splitBeforeFlag(msg.content, '--');
   args.shift();
   args = args.map((arg) => {
     const cmds = arg.split('|');
@@ -237,10 +240,10 @@ export const sortTokenRollsByLayer = function (tokenRolls) {
  */
 export const removeNonmagicalDamage = function (text) {
   //"bludgeoning, piercing, and slashing", "bludgeoning or piercing", ...
-  const physical = '(?:(?:bludgeoning|piercing|slashing)(?:\\s*,\\s*(?:and\\s+|or\\s+)?|\\s+(?:and|or)\\s+)?)+';
+  const physical = String.raw`(?:(?:bludgeoning|piercing|slashing)(?:\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+)?)+`;
   return text
-    .replace(new RegExp(`${physical}\\s*(?:damage\\s+)?from\\s+non-?magical[^;]*`, 'g'), '')
-    .replace(new RegExp(`non-?magical\\s+${physical}[^;]*`, 'g'), '');
+    .replaceAll(new RegExp(String.raw`${physical}\s*(?:damage\s+)?from\s+non-?magical[^;]*`, 'g'), '')
+    .replaceAll(new RegExp(String.raw`non-?magical\s+${physical}[^;]*`, 'g'), '');
 };
 
 /**

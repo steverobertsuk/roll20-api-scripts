@@ -5,7 +5,7 @@
  * Name: SmartAoE
  * Script: SmartAoE.js
  * Version: 1.1.0
- * Built: 2026-12-09T04:12:35.110Z
+ * Built: 2026-12-09T04:29:18.466Z
  */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 const SmartAoEMod = (() => {
@@ -405,11 +405,48 @@ const SmartAoEMod = (() => {
    * @returns {string|undefined} The cleaned thumb URL, or undefined if the URL is not a Roll20 library image.
    */
   const getCleanImgsrc = function (imgsrc) {
-    const parts = imgsrc.match(/(.*\/images\/.*)(thumb|med|original|max)([^\?]*)(\?[^?]+)?$/);
+    const parts = splitImgsrc(imgsrc);
     if (parts) {
-      return parts[1] + 'thumb' + parts[3] + (parts[4] ? parts[4] : `?${Math.round(Math.random() * 9999999)}`);
+      return parts.base + 'thumb' + parts.rest + (parts.query || `?${Math.round(Math.random() * 9999999)}`);
     }
     return;
+  };
+
+  const IMAGE_SIZES = ['thumb', 'med', 'original', 'max'];
+
+  /**
+   * Splits a Roll20 library image URL round its size word (the last thumb, med, original or max after "/images/"), as
+   * the regex /(.*\/images\/.*)(thumb|med|original|max)([^?]*)(\?[^?]+)?$/ did, without its backtracking.
+   *
+   * @param {string} imgsrc - Image URL.
+   * @returns {{base:string, size:string, rest:string, query:string}|null} The parts, or null if it is not a library
+   *   image URL.
+   */
+  const splitImgsrc = function (imgsrc) {
+    const images = imgsrc.indexOf('/images/');
+    if (images === -1) {
+      return null;
+    }
+    //every place a size word starts after "/images/", latest first (the regex's greedy first group)
+    const starts = [];
+    for (const word of IMAGE_SIZES) {
+      for (let at = imgsrc.indexOf(word, images + 8); at !== -1; at = imgsrc.indexOf(word, at + 1)) {
+        starts.push({ at, word });
+      }
+    }
+    starts.sort((a, b) => b.at - a.at);
+    for (const { at, word } of starts) {
+      //after the size word: anything but "?", then optionally one "?" and at least one more character
+      const tail = imgsrc.slice(at + word.length);
+      const q = tail.indexOf('?');
+      if (q === -1) {
+        return { base: imgsrc.slice(0, at), size: word, rest: tail, query: '' };
+      }
+      if (q < tail.length - 1 && !tail.includes('?', q + 1)) {
+        return { base: imgsrc.slice(0, at), size: word, rest: tail.slice(0, q), query: tail.slice(q) };
+      }
+    }
+    return null;
   };
 
   // ————— GEOMETRY —————
@@ -3432,6 +3469,63 @@ const SmartAoEMod = (() => {
     }
   };
 
+  /**
+   * Splits text wherever a run of whitespace is followed by a flag such as `--`, dropping the whitespace and the flag.
+   * The same as `text.split(/\s+--/)`, without the regex's backtracking on long runs of spaces.
+   *
+   * @param {string} text - Text to split.
+   * @param {string} flag - Flag that starts each new part, e.g. '--' or '--args'.
+   * @returns {string[]} The parts, the first being any text before the first flag.
+   */
+  const splitBeforeFlag = function (text, flag) {
+    const parts = [];
+    let start = 0;
+    let at = text.indexOf(flag);
+    while (at !== -1) {
+      let space = at;
+      while (space > start && /\s/.test(text[space - 1])) {
+        space -= 1;
+      }
+      if (space < at) {
+        parts.push(text.slice(start, space));
+        start = at + flag.length;
+        at = text.indexOf(flag, start);
+      } else {
+        at = text.indexOf(flag, at + 1);
+      }
+    }
+    parts.push(text.slice(start));
+    return parts;
+  };
+
+  /**
+   * Replaces each `{{…}}` on one line with its contents padded by a space, as `replaceAll(/\{\{(.*?)\}\}/g, ' $1 ')`
+   * does, without the regex's backtracking.
+   *
+   * @param {string} text - Text such as a !smartaoe command.
+   * @returns {string} The text with the double braces taken away.
+   */
+  const unwrapDoubleBraces = function (text) {
+    let out = '';
+    let pos = 0;
+    let open = text.indexOf('{{');
+    while (open !== -1) {
+      const close = text.indexOf('}}', open + 2);
+      if (close === -1) {
+        break;
+      }
+      const newline = text.indexOf('\n', open + 2);
+      if (newline !== -1 && newline < close) {
+        open = text.indexOf('{{', open + 1);
+        continue;
+      }
+      out += `${text.slice(pos, open)} ${text.slice(open + 2, close)} `;
+      pos = close + 2;
+      open = text.indexOf('{{', pos);
+    }
+    return out + text.slice(pos);
+  };
+
   // ————— EVENT HANDLERS —————
   //Move DL path to remain under source token
 
@@ -4136,10 +4230,7 @@ const SmartAoEMod = (() => {
    */
   const handleApplyCommand = async function (msg) {
     //Before parsing, Un-replace any temporary special character replacements made when the button event text was created
-    let args = msg.content
-      .replaceAll(/%apostrophe%/g, "'")
-      .replaceAll(/%backtick%/g, '`')
-      .split(/\s+--args/);
+    let args = splitBeforeFlag(msg.content.replaceAll('%apostrophe%', "'").replaceAll('%backtick%', '`'), '--args');
     if (args.length > 1) {
       args = args[1].split(/\|/);
     }
@@ -4460,8 +4551,8 @@ const SmartAoEMod = (() => {
       case 'M':
         return roll.expr
           .toString()
-          .replaceAll(/(\+|-)/g, '$1 ')
-          .replaceAll(/\*/g, '&' + 'ast' + ';');
+          .replaceAll(/([+-])/g, '$1 ')
+          .replaceAll('*', '&' + 'ast' + ';');
       case 'V':
         return roll.rolls.map(rollToText).join(' ');
       case 'G':
@@ -4552,10 +4643,12 @@ const SmartAoEMod = (() => {
    * @param {string} expr - Encoded inline-roll expression (falsy values are treated as an empty string).
    * @returns {string} Decoded expression.
    */
+  const codePointText = (whole, code) => (code <= 0x10ffff ? String.fromCodePoint(code) : whole);
+
   const decodeInlineExpression = function (expr) {
     return String(expr || '')
-      .replaceAll(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(Number.parseInt(hex, 16)))
-      .replaceAll(/&#(\d+);/g, (_, dec) => String.fromCharCode(Number.parseInt(dec, 10)))
+      .replaceAll(/&#x([0-9a-f]+);/gi, (whole, hex) => codePointText(whole, Number.parseInt(hex, 16)))
+      .replaceAll(/&#(\d+);/g, (whole, dec) => codePointText(whole, Number.parseInt(dec, 10)))
       .replaceAll(/&lt;/g, '<')
       .replaceAll(/&gt;/g, '>')
       .replaceAll(/&quot;/g, '"')
@@ -4608,12 +4701,12 @@ const SmartAoEMod = (() => {
    * @returns {{cmd: string, params: string, inlines: object[]}[]} One entry per argument; cmd is lower-cased.
    */
   const parseArgs = function (msg) {
-    msg.content = msg.content.replaceAll(/<br\/>\n/g, ' ').replaceAll(/(\{\{(.*?)\}\})/g, ' $2 ');
+    msg.content = unwrapDoubleBraces(msg.content.replaceAll('<br/>\n', ' '));
 
     const parsedInlines = libInline.getRollData(msg) || [];
 
     //Check for inline rolls
-    let args = msg.content.split(/\s+--/);
+    let args = splitBeforeFlag(msg.content, '--');
     args.shift();
     args = args.map((arg) => {
       const cmds = arg.split('|');
@@ -4759,10 +4852,10 @@ const SmartAoEMod = (() => {
    */
   const removeNonmagicalDamage = function (text) {
     //"bludgeoning, piercing, and slashing", "bludgeoning or piercing", ...
-    const physical = '(?:(?:bludgeoning|piercing|slashing)(?:\\s*,\\s*(?:and\\s+|or\\s+)?|\\s+(?:and|or)\\s+)?)+';
+    const physical = String.raw`(?:(?:bludgeoning|piercing|slashing)(?:\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+)?)+`;
     return text
-      .replace(new RegExp(`${physical}\\s*(?:damage\\s+)?from\\s+non-?magical[^;]*`, 'g'), '')
-      .replace(new RegExp(`non-?magical\\s+${physical}[^;]*`, 'g'), '');
+      .replaceAll(new RegExp(String.raw`${physical}\s*(?:damage\s+)?from\s+non-?magical[^;]*`, 'g'), '')
+      .replaceAll(new RegExp(String.raw`non-?magical\s+${physical}[^;]*`, 'g'), '');
   };
 
   /**
@@ -5082,14 +5175,14 @@ const SmartAoEMod = (() => {
           break;
         case 'radius':
           radius = Number.parseFloat(param);
-          const u = param.match(/[a-zA-Z]+/gi); //if not an empty string, we will use page settings to convert radius to "u" or other map-defined units
+          const u = param.match(/[a-z]+/gi); //if not an empty string, we will use page settings to convert radius to "u" or other map-defined units
           if (u !== null) {
             convertRadius = u[0];
           }
           break;
         case 'width':
           wallWidth = Number.parseFloat(param);
-          const wu = param.match(/[a-zA-Z]+/gi); //if not an empty string, we will use page settings to convert radius to "u" or other map-defined units
+          const wu = param.match(/[a-z]+/gi); //if not an empty string, we will use page settings to convert radius to "u" or other map-defined units
           if (wu !== null) {
             convertWidth = wu[0];
           }
@@ -5166,7 +5259,7 @@ const SmartAoEMod = (() => {
           break;
         case 'aoecolor':
           //user passed an html color
-          if (param.match(/#/)) {
+          if (param.includes('#')) {
             const f = param.split('#');
             aoeColor = toFullColor(f[1]);
           } else if (param.includes('player') && 'API' !== msg.playerid) {
@@ -5533,11 +5626,11 @@ const SmartAoEMod = (() => {
           break;
         case 'aoelayer':
           //send token to object, gm, or map layer
-          if (param.match(/obj/i) || param.match(/tok/i)) {
+          if (/obj|tok/i.test(param)) {
             aoeLayer = 'objects';
-          } else if (param.match(/gm/i)) {
+          } else if (/gm/i.test(param)) {
             aoeLayer = 'gmlayer';
-          } else if (param.match(/map/i)) {
+          } else if (/map/i.test(param)) {
             aoeLayer = 'map';
           } else {
             retVal.push('Invalid layer requested. Valid layers are "object(s)", "token", "tok", "gm","map"');
@@ -5548,7 +5641,7 @@ const SmartAoEMod = (() => {
           const c = param.split(',').map((s) => s.trim());
           casterCondition = c[0];
           if (c.length > 1) {
-            casterConditionOnFail = param.match(/onfail/i) ? true : false;
+            casterConditionOnFail = /onfail/i.test(param);
           }
           break;
         case 'affectscaster':
@@ -5678,7 +5771,7 @@ const SmartAoEMod = (() => {
         let limit;
         //2024 (Beacon) spell slots count slots used, so without a limit use the sheet's slot total. 2014 sheets keep
         //lvlN_slots_expended as a legacy attribute holding the slots left, so they still count down
-        const slotMatch = resource.sheetName && resourceName.match(/^lvl(\d)_slots_expended$/i);
+        const slotMatch = resource.sheetName && /^lvl(\d)_slots_expended$/i.exec(resourceName);
         if (resourceLimit === '' && slotMatch) {
           const slotTotalName = `lvl${slotMatch[1]}_slots_total`;
           if (await readCharacterValue(charID, slotTotalName)) resourceLimit = slotTotalName;

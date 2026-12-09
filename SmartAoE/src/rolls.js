@@ -167,8 +167,8 @@ export const rollToText = (roll) => {
     case 'M':
       return roll.expr
         .toString()
-        .replaceAll(/(\+|-)/g, '$1 ')
-        .replaceAll(/\*/g, '&' + 'ast' + ';');
+        .replaceAll(/([+-])/g, '$1 ')
+        .replaceAll('*', '&' + 'ast' + ';');
     case 'V':
       return roll.rolls.map(rollToText).join(' ');
     case 'G':

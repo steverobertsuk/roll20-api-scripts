@@ -93,3 +93,60 @@ export const modifyTurnTracker = function (
       break;
   }
 };
+
+/**
+ * Splits text wherever a run of whitespace is followed by a flag such as `--`, dropping the whitespace and the flag.
+ * The same as `text.split(/\s+--/)`, without the regex's backtracking on long runs of spaces.
+ *
+ * @param {string} text - Text to split.
+ * @param {string} flag - Flag that starts each new part, e.g. '--' or '--args'.
+ * @returns {string[]} The parts, the first being any text before the first flag.
+ */
+export const splitBeforeFlag = function (text, flag) {
+  const parts = [];
+  let start = 0;
+  let at = text.indexOf(flag);
+  while (at !== -1) {
+    let space = at;
+    while (space > start && /\s/.test(text[space - 1])) {
+      space -= 1;
+    }
+    if (space < at) {
+      parts.push(text.slice(start, space));
+      start = at + flag.length;
+      at = text.indexOf(flag, start);
+    } else {
+      at = text.indexOf(flag, at + 1);
+    }
+  }
+  parts.push(text.slice(start));
+  return parts;
+};
+
+/**
+ * Replaces each `{{…}}` on one line with its contents padded by a space, as `replaceAll(/\{\{(.*?)\}\}/g, ' $1 ')`
+ * does, without the regex's backtracking.
+ *
+ * @param {string} text - Text such as a !smartaoe command.
+ * @returns {string} The text with the double braces taken away.
+ */
+export const unwrapDoubleBraces = function (text) {
+  let out = '';
+  let pos = 0;
+  let open = text.indexOf('{{');
+  while (open !== -1) {
+    const close = text.indexOf('}}', open + 2);
+    if (close === -1) {
+      break;
+    }
+    const newline = text.indexOf('\n', open + 2);
+    if (newline !== -1 && newline < close) {
+      open = text.indexOf('{{', open + 1);
+      continue;
+    }
+    out += `${text.slice(pos, open)} ${text.slice(open + 2, close)} `;
+    pos = close + 2;
+    open = text.indexOf('{{', pos);
+  }
+  return out + text.slice(pos);
+};

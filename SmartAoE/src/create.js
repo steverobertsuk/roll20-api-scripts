@@ -144,14 +144,14 @@ export const handleCreateAoeCommand = async function (msg) {
         break;
       case 'radius':
         radius = Number.parseFloat(param);
-        const u = param.match(/[a-zA-Z]+/gi); //if not an empty string, we will use page settings to convert radius to "u" or other map-defined units
+        const u = param.match(/[a-z]+/gi); //if not an empty string, we will use page settings to convert radius to "u" or other map-defined units
         if (u !== null) {
           convertRadius = u[0];
         }
         break;
       case 'width':
         wallWidth = Number.parseFloat(param);
-        const wu = param.match(/[a-zA-Z]+/gi); //if not an empty string, we will use page settings to convert radius to "u" or other map-defined units
+        const wu = param.match(/[a-z]+/gi); //if not an empty string, we will use page settings to convert radius to "u" or other map-defined units
         if (wu !== null) {
           convertWidth = wu[0];
         }
@@ -228,7 +228,7 @@ export const handleCreateAoeCommand = async function (msg) {
         break;
       case 'aoecolor':
         //user passed an html color
-        if (param.match(/#/)) {
+        if (param.includes('#')) {
           const f = param.split('#');
           aoeColor = toFullColor(f[1]);
         } else if (param.includes('player') && 'API' !== msg.playerid) {
@@ -595,11 +595,11 @@ export const handleCreateAoeCommand = async function (msg) {
         break;
       case 'aoelayer':
         //send token to object, gm, or map layer
-        if (param.match(/obj/i) || param.match(/tok/i)) {
+        if (/obj|tok/i.test(param)) {
           aoeLayer = 'objects';
-        } else if (param.match(/gm/i)) {
+        } else if (/gm/i.test(param)) {
           aoeLayer = 'gmlayer';
-        } else if (param.match(/map/i)) {
+        } else if (/map/i.test(param)) {
           aoeLayer = 'map';
         } else {
           retVal.push('Invalid layer requested. Valid layers are "object(s)", "token", "tok", "gm","map"');
@@ -610,7 +610,7 @@ export const handleCreateAoeCommand = async function (msg) {
         const c = param.split(',').map((s) => s.trim());
         casterCondition = c[0];
         if (c.length > 1) {
-          casterConditionOnFail = param.match(/onfail/i) ? true : false;
+          casterConditionOnFail = /onfail/i.test(param);
         }
         break;
       case 'affectscaster':
@@ -740,7 +740,7 @@ export const handleCreateAoeCommand = async function (msg) {
       let limit;
       //2024 (Beacon) spell slots count slots used, so without a limit use the sheet's slot total. 2014 sheets keep
       //lvlN_slots_expended as a legacy attribute holding the slots left, so they still count down
-      const slotMatch = resource.sheetName && resourceName.match(/^lvl(\d)_slots_expended$/i);
+      const slotMatch = resource.sheetName && /^lvl(\d)_slots_expended$/i.exec(resourceName);
       if (resourceLimit === '' && slotMatch) {
         const slotTotalName = `lvl${slotMatch[1]}_slots_total`;
         if (await readCharacterValue(charID, slotTotalName)) resourceLimit = slotTotalName;

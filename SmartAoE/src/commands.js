@@ -9,6 +9,7 @@ import { deleteAoELinksAndControlToks } from './events.js';
 import { getCaller } from './help.js';
 import { getAoELinks, resetLinks } from './links.js';
 import { updateMapWithAoE } from './map.js';
+import { splitBeforeFlag } from './utils.js';
 
 /**
  * Picks the token to trigger from the chat selection. If an AoE grid square (path) is selected instead, as can
@@ -158,10 +159,7 @@ export const handleQueryCommand = async function (msg) {
  */
 export const handleApplyCommand = async function (msg) {
   //Before parsing, Un-replace any temporary special character replacements made when the button event text was created
-  let args = msg.content
-    .replaceAll(/%apostrophe%/g, "'")
-    .replaceAll(/%backtick%/g, '`')
-    .split(/\s+--args/);
+  let args = splitBeforeFlag(msg.content.replaceAll('%apostrophe%', "'").replaceAll('%backtick%', '`'), '--args');
   if (args.length > 1) {
     args = args[1].split(/\|/);
   }
