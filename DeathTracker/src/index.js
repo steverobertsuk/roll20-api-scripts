@@ -116,9 +116,8 @@ function start() {
   installHandouts();
 
   const sandbox = getSandboxVersion();
-  log(
-    `-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] <=- ${sandbox ? `Mod Script Sandbox v${sandbox}` : ''}`
-  );
+  const sandboxNote = sandbox ? 'Mod Script Sandbox v' + sandbox : '';
+  log(`-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] <=- ${sandboxNote}`);
   if (fresh || migrated) {
     const lines = [t('messages.readyHint', lang)];
     if (migrated) {
