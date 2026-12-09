@@ -5,14 +5,14 @@
  * Name: ADAM
  * Script: ADAM.js
  * Version: 1.0.0
- * Built: 2026-12-09T12:44:12.889Z
+ * Built: 2026-12-09T13:05:41.666Z
  */
 const ADAMMod = (() => {
   'use strict';
 
   const SCRIPT_NAME = 'ADAM';
   const ADAM_VERSION = '1.0.0';
-  const ADAM_LAST_UPDATED = '2026-12-09T12:44:12.889Z';
+  const ADAM_LAST_UPDATED = '2026-12-09T13:05:41.666Z';
 
   // House colours shared by MidNiteShadow7's Mods: the dark-slate layout from
   // GMEyesOnly, with ADAM's own teal as the accent and button colour.
@@ -35,10 +35,19 @@ const ADAMMod = (() => {
   const COLOR_ERROR_TEXT = '#991b1b';
 
   const COMMAND = '!adam';
+
+  // Handouts.
+  const HANDOUT_HELP_NAME = 'ADAM - Help';
   // Journal icon (the handouts' avatar and the chat card icon): the plain
   // 100 px ADAM icon in Roll20's file store.
   const HANDOUT_ICON_PATH = '/images/506991601/5Okp4ynzErAVOyNL9QPlSg/';
   const HANDOUT_ICON = `https://files.d20.io${HANDOUT_ICON_PATH}thumb.webp`;
+  const AUTHOR_LINKS = {
+    name: 'MidNiteShadow7',
+    profile: 'https://app.roll20.net/users/16506286/midniteshadow7',
+    github: 'https://github.com/steverobertsuk',
+  };
+
   const DIRECTIONS = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
 
   const DIRECTION_ALIASES = {
@@ -126,6 +135,7 @@ const ADAMMod = (() => {
     humour: true,
     language: 'en-US',
     profileCreationMode: 'gm-only',
+    showReadyMessage: false,
   };
 
   const MOVE_HISTORY_LENGTH = 6;
@@ -2466,6 +2476,7 @@ const ADAMMod = (() => {
       pendingDrafts: 'Pending Profile Drafts',
       profileCreationMode: 'Profile Creation Mode',
       draftNotification: 'Profile Draft Pending',
+      welcome: 'Welcome to A.D.A.M.',
     },
     errors: {
       noTokenSelected:
@@ -2546,6 +2557,7 @@ const ADAMMod = (() => {
       profileApproveConflict:
         'An active profile named <strong>{id}</strong> already exists. Delete it first before approving this draft.',
       macroExists: "A macro named '<strong>{name}</strong>' already exists.",
+      showReadyMessageInvalid: 'Show ready message value must be: on or off.',
       simonUnknown:
         "Simon doesn't know how to: <em>{command}</em><br><br>Try: <code>!simon says move n</code>",
     },
@@ -2581,6 +2593,11 @@ const ADAMMod = (() => {
       profileCreationMode: 'Profile Creation Mode',
       on: 'On',
       off: 'Off',
+      showReadyMessage: {
+        label: 'Show the ready message at load',
+        desc: 'Whisper the GM a short card with Menu, Help and Settings buttons each time the API sandbox starts.',
+      },
+      moreInHelp: 'The Help handout lists every command and setting.',
     },
     profiles: {
       none: 'No animated token profiles are configured.',
@@ -2624,6 +2641,46 @@ const ADAMMod = (() => {
       creditsBody:
         'A.D.A.M.<br>Animated Direction And Movement<br><br>Powered by SIMON.<br>Definitely not called Simon.',
       ready: 'MOD READY',
+    },
+    buttons: {
+      menu: 'Menu',
+      help: 'Help',
+      settings: 'Settings',
+      hideReady: 'Hide at load',
+      installMacro: 'Install macro',
+      helpHandout: 'Open the Help handout',
+    },
+    ready: {
+      body: '<strong>A.D.A.M. {version}</strong> is ready.',
+      hint: 'To see a short ready card each time the API sandbox starts, turn on "{setting}" in Settings.',
+    },
+    welcome: {
+      body: '<strong>A.D.A.M. {version}</strong> is ready. Select a token and open the menu to move, face and animate it, or install the ADAM-Menu macro for your players.',
+    },
+    handout: {
+      intro:
+        'A.D.A.M. moves, turns and animates tokens with chat commands, the control deck menu or buttons in your own journal entries.',
+      commands: {
+        heading: 'Commands',
+        note: 'Commands and their descriptions are in English in every language.',
+        colCommand: 'Command',
+        colDescription: 'What it does',
+      },
+      settings: {
+        heading: 'Settings',
+        body: "Only the GM can change settings. Most can also be set in the Mod's One-Click options.",
+        colSetting: 'Setting',
+        colCommand: 'Command',
+        colDefault: 'Default',
+      },
+      languages: {
+        heading: 'Languages',
+        body: 'Choose the language with !adam --config language <code>.',
+        switch: 'Click a code to switch to that language.',
+        colCode: 'Code',
+        colName: 'Language',
+        colNative: 'Native name',
+      },
     },
     easter: {
       toTheLeft: 'To the left, to the left...',
@@ -6692,6 +6749,17 @@ const ADAMMod = (() => {
   }
 
   /**
+   * Returns true when a locale renders right-to-left.
+   *
+   * @param {string} locale Locale code.
+   * @returns {boolean} True for RTL locales.
+   */
+  function isRtlLocale(locale) {
+    const lang = getLocale(locale);
+    return LOCALE_DEFINITIONS.some((def) => def.code === lang && def.direction === 'rtl');
+  }
+
+  /**
    * Navigates a nested object following dot-separated key path segments.
    *
    * @param {object} obj Root object.
@@ -6834,12 +6902,24 @@ const ADAMMod = (() => {
   ];
 
   /**
-   * Whispers the full help text to the command sender.
+   * Returns the link that opens the Help handout, or '' when it is missing.
+   *
+   * @returns {string} Journal link URL.
+   */
+  function helpHandoutUrl() {
+    const handout = findObjs({ _type: 'handout', name: HANDOUT_HELP_NAME })[0];
+    return handout ? `http://journal.roll20.net/handout/${handout.id}` : '';
+  }
+
+  /**
+   * Whispers the full help text to the command sender. A GM also gets a
+   * button that opens the Help handout.
    *
    * @param {object} msg Roll20 chat message object.
+   * @param {boolean} [isGM=false] Whether the sender is a GM.
    * @returns {void}
    */
-  function showHelp(msg) {
+  function showHelp(msg, isGM = false) {
     const { language } = getSettings();
     const parts = [
       `<div><strong>A.D.A.M.</strong> — ${t('info.subtitle', language)} v${ADAM_VERSION}</div>`,
@@ -6851,6 +6931,12 @@ const ADAMMod = (() => {
       for (const [command, description] of commands) {
         parts.push(buildCommandHelp(command, description));
       }
+    }
+    const url = isGM ? helpHandoutUrl() : '';
+    if (url) {
+      parts.push(
+        buildButtonGrid([buildSecondaryButton(t('buttons.helpHandout', language), url)], 1)
+      );
     }
     whisperSender(msg, parts.join(''), t('titles.adamsHelp', language));
   }
@@ -7209,6 +7295,219 @@ const ADAMMod = (() => {
     whisperSender(msg, t('easter.simonNoSays', 'en-US'));
   }
 
+  // The GM-only Help handout, in the house handout style (from GMEyesOnly): a
+  // dark box with its own colours, a header with the title and small print,
+  // accent headings, and a Languages table whose code cells switch the
+  // language. The ADAM icon is the handout's journal avatar.
+
+  const STYLE = {
+    outer: `background:${COLOR_CARD_BG_BOTTOM};color:${COLOR_TEXT};padding:14px 18px;border:1px solid ${COLOR_BORDER};border-radius:6px;font-family:Arial,sans-serif;line-height:1.5;`,
+    header: `background:${COLOR_HEADER_BG};padding:12px;border-radius:4px;text-align:center;border-bottom:3px solid ${COLOR_ACCENT};margin-bottom:12px;`,
+    h1: `color:${COLOR_HEADER_TEXT};margin:0;font-size:1.8em;letter-spacing:0.05em;`,
+    subtitle: `color:${COLOR_MUTED};margin:4px 0 0 0;font-size:0.9em;`,
+    h2: `color:${COLOR_ACCENT};border-bottom:1px solid ${COLOR_BORDER};padding-bottom:3px;margin:18px 0 8px 0;font-size:1.25em;`,
+    h3: `color:${COLOR_ACCENT};margin:12px 0 4px 0;font-size:1.05em;`,
+    p: `color:${COLOR_TEXT};margin:6px 0;`,
+    note: `color:${COLOR_MUTED};margin:4px 0;font-size:0.9em;`,
+    table: 'width:100%;border-collapse:collapse;margin:6px 0;font-size:0.92em;',
+    th: `background:${COLOR_HEADER_BG};color:${COLOR_HEADER_TEXT};padding:5px 8px;text-align:left;border:1px solid ${COLOR_BORDER};`,
+    td: `padding:5px 8px;border:1px solid ${COLOR_BORDER};vertical-align:top;color:${COLOR_TEXT};`,
+    code: `font-family:monospace;color:${COLOR_CODE};`,
+    link: `color:${COLOR_ACCENT};`,
+    footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:16px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
+    btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
+    btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
+  };
+
+  /**
+   * Builds a handout's header: the title and a line of small print (both
+   * escaped). The ADAM icon is the journal avatar, so it is not repeated here.
+   *
+   * @param {string} title Title text.
+   * @param {string} subtitle Small print.
+   * @returns {string} HTML.
+   */
+  function handoutHeader(title, subtitle) {
+    return `<div style="${STYLE.header}"><h1 style="${STYLE.h1}">${escapeHtml(title)}</h1><p style="${STYLE.subtitle}">${escapeHtml(subtitle)}</p></div>`;
+  }
+
+  /**
+   * Builds a table.
+   *
+   * @param {string[]} headings Column headings (escaped here).
+   * @param {string[][]} rows Row cells (trusted HTML).
+   * @returns {string} HTML.
+   */
+  function table(headings, rows) {
+    const head = headings.map((h) => `<th style="${STYLE.th}">${escapeHtml(h)}</th>`).join('');
+    const body = rows
+      .map((cells) => `<tr>${cells.map((c) => `<td style="${STYLE.td}">${c}</td>`).join('')}</tr>`)
+      .join('');
+    return `<table style="${STYLE.table}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  }
+
+  /**
+   * Wraps text as code.
+   *
+   * @param {string} text Text (escaped here).
+   * @returns {string} HTML.
+   */
+  function code(text) {
+    return `<span style="${STYLE.code}">${escapeHtml(text)}</span>`;
+  }
+
+  /**
+   * Builds the twemoji flag image for a locale.
+   *
+   * @param {object} locale Locale metadata.
+   * @returns {string} HTML.
+   */
+  function buildLocaleFlag(locale) {
+    const codepoints = Array.from(String(locale.flag || '').trim())
+      .map((c) => c.codePointAt(0).toString(16))
+      .join('-');
+    if (!codepoints) {
+      return '';
+    }
+    const label = escapeHtml(locale.flagLabel || locale.name);
+    return `<img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/${codepoints}.svg" alt="${label}" title="${label}" style="width:1.1em;height:1.1em;vertical-align:-0.15em;margin-right:4px;" />`;
+  }
+
+  /**
+   * Builds the first cell of a Languages table row: the flag and code as a
+   * button that switches ADAM to that language. The language in use is a
+   * primary button; the others are secondary ones.
+   *
+   * @param {object} locale Locale metadata.
+   * @param {string} current Locale code in use.
+   * @returns {string} HTML anchor.
+   */
+  function buildLocaleButton(locale, current) {
+    const style = locale.code === current ? STYLE.btn : STYLE.btnDark;
+    const command = `${COMMAND} --config language ${locale.code}`;
+    return `<a href="${escapeHtml(command)}" style="${style}white-space:nowrap;">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
+  }
+
+  /**
+   * Returns the default of a setting as shown in the Help handout.
+   *
+   * @param {*} value Default value.
+   * @param {string} lang Locale code.
+   * @returns {string} Text.
+   */
+  function defaultText(value, lang) {
+    if (typeof value === 'boolean') return t(value ? 'settings.on' : 'settings.off', lang);
+    return String(value);
+  }
+
+  // Settings rows of the Help handout: label key, `--config` option, default.
+  const SETTINGS_ROWS = [
+    ['settings.gridSize', 'grid-size <n>', 'gridSize'],
+    ['settings.moveDistance', 'move-distance <n>', 'moveDistance'],
+    ['settings.autoFace', 'auto-face <on|off>', 'autoFace'],
+    ['settings.humour', 'humour <on|off>', 'humour'],
+    ['settings.language', 'language <code>', 'language'],
+    ['settings.profileCreationMode', 'profile-creation-mode <mode>', 'profileCreationMode'],
+    ['settings.showReadyMessage.label', 'show-ready-message <on|off>', 'showReadyMessage'],
+  ];
+
+  /**
+   * Builds the Help handout.
+   *
+   * @param {string} locale Locale code.
+   * @returns {string} HTML.
+   */
+  function buildHelpHtml(locale) {
+    const lang = getLocale(locale);
+    const h = (key, vars) => escapeHtml(t(`handout.${key}`, lang, vars));
+    const direction = isRtlLocale(lang) ? 'direction:rtl;text-align:right;' : '';
+
+    const commands = HELP_SECTIONS.map(([title, note, rows]) => {
+      const noteHtml = note ? `<p style="${STYLE.note}">${escapeHtml(note)}</p>` : '';
+      const list = table(
+        [h('commands.colCommand'), h('commands.colDescription')],
+        rows.map(([command, description]) => [code(command), escapeHtml(description)])
+      );
+      return `<h3 style="${STYLE.h3}">${escapeHtml(title)}</h3>${noteHtml}${list}`;
+    }).join('');
+
+    const settings = table(
+      [h('settings.colSetting'), h('settings.colCommand'), h('settings.colDefault')],
+      SETTINGS_ROWS.map(([labelKey, option, key]) => [
+        escapeHtml(t(labelKey, lang)),
+        code(`${COMMAND} --config ${option}`),
+        escapeHtml(defaultText(FACTORY_DEFAULTS[key], lang)),
+      ])
+    );
+
+    const languages = table(
+      [h('languages.colCode'), h('languages.colName'), h('languages.colNative')],
+      LOCALE_DEFINITIONS.map((locale) => [
+        buildLocaleButton(locale, lang),
+        escapeHtml(locale.name),
+        escapeHtml(locale.nativeName || locale.name),
+      ])
+    );
+
+    const { name, profile, github } = AUTHOR_LINKS;
+    return [
+      `<div style="${STYLE.outer}${direction}">`,
+      handoutHeader('A.D.A.M.', `${t('info.subtitle', lang)} • v${ADAM_VERSION}`),
+      `<p style="${STYLE.p}">${h('intro')}</p>`,
+      `<h2 style="${STYLE.h2}">${h('commands.heading')}</h2>`,
+      `<p style="${STYLE.note}">${h('commands.note')}</p>`,
+      commands,
+      `<h2 style="${STYLE.h2}">${h('settings.heading')}</h2>`,
+      `<p style="${STYLE.p}">${h('settings.body')}</p>`,
+      settings,
+      `<h2 style="${STYLE.h2}">${h('languages.heading')}</h2>`,
+      `<p style="${STYLE.p}">${h('languages.body')} ${h('languages.switch')}</p>`,
+      languages,
+      `<div style="${STYLE.footer}">A.D.A.M. v${ADAM_VERSION} • <a href="${profile}" style="${STYLE.link}">${name}</a> • <a href="${github}" style="${STYLE.link}">GitHub</a></div>`,
+      '</div>',
+    ].join('');
+  }
+
+  /**
+   * Creates or updates a GM-only handout, removing duplicates with the same name.
+   *
+   * @param {string} name Handout name.
+   * @param {string} html Notes HTML.
+   * @returns {object|null} The handout.
+   */
+  function upsertHandout(name, html) {
+    const [primary, ...duplicates] = findObjs({ _type: 'handout', name });
+    const attrs = { name, inplayerjournals: '', archived: false };
+    if (HANDOUT_ICON) attrs.avatar = HANDOUT_ICON;
+    const handout = primary || createObj('handout', attrs);
+    if (!handout) {
+      return null;
+    }
+    if (handout.get('inplayerjournals')) {
+      handout.set('inplayerjournals', '');
+    }
+    if (handout.get('controlledby')) {
+      handout.set('controlledby', '');
+    }
+    if (HANDOUT_ICON && !String(handout.get('avatar') || '').includes(HANDOUT_ICON_PATH)) {
+      handout.set('avatar', HANDOUT_ICON);
+    }
+    handout.set('notes', html);
+    for (const dup of duplicates) {
+      dup.remove();
+    }
+    return handout;
+  }
+
+  /**
+   * Rebuilds the Help handout in the current language.
+   *
+   * @returns {object|null} The handout.
+   */
+  function updateHelpHandout() {
+    return upsertHandout(HANDOUT_HELP_NAME, buildHelpHtml(getSettings().language));
+  }
+
   /**
    * Reads an integer setting value.
    *
@@ -7297,6 +7596,12 @@ const ADAMMod = (() => {
       read: profileModeValue,
       error: ['errors.profileCreationModeInvalid', 'titles.invalidValue'],
     },
+    {
+      flag: /--config\s+show-ready-message\b/i,
+      key: 'showReadyMessage',
+      read: booleanValue(/show-ready-message\b/i),
+      error: ['errors.showReadyMessageInvalid', 'titles.invalidValue'],
+    },
   ];
 
   const FLAG_CONFIG_RESET = /--config\s+reset\b/i;
@@ -7309,6 +7614,7 @@ const ADAMMod = (() => {
     'auto-face': 'autoFace',
     humour: 'humour',
     language: 'language',
+    'show-ready-message': 'showReadyMessage',
   };
 
   /**
@@ -7378,26 +7684,65 @@ const ADAMMod = (() => {
   }
 
   /**
-   * Whispers a summary of the current settings to the sender.
+   * Builds the value of an on/off setting: plain text, or for a GM a button that
+   * switches it.
+   *
+   * @param {string} option `--config` option name.
+   * @param {boolean} value Current value.
+   * @param {string} lang Locale code.
+   * @param {boolean} isGM Whether the reader is a GM.
+   * @returns {string} HTML.
+   */
+  function onOffValue(option, value, lang, isGM) {
+    const label = t(value ? 'settings.on' : 'settings.off', lang);
+    if (!isGM) return `<strong>${escapeHtml(label)}</strong>`;
+    const make = value ? buildButton : buildSecondaryButton;
+    return make(label, `${COMMAND} --config ${option} ${value ? 'off' : 'on'}`);
+  }
+
+  /**
+   * Whispers a summary of the current settings to the sender. A GM gets
+   * buttons that switch the on/off settings.
    *
    * @param {object} msg Roll20 chat message object.
+   * @param {boolean} [isGM=false] Whether the sender is a GM.
    * @returns {void}
    */
-  function showSettingsCard(msg) {
+  function showSettingsCard(msg, isGM = false) {
     const s = getSettings();
     const lang = s.language;
-    const onOff = (v) => t(v ? 'settings.on' : 'settings.off', lang);
+    const text = (value) => `<strong>${escapeHtml(value)}</strong>`;
 
-    const lines = [
-      `<strong>${t('settings.gridSize', lang)}:</strong> ${t('settings.gridSizeDesc', lang, { size: s.gridSize })}<br>`,
-      `<strong>${t('settings.moveDistance', lang)}:</strong> ${t('settings.moveDistanceDesc', lang, { squares: s.moveDistance, pixels: s.gridSize * s.moveDistance })}<br>`,
-      `<strong>${t('settings.autoFace', lang)}:</strong> ${onOff(s.autoFace)}<br>`,
-      `<strong>${t('settings.humour', lang)}:</strong> ${onOff(s.humour)}<br>`,
-      `<strong>${t('settings.language', lang)}:</strong> ${s.language}<br>`,
-      `<strong>${t('settings.profileCreationMode', lang)}:</strong> ${s.profileCreationMode}<br>`,
-    ].join('');
+    const rows = [
+      buildRow(
+        t('settings.gridSize', lang),
+        text(t('settings.gridSizeDesc', lang, { size: s.gridSize }))
+      ),
+      buildRow(
+        t('settings.moveDistance', lang),
+        text(
+          t('settings.moveDistanceDesc', lang, {
+            squares: s.moveDistance,
+            pixels: s.gridSize * s.moveDistance,
+          })
+        )
+      ),
+      buildRow(t('settings.autoFace', lang), onOffValue('auto-face', s.autoFace, lang, isGM)),
+      buildRow(t('settings.humour', lang), onOffValue('humour', s.humour, lang, isGM)),
+      buildRow(t('settings.language', lang), text(s.language)),
+      buildRow(t('settings.profileCreationMode', lang), text(s.profileCreationMode)),
+      buildRow(
+        t('settings.showReadyMessage.label', lang),
+        onOffValue('show-ready-message', s.showReadyMessage, lang, isGM)
+      ),
+    ];
+    const helpUrl = helpHandoutUrl();
+    if (isGM && helpUrl) {
+      rows.push(buildNote(t('settings.moreInHelp', lang)));
+      rows.push(buildButtonGrid([buildSecondaryButton(t('buttons.help', lang), helpUrl)], 1));
+    }
 
-    whisperSender(msg, lines, t('titles.adamsSettings', lang));
+    whisperSender(msg, rows.join(''), t('titles.adamsSettings', lang));
   }
 
   /**
@@ -7408,13 +7753,14 @@ const ADAMMod = (() => {
    */
   function resetAndConfirm(msg) {
     resetSettings();
+    updateHelpHandout();
     const resetLang = getSettings().language;
     whisperSenderSuccess(
       msg,
       t('confirm.settingsReset', resetLang),
       t('titles.settingsReset', resetLang)
     );
-    showSettingsCard(msg);
+    showSettingsCard(msg, true);
   }
 
   /**
@@ -7459,7 +7805,7 @@ const ADAMMod = (() => {
   function handleConfig(msg, content, isGM) {
     const { language } = getSettings();
     if (!isConfigChange(content)) {
-      showSettingsCard(msg);
+      showSettingsCard(msg, isGM);
       return true;
     }
     if (!isGM) {
@@ -7478,7 +7824,8 @@ const ADAMMod = (() => {
     const changed = applyOptions(msg, content);
     const newLang = getSettings().language;
     if (changed.includes('language')) {
-      // Confirm in the new language.
+      // Rebuild the Help handout and confirm in the new language.
+      updateHelpHandout();
       whisperSenderSuccess(
         msg,
         t('confirm.langSet', newLang, { locale: newLang }),
@@ -7491,7 +7838,7 @@ const ADAMMod = (() => {
         t('titles.configuration', newLang)
       );
     }
-    showSettingsCard(msg);
+    showSettingsCard(msg, isGM);
     return true;
   }
 
@@ -8380,14 +8727,14 @@ const ADAMMod = (() => {
    * command wins. Each handler gets (msg, content, isGM).
    */
   const ROUTES = [
-    [FLAG_HELP, (msg) => showHelp(msg)],
+    [FLAG_HELP, (msg, content, isGM) => showHelp(msg, isGM)],
     [FLAG_VERSION, handleVersion],
     [FLAG_CREDITS, (msg) => showCredits(msg)],
     [FLAG_INSTALL_MACRO, (msg, content, isGM) => handleInstallMacro(msg, isGM)],
-    [FLAG_SHOW_SETTINGS, (msg) => showSettingsCard(msg)],
+    [FLAG_SHOW_SETTINGS, (msg, content, isGM) => showSettingsCard(msg, isGM)],
     [
       { test: (content) => FLAG_CONFIG.test(content) && !isConfigChange(content) },
-      showSettingsCard,
+      (msg, content, isGM) => showSettingsCard(msg, isGM),
     ],
     [FLAG_RESET_SETTINGS, handleResetSettings],
     [FLAG_MOVE, handleMove],
@@ -8483,22 +8830,103 @@ const ADAMMod = (() => {
     }
   }
 
+  // The welcome card (first install) and the ready card (each sandbox start,
+  // when the GM turns on "Show the ready message at load"). House pattern for
+  // every Mod: off by default; Menu, Help, Settings and Hide-at-load buttons.
+
   /**
-   * Boots A.D.A.M. when Roll20 signals API readiness.
-   * Initializes state, logs version, and registers chat handlers.
+   * Returns a button that opens the Help handout, or runs `--help` when the
+   * handout is missing.
+   *
+   * @param {string} lang Locale code.
+   * @returns {string} HTML anchor.
+   */
+  function helpButton(lang) {
+    return buildSecondaryButton(t('buttons.help', lang), helpHandoutUrl() || `${COMMAND} --help`);
+  }
+
+  /**
+   * Builds the ready card's body.
+   *
+   * @returns {string} HTML.
+   */
+  function buildReadyBody() {
+    const lang = getSettings().language;
+    return [
+      `<div>${t('ready.body', lang, { version: ADAM_VERSION })}</div>`,
+      buildButtonGrid(
+        [
+          buildButton(t('buttons.menu', lang), `${COMMAND} --menu`),
+          helpButton(lang),
+          buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} --config`),
+          buildSecondaryButton(
+            t('buttons.hideReady', lang),
+            `${COMMAND} --config show-ready-message off`
+          ),
+        ],
+        2
+      ),
+    ].join('');
+  }
+
+  /**
+   * Builds the welcome card's body (first install only).
+   *
+   * @returns {string} HTML.
+   */
+  function buildWelcomeBody() {
+    const lang = getSettings().language;
+    return [
+      `<div>${t('welcome.body', lang, { version: ADAM_VERSION })}</div>`,
+      buildButtonGrid(
+        [
+          buildButton(t('buttons.menu', lang), `${COMMAND} --menu`),
+          buildButton(t('buttons.installMacro', lang), `${COMMAND} --install-macro`),
+          helpButton(lang),
+          buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} --config`),
+        ],
+        2
+      ),
+      buildNote(t('ready.hint', lang, { setting: t('settings.showReadyMessage.label', lang) })),
+    ].join('');
+  }
+
+  /**
+   * Whispers the GM the welcome card on first install, or the ready card when
+   * the setting is on. Call once from the ready handler, after the Help
+   * handout is made (so the Help button can open it).
+   *
+   * @returns {'welcome'|'ready'|''} Which card was sent.
+   */
+  function sendStartMessage() {
+    const notices = state.ADAM.notices;
+    const lang = getSettings().language;
+    if (!notices.installed) {
+      notices.installed = true;
+      whisperGMCard(buildWelcomeBody(), t('titles.welcome', lang));
+      return 'welcome';
+    }
+    if (getSettings().showReadyMessage) {
+      whisperGMCard(buildReadyBody(), t('titles.scriptReady', lang));
+      return 'ready';
+    }
+    return '';
+  }
+
+  /**
+   * Boots A.D.A.M. when Roll20 signals API readiness: sets up state, applies
+   * the One-Click options, rebuilds the Help handout, logs the version,
+   * registers the chat handlers and sends the welcome or ready card.
    *
    * @returns {void}
    */
   on('ready', () => {
     initializeState();
     applyGlobalConfig();
-    const { language } = getSettings();
+    updateHelpHandout();
     log(`-=> ${SCRIPT_NAME} v${ADAM_VERSION} [Updated: ${ADAM_LAST_UPDATED}] <=-`);
-    whisperGMCard(
-      `<strong>${t('info.ready', language)}</strong> (v${ADAM_VERSION})`,
-      t('titles.scriptReady', language)
-    );
     on('chat:message', handleAdam);
     on('chat:message', handleSimon);
+    sendStartMessage();
   });
 })();

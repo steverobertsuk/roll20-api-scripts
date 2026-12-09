@@ -2,7 +2,7 @@
   "name": "ADAM",
   "script": "ADAM.js",
   "version": "1.0.0",
-  "description": "A.D.A.M. (Animated Direction And Movement) — A Roll20 API mod for directional token movement, token facing, movement states, and optional animated token side switching via rollable table tokens.\n\nSelect a token and use !adam --move <direction> to move it, !adam --face <direction> to set facing, !adam --state <state> to set a movement or combat state, or !adam --menu to open the control deck.\n\nFor instructions run `!adam --help` in game.",
+  "description": "A.D.A.M. (Animated Direction And Movement) — A Roll20 API mod for directional token movement, token facing, movement states, and optional animated token side switching via rollable table tokens.\n\nSelect a token and use !adam --move <direction> to move it, !adam --face <direction> to set facing, !adam --state <state> to set a movement or combat state, or !adam --menu to open the control deck.\n\nFor instructions open the ADAM - Help handout or run `!adam --help` in game.",
   "authors": "MidNiteShadow7",
   "roll20userid": "16506286",
   "useroptions": [
@@ -68,6 +68,14 @@
       ],
       "default": "en-US",
       "description": "Output language for chat messages and the Help handout."
+    },
+    {
+      "name": "show-ready-message",
+      "displayname": "Show the ready message at load",
+      "type": "checkbox",
+      "value": "true",
+      "checked": "",
+      "description": "Whisper the GM a short card with Menu, Help and Settings buttons each time the API sandbox starts."
     }
   ],
   "dependencies": [],
@@ -78,7 +86,12 @@
     "graphic.rotation": "read,write",
     "graphic.currentSide": "read,write",
     "graphic.pageid": "read",
-    "graphic.name": "read"
+    "graphic.name": "read",
+    "handout.notes": "read,write",
+    "handout.avatar": "read,write",
+    "macro.action": "write",
+    "page.width": "read",
+    "page.height": "read"
   },
   "conflicts": [],
   "previousversions": []

@@ -333,12 +333,15 @@ function handleResetSettings(msg, content, isGM) {
  * command wins. Each handler gets (msg, content, isGM).
  */
 const ROUTES = [
-  [FLAG_HELP, (msg) => showHelp(msg)],
+  [FLAG_HELP, (msg, content, isGM) => showHelp(msg, isGM)],
   [FLAG_VERSION, handleVersion],
   [FLAG_CREDITS, (msg) => showCredits(msg)],
   [FLAG_INSTALL_MACRO, (msg, content, isGM) => handleInstallMacro(msg, isGM)],
-  [FLAG_SHOW_SETTINGS, (msg) => showSettingsCard(msg)],
-  [{ test: (content) => FLAG_CONFIG.test(content) && !isConfigChange(content) }, showSettingsCard],
+  [FLAG_SHOW_SETTINGS, (msg, content, isGM) => showSettingsCard(msg, isGM)],
+  [
+    { test: (content) => FLAG_CONFIG.test(content) && !isConfigChange(content) },
+    (msg, content, isGM) => showSettingsCard(msg, isGM),
+  ],
   [FLAG_RESET_SETTINGS, handleResetSettings],
   [FLAG_MOVE, handleMove],
   [FLAG_FACE, handleFace],

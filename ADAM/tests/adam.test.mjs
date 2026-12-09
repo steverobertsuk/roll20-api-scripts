@@ -354,3 +354,92 @@ test('whispers are not archived', () => {
   api.command('!adam --help');
   assert.ok(api.chat.every((c) => c.options?.noarchive === true));
 });
+
+test('the GM-only Help handout is made with the journal icon and language buttons', () => {
+  const api = game();
+  const handout = api.handout('ADAM - Help');
+  assert.ok(handout);
+  assert.equal(handout.get('inplayerjournals'), '');
+  assert.match(handout.get('avatar'), /506991601\/5Okp4ynzErAVOyNL9QPlSg\/thumb\.webp/);
+  const notes = handout.get('notes');
+  assert.match(notes, /!adam --move &lt;direction&gt;/);
+  assert.match(notes, /href="!adam --config language fr"/);
+  assert.match(notes, /twemoji/);
+  assert.doesNotMatch(notes, /<img[^>]*thumb\.webp/);
+});
+
+test('switching language rebuilds the Help handout and moves the highlight', () => {
+  const api = game();
+  const before = api.handout('ADAM - Help').get('notes');
+  api.command('!adam --config language de');
+  const after = api.handout('ADAM - Help').get('notes');
+  assert.notEqual(before, after);
+  const deButton = /<a href="!adam --config language de" style="([^"]*)"/.exec(after)[1];
+  const enButton = /<a href="!adam --config language en-US" style="([^"]*)"/.exec(after)[1];
+  assert.match(deButton, /font-weight:bold/);
+  assert.doesNotMatch(enButton, /font-weight:bold/);
+  assert.equal(api.sandbox.findObjs({ _type: 'handout', name: 'ADAM - Help' }).length, 1);
+});
+
+test('first install whispers the welcome card; later starts are quiet unless the setting is on', () => {
+  const state = {};
+  let api = createSandbox({ state });
+  api.ready();
+  assert.match(api.allChat(), /Welcome to A\.D\.A\.M\./);
+  assert.match(api.allChat(), /Show the ready message at load/);
+  assert.match(api.allChat(), /http:\/\/journal\.roll20\.net\/handout\//);
+
+  api = createSandbox({ state });
+  api.ready();
+  assert.equal(api.chat.length, 0);
+
+  api.command('!adam --config show-ready-message on');
+  assert.equal(api.adam().settings.showReadyMessage, true);
+  api = createSandbox({ state });
+  api.ready();
+  assert.match(api.allChat(), /A\.D\.A\.M\. 1\.0\.0<\/strong> is ready/);
+  assert.match(api.allChat(), /!adam --config show-ready-message off/);
+
+  api.command('!adam --config show-ready-message off');
+  api = createSandbox({ state });
+  api.ready();
+  assert.equal(api.chat.length, 0);
+});
+
+test('a game that already had ADAM settings gets no welcome card', () => {
+  const api = createSandbox({ state: { ADAM: { settings: { gridSize: 70 } } } });
+  api.ready();
+  assert.doesNotMatch(api.allChat(), /Welcome/);
+  assert.equal(api.adam().notices.installed, true);
+});
+
+test('an unticked One-Click checkbox turns the ready message off', () => {
+  const state = {};
+  let api = createSandbox({ state, globalconfig: { adam: { 'show-ready-message': 'true' } } });
+  api.ready();
+  assert.equal(api.adam().settings.showReadyMessage, true);
+  api = createSandbox({ state, globalconfig: { adam: { 'show-ready-message': '' } } });
+  api.ready();
+  assert.equal(api.adam().settings.showReadyMessage, false);
+});
+
+test('the settings card gives the GM switch buttons and players plain values', () => {
+  const api = game();
+  let n = api.chat.length;
+  api.command('!adam --config');
+  assert.match(api.chatSince(n), /href="!adam --config humour off"/);
+  assert.match(api.chatSince(n), /href="!adam --config show-ready-message on"/);
+  n = api.chat.length;
+  api.command('!adam --config', [], 'p1');
+  assert.doesNotMatch(api.chatSince(n), /href="!adam --config/);
+});
+
+test('the chat help gives the GM a button to the Help handout', () => {
+  const api = game();
+  let n = api.chat.length;
+  api.command('!adam --help');
+  assert.match(api.chatSince(n), /Open the Help handout/);
+  n = api.chat.length;
+  api.command('!adam --help', [], 'p1');
+  assert.doesNotMatch(api.chatSince(n), /Open the Help handout/);
+});

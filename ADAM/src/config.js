@@ -1,6 +1,18 @@
-import { ALLOWED_PROFILE_CREATION_MODES } from './constants.js';
+import { ALLOWED_PROFILE_CREATION_MODES, COMMAND } from './constants.js';
 import { getSettings, resetSettings } from './state.js';
-import { whisperSender, whisperSenderError, whisperSenderSuccess } from './messages.js';
+import {
+  escapeHtml,
+  whisperSender,
+  whisperSenderError,
+  whisperSenderSuccess,
+  buildButton,
+  buildButtonGrid,
+  buildNote,
+  buildRow,
+  buildSecondaryButton,
+} from './messages.js';
+import { updateHelpHandout } from './handouts.js';
+import { helpHandoutUrl } from './help.js';
 import { parseFreeStringFlag, parseBooleanFlag, parseIntegerFlag } from './parsers.js';
 import { t, normalizeLocale, SUPPORTED_LOCALE_LIST } from './i18n.js';
 
@@ -92,6 +104,12 @@ const CONFIG_OPTIONS = [
     read: profileModeValue,
     error: ['errors.profileCreationModeInvalid', 'titles.invalidValue'],
   },
+  {
+    flag: /--config\s+show-ready-message\b/i,
+    key: 'showReadyMessage',
+    read: booleanValue(/show-ready-message\b/i),
+    error: ['errors.showReadyMessageInvalid', 'titles.invalidValue'],
+  },
 ];
 
 const FLAG_CONFIG_RESET = /--config\s+reset\b/i;
@@ -104,6 +122,7 @@ const USEROPTIONS = {
   'auto-face': 'autoFace',
   humour: 'humour',
   language: 'language',
+  'show-ready-message': 'showReadyMessage',
 };
 
 /**
@@ -171,26 +190,65 @@ export function isConfigChange(content) {
 }
 
 /**
- * Whispers a summary of the current settings to the sender.
+ * Builds the value of an on/off setting: plain text, or for a GM a button that
+ * switches it.
+ *
+ * @param {string} option `--config` option name.
+ * @param {boolean} value Current value.
+ * @param {string} lang Locale code.
+ * @param {boolean} isGM Whether the reader is a GM.
+ * @returns {string} HTML.
+ */
+function onOffValue(option, value, lang, isGM) {
+  const label = t(value ? 'settings.on' : 'settings.off', lang);
+  if (!isGM) return `<strong>${escapeHtml(label)}</strong>`;
+  const make = value ? buildButton : buildSecondaryButton;
+  return make(label, `${COMMAND} --config ${option} ${value ? 'off' : 'on'}`);
+}
+
+/**
+ * Whispers a summary of the current settings to the sender. A GM gets
+ * buttons that switch the on/off settings.
  *
  * @param {object} msg Roll20 chat message object.
+ * @param {boolean} [isGM=false] Whether the sender is a GM.
  * @returns {void}
  */
-export function showSettingsCard(msg) {
+export function showSettingsCard(msg, isGM = false) {
   const s = getSettings();
   const lang = s.language;
-  const onOff = (v) => t(v ? 'settings.on' : 'settings.off', lang);
+  const text = (value) => `<strong>${escapeHtml(value)}</strong>`;
 
-  const lines = [
-    `<strong>${t('settings.gridSize', lang)}:</strong> ${t('settings.gridSizeDesc', lang, { size: s.gridSize })}<br>`,
-    `<strong>${t('settings.moveDistance', lang)}:</strong> ${t('settings.moveDistanceDesc', lang, { squares: s.moveDistance, pixels: s.gridSize * s.moveDistance })}<br>`,
-    `<strong>${t('settings.autoFace', lang)}:</strong> ${onOff(s.autoFace)}<br>`,
-    `<strong>${t('settings.humour', lang)}:</strong> ${onOff(s.humour)}<br>`,
-    `<strong>${t('settings.language', lang)}:</strong> ${s.language}<br>`,
-    `<strong>${t('settings.profileCreationMode', lang)}:</strong> ${s.profileCreationMode}<br>`,
-  ].join('');
+  const rows = [
+    buildRow(
+      t('settings.gridSize', lang),
+      text(t('settings.gridSizeDesc', lang, { size: s.gridSize }))
+    ),
+    buildRow(
+      t('settings.moveDistance', lang),
+      text(
+        t('settings.moveDistanceDesc', lang, {
+          squares: s.moveDistance,
+          pixels: s.gridSize * s.moveDistance,
+        })
+      )
+    ),
+    buildRow(t('settings.autoFace', lang), onOffValue('auto-face', s.autoFace, lang, isGM)),
+    buildRow(t('settings.humour', lang), onOffValue('humour', s.humour, lang, isGM)),
+    buildRow(t('settings.language', lang), text(s.language)),
+    buildRow(t('settings.profileCreationMode', lang), text(s.profileCreationMode)),
+    buildRow(
+      t('settings.showReadyMessage.label', lang),
+      onOffValue('show-ready-message', s.showReadyMessage, lang, isGM)
+    ),
+  ];
+  const helpUrl = helpHandoutUrl();
+  if (isGM && helpUrl) {
+    rows.push(buildNote(t('settings.moreInHelp', lang)));
+    rows.push(buildButtonGrid([buildSecondaryButton(t('buttons.help', lang), helpUrl)], 1));
+  }
 
-  whisperSender(msg, lines, t('titles.adamsSettings', lang));
+  whisperSender(msg, rows.join(''), t('titles.adamsSettings', lang));
 }
 
 /**
@@ -201,13 +259,14 @@ export function showSettingsCard(msg) {
  */
 export function resetAndConfirm(msg) {
   resetSettings();
+  updateHelpHandout();
   const resetLang = getSettings().language;
   whisperSenderSuccess(
     msg,
     t('confirm.settingsReset', resetLang),
     t('titles.settingsReset', resetLang)
   );
-  showSettingsCard(msg);
+  showSettingsCard(msg, true);
 }
 
 /**
@@ -252,7 +311,7 @@ function applyOptions(msg, content) {
 export function handleConfig(msg, content, isGM) {
   const { language } = getSettings();
   if (!isConfigChange(content)) {
-    showSettingsCard(msg);
+    showSettingsCard(msg, isGM);
     return true;
   }
   if (!isGM) {
@@ -271,7 +330,8 @@ export function handleConfig(msg, content, isGM) {
   const changed = applyOptions(msg, content);
   const newLang = getSettings().language;
   if (changed.includes('language')) {
-    // Confirm in the new language.
+    // Rebuild the Help handout and confirm in the new language.
+    updateHelpHandout();
     whisperSenderSuccess(
       msg,
       t('confirm.langSet', newLang, { locale: newLang }),
@@ -284,6 +344,6 @@ export function handleConfig(msg, content, isGM) {
       t('titles.configuration', newLang)
     );
   }
-  showSettingsCard(msg);
+  showSettingsCard(msg, isGM);
   return true;
 }

@@ -132,6 +132,7 @@ export const FACTORY_DEFAULTS = {
   humour: true,
   language: 'en-US',
   profileCreationMode: 'gm-only',
+  showReadyMessage: false,
 };
 
 export const MOVE_HISTORY_LENGTH = 6;

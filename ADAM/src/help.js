@@ -4,9 +4,17 @@ import {
   ALLOWED_STATES,
   COMMAND,
   DIRECTIONS,
+  HANDOUT_HELP_NAME,
 } from './constants.js';
 import { getSettings } from './state.js';
-import { whisperSender, buildCommandHelp, buildNote, buildSectionLabel } from './messages.js';
+import {
+  whisperSender,
+  buildButtonGrid,
+  buildCommandHelp,
+  buildNote,
+  buildSecondaryButton,
+  buildSectionLabel,
+} from './messages.js';
 import { t } from './i18n.js';
 
 /**
@@ -112,12 +120,24 @@ export const HELP_SECTIONS = [
 ];
 
 /**
- * Whispers the full help text to the command sender.
+ * Returns the link that opens the Help handout, or '' when it is missing.
+ *
+ * @returns {string} Journal link URL.
+ */
+export function helpHandoutUrl() {
+  const handout = findObjs({ _type: 'handout', name: HANDOUT_HELP_NAME })[0];
+  return handout ? `http://journal.roll20.net/handout/${handout.id}` : '';
+}
+
+/**
+ * Whispers the full help text to the command sender. A GM also gets a
+ * button that opens the Help handout.
  *
  * @param {object} msg Roll20 chat message object.
+ * @param {boolean} [isGM=false] Whether the sender is a GM.
  * @returns {void}
  */
-export function showHelp(msg) {
+export function showHelp(msg, isGM = false) {
   const { language } = getSettings();
   const parts = [
     `<div><strong>A.D.A.M.</strong> — ${t('info.subtitle', language)} v${ADAM_VERSION}</div>`,
@@ -129,6 +149,10 @@ export function showHelp(msg) {
     for (const [command, description] of commands) {
       parts.push(buildCommandHelp(command, description));
     }
+  }
+  const url = isGM ? helpHandoutUrl() : '';
+  if (url) {
+    parts.push(buildButtonGrid([buildSecondaryButton(t('buttons.helpHandout', language), url)], 1));
   }
   whisperSender(msg, parts.join(''), t('titles.adamsHelp', language));
 }

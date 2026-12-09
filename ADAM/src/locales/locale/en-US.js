@@ -42,6 +42,7 @@ const TRANSLATION = {
     pendingDrafts: 'Pending Profile Drafts',
     profileCreationMode: 'Profile Creation Mode',
     draftNotification: 'Profile Draft Pending',
+    welcome: 'Welcome to A.D.A.M.',
   },
   errors: {
     noTokenSelected:
@@ -122,6 +123,7 @@ const TRANSLATION = {
     profileApproveConflict:
       'An active profile named <strong>{id}</strong> already exists. Delete it first before approving this draft.',
     macroExists: "A macro named '<strong>{name}</strong>' already exists.",
+    showReadyMessageInvalid: 'Show ready message value must be: on or off.',
     simonUnknown:
       "Simon doesn't know how to: <em>{command}</em><br><br>Try: <code>!simon says move n</code>",
   },
@@ -157,6 +159,11 @@ const TRANSLATION = {
     profileCreationMode: 'Profile Creation Mode',
     on: 'On',
     off: 'Off',
+    showReadyMessage: {
+      label: 'Show the ready message at load',
+      desc: 'Whisper the GM a short card with Menu, Help and Settings buttons each time the API sandbox starts.',
+    },
+    moreInHelp: 'The Help handout lists every command and setting.',
   },
   profiles: {
     none: 'No animated token profiles are configured.',
@@ -200,6 +207,46 @@ const TRANSLATION = {
     creditsBody:
       'A.D.A.M.<br>Animated Direction And Movement<br><br>Powered by SIMON.<br>Definitely not called Simon.',
     ready: 'MOD READY',
+  },
+  buttons: {
+    menu: 'Menu',
+    help: 'Help',
+    settings: 'Settings',
+    hideReady: 'Hide at load',
+    installMacro: 'Install macro',
+    helpHandout: 'Open the Help handout',
+  },
+  ready: {
+    body: '<strong>A.D.A.M. {version}</strong> is ready.',
+    hint: 'To see a short ready card each time the API sandbox starts, turn on "{setting}" in Settings.',
+  },
+  welcome: {
+    body: '<strong>A.D.A.M. {version}</strong> is ready. Select a token and open the menu to move, face and animate it, or install the ADAM-Menu macro for your players.',
+  },
+  handout: {
+    intro:
+      'A.D.A.M. moves, turns and animates tokens with chat commands, the control deck menu or buttons in your own journal entries.',
+    commands: {
+      heading: 'Commands',
+      note: 'Commands and their descriptions are in English in every language.',
+      colCommand: 'Command',
+      colDescription: 'What it does',
+    },
+    settings: {
+      heading: 'Settings',
+      body: "Only the GM can change settings. Most can also be set in the Mod's One-Click options.",
+      colSetting: 'Setting',
+      colCommand: 'Command',
+      colDefault: 'Default',
+    },
+    languages: {
+      heading: 'Languages',
+      body: 'Choose the language with !adam --config language <code>.',
+      switch: 'Click a code to switch to that language.',
+      colCode: 'Code',
+      colName: 'Language',
+      colNative: 'Native name',
+    },
   },
   easter: {
     toTheLeft: 'To the left, to the left...',
