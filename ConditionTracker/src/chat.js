@@ -734,7 +734,8 @@ export function htmlTable(headers, rows) {
       return buttonCell(b, layout);
     }
     const width = layout ? `width:${layout.width};` : '';
-    return `<td style="${width}${cellBorder}padding:2px 4px;vertical-align:middle;${directionStyle}">${getTrustedHtml(cell)}</td>`;
+    // Long unbroken words (setting names, codes) wrap instead of pushing the table off the card.
+    return `<td style="${width}${cellBorder}padding:2px 4px;vertical-align:middle;overflow-wrap:anywhere;${directionStyle}">${getTrustedHtml(cell)}</td>`;
   };
   const bodyRows = rows
     .map((cells) => `<tr>${headers.map((_, index) => cellHtml(cells[index], index)).join('')}</tr>`)

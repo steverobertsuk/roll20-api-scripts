@@ -5,7 +5,7 @@
  * Name: Condition Tracker
  * Script: ConditionTracker.js
  * Version: 1.4.0
- * Built: 2026-12-09T20:03:37.619Z
+ * Built: 2026-12-09T20:36:32.382Z
  */
 const ConditionTrackerMod = (() => {
   'use strict';
@@ -256,7 +256,7 @@ const ConditionTrackerMod = (() => {
 
   const SCRIPT_NAME = 'Condition Tracker';
   const SCRIPT_VERSION = '1.4.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T20:03:37.619Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T20:36:32.382Z';
 
   // House colours shared by MidNiteShadow7's Mods (see GMEyesOnly): the same
   // dark slate card, header, border and text everywhere; only the accent and
@@ -31671,7 +31671,8 @@ const ConditionTrackerMod = (() => {
         return buttonCell(b, layout);
       }
       const width = layout ? `width:${layout.width};` : '';
-      return `<td style="${width}${cellBorder}padding:2px 4px;vertical-align:middle;${directionStyle}">${getTrustedHtml(cell)}</td>`;
+      // Long unbroken words (setting names, codes) wrap instead of pushing the table off the card.
+      return `<td style="${width}${cellBorder}padding:2px 4px;vertical-align:middle;overflow-wrap:anywhere;${directionStyle}">${getTrustedHtml(cell)}</td>`;
     };
     const bodyRows = rows
       .map(
