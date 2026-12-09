@@ -4,8 +4,8 @@
  * ------------------------------------------------
  * Name: Condition Tracker
  * Script: ConditionTracker.js
- * Version: 1.3.1
- * Built: 2026-12-09T00:24:36.308Z
+ * Version: 1.4.0
+ * Built: 2026-12-09T11:59:31.425Z
  */
 const ConditionTrackerMod = (() => {
   'use strict';
@@ -255,8 +255,8 @@ const ConditionTrackerMod = (() => {
   const SUPPORTED_LOCALE_LIST = SUPPORTED_LOCALES.map((code) => LOCALE_LABELS[code]).join(' / ');
 
   const SCRIPT_NAME = 'Condition Tracker';
-  const SCRIPT_VERSION = '1.3.1';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T00:24:36.308Z';
+  const SCRIPT_VERSION = '1.4.0';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T11:59:31.425Z';
 
   const COLOR_BG_SOFT_BLACK = '#0A0A12';
   const COLOR_TEXT_ARCANE_SILVER = '#E6DFFF';
