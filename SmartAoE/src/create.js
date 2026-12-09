@@ -448,6 +448,66 @@ const selfAllowed = (o) =>
   ['circle', 'PFcircle', 'square'].includes(o.aoeType) && o.aoeFloat === true && isNumber(o.radius);
 
 /**
+ * Converts the AoE's sizes to pixels for the caster's page, checks where the control token goes, and creates the AoE:
+ * around the caster for --controlTokName|self, otherwise with a control token spawned from the named character.
+ *
+ * @param {object} origin - The caster: oTok, who and controlledby.
+ * @param {object} o - AoE options (sizes are converted in place).
+ * @param {string} whisperString - Whisper prefix for the caller.
+ * @returns {boolean} False when the AoE cannot be placed (the reason is whispered).
+ */
+const placeAoE = function (origin, o, whisperString) {
+  const { oTok } = origin;
+  const pageID = oTok.get('pageid');
+  const thePage = getObj('page', pageID);
+  const scale = thePage.get('scale_number');
+  const gridIncrement = thePage.get('snapping_increment');
+
+  //convert user input to pixels using current grid size & origin token size
+  const spawnX = oTok.get('left') + offsetToPixels(o.offsetX, oTok.get('width'), gridIncrement);
+  const spawnY = oTok.get('top') + offsetToPixels(o.offsetY, oTok.get('height'), gridIncrement);
+  if (offPage(thePage, spawnX, spawnY)) {
+    sendChat(scriptName, `${whisperString} Error: The provided offsets would spawn the controlToken off the map!`);
+    return false;
+  }
+
+  o.radius = toPixels(o.radius, o.convertRadius, gridIncrement, scale, whisperString);
+  o.wallWidth = toPixels(o.wallWidth, o.convertWidth, gridIncrement, scale, whisperString);
+  defaultForceIntersection(o, gridIncrement);
+
+  const isSelf = o.controlTokName.toLowerCase() === 'self';
+  if (isSelf && !selfAllowed(o)) {
+    sendChat(
+      scriptName,
+      `${whisperString} Config Error: Only AoE's of circle/square, with the float keyword, and with an explicit radius can use --controlTokName|self`,
+    );
+    return false;
+  }
+
+  //a fixed radius is measured from the caster's edge, so a caster bigger than a square makes the AoE bigger
+  if (o.radius !== 'variable' && (o.aoeFloat !== true || isSelf) && FROM_CASTER_EDGE.has(o.aoeType)) {
+    o.radius = o.radius + oTok.get('width') / 2;
+  }
+  o.controlTokSize = o.controlTokSize * 70 * gridIncrement;
+
+  const ctx = { pageID, gridIncrement, whisperString, spawnX, spawnY };
+  if (isSelf) {
+    createSelfAoE(oTok, o, ctx);
+  } else {
+    const spawnObj = getCharacterFromName(o.controlTokName);
+    if (spawnObj === undefined) {
+      sendChat(
+        scriptName,
+        `${whisperString} Error: Character "${o.controlTokName}" must be in the journal with a default token `,
+      );
+      return false;
+    }
+    spawnObj.get('_defaulttoken', (defaultToken) => spawnControlAoE(defaultToken, origin, o, ctx));
+  }
+  return true;
+};
+
+/**
  * Handles `!smartaoe {{ --param|value ... }}`. Reads the AoE definition, finds the caster token (selected or via
  * --selectedID/--playerID when called by another script), and checks and spends any resource. It then spawns the
  * control token(s) from the controlTokName character's default token (or uses the caster for "self"), draws the
@@ -477,51 +537,8 @@ export const handleCreateAoeCommand = async function (msg) {
     return;
   }
 
-  const pageID = oTok.get('pageid');
-  const thePage = getObj('page', pageID);
-  const scale = thePage.get('scale_number');
-  const gridIncrement = thePage.get('snapping_increment');
-
-  //convert user input to pixels using current grid size & origin token size
-  const spawnX = oTok.get('left') + offsetToPixels(o.offsetX, oTok.get('width'), gridIncrement);
-  const spawnY = oTok.get('top') + offsetToPixels(o.offsetY, oTok.get('height'), gridIncrement);
-  if (offPage(thePage, spawnX, spawnY)) {
-    sendChat(scriptName, `${whisperString} Error: The provided offsets would spawn the controlToken off the map!`);
+  if (!placeAoE(origin, o, whisperString)) {
     return;
-  }
-
-  o.radius = toPixels(o.radius, o.convertRadius, gridIncrement, scale, whisperString);
-  o.wallWidth = toPixels(o.wallWidth, o.convertWidth, gridIncrement, scale, whisperString);
-  defaultForceIntersection(o, gridIncrement);
-
-  const isSelf = o.controlTokName.toLowerCase() === 'self';
-  if (isSelf && !selfAllowed(o)) {
-    sendChat(
-      scriptName,
-      `${whisperString} Config Error: Only AoE's of circle/square, with the float keyword, and with an explicit radius can use --controlTokName|self`,
-    );
-    return;
-  }
-
-  //a fixed radius is measured from the caster's edge, so a caster bigger than a square makes the AoE bigger
-  if (o.radius !== 'variable' && (o.aoeFloat !== true || isSelf) && FROM_CASTER_EDGE.has(o.aoeType)) {
-    o.radius = o.radius + oTok.get('width') / 2;
-  }
-  o.controlTokSize = o.controlTokSize * 70 * gridIncrement;
-
-  const ctx = { pageID, gridIncrement, whisperString, spawnX, spawnY };
-  if (isSelf) {
-    createSelfAoE(oTok, o, ctx);
-  } else {
-    const spawnObj = getCharacterFromName(o.controlTokName);
-    if (spawnObj === undefined) {
-      sendChat(
-        scriptName,
-        `${whisperString} Error: Character "${o.controlTokName}" must be in the journal with a default token `,
-      );
-      return;
-    }
-    spawnObj.get('_defaulttoken', (defaultToken) => spawnControlAoE(defaultToken, origin, o, ctx));
   }
 
   if (o.casterCondition && !o.casterConditionOnFail) {

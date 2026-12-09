@@ -5,7 +5,7 @@
  * Name: SmartAoE
  * Script: SmartAoE.js
  * Version: 1.1.0
- * Built: 2026-12-09T06:12:18.195Z
+ * Built: 2026-12-09T06:17:42.755Z
  */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 const SmartAoEMod = (() => {
@@ -2463,93 +2463,137 @@ const SmartAoEMod = (() => {
   };
 
   /**
-   * Reads the lines of a wall drawing in page pixels: a Jumpgate pathv2 (points, shape, x, y, rotation) or a Legacy
-   * path (_path commands M, L, Q and C, placed by left/top and scaled by scaleX/scaleY).
+   * The outline of a Jumpgate pathv2 in its own coordinates: its points, or a rectangle or ellipse filling its box.
    *
-   * @param {object} wall - Roll20 path or pathv2 on the walls layer.
-   * @param {object} page - Roll20 page (for Legacy paths that use mapWidth/mapHeight).
-   * @returns {{x:number, y:number}[][]} Lines, each a list of points.
+   * @param {string} shape - The pathv2's shape ('rec', 'eli', or anything else for its points).
+   * @param {number[][]} local - Its points, moved so the smallest x and y are 0.
+   * @param {number} width - Width of its box.
+   * @param {number} height - Height of its box.
+   * @returns {number[][]} The outline's points.
    */
-  const wallLines = function (wall, page) {
-    if (wall.get('_type') === 'pathv2') {
-      const raw = (parseWallJson(wall.get('points')) || [])
-        .filter((p) => Array.isArray(p) && p.length >= 2)
-        .map(([x, y]) => [Number(x), Number(y)]);
-      if (raw.length < 2) return [];
-      const minX = Math.min(...raw.map((p) => p[0]));
-      const minY = Math.min(...raw.map((p) => p[1]));
-      const local = raw.map(([x, y]) => [x - minX, y - minY]);
-      const width = Math.max(...local.map((p) => p[0]));
-      const height = Math.max(...local.map((p) => p[1]));
-      let ring = local;
-      if (wall.get('shape') === 'rec') {
-        ring = [
-          [0, 0],
-          [width, 0],
-          [width, height],
-          [0, height],
-          [0, 0],
-        ];
-      } else if (wall.get('shape') === 'eli') {
-        ring = [];
-        for (let i = 0; i <= WALL_ELLIPSE_SEGMENTS; i++) {
-          const a = (i / WALL_ELLIPSE_SEGMENTS) * Math.PI * 2;
-          ring.push([width / 2 + (Math.cos(a) * width) / 2, height / 2 + (Math.sin(a) * height) / 2]);
-        }
-      }
-      const box = {
-        width,
-        height,
-        cx: Number(wall.get('x')) || 0,
-        cy: Number(wall.get('y')) || 0,
-        rotation: wall.get('rotation'),
-      };
-      return [placeWallPoints(ring, box)];
+  const pathv2Ring = function (shape, local, width, height) {
+    if (shape === 'rec') {
+      return [
+        [0, 0],
+        [width, 0],
+        [width, height],
+        [0, height],
+        [0, 0],
+      ];
     }
+    if (shape === 'eli') {
+      const ring = [];
+      for (let i = 0; i <= WALL_ELLIPSE_SEGMENTS; i++) {
+        const a = (i / WALL_ELLIPSE_SEGMENTS) * Math.PI * 2;
+        ring.push([width / 2 + (Math.cos(a) * width) / 2, height / 2 + (Math.sin(a) * height) / 2]);
+      }
+      return ring;
+    }
+    return local;
+  };
 
+  /**
+   * Reads a Jumpgate pathv2 wall (points, shape, x, y, rotation) in page pixels.
+   *
+   * @param {object} wall - Roll20 pathv2 on the walls layer.
+   * @returns {{x:number, y:number}[][]} Its one line, or none when it has fewer than two points.
+   */
+  const pathv2Lines = function (wall) {
+    const raw = (parseWallJson(wall.get('points')) || [])
+      .filter((p) => Array.isArray(p) && p.length >= 2)
+      .map(([x, y]) => [Number(x), Number(y)]);
+    if (raw.length < 2) return [];
+    const minX = Math.min(...raw.map((p) => p[0]));
+    const minY = Math.min(...raw.map((p) => p[1]));
+    const local = raw.map(([x, y]) => [x - minX, y - minY]);
+    const width = Math.max(...local.map((p) => p[0]));
+    const height = Math.max(...local.map((p) => p[1]));
+    const box = {
+      width,
+      height,
+      cx: Number(wall.get('x')) || 0,
+      cy: Number(wall.get('y')) || 0,
+      rotation: wall.get('rotation'),
+    };
+    return [placeWallPoints(pathv2Ring(wall.get('shape'), local, width, height), box)];
+  };
+
+  /**
+   * Samples a Bezier curve at WALL_CURVE_SEGMENTS steps, given its weighted points at each t.
+   *
+   * @param {Function} weights - t => [[weight, point], ...].
+   * @returns {number[][]} The sampled points (not including the start).
+   */
+  const bezierPoints = function (weights) {
+    const points = [];
+    for (let i = 1; i <= WALL_CURVE_SEGMENTS; i++) {
+      const w = weights(i / WALL_CURVE_SEGMENTS);
+      points.push([w.reduce((sum, [k, p]) => sum + k * p[0], 0), w.reduce((sum, [k, p]) => sum + k * p[1], 0)]);
+    }
+    return points;
+  };
+
+  /**
+   * The points a Legacy path command adds to the current line: L (or a repeated M) one point, Q and C a sampled curve
+   * from the previous point.
+   *
+   * @param {string} type - The command letter.
+   * @param {number[]} n - Its numbers.
+   * @param {number[]|undefined} prev - The line's last point.
+   * @returns {number[][]} The points to add.
+   */
+  const commandPoints = function (type, n, prev) {
+    if (type === 'L' || type === 'M') {
+      return [[n[0], n[1]]];
+    }
+    if (type === 'Q' && prev) {
+      const c = [n[0], n[1]];
+      const e = [n[2], n[3]];
+      return bezierPoints((t) => [
+        [(1 - t) ** 2, prev],
+        [2 * (1 - t) * t, c],
+        [t * t, e],
+      ]);
+    }
+    if (type === 'C' && prev) {
+      const c1 = [n[0], n[1]];
+      const c2 = [n[2], n[3]];
+      const e = [n[4], n[5]];
+      return bezierPoints((t) => [
+        [(1 - t) ** 3, prev],
+        [3 * (1 - t) ** 2 * t, c1],
+        [3 * (1 - t) * t * t, c2],
+        [t ** 3, e],
+      ]);
+    }
+    return [];
+  };
+
+  /**
+   * Reads a Legacy path wall (_path commands M, L, Q and C, placed by left/top and scaled by scaleX/scaleY) in page
+   * pixels. An M after anything but another M starts a new line.
+   *
+   * @param {object} wall - Roll20 path on the walls layer.
+   * @param {object} page - Roll20 page (for paths that use mapWidth/mapHeight).
+   * @returns {{x:number, y:number}[][]} Its lines.
+   */
+  const legacyPathLines = function (wall, page) {
     const text = String(wall.get('_path') || '')
-      .replaceAll('mapWidth', String((Number(page && page.get('width')) || 0) * 70))
-      .replaceAll('mapHeight', String((Number(page && page.get('height')) || 0) * 70));
+      .replaceAll('mapWidth', String((Number(page?.get('width')) || 0) * 70))
+      .replaceAll('mapHeight', String((Number(page?.get('height')) || 0) * 70));
     const commands = parseWallJson(text);
     if (!Array.isArray(commands)) return [];
     const lines = [];
     let line = [];
     let prevType = null;
-    //samples a Bezier curve given its weights at t: [[weight, point], ...]
-    const curve = (weights) => {
-      for (let i = 1; i <= WALL_CURVE_SEGMENTS; i++) {
-        const w = weights(i / WALL_CURVE_SEGMENTS);
-        line.push([w.reduce((sum, [k, p]) => sum + k * p[0], 0), w.reduce((sum, [k, p]) => sum + k * p[1], 0)]);
-      }
-    };
-    for (const cmd of commands) {
-      if (!Array.isArray(cmd)) continue;
+    for (const cmd of commands.filter(Array.isArray)) {
       const [type, ...args] = cmd;
       const n = args.map(Number);
-      const prev = line.at(-1);
       if (type === 'M' && prevType !== 'M') {
         if (line.length > 0) lines.push(line);
         line = [[n[0], n[1]]];
-      } else if (type === 'L' || type === 'M') {
-        line.push([n[0], n[1]]);
-      } else if (type === 'Q' && prev) {
-        const c = [n[0], n[1]];
-        const e = [n[2], n[3]];
-        curve((t) => [
-          [(1 - t) ** 2, prev],
-          [2 * (1 - t) * t, c],
-          [t * t, e],
-        ]);
-      } else if (type === 'C' && prev) {
-        const c1 = [n[0], n[1]];
-        const c2 = [n[2], n[3]];
-        const e = [n[4], n[5]];
-        curve((t) => [
-          [(1 - t) ** 3, prev],
-          [3 * (1 - t) ** 2 * t, c1],
-          [3 * (1 - t) * t * t, c2],
-          [t ** 3, e],
-        ]);
+      } else {
+        line.push(...commandPoints(type, n, line.at(-1)));
       }
       prevType = type;
     }
@@ -2567,6 +2611,18 @@ const SmartAoEMod = (() => {
   };
 
   /**
+   * Reads the lines of a wall drawing in page pixels: a Jumpgate pathv2 (points, shape, x, y, rotation) or a Legacy
+   * path (_path commands M, L, Q and C, placed by left/top and scaled by scaleX/scaleY).
+   *
+   * @param {object} wall - Roll20 path or pathv2 on the walls layer.
+   * @param {object} page - Roll20 page (for Legacy paths that use mapWidth/mapHeight).
+   * @returns {{x:number, y:number}[][]} Lines, each a list of points.
+   */
+  const wallLines = function (wall, page) {
+    return wall.get('_type') === 'pathv2' ? pathv2Lines(wall) : legacyPathLines(wall, page);
+  };
+
+  /**
    * Returns the segments of every barrier on a page: walls of any kind (wall, one-way, transparent) and closed doors
    * and windows. Open doors and windows let an AoE through.
    *
@@ -2578,26 +2634,38 @@ const SmartAoEMod = (() => {
     const segments = [];
     for (const type of ['pathv2', 'path']) {
       for (const wall of findObjs({ _type: type, _pageid: pageID, layer: 'walls' })) {
-        for (const line of wallLines(wall, page)) {
+        wallLines(wall, page).forEach((line) => {
           for (let i = 1; i < line.length; i++) {
             segments.push({ a: line[i - 1], b: line[i] });
           }
-        }
+        });
       }
     }
     for (const type of ['door', 'window']) {
-      for (const portal of findObjs({ _type: type, _pageid: pageID })) {
-        if (portal.get('isOpen') === true) continue;
-        let handles = portal.get('path');
-        if (typeof handles === 'string') handles = parseWallJson(handles);
-        if (!handles?.handle0 || !handles.handle1) continue;
-        const x = Number(portal.get('x')) || 0;
-        const y = Number(portal.get('y')) || 0;
-        const end = (h) => ({ x: x + (Number(h.x) || 0), y: -(y + (Number(h.y) || 0)) });
-        segments.push({ a: end(handles.handle0), b: end(handles.handle1) });
-      }
+      findObjs({ _type: type, _pageid: pageID }).forEach((portal) => {
+        const segment = portalSegment(portal);
+        if (segment) segments.push(segment);
+      });
     }
     return segments;
+  };
+
+  /**
+   * The segment a closed door or window blocks, between its two handles. Doors and windows are placed by x and -y.
+   *
+   * @param {object} portal - Roll20 door or window.
+   * @returns {{a:{x:number, y:number}, b:{x:number, y:number}}|undefined} The segment, or undefined when it is open
+   *   or has no handles.
+   */
+  const portalSegment = function (portal) {
+    if (portal.get('isOpen') === true) return undefined;
+    let handles = portal.get('path');
+    if (typeof handles === 'string') handles = parseWallJson(handles);
+    if (!handles?.handle0 || !handles.handle1) return undefined;
+    const x = Number(portal.get('x')) || 0;
+    const y = Number(portal.get('y')) || 0;
+    const end = (h) => ({ x: x + (Number(h.x) || 0), y: -(y + (Number(h.y) || 0)) });
+    return { a: end(handles.handle0), b: end(handles.handle1) };
   };
 
   /**
@@ -2633,14 +2701,7 @@ const SmartAoEMod = (() => {
     const segments = getBarrierSegments(pageID);
     if (segments.length === 0 || !locations || locations.xVals.length === 0) return locations;
 
-    let origin = { x: originPt.x, y: originPt.y };
-    const toCaster = Math.hypot(casterPt.x - originPt.x, casterPt.y - originPt.y);
-    if (toCaster > 1) {
-      origin = {
-        x: originPt.x + (casterPt.x - originPt.x) / toCaster,
-        y: originPt.y + (casterPt.y - originPt.y) / toCaster,
-      };
-    }
+    const origin = nudgeTowards(originPt, casterPt);
     const half = 35 * pageGridIncrement;
     const inset = half * 0.8;
     const samples = [
@@ -2651,53 +2712,87 @@ const SmartAoEMod = (() => {
       [inset, inset],
     ];
     const cells = locations.xVals.map((x, i) => ({ x, y: locations.yVals[i] }));
-    const key = (c) => `${Math.round(c.x)},${Math.round(c.y)}`;
     const seen = (c) => samples.some(([dx, dy]) => !isLineBlocked(origin, { x: c.x + dx, y: c.y + dy }, segments));
 
     const kept = new Set();
     const distance = new Map();
-    for (const c of cells) {
-      if (seen(c)) {
-        kept.add(key(c));
-        distance.set(key(c), Math.hypot(c.x - origin.x, c.y - origin.y));
-      }
+    for (const c of cells.filter(seen)) {
+      kept.add(cellKey(c));
+      distance.set(cellKey(c), Math.hypot(c.x - origin.x, c.y - origin.y));
+    }
+    if (mode === 'spread') {
+      spreadRoundCorners(cells, { kept, distance }, origin, segments, 2 * half);
     }
 
-    if (mode === 'spread') {
-      //flow from the cells the origin can see to their neighbours, round corners, up to the AoE's reach
-      const reach = Math.max(...cells.map((c) => Math.hypot(c.x - origin.x, c.y - origin.y)));
-      const byKey = new Map(cells.map((c) => [key(c), c]));
-      const step = 2 * half;
-      const neighbours = [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-        [1, 1],
-        [1, -1],
-        [-1, 1],
-        [-1, -1],
-      ];
-      const queue = cells.filter((c) => kept.has(key(c)));
-      while (queue.length > 0) {
-        queue.sort((p, q) => distance.get(key(p)) - distance.get(key(q)));
-        const c = queue.shift();
-        for (const [dx, dy] of neighbours) {
-          const next = byKey.get(key({ x: c.x + dx * step, y: c.y + dy * step }));
-          if (!next || isLineBlocked(c, next, segments)) continue;
-          const d = distance.get(key(c)) + step * Math.hypot(dx, dy);
-          const k = key(next);
-          if (d <= reach + 1 && (!distance.has(k) || d < distance.get(k))) {
-            distance.set(k, d);
-            kept.add(k);
-            queue.push(next);
-          }
+    const left = cells.filter((c) => kept.has(cellKey(c)));
+    return { xVals: left.map((c) => c.x), yVals: left.map((c) => c.y) };
+  };
+
+  /** A cell's key, by its rounded centre. */
+  const cellKey = (c) => `${Math.round(c.x)},${Math.round(c.y)}`;
+
+  /** The eight neighbouring cells, as steps in x and y. */
+  const NEIGHBOURS = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1],
+  ];
+
+  /**
+   * Moves the point of origin 1 px towards the caster's centre, so an origin on the caster's edge is not blocked by a
+   * wall the caster stands against.
+   *
+   * @param {pt} originPt - Point of origin.
+   * @param {pt} casterPt - Centre of the origin token.
+   * @returns {{x:number, y:number}} The nudged origin.
+   */
+  const nudgeTowards = function (originPt, casterPt) {
+    const toCaster = Math.hypot(casterPt.x - originPt.x, casterPt.y - originPt.y);
+    if (toCaster <= 1) {
+      return { x: originPt.x, y: originPt.y };
+    }
+    return {
+      x: originPt.x + (casterPt.x - originPt.x) / toCaster,
+      y: originPt.y + (casterPt.y - originPt.y) / toCaster,
+    };
+  };
+
+  /**
+   * Lets an effect flow from the cells the origin can see to their neighbours, round corners, as long as the distance
+   * travelled is no more than the AoE's reach (its farthest cell).
+   *
+   * @param {{x:number, y:number}[]} cells - The AoE's cells.
+   * @param {{kept: Set<string>, distance: Map<string, number>}} reached - Cells kept so far and how far each is
+   *   (both added to).
+   * @param {{x:number, y:number}} origin - Point of origin.
+   * @param {object[]} segments - From getBarrierSegments.
+   * @param {number} step - One cell in pixels.
+   */
+  const spreadRoundCorners = function (cells, reached, origin, segments, step) {
+    const { kept, distance } = reached;
+    const reach = Math.max(...cells.map((c) => Math.hypot(c.x - origin.x, c.y - origin.y)));
+    const byKey = new Map(cells.map((c) => [cellKey(c), c]));
+    const queue = cells.filter((c) => kept.has(cellKey(c)));
+    while (queue.length > 0) {
+      queue.sort((p, q) => distance.get(cellKey(p)) - distance.get(cellKey(q)));
+      const c = queue.shift();
+      for (const [dx, dy] of NEIGHBOURS) {
+        const next = byKey.get(cellKey({ x: c.x + dx * step, y: c.y + dy * step }));
+        if (!next || isLineBlocked(c, next, segments)) continue;
+        const d = distance.get(cellKey(c)) + step * Math.hypot(dx, dy);
+        const k = cellKey(next);
+        if (d <= reach + 1 && (!distance.has(k) || d < distance.get(k))) {
+          distance.set(k, d);
+          kept.add(k);
+          queue.push(next);
         }
       }
     }
-
-    const left = cells.filter((c) => kept.has(key(c)));
-    return { xVals: left.map((c) => c.x), yVals: left.map((c) => c.y) };
   };
 
   /**
@@ -5706,6 +5801,66 @@ const SmartAoEMod = (() => {
     ['circle', 'PFcircle', 'square'].includes(o.aoeType) && o.aoeFloat === true && isNumber(o.radius);
 
   /**
+   * Converts the AoE's sizes to pixels for the caster's page, checks where the control token goes, and creates the AoE:
+   * around the caster for --controlTokName|self, otherwise with a control token spawned from the named character.
+   *
+   * @param {object} origin - The caster: oTok, who and controlledby.
+   * @param {object} o - AoE options (sizes are converted in place).
+   * @param {string} whisperString - Whisper prefix for the caller.
+   * @returns {boolean} False when the AoE cannot be placed (the reason is whispered).
+   */
+  const placeAoE = function (origin, o, whisperString) {
+    const { oTok } = origin;
+    const pageID = oTok.get('pageid');
+    const thePage = getObj('page', pageID);
+    const scale = thePage.get('scale_number');
+    const gridIncrement = thePage.get('snapping_increment');
+
+    //convert user input to pixels using current grid size & origin token size
+    const spawnX = oTok.get('left') + offsetToPixels(o.offsetX, oTok.get('width'), gridIncrement);
+    const spawnY = oTok.get('top') + offsetToPixels(o.offsetY, oTok.get('height'), gridIncrement);
+    if (offPage(thePage, spawnX, spawnY)) {
+      sendChat(scriptName, `${whisperString} Error: The provided offsets would spawn the controlToken off the map!`);
+      return false;
+    }
+
+    o.radius = toPixels(o.radius, o.convertRadius, gridIncrement, scale, whisperString);
+    o.wallWidth = toPixels(o.wallWidth, o.convertWidth, gridIncrement, scale, whisperString);
+    defaultForceIntersection(o, gridIncrement);
+
+    const isSelf = o.controlTokName.toLowerCase() === 'self';
+    if (isSelf && !selfAllowed(o)) {
+      sendChat(
+        scriptName,
+        `${whisperString} Config Error: Only AoE's of circle/square, with the float keyword, and with an explicit radius can use --controlTokName|self`,
+      );
+      return false;
+    }
+
+    //a fixed radius is measured from the caster's edge, so a caster bigger than a square makes the AoE bigger
+    if (o.radius !== 'variable' && (o.aoeFloat !== true || isSelf) && FROM_CASTER_EDGE.has(o.aoeType)) {
+      o.radius = o.radius + oTok.get('width') / 2;
+    }
+    o.controlTokSize = o.controlTokSize * 70 * gridIncrement;
+
+    const ctx = { pageID, gridIncrement, whisperString, spawnX, spawnY };
+    if (isSelf) {
+      createSelfAoE(oTok, o, ctx);
+    } else {
+      const spawnObj = getCharacterFromName(o.controlTokName);
+      if (spawnObj === undefined) {
+        sendChat(
+          scriptName,
+          `${whisperString} Error: Character "${o.controlTokName}" must be in the journal with a default token `,
+        );
+        return false;
+      }
+      spawnObj.get('_defaulttoken', (defaultToken) => spawnControlAoE(defaultToken, origin, o, ctx));
+    }
+    return true;
+  };
+
+  /**
    * Handles `!smartaoe {{ --param|value ... }}`. Reads the AoE definition, finds the caster token (selected or via
    * --selectedID/--playerID when called by another script), and checks and spends any resource. It then spawns the
    * control token(s) from the controlTokName character's default token (or uses the caster for "self"), draws the
@@ -5735,51 +5890,8 @@ const SmartAoEMod = (() => {
       return;
     }
 
-    const pageID = oTok.get('pageid');
-    const thePage = getObj('page', pageID);
-    const scale = thePage.get('scale_number');
-    const gridIncrement = thePage.get('snapping_increment');
-
-    //convert user input to pixels using current grid size & origin token size
-    const spawnX = oTok.get('left') + offsetToPixels(o.offsetX, oTok.get('width'), gridIncrement);
-    const spawnY = oTok.get('top') + offsetToPixels(o.offsetY, oTok.get('height'), gridIncrement);
-    if (offPage(thePage, spawnX, spawnY)) {
-      sendChat(scriptName, `${whisperString} Error: The provided offsets would spawn the controlToken off the map!`);
+    if (!placeAoE(origin, o, whisperString)) {
       return;
-    }
-
-    o.radius = toPixels(o.radius, o.convertRadius, gridIncrement, scale, whisperString);
-    o.wallWidth = toPixels(o.wallWidth, o.convertWidth, gridIncrement, scale, whisperString);
-    defaultForceIntersection(o, gridIncrement);
-
-    const isSelf = o.controlTokName.toLowerCase() === 'self';
-    if (isSelf && !selfAllowed(o)) {
-      sendChat(
-        scriptName,
-        `${whisperString} Config Error: Only AoE's of circle/square, with the float keyword, and with an explicit radius can use --controlTokName|self`,
-      );
-      return;
-    }
-
-    //a fixed radius is measured from the caster's edge, so a caster bigger than a square makes the AoE bigger
-    if (o.radius !== 'variable' && (o.aoeFloat !== true || isSelf) && FROM_CASTER_EDGE.has(o.aoeType)) {
-      o.radius = o.radius + oTok.get('width') / 2;
-    }
-    o.controlTokSize = o.controlTokSize * 70 * gridIncrement;
-
-    const ctx = { pageID, gridIncrement, whisperString, spawnX, spawnY };
-    if (isSelf) {
-      createSelfAoE(oTok, o, ctx);
-    } else {
-      const spawnObj = getCharacterFromName(o.controlTokName);
-      if (spawnObj === undefined) {
-        sendChat(
-          scriptName,
-          `${whisperString} Error: Character "${o.controlTokName}" must be in the journal with a default token `,
-        );
-        return;
-      }
-      spawnObj.get('_defaulttoken', (defaultToken) => spawnControlAoE(defaultToken, origin, o, ctx));
     }
 
     if (o.casterCondition && !o.casterConditionOnFail) {
