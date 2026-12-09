@@ -286,7 +286,8 @@ function buildLocaleFlag(locale) {
 function buildLocaleButton(locale, current) {
   const style = locale.code === current ? STYLE.btn : STYLE.btnDark;
   const command = `${COMMAND} --config language ${locale.code}`;
-  return `<a href="${escapeHtml(command)}" style="${style}white-space:nowrap;">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
+  // Block width so every code button fills its cell and the column lines up.
+  return `<a href="${escapeHtml(command)}" style="${style}white-space:nowrap;display:block;margin:0;text-align:center;">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
 }
 
 /**

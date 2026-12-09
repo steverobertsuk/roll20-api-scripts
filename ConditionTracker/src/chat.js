@@ -477,6 +477,19 @@ export function buildRemoveButton(condition) {
 }
 
 /**
+ * Makes a cell that holds one button fill the cell, so the buttons in a
+ * column are the same width and line up. Cells with text or several buttons
+ * are left as they are.
+ *
+ * @param {string} html Cell HTML.
+ * @returns {string} Cell HTML.
+ */
+function fillCellButton(html) {
+  const single = html.startsWith('<a ') && html.endsWith('</a>') && !html.includes('<a ', 1);
+  return single ? html.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT) : html;
+}
+
+/**
  * Creates a compact HTML table for chat output.
  *
  * @param {string[]} headers Column labels.
@@ -497,7 +510,7 @@ export function htmlTable(headers, rows) {
         `<tr>${cells
           .map(
             (cell) =>
-              `<td style="padding:2px 4px;vertical-align:top;${directionStyle}">${getTrustedHtml(cell)}</td>`
+              `<td style="padding:2px 4px;vertical-align:top;${directionStyle}">${fillCellButton(getTrustedHtml(cell))}</td>`
           )
           .join('')}</tr>`
     )

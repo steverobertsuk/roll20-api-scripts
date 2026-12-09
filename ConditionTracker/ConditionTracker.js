@@ -5,7 +5,7 @@
  * Name: Condition Tracker
  * Script: ConditionTracker.js
  * Version: 1.4.0
- * Built: 2026-12-09T16:38:36.136Z
+ * Built: 2026-12-09T16:53:30.855Z
  */
 const ConditionTrackerMod = (() => {
   'use strict';
@@ -256,7 +256,7 @@ const ConditionTrackerMod = (() => {
 
   const SCRIPT_NAME = 'Condition Tracker';
   const SCRIPT_VERSION = '1.4.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T16:38:36.136Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T16:53:30.855Z';
 
   // House colours shared by MidNiteShadow7's Mods (see GMEyesOnly): the same
   // dark slate card, header, border and text everywhere; only the accent and
@@ -31406,6 +31406,19 @@ const ConditionTrackerMod = (() => {
   }
 
   /**
+   * Makes a cell that holds one button fill the cell, so the buttons in a
+   * column are the same width and line up. Cells with text or several buttons
+   * are left as they are.
+   *
+   * @param {string} html Cell HTML.
+   * @returns {string} Cell HTML.
+   */
+  function fillCellButton(html) {
+    const single = html.startsWith('<a ') && html.endsWith('</a>') && !html.includes('<a ', 1);
+    return single ? html.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT) : html;
+  }
+
+  /**
    * Creates a compact HTML table for chat output.
    *
    * @param {string[]} headers Column labels.
@@ -31428,7 +31441,7 @@ const ConditionTrackerMod = (() => {
           `<tr>${cells
             .map(
               (cell) =>
-                `<td style="padding:2px 4px;vertical-align:top;${directionStyle}">${getTrustedHtml(cell)}</td>`
+                `<td style="padding:2px 4px;vertical-align:top;${directionStyle}">${fillCellButton(getTrustedHtml(cell))}</td>`
             )
             .join('')}</tr>`
       )
@@ -33928,7 +33941,8 @@ const ConditionTrackerMod = (() => {
   function buildLocaleButton(locale, current) {
     const style = locale.code === current ? STYLE.btn : STYLE.btnDark;
     const command = `${COMMAND} --config language ${locale.code}`;
-    return `<a href="${escapeHtml(command)}" style="${style}white-space:nowrap;">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
+    // Block width so every code button fills its cell and the column lines up.
+    return `<a href="${escapeHtml(command)}" style="${style}white-space:nowrap;display:block;margin:0;text-align:center;">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
   }
 
   /**
@@ -38346,7 +38360,7 @@ const ConditionTrackerMod = (() => {
       }
     }
 
-    whisper(playerId, t('ui.title.removalMenu', locale), lines);
+    whisper(playerId, t('ui.title.removalMenu', locale), [buildButtonGrid(lines, 1)]);
   }
 
   /**

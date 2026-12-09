@@ -12,6 +12,7 @@ import {
 import {
   announceHtml,
   buildButton,
+  buildButtonGrid,
   buildRemoveButton,
   heading,
   htmlTable,
@@ -2323,7 +2324,7 @@ export function showRemovalMenu(playerId) {
     }
   }
 
-  whisper(playerId, t('ui.title.removalMenu', locale), lines);
+  whisper(playerId, t('ui.title.removalMenu', locale), [buildButtonGrid(lines, 1)]);
 }
 
 /**
