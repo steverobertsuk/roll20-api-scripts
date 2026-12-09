@@ -479,6 +479,97 @@ test('a wagon behind a one-square leader stays one and a half lengths back', () 
   assertNoErrors(api);
 });
 
+test('a one-square follower stays clear of a big leader', () => {
+  const api = game();
+  const ogre = api.token({ name: 'Ogre', left: 245, top: 175, width: 140, height: 140 });
+  const goblin = api.token({ name: 'Goblin', left: 105, top: 175 });
+  api.command('!tokencontroller leader', [ogre]);
+  api.command('!tokencontroller follow', [goblin]);
+  const seen = [];
+  for (const left of [315, 385, 455]) {
+    api.drag(ogre, left, 175);
+    seen.push(at(goblin));
+  }
+  // Half the ogre (70) and half the goblin (35) apart: two squares on this grid.
+  assert.deepEqual(seen, [
+    [105, 175],
+    [245, 175],
+    [315, 175],
+  ]);
+  assertNoErrors(api);
+});
+
+test('a tall token is spaced by its longer side whichever way it travels', () => {
+  const api = game();
+  const leader = api.token({ name: 'Driver', left: 245 });
+  const cart = api.token({ name: 'Cart', left: 105, width: 70, height: 140 });
+  api.command('!tokencontroller leader', [leader]);
+  api.command('!tokencontroller follow', [cart]);
+  for (const left of [315, 385, 455]) {
+    api.drag(leader, left, 105);
+  }
+  assert.deepEqual(at(cart), [315, 105]);
+  assertNoErrors(api);
+});
+
+test('wagons following wagons in a chain keep room for their length', () => {
+  const api = game();
+  const size = { width: 140, height: 70 };
+  const horse = api.token({ name: 'Horse', left: 525 });
+  const first = api.token({ name: 'First Wagon', left: 385, ...size });
+  const second = api.token({ name: 'Second Wagon', left: 245, ...size });
+  api.command('!tokencontroller follow Horse', [first]);
+  api.command('!tokencontroller follow First Wagon', [second]);
+  for (const left of [595, 665, 735, 805]) {
+    api.drag(horse, left, 105);
+  }
+  const [hx] = at(horse);
+  const [fx] = at(first);
+  const [sx] = at(second);
+  // Horse to wagon: 35 + 70; wagon to wagon: 70 + 70.
+  assert.ok(hx - fx >= 105, `horse ${hx}, first wagon ${fx}`);
+  assert.ok(fx - sx >= 140, `first wagon ${fx}, second wagon ${sx}`);
+  assert.ok(sx > 245, 'the second wagon moved');
+  assertNoErrors(api);
+});
+
+test('wagons on a patrol moving a whole step at a time keep their room', () => {
+  const api = game();
+  const size = { width: 140, height: 70 };
+  const leader = api.token({ name: 'Lead Wagon', left: 385, ...size });
+  const second = api.token({ name: 'Second Wagon', left: 245, ...size });
+  api.command('!tokencontroller set movement segment');
+  api.command('!tokencontroller leader', [leader]);
+  api.command('!tokencontroller follow', [second]);
+  api.command('!tokencontroller add Road R2R2R2');
+  api.command('!tokencontroller start Road', [leader]);
+  for (let tick = 0; tick < 3; tick += 1) {
+    api.advance(2000);
+    const gap = at(leader)[0] - at(second)[0];
+    assert.ok(gap >= 140, `tick ${tick}: wagons ${gap}px apart`);
+  }
+  assert.ok(at(second)[0] > 245, 'the second wagon moved');
+  assertNoErrors(api);
+});
+
+test('a removed wagon in the file leaves the others spaced', () => {
+  const api = game();
+  const size = { width: 140, height: 70 };
+  const leader = api.token({ name: 'Lead Wagon', left: 525, ...size });
+  const middle = api.token({ name: 'Middle Wagon', left: 385, ...size });
+  const last = api.token({ name: 'Last Wagon', left: 245, ...size });
+  api.command('!tokencontroller leader', [leader]);
+  api.command('!tokencontroller follow', [middle, last]);
+  middle.remove();
+  for (const left of [595, 665, 735, 805]) {
+    api.drag(leader, left, 105);
+  }
+  const gap = at(leader)[0] - at(last)[0];
+  assert.ok(gap >= 140, `wagons ${gap}px apart`);
+  assert.ok(at(last)[0] > 245, 'the last wagon moved');
+  assertNoErrors(api);
+});
+
 test('one-square followers on a hex page stay one step behind', () => {
   const api = game({ page: { grid_type: 'hex' } });
   const guard = api.token({ left: 210, top: 323.3 });
