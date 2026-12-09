@@ -5,7 +5,7 @@ import {
   buildButton,
   buildButtonGrid,
   buildDivider,
-  buildRow,
+  buildRows,
   buildSecondaryButton,
   whisper,
 } from './chat.js';
@@ -96,17 +96,22 @@ export function showShared(playerId, id) {
   const tr = (key, vars) => t(key, lang, vars);
   const deck = id ? getShared(id) : null;
   if (!deck) {
-    const rows = Object.entries(getState().shared).map(([key, d]) =>
-      buildRow(d.name, buildSecondaryButton(tr('buttons.manage'), `${COMMAND} shared show ${key}`))
+    const rows = buildRows(
+      Object.entries(getState().shared).map(([key, d]) => [
+        d.name,
+        buildSecondaryButton(tr('buttons.manage'), `${COMMAND} shared show ${key}`),
+      ])
     );
     whisper(playerId, tr('titles.shared'), [
       `<div>${tr('shared.intro')}</div>`,
       ...rows,
       buildDivider(),
-      buildButton(
-        tr('buttons.sharedCreate'),
-        `${COMMAND} shared create --name ?{${tr('prompts.sharedName')}}`
-      ),
+      buildButtonGrid([
+        buildButton(
+          tr('buttons.sharedCreate'),
+          `${COMMAND} shared create --name ?{${tr('prompts.sharedName')}}`
+        ),
+      ]),
     ]);
     return;
   }
@@ -130,14 +135,14 @@ export function showShared(playerId, id) {
     )
   );
   parts.push(buildButtonGrid(top));
-  for (const entry of deck.entries) {
-    parts.push(
-      buildRow(
+  parts.push(
+    ...buildRows(
+      deck.entries.map((entry) => [
         entry.label,
-        buildSecondaryButton(tr('buttons.remove'), `${COMMAND} shared remove ${id} ${entry.id}`)
-      )
-    );
-  }
+        buildSecondaryButton(tr('buttons.remove'), `${COMMAND} shared remove ${id} ${entry.id}`),
+      ])
+    )
+  );
   if (deck.entries.length === 0) {
     parts.push(`<div style="font-size:0.9em">${tr('shared.empty', { command: COMMAND })}</div>`);
   }

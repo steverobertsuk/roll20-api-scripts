@@ -5,7 +5,7 @@
  * Name: ActionDeck
  * Script: ActionDeck.js
  * Version: 1.0.0
- * Built: 2026-12-09T13:37:59.327Z
+ * Built: 2026-12-09T15:09:43.962Z
  */
 const ActionDeckMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const ActionDeckMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'ActionDeck';
   const SCRIPT_VERSION = '1.0.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T13:37:59.327Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T15:09:43.962Z';
 
   const STATE_KEY = 'ActionDeck';
   const SCHEMA_VERSION = 1;
@@ -426,9 +426,35 @@ const ActionDeckMod = (() => {
   // Small print under an item or at the foot of a card.
   const NOTE_STYLE = `color:${COLOR_MUTED};font-size:0.85em;line-height:1.35;margin:2px 0`;
 
-  // How a button sits in a line of text, and how it fills a cell of a button grid.
+  // How a button sits in a line of text, and how it fills a table cell (a cell
+  // of a button grid or the button column of a row): the whole cell, text
+  // centred, long text wrapping inside, so every button in a grid or column is
+  // the same size and lines up with its neighbours.
   const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
-  const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
+  const BUTTON_CELL_LAYOUT = [
+    'display:flex',
+    'align-items:center',
+    'justify-content:center',
+    'box-sizing:border-box',
+    'width:100%',
+    'height:100%',
+    'margin:0',
+    'text-align:center',
+    'white-space:normal',
+    'line-height:1.3',
+  ].join(';');
+  // A table cell that a button fills. The 1px height lets the button's 100%
+  // height stretch to the tallest cell in the row.
+  const BUTTON_CELL_STYLE = 'padding:2px;height:1px;vertical-align:middle;text-align:center';
+
+  // The button column of a label row: one fixed width, so every button in a card
+  // has the same right edge and size, and about how many characters fit on one
+  // line of it (for giving every button in a list the height of the tallest).
+  const ROW_BUTTON_WIDTH = '9.5em';
+  const ROW_BUTTON_CHARS = 16;
+  const MAX_BUTTON_LINES = 3;
+  // A value this short (such as ✓) stands in a row's button column.
+  const SHORT_MARK = 2;
 
   const BUTTON_STYLE = [
     `background:${COLOR_BUTTON_BG}`,
@@ -630,7 +656,7 @@ const ActionDeckMod = (() => {
         `<tr>${row
           .map(
             (button) =>
-              `<td${span} style="width:${span ? 100 : width}%;padding:2px">${button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT)}</td>`
+              `<td${span} style="width:${span ? 100 : width}%;${BUTTON_CELL_STYLE}">${inCell(button)}</td>`
           )
           .join('')}</tr>`
       );
@@ -689,24 +715,121 @@ const ActionDeckMod = (() => {
   }
 
   /**
-   * Builds a label/value row. The value may be trusted HTML (e.g. a button).
-   * The label is shown as written, so sheet text in it cannot run as chat
-   * commands.
+   * Tells whether some HTML is one button and nothing else.
    *
-   * @param {string} label Label text (escaped).
-   * @param {string} valueHtml Value HTML.
-   * @param {boolean} [keepTogether=false] Keeps the value on one line and lets the label take what is left, for a row of buttons.
+   * @param {string} html HTML.
+   * @returns {boolean} True for a single anchor.
+   */
+  function isButton(html) {
+    const text = String(html || '').trim();
+    return text.startsWith('<a ') && text.endsWith('</a>') && !text.includes('<a ', 1);
+  }
+
+  /**
+   * Turns a button into one that fills its table cell; other HTML is kept.
+   *
+   * @param {string} html Button or other HTML.
+   * @param {number} [lines=1] Lines of text every button in the column has room for.
    * @returns {string} HTML string.
    */
-  function buildRow(label, valueHtml, keepTogether = false) {
-    const labelWidth = keepTogether ? '' : 'width:50%;';
-    const valueWidth = keepTogether ? 'white-space:nowrap;' : 'width:50%;';
+  function inCell(html, lines = 1) {
+    if (!isButton(html)) {
+      return html;
+    }
+    const height = lines > 1 ? `;min-height:${(lines * 1.3 + 0.4).toFixed(1)}em` : '';
+    return html.replace(BUTTON_INLINE_LAYOUT, `${BUTTON_CELL_LAYOUT}${height}`);
+  }
+
+  /**
+   * Counts the characters a reader sees in some HTML: tags are skipped and an
+   * entity counts as one character.
+   *
+   * @param {string} html HTML.
+   * @returns {number} Visible length.
+   */
+  function visibleLength(html) {
+    const text = String(html || '');
+    let count = 0;
+    let i = 0;
+    while (i < text.length) {
+      const semicolon = text[i] === '&' ? text.indexOf(';', i) : -1;
+      if (text[i] === '<') {
+        const end = text.indexOf('>', i);
+        i = end === -1 ? text.length : end + 1;
+      } else if (semicolon > i && semicolon - i < 10) {
+        count += 1;
+        i = semicolon + 1;
+      } else {
+        count += 1;
+        i += 1;
+      }
+    }
+    return count;
+  }
+
+  /**
+   * The lines of text a button in the row column needs.
+   *
+   * @param {string|string[]} value Value HTML.
+   * @returns {number} Lines, 1 to 3.
+   */
+  function buttonLines(value) {
+    if (!isButton(value)) {
+      return 1;
+    }
+    return Math.min(
+      MAX_BUTTON_LINES,
+      Math.max(1, Math.ceil(visibleLength(value) / ROW_BUTTON_CHARS))
+    );
+  }
+
+  /**
+   * Builds a label/value row. The value may be text, one button, or a list of
+   * buttons. A button sits in a fixed-width column at the right, so the buttons
+   * of a card line up and are the same size; a long value wraps inside it. A list
+   * puts the label on its own line and the buttons under it in equal columns
+   * across the card, as there is no room for several in the button column. The
+   * label is shown as written, so sheet text in it cannot run as chat commands.
+   *
+   * @param {string} label Label text (escaped).
+   * @param {string|string[]} value Value HTML, or the buttons of a row.
+   * @param {number} [lines] Lines of text the button has room for (from buildRows).
+   * @returns {string} HTML string.
+   */
+  function buildRow(label, value, lines) {
+    const labelStyle = `color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;overflow-wrap:anywhere`;
+    if (Array.isArray(value)) {
+      const items = value.filter(Boolean);
+      return `<div style="${labelStyle};margin-top:3px">${escapeForChat(label)}</div>${buildButtonGrid(items, items.length)}`;
+    }
+    const labelCell = `<td style="${labelStyle}">${escapeForChat(label)}</td>`;
+    let cells;
+    if (isButton(value)) {
+      cells = `<td style="width:${ROW_BUTTON_WIDTH};${BUTTON_CELL_STYLE}">${inCell(value, lines || buttonLines(value))}</td>`;
+    } else if (visibleLength(value) <= SHORT_MARK) {
+      // A mark such as ✓ in place of a button sits in the button column.
+      cells = `<td style="width:${ROW_BUTTON_WIDTH};text-align:center;vertical-align:middle">${value}</td>`;
+    } else {
+      cells = `<td style="text-align:right;width:50%;vertical-align:middle">${value}</td>`;
+    }
     return [
-      '<table style="width:100%;border-collapse:collapse;margin:1px 0"><tr>',
-      `<td style="color:${COLOR_MUTED};${labelWidth}font-size:0.9em;vertical-align:middle">${escapeForChat(label)}</td>`,
-      `<td style="text-align:right;${valueWidth}vertical-align:middle">${valueHtml}</td>`,
+      '<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:1px 0"><tr>',
+      labelCell,
+      cells,
       '</tr></table>',
     ].join('');
+  }
+
+  /**
+   * Builds several label rows whose buttons all have the height of the tallest,
+   * so a long value that wraps does not leave its neighbours short.
+   *
+   * @param {Array<Array<string|string[]>>} rows Label and value of each row.
+   * @returns {string[]} HTML of each row.
+   */
+  function buildRows(rows) {
+    const lines = Math.max(1, ...rows.map(([, value]) => buttonLines(value)));
+    return rows.map(([label, value]) => buildRow(label, value, lines));
   }
 
   // Working out simple rolls that have no dice in them.
@@ -17602,6 +17725,24 @@ const ActionDeckMod = (() => {
   // Drawing a deck into its journal handout, and keeping the handout shared
   // with the players who control the character.
 
+  // One size for every deck button: a fixed width (a long label wraps inside),
+  // the same border and padding for both kinds, text centred.
+  const DECK_BUTTON = [
+    'display:inline-block',
+    'box-sizing:border-box',
+    'width:4.8em',
+    'min-height:1.9em',
+    'padding:3px 4px',
+    'margin:1px 2px',
+    'border-radius:3px',
+    'text-align:center',
+    'vertical-align:middle',
+    'white-space:normal',
+    'line-height:1.3',
+    'text-decoration:none',
+    'font-size:0.9em',
+  ].join(';');
+
   const STYLE$1 = {
     outer: `background:${COLOR_CARD_BG_BOTTOM};color:${COLOR_TEXT};padding:12px 14px;border:1px solid ${COLOR_BORDER};border-radius:6px;font-family:Arial,sans-serif;line-height:1.5;`,
     header: `background:${COLOR_HEADER_BG};padding:10px;border-radius:4px;text-align:center;border-bottom:3px solid ${COLOR_ACCENT};margin-bottom:10px;`,
@@ -17613,9 +17754,13 @@ const ActionDeckMod = (() => {
     stale: `color:${COLOR_MUTED};padding:4px 6px;border-bottom:1px solid ${COLOR_BORDER};text-decoration:line-through;`,
     detail: `color:${COLOR_MUTED};font-size:0.85em;font-weight:normal;margin-left:6px;`,
     buttons: `padding:4px 6px;border-bottom:1px solid ${COLOR_BORDER};text-align:right;white-space:nowrap;`,
-    value: `color:${COLOR_HEADER_TEXT};font-weight:bold;font-size:1.1em;margin:0 8px;`,
-    btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:3px 10px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:1px 2px;font-weight:bold;`,
-    btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:2px 8px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:1px 2px;`,
+    // The count between a counter's buttons takes the width of a button, so the
+    // buttons around it stay in their columns.
+    value: `display:inline-block;width:4.3em;text-align:center;vertical-align:middle;color:${COLOR_HEADER_TEXT};font-weight:bold;font-size:1.1em;margin:0 2px;`,
+    btn: `${DECK_BUTTON};background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};border:1px solid ${COLOR_BUTTON_BG};font-weight:bold;`,
+    btnDark: `${DECK_BUTTON};background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};`,
+    // The Create macro button at the foot: one wide button.
+    btnWide: `display:inline-block;box-sizing:border-box;width:16em;padding:3px 8px;margin:1px 2px;border-radius:3px;text-align:center;text-decoration:none;font-size:0.9em;background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};`,
     empty: `color:${COLOR_MUTED};text-align:center;margin:14px 0;`,
     footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:14px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
   };
@@ -17722,7 +17867,7 @@ const ActionDeckMod = (() => {
     });
     const macro = macroCommand(charId, lang);
     const footer = macro
-      ? `<div><a href="${escapeHtml(macro)}" style="${STYLE$1.btnDark}">${escapeHtml(t('buttons.createMacro', lang))}</a></div>`
+      ? `<div><a href="${escapeHtml(macro)}" style="${STYLE$1.btnWide}">${escapeHtml(t('buttons.createMacro', lang))}</a></div>`
       : '';
     return deckFrame(
       name,
@@ -17969,14 +18114,14 @@ const ActionDeckMod = (() => {
     if (decks.length === 0 && selected.length === 0) {
       parts.push(`<div>${tr('menu.noDecks')}</div>`);
     }
-    for (const character of decks) {
-      parts.push(
-        buildRow(
+    parts.push(
+      ...buildRows(
+        decks.map((character) => [
           character.get('name'),
-          buildSecondaryButton(tr('buttons.manage'), `${COMMAND} deck ${character.id}`)
-        )
-      );
-    }
+          buildSecondaryButton(tr('buttons.manage'), `${COMMAND} deck ${character.id}`),
+        ])
+      )
+    );
     parts.push(buildDivider(), buildButtonGrid(menuTools(msg, tr)), ...folderNotice(msg, tr));
     whisper(msg.playerid, `${SCRIPT_NAME} v${SCRIPT_VERSION}`, parts);
   }
@@ -17990,18 +18135,16 @@ const ActionDeckMod = (() => {
    * @returns {string[]} Parts.
    */
   function selectedRows(msg, selected, tr) {
-    const parts = [buildSectionLabel(tr('menu.selected'))];
-    for (const character of selected) {
+    const rows = selected.map((character) => {
       let action = '';
       if (getDeck(character.id)) {
         action = buildButton(tr('buttons.manage'), `${COMMAND} deck ${character.id}`);
       } else if (canEdit(msg.playerid, character)) {
         action = buildButton(tr('buttons.createDeck'), `${COMMAND} create ${character.id}`);
       }
-      parts.push(buildRow(character.get('name'), action));
-    }
-    parts.push(buildDivider());
-    return parts;
+      return [character.get('name'), action];
+    });
+    return [buildSectionLabel(tr('menu.selected')), ...buildRows(rows), buildDivider()];
   }
 
   /**
@@ -18091,15 +18234,14 @@ const ActionDeckMod = (() => {
       );
       for (const { group, entries } of groupedEntries(id)) {
         parts.push(buildSectionLabel(group || tr('deck.ungrouped')));
-        for (const entry of entries) {
+        const rows = entries.map((entry) => {
           const label = truncate(entryLabel(id, entry), 34);
-          parts.push(
-            buildRow(
-              isStale(id, entry) ? `${label} ✗` : label,
-              buildSecondaryButton(tr('buttons.edit'), `${COMMAND} entry ${id} ${entry.id}`)
-            )
-          );
-        }
+          return [
+            isStale(id, entry) ? `${label} ✗` : label,
+            buildSecondaryButton(tr('buttons.edit'), `${COMMAND} entry ${id} ${entry.id}`),
+          ];
+        });
+        parts.push(...buildRows(rows));
       }
     }
     whisper(msg.playerid, tr('titles.deck', { character: character.get('name') }), parts);
@@ -18128,8 +18270,7 @@ const ActionDeckMod = (() => {
           const shown = max === null ? `${value}` : `${value} / ${max}`;
           made.splice(1, 0, `<span style="font-weight:bold;margin:0 6px">${shown}</span>`);
         }
-        const buttons = made.join('');
-        parts.push(buildRow(truncate(entryLabel(id, entry), 30), buttons, true));
+        parts.push(buildRow(truncate(entryLabel(id, entry), 30), made));
       }
     }
     if (parts.length === 0) {
@@ -18208,24 +18349,19 @@ const ActionDeckMod = (() => {
     const pack = packFor(id);
     const def = ownValue(pack.sections, section);
     const deck = getDeck(id);
-    const parts = [];
-    for (const rowId of def ? rowIds(id, section) : []) {
+    const list = (def ? rowIds(id, section) : []).map((rowId) => {
       const name = truncate(rowName(id, pack, section, rowId) || '?', 34);
       const have = deck?.entries.some(
         (e) => e.kind === ENTRY_KIND.ROW && e.section === section && e.rowId === rowId
       );
-      parts.push(
-        buildRow(
-          name,
-          have
-            ? `<span>✓</span>`
-            : buildButton(
-                t('buttons.addThis', lang),
-                `${COMMAND} add ${id} row ${section} ${rowId}`
-              )
-        )
-      );
-    }
+      return [
+        name,
+        have
+          ? `<span>✓</span>`
+          : buildButton(t('buttons.addThis', lang), `${COMMAND} add ${id} row ${section} ${rowId}`),
+      ];
+    });
+    const parts = buildRows(list);
     const rows = parts.length;
     if (rows === 0) {
       parts.push(`<div>${t('wizard.noRows', lang)}</div>`);
@@ -18255,24 +18391,21 @@ const ActionDeckMod = (() => {
     const id = character.id;
     const wanted = String(group || '').replaceAll('_', ' ');
     const deck = getDeck(id);
-    const parts = [];
-    for (const [key, check] of Object.entries(packFor(id).checks || {})) {
-      if ((check.group || 'Checks') !== wanted) {
-        continue;
-      }
-      const have = deck?.entries.some((e) => e.kind === ENTRY_KIND.CHECK && e.key === key);
-      parts.push(
-        buildRow(
+    const list = Object.entries(packFor(id).checks || {})
+      .filter(([, check]) => (check.group || 'Checks') === wanted)
+      .map(([key, check]) => {
+        const have = deck?.entries.some((e) => e.kind === ENTRY_KIND.CHECK && e.key === key);
+        return [
           check.label || key,
           have
             ? `<span>✓</span>`
-            : buildButton(t('buttons.addThis', lang), `${COMMAND} add ${id} check ${key}`)
-        )
-      );
-    }
+            : buildButton(t('buttons.addThis', lang), `${COMMAND} add ${id} check ${key}`),
+        ];
+      });
+    const parts = buildRows(list);
     parts.push(
       buildDivider(),
-      buildSecondaryButton(t('buttons.back', lang), `${COMMAND} add ${id}`)
+      buildButtonGrid([buildSecondaryButton(t('buttons.back', lang), `${COMMAND} add ${id}`)])
     );
     whisper(msg.playerid, wanted, parts);
   }
@@ -18288,33 +18421,32 @@ const ActionDeckMod = (() => {
   function showItems(msg, character, entryId) {
     const lang = getLang();
     const id = character.id;
-    const parts = [];
+    const list = [];
     const entry = entryId ? getDeck(id)?.entries.find((e) => e.id === entryId) : null;
     if (entry && ownQuantityAttr(id, entry)) {
-      parts.push(
-        buildRow(
-          t('wizard.ownCount', lang),
-          buildButton(t('buttons.useThis', lang), `${COMMAND} ammo ${id} ${entryId} own`)
-        )
-      );
+      list.push([
+        t('wizard.ownCount', lang),
+        buildButton(t('buttons.useThis', lang), `${COMMAND} ammo ${id} ${entryId} own`),
+      ]);
     }
     for (const item of listItems(id)) {
       const command = entryId
         ? `${COMMAND} ammo ${id} ${entryId} ${item.rowId}`
         : `${COMMAND} add ${id} item ${item.rowId}`;
-      parts.push(
-        buildRow(
-          `${truncate(item.name, 28)} (${item.quantity || '0'})`,
-          buildButton(t(entryId ? 'buttons.useThis' : 'buttons.addThis', lang), command)
-        )
-      );
+      list.push([
+        `${truncate(item.name, 28)} (${item.quantity || '0'})`,
+        buildButton(t(entryId ? 'buttons.useThis' : 'buttons.addThis', lang), command),
+      ]);
     }
+    const parts = buildRows(list);
     if (parts.length === 0) {
       parts.push(`<div>${t('wizard.noItems', lang)}</div>`);
     }
     if (entryId) {
       parts.push(
-        buildSecondaryButton(t('buttons.noAmmo', lang), `${COMMAND} ammo ${id} ${entryId} none`)
+        buildButtonGrid([
+          buildSecondaryButton(t('buttons.noAmmo', lang), `${COMMAND} ammo ${id} ${entryId} none`),
+        ])
       );
     }
     whisper(msg.playerid, t(entryId ? 'titles.ammo' : 'titles.items', lang), parts);
@@ -18332,25 +18464,23 @@ const ActionDeckMod = (() => {
   function rollControls(id, entry, ref, tr) {
     const sheet = entry.mode === ENTRY_MODE.SHEET;
     const rows = [
-      buildRow(
+      [
         tr('entry.mode'),
         buildSecondaryButton(
           tr(sheet ? 'entry.modeSheet' : 'entry.modeCard'),
           `${COMMAND} mode ${ref} ${sheet ? 'card' : 'sheet'}`
-        )
-      ),
+        ),
+      ],
     ];
     const section = packFor(id).sections[entry.section];
     if (section?.ammo || section?.quantityField) {
-      rows.push(
-        buildRow(
-          tr('entry.ammo'),
-          buildSecondaryButton(
-            entry.ammoAttr ? entry.ammoLabel : tr('entry.ammoNone'),
-            `${COMMAND} ammo ${ref}`
-          )
-        )
-      );
+      rows.push([
+        tr('entry.ammo'),
+        buildSecondaryButton(
+          entry.ammoAttr ? entry.ammoLabel : tr('entry.ammoNone'),
+          `${COMMAND} ammo ${ref}`
+        ),
+      ]);
     }
     return rows;
   }
@@ -18364,46 +18494,38 @@ const ActionDeckMod = (() => {
    * @param {object} entry Row entry.
    * @param {string} ref "<character id> <entry id>".
    * @param {Function} tr Translator.
-   * @returns {string[]} Rows.
+   * @returns {Array<string[]>} Label and button of each row.
    */
   function rowControls(msg, id, entry, ref, tr) {
     const rows = [];
     if (packFor(id).sections[entry.section]?.targets && packFor(id).outcome) {
-      rows.push(
-        buildRow(
-          tr('entry.target'),
-          buildSecondaryButton(
-            tr(entry.target ? 'entry.targetOn' : 'entry.targetOff'),
-            `${COMMAND} target ${ref} ${entry.target ? 'off' : 'on'}`
-          )
-        )
-      );
+      rows.push([
+        tr('entry.target'),
+        buildSecondaryButton(
+          tr(entry.target ? 'entry.targetOn' : 'entry.targetOff'),
+          `${COMMAND} target ${ref} ${entry.target ? 'off' : 'on'}`
+        ),
+      ]);
     }
-    rows.push(
-      buildRow(
-        tr('entry.likeSection'),
-        buildSecondaryButton(tr('buttons.likeSection'), `${COMMAND} likesection ${ref}`)
-      )
-    );
+    rows.push([
+      tr('entry.likeSection'),
+      buildSecondaryButton(tr('buttons.likeSection'), `${COMMAND} likesection ${ref}`),
+    ]);
     if (!playerIsGM(msg.playerid)) {
       return rows;
     }
     if (isConverted(id, entry)) {
-      rows.push(
-        buildRow(
-          tr('entry.converted'),
-          buildSecondaryButton(tr('buttons.revert'), `${COMMAND} revert ${ref}`)
-        )
-      );
+      rows.push([
+        tr('entry.converted'),
+        buildSecondaryButton(tr('buttons.revert'), `${COMMAND} revert ${ref}`),
+      ]);
       return rows;
     }
     for (const recipe of recipesFor(id, entry)) {
-      rows.push(
-        buildRow(
-          recipe.label,
-          buildSecondaryButton(tr('buttons.convert'), `${COMMAND} convert ${ref} ${recipe.id}`)
-        )
-      );
+      rows.push([
+        recipe.label,
+        buildSecondaryButton(tr('buttons.convert'), `${COMMAND} convert ${ref} ${recipe.id}`),
+      ]);
     }
     return rows;
   }
@@ -18425,12 +18547,14 @@ const ActionDeckMod = (() => {
       buildRow(tr('entry.kind'), tr(`entry.kinds.${entry.kind}`)),
       buildRow(tr('entry.group'), escapeForChat(entry.group || '-')),
     ];
+    const controls = [];
     if (entry.kind === ENTRY_KIND.ROW || entry.kind === ENTRY_KIND.CHECK) {
-      parts.push(...rollControls(id, entry, ref, tr));
+      controls.push(...rollControls(id, entry, ref, tr));
     }
     if (entry.kind === ENTRY_KIND.ROW) {
-      parts.push(...rowControls(msg, id, entry, ref, tr));
+      controls.push(...rowControls(msg, id, entry, ref, tr));
     }
+    parts.push(...buildRows(controls));
     parts.push(
       buildDivider(),
       buildButtonGrid([
@@ -18511,10 +18635,12 @@ const ActionDeckMod = (() => {
   function showSettings(playerId) {
     const lang = getLang();
     const settings = getSettings();
-    const parts = Object.keys(DEFAULT_SETTINGS).map((key) => {
-      const label = t(`settings.${key}.label`, lang);
-      return buildRow(label, settingControl(key, settings, label, lang));
-    });
+    const parts = buildRows(
+      Object.keys(DEFAULT_SETTINGS).map((key) => {
+        const label = t(`settings.${key}.label`, lang);
+        return [label, settingControl(key, settings, label, lang)];
+      })
+    );
     whisper(playerId, t('titles.settings', lang), parts);
   }
 
@@ -18544,22 +18670,26 @@ const ActionDeckMod = (() => {
    */
   function showMacros(playerId) {
     const lang = getLang();
-    const rows = getState().macros.map((m) => {
-      const owner =
-        m.kind === 'action'
-          ? getObj('character', m.charId)?.get('name')
-          : getObj('player', m.playerId)?.get('displayname');
-      return buildRow(
-        `${m.name} (${owner || '?'})`,
-        buildSecondaryButton(t('buttons.remove', lang), `${COMMAND} macro remove ${m.id}`)
-      );
-    });
+    const rows = buildRows(
+      getState().macros.map((m) => {
+        const owner =
+          m.kind === 'action'
+            ? getObj('character', m.charId)?.get('name')
+            : getObj('player', m.playerId)?.get('displayname');
+        return [
+          `${m.name} (${owner || '?'})`,
+          buildSecondaryButton(t('buttons.remove', lang), `${COMMAND} macro remove ${m.id}`),
+        ];
+      })
+    );
     whisper(
       playerId,
       t('titles.macros', lang),
       rows.length > 0 ? rows : `<div>${t('macro.none', lang)}</div>`
     );
   }
+
+  const PACK_BUTTON_COLUMNS = 3;
 
   /**
    * Shows the packs, with buttons to write one to a handout for editing and
@@ -18586,15 +18716,18 @@ const ActionDeckMod = (() => {
       }
       parts.push(
         `<div><strong>${escapeForChat(pack.name)}</strong>${tag}</div>`,
-        buildButtonGrid(buttons, buttons.length)
+        // Three columns for every pack, so the buttons line up from pack to pack.
+        buildButtonGrid(buttons, PACK_BUTTON_COLUMNS)
       );
     }
     parts.push(
       buildDivider(),
-      buildSecondaryButton(
-        t('buttons.packLoadNew', lang),
-        `${COMMAND} pack load ?{${t('prompts.packId', lang)}}`
-      )
+      buildButtonGrid([
+        buildSecondaryButton(
+          t('buttons.packLoadNew', lang),
+          `${COMMAND} pack load ?{${t('prompts.packId', lang)}}`
+        ),
+      ])
     );
     whisper(playerId, t('titles.packs', lang), parts);
   }
@@ -18616,8 +18749,8 @@ const ActionDeckMod = (() => {
     code: 'font-family:monospace;color:#d9c2ff;',
     link: `color:${COLOR_ACCENT};`,
     footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:16px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
-    btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};border:1px solid ${COLOR_BUTTON_BG};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
-    btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
+    btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};border:1px solid ${COLOR_BUTTON_BG};padding:3px 4px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;box-sizing:border-box;width:5.6em;text-align:center;white-space:nowrap;margin:2px 3px;font-weight:bold;`,
+    btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 4px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;box-sizing:border-box;width:5.6em;text-align:center;white-space:nowrap;margin:2px 3px;`,
   };
 
   /**
@@ -19014,20 +19147,22 @@ const ActionDeckMod = (() => {
     const tr = (key, vars) => t(key, lang, vars);
     const deck = id ? getShared(id) : null;
     if (!deck) {
-      const rows = Object.entries(getState().shared).map(([key, d]) =>
-        buildRow(
+      const rows = buildRows(
+        Object.entries(getState().shared).map(([key, d]) => [
           d.name,
-          buildSecondaryButton(tr('buttons.manage'), `${COMMAND} shared show ${key}`)
-        )
+          buildSecondaryButton(tr('buttons.manage'), `${COMMAND} shared show ${key}`),
+        ])
       );
       whisper(playerId, tr('titles.shared'), [
         `<div>${tr('shared.intro')}</div>`,
         ...rows,
         buildDivider(),
-        buildButton(
-          tr('buttons.sharedCreate'),
-          `${COMMAND} shared create --name ?{${tr('prompts.sharedName')}}`
-        ),
+        buildButtonGrid([
+          buildButton(
+            tr('buttons.sharedCreate'),
+            `${COMMAND} shared create --name ?{${tr('prompts.sharedName')}}`
+          ),
+        ]),
       ]);
       return;
     }
@@ -19051,14 +19186,14 @@ const ActionDeckMod = (() => {
       )
     );
     parts.push(buildButtonGrid(top));
-    for (const entry of deck.entries) {
-      parts.push(
-        buildRow(
+    parts.push(
+      ...buildRows(
+        deck.entries.map((entry) => [
           entry.label,
-          buildSecondaryButton(tr('buttons.remove'), `${COMMAND} shared remove ${id} ${entry.id}`)
-        )
-      );
-    }
+          buildSecondaryButton(tr('buttons.remove'), `${COMMAND} shared remove ${id} ${entry.id}`),
+        ])
+      )
+    );
     if (deck.entries.length === 0) {
       parts.push(`<div style="font-size:0.9em">${tr('shared.empty', { command: COMMAND })}</div>`);
     }
@@ -21076,11 +21211,7 @@ const ActionDeckMod = (() => {
     } else {
       action = buildButton(tr('create'), command);
     }
-    return buildRow(
-      `${master.name} (${master.section})`,
-      `${action} ${detailsButton(master)}`,
-      true
-    );
+    return buildRow(`${master.name} (${master.section})`, [action, detailsButton(master)]);
   }
 
   /**
@@ -21102,7 +21233,7 @@ const ActionDeckMod = (() => {
     }
     if (targets.length === 0) {
       for (const master of masters) {
-        body.push(buildRow(`${master.name} (${master.section})`, detailsButton(master), true));
+        body.push(buildRow(`${master.name} (${master.section})`, detailsButton(master)));
       }
     }
     for (const target of targets) {
@@ -21249,7 +21380,7 @@ const ActionDeckMod = (() => {
       );
     }
     const name = templateRowName(character.id, row) || row.id;
-    return buildRow(`${character.get('name')}: ${name}`, buttons.join(''), true);
+    return buildRow(`${character.get('name')}: ${name}`, buttons);
   }
 
   /**

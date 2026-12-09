@@ -42,8 +42,8 @@ const STYLE = {
   code: 'font-family:monospace;color:#d9c2ff;',
   link: `color:${COLOR_ACCENT};`,
   footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:16px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
-  btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};border:1px solid ${COLOR_BUTTON_BG};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
-  btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
+  btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};border:1px solid ${COLOR_BUTTON_BG};padding:3px 4px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;box-sizing:border-box;width:5.6em;text-align:center;white-space:nowrap;margin:2px 3px;font-weight:bold;`,
+  btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 4px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;box-sizing:border-box;width:5.6em;text-align:center;white-space:nowrap;margin:2px 3px;`,
 };
 
 /**

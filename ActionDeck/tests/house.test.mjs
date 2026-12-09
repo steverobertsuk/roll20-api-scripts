@@ -118,6 +118,37 @@ test('the Languages table starts with the code, which switches the language', ()
   assert.match(after, /href="!actiondeck set language de" style="background:#26303c/);
 });
 
+test('buttons are the same size and line up in cards and handouts', () => {
+  const api = start();
+  createDeck(api);
+  // Settings: one fixed-width column, every button the height of the tallest,
+  // whatever the length of its value.
+  api.command('!actiondeck settings');
+  const settings = api.lastChat();
+  const cells = [...settings.matchAll(/<td style="width:([^;"]+);[^"]*"><a [^>]*style="([^"]*)"/g)];
+  assert.ok(cells.length >= 15, `${cells.length} buttons`);
+  assert.deepEqual([...new Set(cells.map((m) => m[1]))], ['9.5em']);
+  const heights = new Set(cells.map((m) => /min-height:([^;"]+)/.exec(m[2])?.[1]));
+  assert.equal(heights.size, 1, [...heights].join(', '));
+  assert.ok(cells.every((m) => /display:flex/.test(m[2]) && /width:100%/.test(m[2])));
+  // A deck in chat: each row's buttons in equal columns across the card.
+  api.command('!actiondeck show kon');
+  assert.match(api.lastChat(), /table-layout:fixed/);
+  assert.doesNotMatch(api.lastChat(), /display:inline-block;margin:1px 2px/);
+  // Deck handout and Help handout: one width for every button.
+  const deck = api.ofType('handout').find((h) => h.get('name') === 'ActionDeck - Kon');
+  const deckWidths = [...deck.get('notes').matchAll(/<a [^>]*style="[^"]*width:([^;"]+)/g)].map(
+    (m) => m[1]
+  );
+  assert.ok(deckWidths.length > 2);
+  assert.deepEqual([...new Set(deckWidths.slice(0, -1))], ['4.8em']);
+  const codes = [
+    ...helpNotes(api).matchAll(/href="!actiondeck set language [^"]+" style="[^"]*width:([^;"]+)/g),
+  ];
+  assert.ok(codes.length >= 24);
+  assert.deepEqual([...new Set(codes.map((m) => m[1]))], ['5.6em']);
+});
+
 test('every chat message and handout sets its own background and text colour (light and dark themes)', () => {
   const api = start();
   createDeck(api);

@@ -27,6 +27,24 @@ import { controllers, getAttr } from './sheet.js';
 import { getDeck, getLang, getSettings, getState } from './state.js';
 import { ensureIcon, escapeHtml, escapeQueryLabel, toText } from './utils.js';
 
+// One size for every deck button: a fixed width (a long label wraps inside),
+// the same border and padding for both kinds, text centred.
+const DECK_BUTTON = [
+  'display:inline-block',
+  'box-sizing:border-box',
+  'width:4.8em',
+  'min-height:1.9em',
+  'padding:3px 4px',
+  'margin:1px 2px',
+  'border-radius:3px',
+  'text-align:center',
+  'vertical-align:middle',
+  'white-space:normal',
+  'line-height:1.3',
+  'text-decoration:none',
+  'font-size:0.9em',
+].join(';');
+
 const STYLE = {
   outer: `background:${COLOR_CARD_BG_BOTTOM};color:${COLOR_TEXT};padding:12px 14px;border:1px solid ${COLOR_BORDER};border-radius:6px;font-family:Arial,sans-serif;line-height:1.5;`,
   header: `background:${COLOR_HEADER_BG};padding:10px;border-radius:4px;text-align:center;border-bottom:3px solid ${COLOR_ACCENT};margin-bottom:10px;`,
@@ -38,9 +56,13 @@ const STYLE = {
   stale: `color:${COLOR_MUTED};padding:4px 6px;border-bottom:1px solid ${COLOR_BORDER};text-decoration:line-through;`,
   detail: `color:${COLOR_MUTED};font-size:0.85em;font-weight:normal;margin-left:6px;`,
   buttons: `padding:4px 6px;border-bottom:1px solid ${COLOR_BORDER};text-align:right;white-space:nowrap;`,
-  value: `color:${COLOR_HEADER_TEXT};font-weight:bold;font-size:1.1em;margin:0 8px;`,
-  btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:3px 10px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:1px 2px;font-weight:bold;`,
-  btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:2px 8px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:1px 2px;`,
+  // The count between a counter's buttons takes the width of a button, so the
+  // buttons around it stay in their columns.
+  value: `display:inline-block;width:4.3em;text-align:center;vertical-align:middle;color:${COLOR_HEADER_TEXT};font-weight:bold;font-size:1.1em;margin:0 2px;`,
+  btn: `${DECK_BUTTON};background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};border:1px solid ${COLOR_BUTTON_BG};font-weight:bold;`,
+  btnDark: `${DECK_BUTTON};background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};`,
+  // The Create macro button at the foot: one wide button.
+  btnWide: `display:inline-block;box-sizing:border-box;width:16em;padding:3px 8px;margin:1px 2px;border-radius:3px;text-align:center;text-decoration:none;font-size:0.9em;background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};`,
   empty: `color:${COLOR_MUTED};text-align:center;margin:14px 0;`,
   footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:14px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
 };
@@ -147,7 +169,7 @@ export function buildDeckHtml(charId, lang) {
   });
   const macro = macroCommand(charId, lang);
   const footer = macro
-    ? `<div><a href="${escapeHtml(macro)}" style="${STYLE.btnDark}">${escapeHtml(t('buttons.createMacro', lang))}</a></div>`
+    ? `<div><a href="${escapeHtml(macro)}" style="${STYLE.btnWide}">${escapeHtml(t('buttons.createMacro', lang))}</a></div>`
     : '';
   return deckFrame(
     name,

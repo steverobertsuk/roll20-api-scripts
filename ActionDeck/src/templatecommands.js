@@ -256,7 +256,7 @@ function createRowLine(master, target) {
   } else {
     action = buildButton(tr('create'), command);
   }
-  return buildRow(`${master.name} (${master.section})`, `${action} ${detailsButton(master)}`, true);
+  return buildRow(`${master.name} (${master.section})`, [action, detailsButton(master)]);
 }
 
 /**
@@ -278,7 +278,7 @@ function mastersBody(character, masters, targets) {
   }
   if (targets.length === 0) {
     for (const master of masters) {
-      body.push(buildRow(`${master.name} (${master.section})`, detailsButton(master), true));
+      body.push(buildRow(`${master.name} (${master.section})`, detailsButton(master)));
     }
   }
   for (const target of targets) {
@@ -420,7 +420,7 @@ function trackedRowLine({ character, row, tracking }) {
     );
   }
   const name = templateRowName(character.id, row) || row.id;
-  return buildRow(`${character.get('name')}: ${name}`, buttons.join(''), true);
+  return buildRow(`${character.get('name')}: ${name}`, buttons);
 }
 
 /**

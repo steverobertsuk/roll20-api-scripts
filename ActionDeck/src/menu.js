@@ -5,6 +5,7 @@ import {
   buildButtonGrid,
   buildDivider,
   buildRow,
+  buildRows,
   buildSecondaryButton,
   buildSectionLabel,
   whisper,
@@ -119,14 +120,14 @@ export function showMenu(msg) {
   if (decks.length === 0 && selected.length === 0) {
     parts.push(`<div>${tr('menu.noDecks')}</div>`);
   }
-  for (const character of decks) {
-    parts.push(
-      buildRow(
+  parts.push(
+    ...buildRows(
+      decks.map((character) => [
         character.get('name'),
-        buildSecondaryButton(tr('buttons.manage'), `${COMMAND} deck ${character.id}`)
-      )
-    );
-  }
+        buildSecondaryButton(tr('buttons.manage'), `${COMMAND} deck ${character.id}`),
+      ])
+    )
+  );
   parts.push(buildDivider(), buildButtonGrid(menuTools(msg, tr)), ...folderNotice(msg, tr));
   whisper(msg.playerid, `${SCRIPT_NAME} v${SCRIPT_VERSION}`, parts);
 }
@@ -140,18 +141,16 @@ export function showMenu(msg) {
  * @returns {string[]} Parts.
  */
 function selectedRows(msg, selected, tr) {
-  const parts = [buildSectionLabel(tr('menu.selected'))];
-  for (const character of selected) {
+  const rows = selected.map((character) => {
     let action = '';
     if (getDeck(character.id)) {
       action = buildButton(tr('buttons.manage'), `${COMMAND} deck ${character.id}`);
     } else if (canEdit(msg.playerid, character)) {
       action = buildButton(tr('buttons.createDeck'), `${COMMAND} create ${character.id}`);
     }
-    parts.push(buildRow(character.get('name'), action));
-  }
-  parts.push(buildDivider());
-  return parts;
+    return [character.get('name'), action];
+  });
+  return [buildSectionLabel(tr('menu.selected')), ...buildRows(rows), buildDivider()];
 }
 
 /**
@@ -241,15 +240,14 @@ export function showDeckMenu(msg, character) {
     );
     for (const { group, entries } of groupedEntries(id)) {
       parts.push(buildSectionLabel(group || tr('deck.ungrouped')));
-      for (const entry of entries) {
+      const rows = entries.map((entry) => {
         const label = truncate(entryLabel(id, entry), 34);
-        parts.push(
-          buildRow(
-            isStale(id, entry) ? `${label} ✗` : label,
-            buildSecondaryButton(tr('buttons.edit'), `${COMMAND} entry ${id} ${entry.id}`)
-          )
-        );
-      }
+        return [
+          isStale(id, entry) ? `${label} ✗` : label,
+          buildSecondaryButton(tr('buttons.edit'), `${COMMAND} entry ${id} ${entry.id}`),
+        ];
+      });
+      parts.push(...buildRows(rows));
     }
   }
   whisper(msg.playerid, tr('titles.deck', { character: character.get('name') }), parts);
@@ -278,8 +276,7 @@ export function showDeckInChat(msg, character) {
         const shown = max === null ? `${value}` : `${value} / ${max}`;
         made.splice(1, 0, `<span style="font-weight:bold;margin:0 6px">${shown}</span>`);
       }
-      const buttons = made.join('');
-      parts.push(buildRow(truncate(entryLabel(id, entry), 30), buttons, true));
+      parts.push(buildRow(truncate(entryLabel(id, entry), 30), made));
     }
   }
   if (parts.length === 0) {
@@ -358,21 +355,19 @@ export function showRows(msg, character, section) {
   const pack = packFor(id);
   const def = ownValue(pack.sections, section);
   const deck = getDeck(id);
-  const parts = [];
-  for (const rowId of def ? rowIds(id, section) : []) {
+  const list = (def ? rowIds(id, section) : []).map((rowId) => {
     const name = truncate(rowName(id, pack, section, rowId) || '?', 34);
     const have = deck?.entries.some(
       (e) => e.kind === ENTRY_KIND.ROW && e.section === section && e.rowId === rowId
     );
-    parts.push(
-      buildRow(
-        name,
-        have
-          ? `<span>✓</span>`
-          : buildButton(t('buttons.addThis', lang), `${COMMAND} add ${id} row ${section} ${rowId}`)
-      )
-    );
-  }
+    return [
+      name,
+      have
+        ? `<span>✓</span>`
+        : buildButton(t('buttons.addThis', lang), `${COMMAND} add ${id} row ${section} ${rowId}`),
+    ];
+  });
+  const parts = buildRows(list);
   const rows = parts.length;
   if (rows === 0) {
     parts.push(`<div>${t('wizard.noRows', lang)}</div>`);
@@ -402,22 +397,22 @@ export function showChecks(msg, character, group) {
   const id = character.id;
   const wanted = String(group || '').replaceAll('_', ' ');
   const deck = getDeck(id);
-  const parts = [];
-  for (const [key, check] of Object.entries(packFor(id).checks || {})) {
-    if ((check.group || 'Checks') !== wanted) {
-      continue;
-    }
-    const have = deck?.entries.some((e) => e.kind === ENTRY_KIND.CHECK && e.key === key);
-    parts.push(
-      buildRow(
+  const list = Object.entries(packFor(id).checks || {})
+    .filter(([, check]) => (check.group || 'Checks') === wanted)
+    .map(([key, check]) => {
+      const have = deck?.entries.some((e) => e.kind === ENTRY_KIND.CHECK && e.key === key);
+      return [
         check.label || key,
         have
           ? `<span>✓</span>`
-          : buildButton(t('buttons.addThis', lang), `${COMMAND} add ${id} check ${key}`)
-      )
-    );
-  }
-  parts.push(buildDivider(), buildSecondaryButton(t('buttons.back', lang), `${COMMAND} add ${id}`));
+          : buildButton(t('buttons.addThis', lang), `${COMMAND} add ${id} check ${key}`),
+      ];
+    });
+  const parts = buildRows(list);
+  parts.push(
+    buildDivider(),
+    buildButtonGrid([buildSecondaryButton(t('buttons.back', lang), `${COMMAND} add ${id}`)])
+  );
   whisper(msg.playerid, wanted, parts);
 }
 
@@ -432,33 +427,32 @@ export function showChecks(msg, character, group) {
 export function showItems(msg, character, entryId) {
   const lang = getLang();
   const id = character.id;
-  const parts = [];
+  const list = [];
   const entry = entryId ? getDeck(id)?.entries.find((e) => e.id === entryId) : null;
   if (entry && ownQuantityAttr(id, entry)) {
-    parts.push(
-      buildRow(
-        t('wizard.ownCount', lang),
-        buildButton(t('buttons.useThis', lang), `${COMMAND} ammo ${id} ${entryId} own`)
-      )
-    );
+    list.push([
+      t('wizard.ownCount', lang),
+      buildButton(t('buttons.useThis', lang), `${COMMAND} ammo ${id} ${entryId} own`),
+    ]);
   }
   for (const item of listItems(id)) {
     const command = entryId
       ? `${COMMAND} ammo ${id} ${entryId} ${item.rowId}`
       : `${COMMAND} add ${id} item ${item.rowId}`;
-    parts.push(
-      buildRow(
-        `${truncate(item.name, 28)} (${item.quantity || '0'})`,
-        buildButton(t(entryId ? 'buttons.useThis' : 'buttons.addThis', lang), command)
-      )
-    );
+    list.push([
+      `${truncate(item.name, 28)} (${item.quantity || '0'})`,
+      buildButton(t(entryId ? 'buttons.useThis' : 'buttons.addThis', lang), command),
+    ]);
   }
+  const parts = buildRows(list);
   if (parts.length === 0) {
     parts.push(`<div>${t('wizard.noItems', lang)}</div>`);
   }
   if (entryId) {
     parts.push(
-      buildSecondaryButton(t('buttons.noAmmo', lang), `${COMMAND} ammo ${id} ${entryId} none`)
+      buildButtonGrid([
+        buildSecondaryButton(t('buttons.noAmmo', lang), `${COMMAND} ammo ${id} ${entryId} none`),
+      ])
     );
   }
   whisper(msg.playerid, t(entryId ? 'titles.ammo' : 'titles.items', lang), parts);
@@ -476,25 +470,23 @@ export function showItems(msg, character, entryId) {
 function rollControls(id, entry, ref, tr) {
   const sheet = entry.mode === ENTRY_MODE.SHEET;
   const rows = [
-    buildRow(
+    [
       tr('entry.mode'),
       buildSecondaryButton(
         tr(sheet ? 'entry.modeSheet' : 'entry.modeCard'),
         `${COMMAND} mode ${ref} ${sheet ? 'card' : 'sheet'}`
-      )
-    ),
+      ),
+    ],
   ];
   const section = packFor(id).sections[entry.section];
   if (section?.ammo || section?.quantityField) {
-    rows.push(
-      buildRow(
-        tr('entry.ammo'),
-        buildSecondaryButton(
-          entry.ammoAttr ? entry.ammoLabel : tr('entry.ammoNone'),
-          `${COMMAND} ammo ${ref}`
-        )
-      )
-    );
+    rows.push([
+      tr('entry.ammo'),
+      buildSecondaryButton(
+        entry.ammoAttr ? entry.ammoLabel : tr('entry.ammoNone'),
+        `${COMMAND} ammo ${ref}`
+      ),
+    ]);
   }
   return rows;
 }
@@ -508,46 +500,38 @@ function rollControls(id, entry, ref, tr) {
  * @param {object} entry Row entry.
  * @param {string} ref "<character id> <entry id>".
  * @param {Function} tr Translator.
- * @returns {string[]} Rows.
+ * @returns {Array<string[]>} Label and button of each row.
  */
 function rowControls(msg, id, entry, ref, tr) {
   const rows = [];
   if (packFor(id).sections[entry.section]?.targets && packFor(id).outcome) {
-    rows.push(
-      buildRow(
-        tr('entry.target'),
-        buildSecondaryButton(
-          tr(entry.target ? 'entry.targetOn' : 'entry.targetOff'),
-          `${COMMAND} target ${ref} ${entry.target ? 'off' : 'on'}`
-        )
-      )
-    );
+    rows.push([
+      tr('entry.target'),
+      buildSecondaryButton(
+        tr(entry.target ? 'entry.targetOn' : 'entry.targetOff'),
+        `${COMMAND} target ${ref} ${entry.target ? 'off' : 'on'}`
+      ),
+    ]);
   }
-  rows.push(
-    buildRow(
-      tr('entry.likeSection'),
-      buildSecondaryButton(tr('buttons.likeSection'), `${COMMAND} likesection ${ref}`)
-    )
-  );
+  rows.push([
+    tr('entry.likeSection'),
+    buildSecondaryButton(tr('buttons.likeSection'), `${COMMAND} likesection ${ref}`),
+  ]);
   if (!playerIsGM(msg.playerid)) {
     return rows;
   }
   if (isConverted(id, entry)) {
-    rows.push(
-      buildRow(
-        tr('entry.converted'),
-        buildSecondaryButton(tr('buttons.revert'), `${COMMAND} revert ${ref}`)
-      )
-    );
+    rows.push([
+      tr('entry.converted'),
+      buildSecondaryButton(tr('buttons.revert'), `${COMMAND} revert ${ref}`),
+    ]);
     return rows;
   }
   for (const recipe of recipesFor(id, entry)) {
-    rows.push(
-      buildRow(
-        recipe.label,
-        buildSecondaryButton(tr('buttons.convert'), `${COMMAND} convert ${ref} ${recipe.id}`)
-      )
-    );
+    rows.push([
+      recipe.label,
+      buildSecondaryButton(tr('buttons.convert'), `${COMMAND} convert ${ref} ${recipe.id}`),
+    ]);
   }
   return rows;
 }
@@ -569,12 +553,14 @@ export function showEntry(msg, character, entry) {
     buildRow(tr('entry.kind'), tr(`entry.kinds.${entry.kind}`)),
     buildRow(tr('entry.group'), escapeForChat(entry.group || '-')),
   ];
+  const controls = [];
   if (entry.kind === ENTRY_KIND.ROW || entry.kind === ENTRY_KIND.CHECK) {
-    parts.push(...rollControls(id, entry, ref, tr));
+    controls.push(...rollControls(id, entry, ref, tr));
   }
   if (entry.kind === ENTRY_KIND.ROW) {
-    parts.push(...rowControls(msg, id, entry, ref, tr));
+    controls.push(...rowControls(msg, id, entry, ref, tr));
   }
+  parts.push(...buildRows(controls));
   parts.push(
     buildDivider(),
     buildButtonGrid([
@@ -655,10 +641,12 @@ function settingControl(key, settings, label, lang) {
 export function showSettings(playerId) {
   const lang = getLang();
   const settings = getSettings();
-  const parts = Object.keys(DEFAULT_SETTINGS).map((key) => {
-    const label = t(`settings.${key}.label`, lang);
-    return buildRow(label, settingControl(key, settings, label, lang));
-  });
+  const parts = buildRows(
+    Object.keys(DEFAULT_SETTINGS).map((key) => {
+      const label = t(`settings.${key}.label`, lang);
+      return [label, settingControl(key, settings, label, lang)];
+    })
+  );
   whisper(playerId, t('titles.settings', lang), parts);
 }
 
@@ -688,22 +676,26 @@ export function showHelp(playerId) {
  */
 export function showMacros(playerId) {
   const lang = getLang();
-  const rows = getState().macros.map((m) => {
-    const owner =
-      m.kind === 'action'
-        ? getObj('character', m.charId)?.get('name')
-        : getObj('player', m.playerId)?.get('displayname');
-    return buildRow(
-      `${m.name} (${owner || '?'})`,
-      buildSecondaryButton(t('buttons.remove', lang), `${COMMAND} macro remove ${m.id}`)
-    );
-  });
+  const rows = buildRows(
+    getState().macros.map((m) => {
+      const owner =
+        m.kind === 'action'
+          ? getObj('character', m.charId)?.get('name')
+          : getObj('player', m.playerId)?.get('displayname');
+      return [
+        `${m.name} (${owner || '?'})`,
+        buildSecondaryButton(t('buttons.remove', lang), `${COMMAND} macro remove ${m.id}`),
+      ];
+    })
+  );
   whisper(
     playerId,
     t('titles.macros', lang),
     rows.length > 0 ? rows : `<div>${t('macro.none', lang)}</div>`
   );
 }
+
+const PACK_BUTTON_COLUMNS = 3;
 
 /**
  * Shows the packs, with buttons to write one to a handout for editing and
@@ -730,15 +722,18 @@ export function showPacks(playerId) {
     }
     parts.push(
       `<div><strong>${escapeForChat(pack.name)}</strong>${tag}</div>`,
-      buildButtonGrid(buttons, buttons.length)
+      // Three columns for every pack, so the buttons line up from pack to pack.
+      buildButtonGrid(buttons, PACK_BUTTON_COLUMNS)
     );
   }
   parts.push(
     buildDivider(),
-    buildSecondaryButton(
-      t('buttons.packLoadNew', lang),
-      `${COMMAND} pack load ?{${t('prompts.packId', lang)}}`
-    )
+    buildButtonGrid([
+      buildSecondaryButton(
+        t('buttons.packLoadNew', lang),
+        `${COMMAND} pack load ?{${t('prompts.packId', lang)}}`
+      ),
+    ])
   );
   whisper(playerId, t('titles.packs', lang), parts);
 }
