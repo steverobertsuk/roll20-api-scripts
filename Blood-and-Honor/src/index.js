@@ -1,8 +1,7 @@
 // Blood and Honor: start-up, event wiring and the public BloodAndHonor object.
 
-import { buildButton, buildDivider, buildSecondaryButton, whisper } from './chat.js';
 import { handleChat } from './commands.js';
-import { COMMAND, SCRIPT_LAST_UPDATED, SCRIPT_NAME, SCRIPT_VERSION } from './constants.js';
+import { SCRIPT_LAST_UPDATED, SCRIPT_NAME, SCRIPT_VERSION } from './constants.js';
 import {
   clearBlood,
   countBlood,
@@ -12,10 +11,10 @@ import {
   startLifetimeTimer,
 } from './decals.js';
 import { hpBar, previousHp } from './hp.js';
-import { t } from './i18n.js';
 import { listenToDeathTracker, observeOtherMods } from './integration.js';
-import { helpHandoutLink, installHandouts } from './journals.js';
-import { applyGlobalConfig, getLang, getSettings, getState, initialiseState } from './state.js';
+import { installHandouts } from './journals.js';
+import { sendStartMessage } from './ready.js';
+import { applyGlobalConfig, getState, initialiseState } from './state.js';
 import {
   forgetToken,
   isEnabled,
@@ -26,7 +25,7 @@ import {
   spatterAt,
   trailAlong,
 } from './triggers.js';
-import { escapeHtml, isRecord, isToken, parseColour, toNumber, toText } from './utils.js';
+import { isRecord, isToken, parseColour, toNumber, toText } from './utils.js';
 import { handleApiCommand, handleAttributeChange } from './watch.js';
 
 let started = false;
@@ -228,31 +227,6 @@ for (const [name, empty] of Object.entries(EMPTY)) {
 }
 
 /**
- * Whispers the start-up card to the GM when the Start-up message setting is
- * on: the version, and buttons for the menu, the settings and the Help
- * handout. A new install also gets a line saying what the Mod does. With the
- * setting off nothing is sent.
- *
- * @param {boolean} fresh True the first time the Mod runs in a game.
- * @returns {void}
- */
-function showStartup(fresh) {
-  if (!getSettings().startupMessage) {
-    return;
-  }
-  const lang = getLang();
-  const help = helpHandoutLink();
-  whisper(null, t('titles.ready', lang), [
-    `<div>${escapeHtml(t('messages.startupVersion', lang, { version: SCRIPT_VERSION }))}</div>`,
-    fresh ? `<div>${t('messages.readyHint', lang, { command: COMMAND })}</div>` : '',
-    buildDivider(),
-    buildButton(t('buttons.menu', lang), COMMAND),
-    buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} config`),
-    help ? buildSecondaryButton(t('buttons.helpHandout', lang), help) : '',
-  ]);
-}
-
-/**
  * Starts Blood and Honor once Roll20 is ready.
  *
  * @returns {void}
@@ -262,7 +236,7 @@ function start() {
     return;
   }
   started = true;
-  const { fresh } = initialiseState();
+  initialiseState();
   applyGlobalConfig();
   on('chat:message', guarded('chat:message', handleChat));
   on('chat:message', guarded('watch', handleApiCommand));
@@ -302,7 +276,7 @@ function start() {
   }
   const sandboxNote = sandbox ? 'Mod Script Sandbox v' + sandbox : '';
   log(`-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] <=- ${sandboxNote}`);
-  showStartup(fresh);
+  sendStartMessage();
 }
 
 on('ready', start);

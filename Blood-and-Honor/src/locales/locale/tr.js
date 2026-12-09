@@ -7,7 +7,6 @@ export default {
     images: 'Kan Görselleri',
     status: 'Blood and Honor - Durum',
     help: 'Blood and Honor - Komutlar',
-    ready: 'Blood and Honor hazır',
   },
   menu: {
     blood: 'Kan',
@@ -61,7 +60,7 @@ export default {
     default: 'Varsayılan',
     remove: 'Kaldır',
     addSelected: 'Seçilileri ekle',
-    helpHandout: 'Yardım el notu',
+    hideReady: 'Yüklemede gizle',
   },
   prompts: {
     clearAll: 'Tüm sayfalardaki kan kaldırılsın mı?',
@@ -132,7 +131,7 @@ export default {
     colour: 'Kan rengi',
     playersClear: 'Oyuncular kanı temizleyebilir',
     watch: "Diğer Mod'ların can puanı değişikliklerini izle",
-    startupMessage: 'Başlangıç mesajı',
+    showReadyMessage: 'Yüklemede hazır mesajını göster',
   },
   notes: {
     barDefault:
@@ -240,7 +239,10 @@ export default {
     settingChanged: '{setting}: {value}.',
     resetDone: 'Tüm ayarlar varsayılana döndü.',
     journalRebuilt: '{help} ve {deck} el notları yeniden oluşturuldu.',
-    startupVersion: 'Sürüm {version}',
+  },
+  ready: {
+    body: 'Blood and Honor {version} hazır.',
+    hint: 'API korumalı alanı her başladığında kısa bir hazır kartı görmek için Ayarlar\'da "{setting}" seçeneğini açın.',
   },
   errors: {
     hint: 'Komutlar için !blood help yazın.',
@@ -406,8 +408,8 @@ export default {
         levels: 'En yüksek can puanının oranına göre kan seviyeleri. Bkz. !blood level.',
         amounts: 'Hafif, Orta ve Ağır ne anlama gelir. Bkz. !blood amount.',
         images: 'Dokuz varsayılan görsel ve varsa ek görseller. Bkz. !blood image.',
-        startupMessage:
-          'Mod başladığında GM’ye fısıltıyla bir kart gönderilip gönderilmeyeceği: sürüm ile menü, ayarlar ve Yardım el notu düğmeleri.',
+        showReadyMessage:
+          "Mod her başladığında GM'ye menü, Yardım, Ayarlar ve Yüklemede gizle düğmeleri olan bir kartın fısıldanıp fısıldanmayacağı. Varsayılan olarak kapalı.",
       },
     },
     api: {
@@ -452,6 +454,7 @@ export default {
     languages: {
       heading: 'Diller',
       body: 'Dili Ayarlar kartından ya da !blood config language ve ardından bir kod yazarak seçin.',
+      switch: 'O dile geçmek için bir koda tıklayın.',
       colLanguage: 'Dil',
       colNative: 'Kendi adı',
       colCode: 'Kod',

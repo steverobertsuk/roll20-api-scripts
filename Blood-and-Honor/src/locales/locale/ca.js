@@ -7,7 +7,6 @@ export default {
     images: 'Imatges de sang',
     status: 'Blood and Honor - Estat',
     help: 'Blood and Honor - Ordres',
-    ready: 'Blood and Honor està a punt',
   },
   menu: {
     blood: 'Sang',
@@ -61,7 +60,7 @@ export default {
     default: 'Per defecte',
     remove: 'Elimina',
     addSelected: 'Afegeix la selecció',
-    helpHandout: "Document d'ajuda",
+    hideReady: 'Amaga en carregar',
   },
   prompts: {
     clearAll: 'Vols eliminar la sang de totes les pàgines?',
@@ -132,7 +131,7 @@ export default {
     colour: 'Color de la sang',
     playersClear: 'Els jugadors poden netejar la sang',
     watch: "Vigila els canvis de punts de vida d'altres Mods",
-    startupMessage: "Missatge d'inici",
+    showReadyMessage: 'Mostra el missatge de preparat en carregar',
   },
   notes: {
     barDefault:
@@ -242,7 +241,10 @@ export default {
     settingChanged: '{setting}: {value}.',
     resetDone: 'Tots els paràmetres han tornat al valor per defecte.',
     journalRebuilt: "S'han refet els documents {help} i {deck}.",
-    startupVersion: 'Versió {version}',
+  },
+  ready: {
+    body: 'Blood and Honor {version} està a punt.',
+    hint: "Per veure una targeta breu cada vegada que s'inicia el sandbox de l'API, activa «{setting}» a Configuració.",
   },
   errors: {
     hint: 'Escriu !blood help per veure les ordres.',
@@ -409,8 +411,8 @@ export default {
         levels: 'Nivells de sang segons la part dels punts de vida màxims. Mira !blood level.',
         amounts: 'Què volen dir Lleu, Moderada i Abundant. Mira !blood amount.',
         images: "Les nou imatges per defecte i les que s'hi afegeixin. Mira !blood image.",
-        startupMessage:
-          "Si s'envia una targeta al GM quan el Mod s'inicia: la versió i botons per al menú, la configuració i el document d'ajuda.",
+        showReadyMessage:
+          "Si cada vegada que s'inicia el Mod es xiuxiueja al DJ una targeta amb botons per al menú, l'Ajuda, la Configuració i Amaga en carregar. Desactivat per defecte.",
       },
     },
     api: {
@@ -455,6 +457,7 @@ export default {
     languages: {
       heading: 'Idiomes',
       body: "Tria l'idioma a la targeta Configuració o amb !blood config language seguit d'un codi.",
+      switch: 'Fes clic en un codi per canviar a aquella llengua.',
       colLanguage: 'Idioma',
       colNative: 'Nom propi',
       colCode: 'Codi',

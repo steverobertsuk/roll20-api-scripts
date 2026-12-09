@@ -7,7 +7,6 @@ export default {
     images: 'Obrázky krve',
     status: 'Blood and Honor - Stav',
     help: 'Blood and Honor - Příkazy',
-    ready: 'Blood and Honor je připraven',
   },
   menu: {
     blood: 'Krev',
@@ -61,7 +60,7 @@ export default {
     default: 'Výchozí',
     remove: 'Odebrat',
     addSelected: 'Přidat označené',
-    helpHandout: 'Příručka nápovědy',
+    hideReady: 'Skrýt při načtení',
   },
   prompts: {
     clearAll: 'Odstranit krev na všech stránkách?',
@@ -132,7 +131,7 @@ export default {
     colour: 'Barva krve',
     playersClear: 'Hráči smějí odstraňovat krev',
     watch: 'Sledovat změny životů od jiných Modů',
-    startupMessage: 'Zpráva při spuštění',
+    showReadyMessage: 'Zobrazit zprávu o připravenosti při načtení',
   },
   notes: {
     barDefault:
@@ -239,7 +238,10 @@ export default {
     settingChanged: '{setting}: {value}.',
     resetDone: 'Všechna nastavení jsou zpět na výchozích hodnotách.',
     journalRebuilt: 'Podklady {help} a {deck} byly znovu vytvořeny.',
-    startupVersion: 'Verze {version}',
+  },
+  ready: {
+    body: 'Blood and Honor {version} je připraven.',
+    hint: 'Chcete-li při každém spuštění sandboxu API vidět krátkou kartu připravenosti, zapněte v Nastavení „{setting}“.',
   },
   errors: {
     hint: 'Příkazy zobrazíte napsáním !blood help.',
@@ -404,8 +406,8 @@ export default {
         levels: 'Úrovně krve podle podílu z maxima životů. Viz !blood level.',
         amounts: 'Co znamená Slabé, Střední a Silné. Viz !blood amount.',
         images: 'Devět výchozích obrázků a případné další. Viz !blood image.',
-        startupMessage:
-          'Zda se GM po spuštění Modu pošle šeptem karta: verze a tlačítka pro nabídku, nastavení a příručku nápovědy.',
+        showReadyMessage:
+          'Zda se při každém spuštění Modu pošle GM šeptem karta s tlačítky pro nabídku, Nápovědu, Nastavení a Skrýt při načtení. Ve výchozím stavu vypnuto.',
       },
     },
     api: {
@@ -449,6 +451,7 @@ export default {
     languages: {
       heading: 'Jazyky',
       body: 'Jazyk zvolte na kartě Nastavení nebo příkazem !blood config language následovaným kódem.',
+      switch: 'Kliknutím na kód přepnete na daný jazyk.',
       colLanguage: 'Jazyk',
       colNative: 'Vlastní název',
       colCode: 'Kód',

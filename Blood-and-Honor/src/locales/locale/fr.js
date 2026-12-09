@@ -7,7 +7,6 @@ export default {
     images: 'Images de sang',
     status: 'Blood and Honor - État',
     help: 'Blood and Honor - Commandes',
-    ready: 'Blood and Honor est prêt',
   },
   menu: {
     blood: 'Sang',
@@ -61,7 +60,7 @@ export default {
     default: 'Par défaut',
     remove: 'Retirer',
     addSelected: 'Ajouter la sélection',
-    helpHandout: "Document d'aide",
+    hideReady: 'Masquer au chargement',
   },
   prompts: {
     clearAll: 'Retirer le sang de toutes les pages ?',
@@ -132,7 +131,7 @@ export default {
     colour: 'Couleur du sang',
     playersClear: 'Les joueurs peuvent nettoyer le sang',
     watch: 'Surveiller les points de vie modifiés par les autres Mods',
-    startupMessage: 'Message au démarrage',
+    showReadyMessage: 'Afficher le message « prêt » au chargement',
   },
   notes: {
     barDefault:
@@ -245,7 +244,10 @@ export default {
     settingChanged: '{setting} : {value}.',
     resetDone: 'Tous les réglages sont revenus à leur valeur par défaut.',
     journalRebuilt: 'Aides de jeu {help} et {deck} recréées.',
-    startupVersion: 'Version {version}',
+  },
+  ready: {
+    body: 'Blood and Honor {version} est prêt.',
+    hint: "Pour voir une courte carte « prêt » à chaque démarrage du bac à sable de l'API, activez « {setting} » dans les Réglages.",
   },
   errors: {
     hint: 'Tapez !blood help pour voir les commandes.',
@@ -416,8 +418,8 @@ export default {
         levels: 'Niveaux de sang par part des points de vie maximum. Voir !blood level.',
         amounts: 'Ce que signifient Léger, Modéré et Abondant. Voir !blood amount.',
         images: 'Les neuf images par défaut et les images supplémentaires. Voir !blood image.',
-        startupMessage:
-          "Indique si une carte est chuchotée au MJ au démarrage du Mod : la version, et des boutons pour le menu, les réglages et le document d'aide.",
+        showReadyMessage:
+          "Si une carte est chuchotée au MJ à chaque démarrage du Mod, avec des boutons pour le menu, l'Aide, les Réglages et Masquer au chargement. Désactivé par défaut.",
       },
     },
     api: {
@@ -463,6 +465,7 @@ export default {
     languages: {
       heading: 'Langues',
       body: "Choisissez la langue dans la carte Réglages ou avec !blood config language suivi d'un code.",
+      switch: 'Cliquez sur un code pour passer à cette langue.',
       colLanguage: 'Langue',
       colNative: 'Nom dans la langue',
       colCode: 'Code',

@@ -7,7 +7,6 @@ export default {
     images: 'Зображення крові',
     status: 'Blood and Honor - Стан',
     help: 'Blood and Honor - Команди',
-    ready: 'Blood and Honor готовий до роботи',
   },
   menu: {
     blood: 'Кров',
@@ -61,7 +60,7 @@ export default {
     default: 'Стандартне',
     remove: 'Вилучити',
     addSelected: 'Додати вибране',
-    helpHandout: 'Роздатка довідки',
+    hideReady: 'Сховати під час завантаження',
   },
   prompts: {
     clearAll: 'Прибрати кров на всіх сторінках?',
@@ -132,7 +131,7 @@ export default {
     colour: 'Колір крові',
     playersClear: 'Гравці можуть прибирати кров',
     watch: 'Стежити за змінами хітів від інших модів',
-    startupMessage: 'Повідомлення під час запуску',
+    showReadyMessage: 'Показувати повідомлення про готовність під час завантаження',
   },
   notes: {
     barDefault:
@@ -240,7 +239,10 @@ export default {
     settingChanged: '{setting}: {value}.',
     resetDone: 'Усі налаштування повернуто до стандартних.',
     journalRebuilt: 'Роздатки {help} і {deck} перебудовано.',
-    startupVersion: 'Версія {version}',
+  },
+  ready: {
+    body: 'Blood and Honor {version} готовий.',
+    hint: 'Щоб бачити коротку картку готовності під час кожного запуску пісочниці API, увімкніть «{setting}» у Налаштуваннях.',
   },
   errors: {
     hint: 'Введіть !blood help, щоб побачити команди.',
@@ -407,8 +409,8 @@ export default {
         levels: 'Рівні крові за часткою максимуму хітів. Див. !blood level.',
         amounts: 'Що означають Легка, Помірна та Сильна. Див. !blood amount.',
         images: "Дев'ять стандартних зображень і всі додаткові. Див. !blood image.",
-        startupMessage:
-          'Чи надсилати GM пошепки картку під час запуску Мода: версія та кнопки меню, налаштувань і роздатки довідки.',
+        showReadyMessage:
+          'Чи надсилати ведучому пошепки картку під час кожного запуску Мода, з кнопками меню, довідки, налаштувань і «Сховати під час завантаження». Типово вимкнено.',
       },
     },
     api: {
@@ -452,6 +454,7 @@ export default {
     languages: {
       heading: 'Мови',
       body: 'Оберіть мову на картці «Налаштування» або командою !blood config language, після якої йде код.',
+      switch: 'Натисніть код, щоб перейти на цю мову.',
       colLanguage: 'Мова',
       colNative: 'Власна назва',
       colCode: 'Код',

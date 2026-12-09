@@ -7,7 +7,6 @@ export default {
     images: 'Blodbilder',
     status: 'Blood and Honor - Status',
     help: 'Blood and Honor - Kommandon',
-    ready: 'Blood and Honor är redo',
   },
   menu: {
     blood: 'Blod',
@@ -61,7 +60,7 @@ export default {
     default: 'Standard',
     remove: 'Ta bort',
     addSelected: 'Lägg till markerade',
-    helpHandout: 'Hjälp-handout',
+    hideReady: 'Dölj vid laddning',
   },
   prompts: {
     clearAll: 'Ta bort blodet på alla sidor?',
@@ -132,7 +131,7 @@ export default {
     colour: 'Blodfärg',
     playersClear: 'Spelare får rensa blod',
     watch: 'Bevaka andra Mods ändringar av kroppspoäng',
-    startupMessage: 'Meddelande vid start',
+    showReadyMessage: 'Visa klar-meddelandet vid laddning',
   },
   notes: {
     barDefault:
@@ -242,7 +241,10 @@ export default {
     settingChanged: '{setting}: {value}.',
     resetDone: 'Alla inställningar är återställda till standard.',
     journalRebuilt: 'Handouterna {help} och {deck} har byggts om.',
-    startupVersion: 'Version {version}',
+  },
+  ready: {
+    body: 'Blood and Honor {version} är redo.',
+    hint: 'Slå på "{setting}" under Inställningar för att se ett kort klar-kort varje gång API-sandlådan startar.',
   },
   errors: {
     hint: 'Skriv !blood help för att se kommandona.',
@@ -408,8 +410,8 @@ export default {
         levels: 'Blodnivåer efter andel av maximala kroppspoäng. Se !blood level.',
         amounts: 'Vad Lätt, Måttlig och Kraftig betyder. Se !blood amount.',
         images: 'De nio standardbilderna och eventuella ytterligare bilder. Se !blood image.',
-        startupMessage:
-          'Om ett kort viskas till GM när modden startar: versionen och knappar för menyn, inställningarna och hjälp-handouten.',
+        showReadyMessage:
+          'Om SL får ett kort viskat varje gång Moden startar, med knappar för menyn, Hjälp, Inställningar och Dölj vid inläsning. Av som standard.',
       },
     },
     api: {
@@ -454,6 +456,7 @@ export default {
     languages: {
       heading: 'Språk',
       body: 'Välj språk på kortet Inställningar eller med !blood config language följt av en kod.',
+      switch: 'Klicka på en kod för att byta till det språket.',
       colLanguage: 'Språk',
       colNative: 'Eget namn',
       colCode: 'Kod',

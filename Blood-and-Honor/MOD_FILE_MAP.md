@@ -7,7 +7,7 @@ A quick reference for where to find each feature in the source.
 | Task                               | File           | Key function                      |
 | ---------------------------------- | -------------- | --------------------------------- |
 | Roll20 event registration, startup | `src/index.js` | `start`                           |
-| Start-up card                      | `src/index.js` | `showStartup`                     |
+| Welcome and ready cards            | `src/ready.js` | `sendStartMessage`                |
 | Token change (hit points or move)  | `src/index.js` | `handleTokenChange`               |
 | Public API (`BloodAndHonor.*`)     | `src/index.js` | `api`                             |
 | State set-up and clean-up          | `src/state.js` | `initialiseState`, `migrateState` |

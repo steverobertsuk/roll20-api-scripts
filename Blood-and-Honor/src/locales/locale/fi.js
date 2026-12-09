@@ -7,7 +7,6 @@ export default {
     images: 'Verikuvat',
     status: 'Blood and Honor - Tila',
     help: 'Blood and Honor - Komennot',
-    ready: 'Blood and Honor on valmis',
   },
   menu: {
     blood: 'Veri',
@@ -61,7 +60,7 @@ export default {
     default: 'Oletus',
     remove: 'Poista',
     addSelected: 'Lisää valitut',
-    helpHandout: 'Ohje-handout',
+    hideReady: 'Piilota latauksessa',
   },
   prompts: {
     clearAll: 'Poistetaanko veri jokaiselta sivulta?',
@@ -132,7 +131,7 @@ export default {
     colour: 'Veren väri',
     playersClear: 'Pelaajat saavat poistaa verta',
     watch: 'Seuraa muiden Modien osumapistemuutoksia',
-    startupMessage: 'Viesti käynnistettäessä',
+    showReadyMessage: 'Näytä valmis-viesti latauksessa',
   },
   notes: {
     barDefault:
@@ -240,7 +239,10 @@ export default {
     settingChanged: '{setting}: {value}.',
     resetDone: 'Kaikki asetukset on palautettu oletuksiin.',
     journalRebuilt: 'Handoutit {help} ja {deck} luotiin uudelleen.',
-    startupVersion: 'Versio {version}',
+  },
+  ready: {
+    body: 'Blood and Honor {version} on valmis.',
+    hint: 'Jos haluat nähdä lyhyen valmis-kortin aina, kun API-hiekkalaatikko käynnistyy, ota asetus ”{setting}” käyttöön Asetuksissa.',
   },
   errors: {
     hint: 'Kirjoita !blood help, niin näet komennot.',
@@ -407,8 +409,8 @@ export default {
         levels: 'Veritasot osuutena osumapisteiden enimmäismäärästä. Katso !blood level.',
         amounts: 'Mitä Kevyt, Kohtalainen ja Runsas tarkoittavat. Katso !blood amount.',
         images: 'Yhdeksän oletuskuvaa ja mahdolliset lisäkuvat. Katso !blood image.',
-        startupMessage:
-          'Kuiskataanko pelinjohtajalle kortti, kun Mod käynnistyy: versio sekä painikkeet valikkoon, asetuksiin ja ohje-handoutiin.',
+        showReadyMessage:
+          'Kuiskataanko pelinjohtajalle kortti aina, kun Mod käynnistyy, painikkeineen valikkoon, Ohjeeseen, Asetuksiin ja Piilota latauksessa -toimintoon. Oletuksena pois.',
       },
     },
     api: {
@@ -453,6 +455,7 @@ export default {
     languages: {
       heading: 'Kielet',
       body: 'Valitse kieli Asetukset-kortista tai komennolla !blood config language, jonka perään tulee koodi.',
+      switch: 'Napsauta koodia vaihtaaksesi siihen kieleen.',
       colLanguage: 'Kieli',
       colNative: 'Oma nimi',
       colCode: 'Koodi',

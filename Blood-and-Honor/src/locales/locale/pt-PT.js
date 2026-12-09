@@ -7,7 +7,6 @@ export default {
     images: 'Imagens de sangue',
     status: 'Blood and Honor - Estado',
     help: 'Blood and Honor - Comandos',
-    ready: 'Blood and Honor está pronto',
   },
   menu: {
     blood: 'Sangue',
@@ -61,7 +60,7 @@ export default {
     default: 'Predefinição',
     remove: 'Remover',
     addSelected: 'Adicionar selecionados',
-    helpHandout: 'Handout de ajuda',
+    hideReady: 'Ocultar ao carregar',
   },
   prompts: {
     clearAll: 'Remover o sangue de todas as páginas?',
@@ -132,7 +131,7 @@ export default {
     colour: 'Cor do sangue',
     playersClear: 'Os jogadores podem limpar o sangue',
     watch: 'Vigiar alterações de pontos de vida de outros Mods',
-    startupMessage: 'Mensagem ao iniciar',
+    showReadyMessage: 'Mostrar a mensagem de pronto ao carregar',
   },
   notes: {
     barDefault:
@@ -243,7 +242,10 @@ export default {
     settingChanged: '{setting}: {value}.',
     resetDone: 'Todas as definições voltaram aos valores predefinidos.',
     journalRebuilt: 'Handouts recriados: {help} e {deck}.',
-    startupVersion: 'Versão {version}',
+  },
+  ready: {
+    body: 'Blood and Honor {version} está pronto.',
+    hint: 'Para ver um cartão curto de pronto sempre que a sandbox da API arrancar, ative "{setting}" nas Definições.',
   },
   errors: {
     hint: 'Escreva !blood help para ver os comandos.',
@@ -410,8 +412,8 @@ export default {
         levels: 'Níveis de sangue por fração dos pontos de vida máximos. Veja !blood level.',
         amounts: 'O que significam Ligeiro, Moderado e Intenso. Veja !blood amount.',
         images: 'As nove imagens predefinidas e as adicionais. Veja !blood image.',
-        startupMessage:
-          'Se é sussurrado um cartão ao GM quando o Mod arranca: a versão e botões para o menu, as definições e o handout de ajuda.',
+        showReadyMessage:
+          'Se um cartão é sussurrado ao mestre sempre que o Mod arranca, com botões para o menu, a Ajuda, as Definições e Ocultar ao carregar. Desativado por predefinição.',
       },
     },
     api: {
@@ -457,6 +459,7 @@ export default {
     languages: {
       heading: 'Idiomas',
       body: 'Escolha o idioma no cartão Definições ou com !blood config language seguido de um código.',
+      switch: 'Clique num código para mudar para esse idioma.',
       colLanguage: 'Idioma',
       colNative: 'Nome próprio',
       colCode: 'Código',

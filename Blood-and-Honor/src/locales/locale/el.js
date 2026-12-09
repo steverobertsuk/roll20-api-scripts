@@ -7,7 +7,6 @@ export default {
     images: 'Εικόνες αίματος',
     status: 'Blood and Honor - Κατάσταση',
     help: 'Blood and Honor - Εντολές',
-    ready: 'Το Blood and Honor είναι έτοιμο',
   },
   menu: {
     blood: 'Αίμα',
@@ -61,7 +60,7 @@ export default {
     default: 'Προεπιλογή',
     remove: 'Αφαίρεση',
     addSelected: 'Προσθήκη επιλεγμένων',
-    helpHandout: 'Handout βοήθειας',
+    hideReady: 'Απόκρυψη κατά τη φόρτωση',
   },
   prompts: {
     clearAll: 'Να αφαιρεθεί το αίμα από όλες τις σελίδες;',
@@ -132,7 +131,7 @@ export default {
     colour: 'Χρώμα αίματος',
     playersClear: 'Οι παίκτες μπορούν να καθαρίζουν το αίμα',
     watch: 'Παρακολούθηση αλλαγών πόντων ζωής από άλλα Mod',
-    startupMessage: 'Μήνυμα κατά την εκκίνηση',
+    showReadyMessage: 'Εμφάνιση μηνύματος ετοιμότητας κατά τη φόρτωση',
   },
   notes: {
     barDefault:
@@ -243,7 +242,10 @@ export default {
     settingChanged: '{setting}: {value}.',
     resetDone: 'Όλες οι ρυθμίσεις επανήλθαν στις προεπιλογές τους.',
     journalRebuilt: 'Αναδημιουργήθηκαν τα handout {help} και {deck}.',
-    startupVersion: 'Έκδοση {version}',
+  },
+  ready: {
+    body: 'Το Blood and Honor {version} είναι έτοιμο.',
+    hint: 'Για να βλέπετε μια σύντομη κάρτα ετοιμότητας κάθε φορά που ξεκινά το sandbox του API, ενεργοποιήστε το «{setting}» στις Ρυθμίσεις.',
   },
   errors: {
     hint: 'Πληκτρολόγησε !blood help για τις εντολές.',
@@ -412,8 +414,8 @@ export default {
         levels: 'Επίπεδα αίματος ανά μερίδιο των μέγιστων πόντων ζωής. Δες το !blood level.',
         amounts: 'Τι σημαίνουν Ελαφριά, Μέτρια και Βαριά. Δες το !blood amount.',
         images: 'Οι εννέα προεπιλεγμένες εικόνες και όσες επιπλέον υπάρχουν. Δες το !blood image.',
-        startupMessage:
-          'Αν θα στέλνεται ψιθυριστά μια κάρτα στον GM όταν ξεκινά το Mod: η έκδοση και κουμπιά για το μενού, τις ρυθμίσεις και το handout βοήθειας.',
+        showReadyMessage:
+          'Αν ο GM λαμβάνει ψιθυριστά μια κάρτα κάθε φορά που ξεκινά το Mod, με κουμπιά για το μενού, τη Βοήθεια, τις Ρυθμίσεις και την Απόκρυψη κατά τη φόρτωση. Απενεργοποιημένο από προεπιλογή.',
       },
     },
     api: {
@@ -459,6 +461,7 @@ export default {
     languages: {
       heading: 'Γλώσσες',
       body: 'Διάλεξε τη γλώσσα στην κάρτα Ρυθμίσεις ή με το !blood config language ακολουθούμενο από έναν κωδικό.',
+      switch: 'Κάντε κλικ σε έναν κωδικό για να αλλάξετε σε εκείνη τη γλώσσα.',
       colLanguage: 'Γλώσσα',
       colNative: 'Εγγενές όνομα',
       colCode: 'Κωδικός',

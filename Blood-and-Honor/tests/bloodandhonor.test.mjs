@@ -1148,39 +1148,68 @@ test('settings are checked, and reset keeps the language', () => {
   assert.equal(api.bhState().settings.language, 'fr');
 });
 
-test('the start-up message shows the version and three buttons, and can be switched off', () => {
-  // A new install: the card, with the line saying what the Mod does.
+test('a first install gets the welcome card; later starts are quiet unless the ready message is on', () => {
+  // A new install: the welcome card, once.
   const first = createSandbox();
   first.ready();
+  assert.equal(first.chat.length, 1);
   const card = first.lastChat();
   assert.match(card, /^\/w gm /);
-  assert.match(card, /Blood and Honor is ready/);
-  assert.match(card, /Version \d+\.\d+\.\d+/);
+  assert.match(card, /Blood and Honor \d+\.\d+\.\d+ is ready\./);
   assert.match(card, /Blood is laid on the map/);
   assert.match(card, /href="!blood"/);
+  assert.match(card, /href="!blood status"/);
   assert.match(card, /href="!blood config"/);
+  assert.match(card, /Show the ready message at load/, 'the hint names the setting');
+  assert.match(card, /thumb\.webp/, 'the card shows the Mod icon');
   const help = [...first.objects.values()].find(
     (o) => o.attrs._type === 'handout' && o.attrs.name === 'Blood and Honor - Help'
   );
   assert.ok(card.includes(`href="http://journal.roll20.net/handout/${help.id}"`));
+  assert.equal(first.bhState().settings.showReadyMessage, false);
 
-  // A later start: the card again, without the new-install line.
+  // A later start: nothing, as the setting is off by default.
   const later = createSandbox({ state: first.sandbox.state });
   later.ready();
-  assert.match(later.lastChat(), /Version \d+\.\d+\.\d+/);
-  assert.doesNotMatch(later.lastChat(), /Blood is laid on the map/);
+  assert.equal(later.chat.length, 0);
 
-  // Switched off: nothing at all.
-  later.command('!blood config startupMessage off');
-  assert.equal(later.bhState().settings.startupMessage, false);
-  const quiet = createSandbox({ state: later.sandbox.state });
+  // Switched on: the ready card, with Menu, Help, Settings and Hide at load.
+  later.command('!blood config showReadyMessage on');
+  const ready = createSandbox({ state: later.sandbox.state });
+  ready.ready();
+  assert.equal(ready.chat.length, 1);
+  const readyCard = ready.lastChat();
+  assert.match(readyCard, /is ready\./);
+  assert.doesNotMatch(readyCard, /Blood is laid on the map/);
+  assert.match(readyCard, /href="!blood config showReadyMessage off"[^>]*>Hide at load</);
+  ready.command('!blood config showReadyMessage off');
+  assert.equal(ready.bhState().settings.showReadyMessage, false);
+
+  // Ticked on the Mod page: the ready card at a later start.
+  const ticked = createSandbox({
+    state: later.sandbox.state,
+    globalconfig: { bloodandhonor: { showReadyMessage: 'true' } },
+  });
+  ticked.ready();
+  assert.match(ticked.lastChat(), /Hide at load/);
+});
+
+test("1.0.0's start-up message setting becomes the ready message, with no welcome card", () => {
+  const upgraded = createSandbox({
+    state: { BloodAndHonor: { schemaVersion: 1, settings: { startupMessage: true } } },
+  });
+  upgraded.ready();
+  assert.equal(upgraded.bhState().settings.showReadyMessage, true);
+  assert.equal('startupMessage' in upgraded.bhState().settings, false);
+  assert.equal(upgraded.chat.length, 1);
+  assert.match(upgraded.lastChat(), /Hide at load/);
+  assert.doesNotMatch(upgraded.lastChat(), /Blood is laid on the map/);
+
+  const quiet = createSandbox({
+    state: { BloodAndHonor: { schemaVersion: 1, settings: { startupMessage: false } } },
+  });
   quiet.ready();
   assert.equal(quiet.chat.length, 0);
-
-  // Unticked on the Mod page: nothing, even on a new install.
-  const unticked = createSandbox({ globalconfig: { bloodandhonor: { startupMessage: false } } });
-  unticked.ready();
-  assert.equal(unticked.chat.length, 0);
 });
 
 test('an unticked One-Click checkbox, sent as an empty string, switches the setting off', () => {

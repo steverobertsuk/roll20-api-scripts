@@ -67,7 +67,7 @@ export const COMMAND_LIST = [
 
 // The settings card's sections and what is in each.
 export const SETTING_SECTIONS = [
-  ['general', ['enabled', 'bleeders', 'colour', 'language', 'startupMessage']],
+  ['general', ['enabled', 'bleeders', 'colour', 'language', 'showReadyMessage']],
   ['hp', ['hpBar', 'followBloodied', 'watch']],
   ['blood', ['spatter', 'trail', 'pool', 'poolOn', 'trailSpacing', 'trailMax']],
   ['limits', ['pageCap', 'lifetime', 'playersClear']],

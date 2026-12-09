@@ -305,7 +305,11 @@ function cleanDecals(raw) {
  * @returns {object} Settings.
  */
 function cleanSettings(raw) {
-  const stored = recordOf(raw);
+  const stored = { ...recordOf(raw) };
+  // 1.0.0 called the ready message "startupMessage".
+  if (!('showReadyMessage' in stored) && 'startupMessage' in stored) {
+    stored.showReadyMessage = stored.startupMessage;
+  }
   const settings = {};
   for (const key of Object.keys(DEFAULT_SETTINGS)) {
     const checked = checkSetting(key, key in stored ? stored[key] : DEFAULT_SETTINGS[key]);
@@ -335,7 +339,8 @@ export function migrateState(raw) {
     rules: cleanRules(raw.rules),
     pages: cleanPages(raw.pages),
     decals: cleanDecals(raw.decals),
-    notices: { ...base.notices, ...recordOf(raw.notices) },
+    // A stored state means the Mod has run here before: no welcome card.
+    notices: { ...base.notices, installed: true, ...recordOf(raw.notices) },
     nextGroup: Number.isInteger(raw.nextGroup) && raw.nextGroup > 0 ? raw.nextGroup : 1,
     last: isRecord(raw.last) && typeof raw.last.pageId === 'string' ? raw.last : null,
   };

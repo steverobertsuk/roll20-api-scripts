@@ -5,7 +5,7 @@
  * Name: Blood and Honor
  * Script: BloodAndHonor.js
  * Version: 1.1.0
- * Built: 2026-12-09T06:03:24.365Z
+ * Built: 2026-12-09T06:11:59.111Z
  */
 const BloodandHonorMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const BloodandHonorMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'Blood and Honor';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T06:03:24.365Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T06:11:59.111Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -199,7 +199,8 @@ const BloodandHonorMod = (() => {
     colour: DEFAULT_COLOUR,
     playersClear: false,
     watch: true,
-    startupMessage: true,
+    // Off by default (house pattern); a first install still gets the welcome card.
+    showReadyMessage: false,
   });
 
   // Settings shown as on/off switches.
@@ -211,7 +212,7 @@ const BloodandHonorMod = (() => {
     'pool',
     'playersClear',
     'watch',
-    'startupMessage',
+    'showReadyMessage',
   ];
 
   // Colour palette for chat cards and handouts: the house layout shared by
@@ -548,6 +549,7 @@ const BloodandHonorMod = (() => {
 
   // How a button sits in a line of text, and how it fills a cell of a button grid.
   const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
+  const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
 
   const BUTTON_STYLE = [
     `background:${COLOR_BUTTON_BG}`,
@@ -707,6 +709,37 @@ const BloodandHonorMod = (() => {
   }
 
   /**
+   * Lays buttons out in equal columns, each button filling its cell, so a set
+   * of buttons lines up instead of wrapping wherever the labels happen to end.
+   * A button left over on the last row takes the whole row.
+   *
+   * @param {string[]} buttons Button HTML from buildButton or buildSecondaryButton; empty items are skipped.
+   * @param {number} [columns=2] Buttons per row.
+   * @returns {string} HTML table, or an empty string when there are no buttons.
+   */
+  function buildButtonGrid(buttons, columns = 2) {
+    const list = buttons.filter(Boolean);
+    if (list.length === 0) {
+      return '';
+    }
+    const width = Math.floor(100 / columns);
+    const rows = [];
+    for (let i = 0; i < list.length; i += columns) {
+      const row = list.slice(i, i + columns);
+      const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
+      rows.push(
+        `<tr>${row
+          .map(
+            (button) =>
+              `<td${span} style="width:${span ? 100 : width}%;padding:2px">${button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT)}</td>`
+          )
+          .join('')}</tr>`
+      );
+    }
+    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+  }
+
+  /**
    * Builds a line of small print.
    *
    * @param {string} text Text (escaped).
@@ -831,7 +864,6 @@ const BloodandHonorMod = (() => {
       images: 'Bloedbeelde',
       status: 'Blood and Honor - Status',
       help: 'Blood and Honor - Opdragte',
-      ready: 'Blood and Honor is gereed',
     },
     menu: {
       blood: 'Bloed',
@@ -885,7 +917,7 @@ const BloodandHonorMod = (() => {
       default: 'Verstek',
       remove: 'Verwyder',
       addSelected: 'Voeg geselekteerde by',
-      helpHandout: 'Help-uitdeelstuk',
+      hideReady: 'Versteek by laai',
     },
     prompts: {
       clearAll: 'Verwyder die bloed op elke bladsy?',
@@ -956,7 +988,7 @@ const BloodandHonorMod = (() => {
       colour: 'Bloedkleur',
       playersClear: 'Spelers mag bloed skoonmaak',
       watch: 'Hou ander Mods se trefpuntveranderings dop',
-      startupMessage: 'Boodskap by aanvang',
+      showReadyMessage: 'Wys die gereed-boodskap by laai',
     },
     notes: {
       barDefault:
@@ -1065,7 +1097,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: 'Elke instelling is terug by sy verstekwaarde.',
       journalRebuilt: 'Die uitdeelstukke {help} en {deck} is herbou.',
-      startupVersion: 'Weergawe {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} is gereed.',
+      hint: 'Skakel "{setting}" in Instellings aan om elke keer as die API-sandput begin \'n kort gereed-kaart te sien.',
     },
     errors: {
       hint: 'Tik !blood help vir die opdragte.',
@@ -1232,8 +1267,8 @@ const BloodandHonorMod = (() => {
           levels: 'Bloedvlakke volgens deel van maksimum trefpunte. Sien !blood level.',
           amounts: 'Wat Lig, Matig en Swaar beteken. Sien !blood amount.',
           images: 'Die nege verstekbeelde en enige verdere beelde. Sien !blood image.',
-          startupMessage:
-            'Of ’n kaart aan die GM gefluister word wanneer die Mod begin: die weergawe, en knoppies vir die kieslys, die instellings en die Help-uitdeelstuk.',
+          showReadyMessage:
+            "Of 'n kaart elke keer as die Mod begin aan die SL gefluister word, met knoppies vir die kieslys, Hulp, Instellings en Versteek by laai. By verstek af.",
         },
       },
       api: {
@@ -1278,6 +1313,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'Tale',
         body: "Kies die taal op die Instellings-kaartjie of met !blood config language gevolg deur 'n kode.",
+        switch: "Klik op 'n kode om na daardie taal oor te skakel.",
         colLanguage: 'Taal',
         colNative: 'Eie naam',
         colCode: 'Kode',
@@ -1303,7 +1339,6 @@ const BloodandHonorMod = (() => {
       images: 'Imatges de sang',
       status: 'Blood and Honor - Estat',
       help: 'Blood and Honor - Ordres',
-      ready: 'Blood and Honor està a punt',
     },
     menu: {
       blood: 'Sang',
@@ -1357,7 +1392,7 @@ const BloodandHonorMod = (() => {
       default: 'Per defecte',
       remove: 'Elimina',
       addSelected: 'Afegeix la selecció',
-      helpHandout: "Document d'ajuda",
+      hideReady: 'Amaga en carregar',
     },
     prompts: {
       clearAll: 'Vols eliminar la sang de totes les pàgines?',
@@ -1428,7 +1463,7 @@ const BloodandHonorMod = (() => {
       colour: 'Color de la sang',
       playersClear: 'Els jugadors poden netejar la sang',
       watch: "Vigila els canvis de punts de vida d'altres Mods",
-      startupMessage: "Missatge d'inici",
+      showReadyMessage: 'Mostra el missatge de preparat en carregar',
     },
     notes: {
       barDefault:
@@ -1538,7 +1573,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: 'Tots els paràmetres han tornat al valor per defecte.',
       journalRebuilt: "S'han refet els documents {help} i {deck}.",
-      startupVersion: 'Versió {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} està a punt.',
+      hint: "Per veure una targeta breu cada vegada que s'inicia el sandbox de l'API, activa «{setting}» a Configuració.",
     },
     errors: {
       hint: 'Escriu !blood help per veure les ordres.',
@@ -1705,8 +1743,8 @@ const BloodandHonorMod = (() => {
           levels: 'Nivells de sang segons la part dels punts de vida màxims. Mira !blood level.',
           amounts: 'Què volen dir Lleu, Moderada i Abundant. Mira !blood amount.',
           images: "Les nou imatges per defecte i les que s'hi afegeixin. Mira !blood image.",
-          startupMessage:
-            "Si s'envia una targeta al GM quan el Mod s'inicia: la versió i botons per al menú, la configuració i el document d'ajuda.",
+          showReadyMessage:
+            "Si cada vegada que s'inicia el Mod es xiuxiueja al DJ una targeta amb botons per al menú, l'Ajuda, la Configuració i Amaga en carregar. Desactivat per defecte.",
         },
       },
       api: {
@@ -1751,6 +1789,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'Idiomes',
         body: "Tria l'idioma a la targeta Configuració o amb !blood config language seguit d'un codi.",
+        switch: 'Fes clic en un codi per canviar a aquella llengua.',
         colLanguage: 'Idioma',
         colNative: 'Nom propi',
         colCode: 'Codi',
@@ -1776,7 +1815,6 @@ const BloodandHonorMod = (() => {
       images: '血跡圖片',
       status: 'Blood and Honor - 狀態',
       help: 'Blood and Honor - 指令',
-      ready: 'Blood and Honor 已就緒',
     },
     menu: {
       blood: '血跡',
@@ -1830,7 +1868,7 @@ const BloodandHonorMod = (() => {
       default: '預設',
       remove: '移除',
       addSelected: '加入所選',
-      helpHandout: '說明講義',
+      hideReady: '載入時隱藏',
     },
     prompts: {
       clearAll: '要移除所有頁面上的血跡嗎？',
@@ -1901,7 +1939,7 @@ const BloodandHonorMod = (() => {
       colour: '血液顏色',
       playersClear: '玩家可清除血跡',
       watch: '監看其他 Mod 造成的生命值變動',
-      startupMessage: '啟動時的訊息',
+      showReadyMessage: '載入時顯示就緒訊息',
     },
     notes: {
       barDefault: '自動：找不到 DeathTracker 或 HealthColors 的狀態條，因此使用狀態條 1。',
@@ -2003,7 +2041,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}：{value}。',
       resetDone: '所有設定已還原為預設值。',
       journalRebuilt: '已重建講義 {help} 與 {deck}。',
-      startupVersion: '版本 {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} 已就緒。',
+      hint: '若要在每次 API 沙盒啟動時看到簡短的就緒卡片，請在設定中開啟「{setting}」。',
     },
     errors: {
       hint: '輸入 !blood help 查看指令。',
@@ -2165,8 +2206,8 @@ const BloodandHonorMod = (() => {
           levels: '依生命值上限比例劃分的血量等級。請見 !blood level。',
           amounts: '輕微、中等與大量各代表什麼。請見 !blood amount。',
           images: '九張預設圖片與任何額外圖片。請見 !blood image。',
-          startupMessage:
-            'Mod 啟動時是否以密語傳送卡片給 GM：版本，以及選單、設定與說明講義的按鈕。',
+          showReadyMessage:
+            '每次 Mod 啟動時，是否以密語傳給 GM 一張卡片，附有選單、說明、設定與「載入時隱藏」按鈕。預設為關閉。',
         },
       },
       api: {
@@ -2208,6 +2249,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: '語言',
         body: '可在「設定」卡片中選擇語言，或使用 !blood config language 加上語言代碼。',
+        switch: '點選代碼即可切換到該語言。',
         colLanguage: '語言',
         colNative: '原文名稱',
         colCode: '代碼',
@@ -2233,7 +2275,6 @@ const BloodandHonorMod = (() => {
       images: 'Obrázky krve',
       status: 'Blood and Honor - Stav',
       help: 'Blood and Honor - Příkazy',
-      ready: 'Blood and Honor je připraven',
     },
     menu: {
       blood: 'Krev',
@@ -2287,7 +2328,7 @@ const BloodandHonorMod = (() => {
       default: 'Výchozí',
       remove: 'Odebrat',
       addSelected: 'Přidat označené',
-      helpHandout: 'Příručka nápovědy',
+      hideReady: 'Skrýt při načtení',
     },
     prompts: {
       clearAll: 'Odstranit krev na všech stránkách?',
@@ -2358,7 +2399,7 @@ const BloodandHonorMod = (() => {
       colour: 'Barva krve',
       playersClear: 'Hráči smějí odstraňovat krev',
       watch: 'Sledovat změny životů od jiných Modů',
-      startupMessage: 'Zpráva při spuštění',
+      showReadyMessage: 'Zobrazit zprávu o připravenosti při načtení',
     },
     notes: {
       barDefault:
@@ -2465,7 +2506,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: 'Všechna nastavení jsou zpět na výchozích hodnotách.',
       journalRebuilt: 'Podklady {help} a {deck} byly znovu vytvořeny.',
-      startupVersion: 'Verze {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} je připraven.',
+      hint: 'Chcete-li při každém spuštění sandboxu API vidět krátkou kartu připravenosti, zapněte v Nastavení „{setting}“.',
     },
     errors: {
       hint: 'Příkazy zobrazíte napsáním !blood help.',
@@ -2632,8 +2676,8 @@ const BloodandHonorMod = (() => {
           levels: 'Úrovně krve podle podílu z maxima životů. Viz !blood level.',
           amounts: 'Co znamená Slabé, Střední a Silné. Viz !blood amount.',
           images: 'Devět výchozích obrázků a případné další. Viz !blood image.',
-          startupMessage:
-            'Zda se GM po spuštění Modu pošle šeptem karta: verze a tlačítka pro nabídku, nastavení a příručku nápovědy.',
+          showReadyMessage:
+            'Zda se při každém spuštění Modu pošle GM šeptem karta s tlačítky pro nabídku, Nápovědu, Nastavení a Skrýt při načtení. Ve výchozím stavu vypnuto.',
         },
       },
       api: {
@@ -2677,6 +2721,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'Jazyky',
         body: 'Jazyk zvolte na kartě Nastavení nebo příkazem !blood config language následovaným kódem.',
+        switch: 'Kliknutím na kód přepnete na daný jazyk.',
         colLanguage: 'Jazyk',
         colNative: 'Vlastní název',
         colCode: 'Kód',
@@ -2702,7 +2747,6 @@ const BloodandHonorMod = (() => {
       images: 'Blodbilleder',
       status: 'Blood and Honor - Status',
       help: 'Blood and Honor - Kommandoer',
-      ready: 'Blood and Honor er klar',
     },
     menu: {
       blood: 'Blod',
@@ -2756,7 +2800,7 @@ const BloodandHonorMod = (() => {
       default: 'Standard',
       remove: 'Fjern',
       addSelected: 'Tilføj markerede',
-      helpHandout: 'Hjælp-handout',
+      hideReady: 'Skjul ved indlæsning',
     },
     prompts: {
       clearAll: 'Fjern blodet på alle sider?',
@@ -2827,7 +2871,7 @@ const BloodandHonorMod = (() => {
       colour: 'Blodfarve',
       playersClear: 'Spillere må rydde blod',
       watch: "Hold øje med andre Mods' ændringer af hit points",
-      startupMessage: 'Besked ved opstart',
+      showReadyMessage: 'Vis klar-beskeden ved indlæsning',
     },
     notes: {
       barDefault:
@@ -2937,7 +2981,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: 'Alle indstillinger er tilbage på standard.',
       journalRebuilt: 'Genopbyggede handouts {help} og {deck}.',
-      startupVersion: 'Version {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} er klar.',
+      hint: 'Slå "{setting}" til under Indstillinger for at se et kort klar-kort, hver gang API-sandkassen starter.',
     },
     errors: {
       hint: 'Skriv !blood help for at se kommandoerne.',
@@ -3103,8 +3150,8 @@ const BloodandHonorMod = (() => {
           levels: 'Blodniveauer efter andel af maksimale hit points. Se !blood level.',
           amounts: 'Hvad Let, Moderat og Kraftig betyder. Se !blood amount.',
           images: 'De ni standardbilleder og eventuelle yderligere. Se !blood image.',
-          startupMessage:
-            'Om et kort hviskes til GM, når Mod’et starter: versionen og knapper til menuen, indstillingerne og Hjælp-handoutet.',
+          showReadyMessage:
+            'Om GM får hvisket et kort, hver gang Mod’en starter, med knapper til menuen, Hjælp, Indstillinger og Skjul ved indlæsning. Slået fra som standard.',
         },
       },
       api: {
@@ -3149,6 +3196,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'Sprog',
         body: 'Vælg sproget i panelet Indstillinger eller med !blood config language efterfulgt af en kode.',
+        switch: 'Klik på en kode for at skifte til det sprog.',
         colLanguage: 'Sprog',
         colNative: 'Eget navn',
         colCode: 'Kode',
@@ -3174,7 +3222,6 @@ const BloodandHonorMod = (() => {
       images: 'Bloedafbeeldingen',
       status: 'Blood and Honor - Status',
       help: 'Blood and Honor - Commando’s',
-      ready: 'Blood and Honor is klaar',
     },
     menu: {
       blood: 'Bloed',
@@ -3228,7 +3275,7 @@ const BloodandHonorMod = (() => {
       default: 'Standaard',
       remove: 'Verwijderen',
       addSelected: 'Selectie toevoegen',
-      helpHandout: 'Help-handout',
+      hideReady: 'Verbergen bij laden',
     },
     prompts: {
       clearAll: 'Het bloed op elke pagina verwijderen?',
@@ -3299,7 +3346,7 @@ const BloodandHonorMod = (() => {
       colour: 'Bloedkleur',
       playersClear: 'Spelers mogen bloed wissen',
       watch: 'Letten op hitpointwijzigingen van andere Mods',
-      startupMessage: 'Bericht bij het opstarten',
+      showReadyMessage: 'Klaar-bericht tonen bij laden',
     },
     notes: {
       barDefault:
@@ -3410,7 +3457,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: 'Elke instelling staat weer op de standaardwaarde.',
       journalRebuilt: 'De handouts {help} en {deck} zijn opnieuw opgebouwd.',
-      startupVersion: 'Versie {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} is klaar.',
+      hint: 'Zet "{setting}" aan bij Instellingen om elke keer dat de API-sandbox start een korte klaar-kaart te zien.',
     },
     errors: {
       hint: 'Typ !blood help voor de commando’s.',
@@ -3579,8 +3629,8 @@ const BloodandHonorMod = (() => {
           levels: 'Bloedniveaus per deel van de maximale hitpoints. Zie !blood level.',
           amounts: 'Wat Licht, Matig en Zwaar betekenen. Zie !blood amount.',
           images: 'De negen standaardafbeeldingen en eventuele extra. Zie !blood image.',
-          startupMessage:
-            'Of er bij het starten van de Mod een kaart naar de GM wordt gefluisterd: de versie en knoppen voor het menu, de instellingen en de Help-handout.',
+          showReadyMessage:
+            'Of de SL bij elke start van de Mod een kaart gefluisterd krijgt, met knoppen voor het menu, Help, Instellingen en Verbergen bij laden. Standaard uit.',
         },
       },
       api: {
@@ -3626,6 +3676,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'Talen',
         body: 'Kies de taal op de kaart Instellingen of met !blood config language gevolgd door een code.',
+        switch: 'Klik op een code om naar die taal over te schakelen.',
         colLanguage: 'Taal',
         colNative: 'Eigen naam',
         colCode: 'Code',
@@ -3651,7 +3702,6 @@ const BloodandHonorMod = (() => {
       images: 'Blood Images',
       status: 'Blood and Honor - Status',
       help: 'Blood and Honor - Commands',
-      ready: 'Blood and Honor is ready',
     },
     menu: {
       blood: 'Blood',
@@ -3705,7 +3755,7 @@ const BloodandHonorMod = (() => {
       default: 'Default',
       remove: 'Remove',
       addSelected: 'Add selected',
-      helpHandout: 'Help handout',
+      hideReady: 'Hide at load',
     },
     prompts: {
       clearAll: 'Remove the blood on every page?',
@@ -3776,7 +3826,7 @@ const BloodandHonorMod = (() => {
       colour: 'Blood colour',
       playersClear: 'Players may clear blood',
       watch: "Watch other Mods' hit point changes",
-      startupMessage: 'Message at start-up',
+      showReadyMessage: 'Show the ready message at load',
     },
     notes: {
       barDefault: 'Auto: no DeathTracker or HealthColors bar found, so bar 1 is used.',
@@ -3883,7 +3933,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: 'Every setting is back to its default.',
       journalRebuilt: 'Rebuilt the handouts {help} and {deck}.',
-      startupVersion: 'Version {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} is ready.',
+      hint: 'To see a short ready card each time the API sandbox starts, turn on "{setting}" in Settings.',
     },
     errors: {
       hint: 'Type !blood help for the commands.',
@@ -4048,8 +4101,8 @@ const BloodandHonorMod = (() => {
           levels: 'Blood levels by share of maximum hit points. See !blood level.',
           amounts: 'What Light, Moderate and Heavy mean. See !blood amount.',
           images: 'The nine default images and any further ones. See !blood image.',
-          startupMessage:
-            'Whether a card is whispered to the GM when the Mod starts: the version, and buttons for the menu, the settings and the Help handout.',
+          showReadyMessage:
+            'Whether a card is whispered to the GM each time the Mod starts, with buttons for the menu, Help, Settings and Hide at load. Off by default.',
         },
       },
       api: {
@@ -4094,6 +4147,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'Languages',
         body: 'Choose the language in the Settings card or with !blood config language followed by a code.',
+        switch: 'Click a code to switch to that language.',
         colLanguage: 'Language',
         colNative: 'Own name',
         colCode: 'Code',
@@ -4119,7 +4173,6 @@ const BloodandHonorMod = (() => {
       images: 'Verikuvat',
       status: 'Blood and Honor - Tila',
       help: 'Blood and Honor - Komennot',
-      ready: 'Blood and Honor on valmis',
     },
     menu: {
       blood: 'Veri',
@@ -4173,7 +4226,7 @@ const BloodandHonorMod = (() => {
       default: 'Oletus',
       remove: 'Poista',
       addSelected: 'Lisää valitut',
-      helpHandout: 'Ohje-handout',
+      hideReady: 'Piilota latauksessa',
     },
     prompts: {
       clearAll: 'Poistetaanko veri jokaiselta sivulta?',
@@ -4244,7 +4297,7 @@ const BloodandHonorMod = (() => {
       colour: 'Veren väri',
       playersClear: 'Pelaajat saavat poistaa verta',
       watch: 'Seuraa muiden Modien osumapistemuutoksia',
-      startupMessage: 'Viesti käynnistettäessä',
+      showReadyMessage: 'Näytä valmis-viesti latauksessa',
     },
     notes: {
       barDefault:
@@ -4353,7 +4406,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: 'Kaikki asetukset on palautettu oletuksiin.',
       journalRebuilt: 'Handoutit {help} ja {deck} luotiin uudelleen.',
-      startupVersion: 'Versio {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} on valmis.',
+      hint: 'Jos haluat nähdä lyhyen valmis-kortin aina, kun API-hiekkalaatikko käynnistyy, ota asetus ”{setting}” käyttöön Asetuksissa.',
     },
     errors: {
       hint: 'Kirjoita !blood help, niin näet komennot.',
@@ -4520,8 +4576,8 @@ const BloodandHonorMod = (() => {
           levels: 'Veritasot osuutena osumapisteiden enimmäismäärästä. Katso !blood level.',
           amounts: 'Mitä Kevyt, Kohtalainen ja Runsas tarkoittavat. Katso !blood amount.',
           images: 'Yhdeksän oletuskuvaa ja mahdolliset lisäkuvat. Katso !blood image.',
-          startupMessage:
-            'Kuiskataanko pelinjohtajalle kortti, kun Mod käynnistyy: versio sekä painikkeet valikkoon, asetuksiin ja ohje-handoutiin.',
+          showReadyMessage:
+            'Kuiskataanko pelinjohtajalle kortti aina, kun Mod käynnistyy, painikkeineen valikkoon, Ohjeeseen, Asetuksiin ja Piilota latauksessa -toimintoon. Oletuksena pois.',
         },
       },
       api: {
@@ -4566,6 +4622,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'Kielet',
         body: 'Valitse kieli Asetukset-kortista tai komennolla !blood config language, jonka perään tulee koodi.',
+        switch: 'Napsauta koodia vaihtaaksesi siihen kieleen.',
         colLanguage: 'Kieli',
         colNative: 'Oma nimi',
         colCode: 'Koodi',
@@ -4591,7 +4648,6 @@ const BloodandHonorMod = (() => {
       images: 'Images de sang',
       status: 'Blood and Honor - État',
       help: 'Blood and Honor - Commandes',
-      ready: 'Blood and Honor est prêt',
     },
     menu: {
       blood: 'Sang',
@@ -4645,7 +4701,7 @@ const BloodandHonorMod = (() => {
       default: 'Par défaut',
       remove: 'Retirer',
       addSelected: 'Ajouter la sélection',
-      helpHandout: "Document d'aide",
+      hideReady: 'Masquer au chargement',
     },
     prompts: {
       clearAll: 'Retirer le sang de toutes les pages ?',
@@ -4716,7 +4772,7 @@ const BloodandHonorMod = (() => {
       colour: 'Couleur du sang',
       playersClear: 'Les joueurs peuvent nettoyer le sang',
       watch: 'Surveiller les points de vie modifiés par les autres Mods',
-      startupMessage: 'Message au démarrage',
+      showReadyMessage: 'Afficher le message « prêt » au chargement',
     },
     notes: {
       barDefault:
@@ -4830,7 +4886,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting} : {value}.',
       resetDone: 'Tous les réglages sont revenus à leur valeur par défaut.',
       journalRebuilt: 'Aides de jeu {help} et {deck} recréées.',
-      startupVersion: 'Version {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} est prêt.',
+      hint: "Pour voir une courte carte « prêt » à chaque démarrage du bac à sable de l'API, activez « {setting} » dans les Réglages.",
     },
     errors: {
       hint: 'Tapez !blood help pour voir les commandes.',
@@ -5001,8 +5060,8 @@ const BloodandHonorMod = (() => {
           levels: 'Niveaux de sang par part des points de vie maximum. Voir !blood level.',
           amounts: 'Ce que signifient Léger, Modéré et Abondant. Voir !blood amount.',
           images: 'Les neuf images par défaut et les images supplémentaires. Voir !blood image.',
-          startupMessage:
-            "Indique si une carte est chuchotée au MJ au démarrage du Mod : la version, et des boutons pour le menu, les réglages et le document d'aide.",
+          showReadyMessage:
+            "Si une carte est chuchotée au MJ à chaque démarrage du Mod, avec des boutons pour le menu, l'Aide, les Réglages et Masquer au chargement. Désactivé par défaut.",
         },
       },
       api: {
@@ -5048,6 +5107,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'Langues',
         body: "Choisissez la langue dans la carte Réglages ou avec !blood config language suivi d'un code.",
+        switch: 'Cliquez sur un code pour passer à cette langue.',
         colLanguage: 'Langue',
         colNative: 'Nom dans la langue',
         colCode: 'Code',
@@ -5073,7 +5133,6 @@ const BloodandHonorMod = (() => {
       images: 'Blutbilder',
       status: 'Blood and Honor - Status',
       help: 'Blood and Honor - Befehle',
-      ready: 'Blood and Honor ist bereit',
     },
     menu: {
       blood: 'Blut',
@@ -5127,7 +5186,7 @@ const BloodandHonorMod = (() => {
       default: 'Standard',
       remove: 'Entfernen',
       addSelected: 'Auswahl hinzufügen',
-      helpHandout: 'Hilfe-Handout',
+      hideReady: 'Beim Laden ausblenden',
     },
     prompts: {
       clearAll: 'Das Blut auf allen Seiten entfernen?',
@@ -5198,7 +5257,7 @@ const BloodandHonorMod = (() => {
       colour: 'Blutfarbe',
       playersClear: 'Spieler dürfen Blut entfernen',
       watch: 'Trefferpunkt-Änderungen anderer Mods beobachten',
-      startupMessage: 'Meldung beim Start',
+      showReadyMessage: 'Bereit-Meldung beim Laden zeigen',
     },
     notes: {
       barDefault:
@@ -5310,7 +5369,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: 'Alle Einstellungen sind wieder auf dem Standard.',
       journalRebuilt: 'Die Handouts {help} und {deck} wurden neu erstellt.',
-      startupVersion: 'Version {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} ist bereit.',
+      hint: 'Um bei jedem Start der API-Sandbox eine kurze Bereit-Karte zu sehen, schalte „{setting}“ in den Einstellungen ein.',
     },
     errors: {
       hint: 'Gib !blood help für die Befehle ein.',
@@ -5479,8 +5541,8 @@ const BloodandHonorMod = (() => {
           levels: 'Blutstufen nach Anteil der maximalen Trefferpunkte. Siehe !blood level.',
           amounts: 'Was Leicht, Mittel und Stark bedeuten. Siehe !blood amount.',
           images: 'Die neun Standardbilder und alle weiteren. Siehe !blood image.',
-          startupMessage:
-            'Ob dem SL beim Start des Mods eine Karte zugeflüstert wird: die Version sowie Schaltflächen für das Menü, die Einstellungen und das Hilfe-Handout.',
+          showReadyMessage:
+            'Ob dem SL bei jedem Start der Mod eine Karte zugeflüstert wird, mit Schaltflächen für das Menü, die Hilfe, die Einstellungen und Beim Laden ausblenden. Standardmäßig aus.',
         },
       },
       api: {
@@ -5526,6 +5588,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'Sprachen',
         body: 'Wähle die Sprache in der Karte Einstellungen oder mit !blood config language gefolgt von einem Code.',
+        switch: 'Klicke auf einen Code, um zu dieser Sprache zu wechseln.',
         colLanguage: 'Sprache',
         colNative: 'Eigenname',
         colCode: 'Code',
@@ -5551,7 +5614,6 @@ const BloodandHonorMod = (() => {
       images: 'Εικόνες αίματος',
       status: 'Blood and Honor - Κατάσταση',
       help: 'Blood and Honor - Εντολές',
-      ready: 'Το Blood and Honor είναι έτοιμο',
     },
     menu: {
       blood: 'Αίμα',
@@ -5605,7 +5667,7 @@ const BloodandHonorMod = (() => {
       default: 'Προεπιλογή',
       remove: 'Αφαίρεση',
       addSelected: 'Προσθήκη επιλεγμένων',
-      helpHandout: 'Handout βοήθειας',
+      hideReady: 'Απόκρυψη κατά τη φόρτωση',
     },
     prompts: {
       clearAll: 'Να αφαιρεθεί το αίμα από όλες τις σελίδες;',
@@ -5676,7 +5738,7 @@ const BloodandHonorMod = (() => {
       colour: 'Χρώμα αίματος',
       playersClear: 'Οι παίκτες μπορούν να καθαρίζουν το αίμα',
       watch: 'Παρακολούθηση αλλαγών πόντων ζωής από άλλα Mod',
-      startupMessage: 'Μήνυμα κατά την εκκίνηση',
+      showReadyMessage: 'Εμφάνιση μηνύματος ετοιμότητας κατά τη φόρτωση',
     },
     notes: {
       barDefault:
@@ -5788,7 +5850,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: 'Όλες οι ρυθμίσεις επανήλθαν στις προεπιλογές τους.',
       journalRebuilt: 'Αναδημιουργήθηκαν τα handout {help} και {deck}.',
-      startupVersion: 'Έκδοση {version}',
+    },
+    ready: {
+      body: 'Το Blood and Honor {version} είναι έτοιμο.',
+      hint: 'Για να βλέπετε μια σύντομη κάρτα ετοιμότητας κάθε φορά που ξεκινά το sandbox του API, ενεργοποιήστε το «{setting}» στις Ρυθμίσεις.',
     },
     errors: {
       hint: 'Πληκτρολόγησε !blood help για τις εντολές.',
@@ -5958,8 +6023,8 @@ const BloodandHonorMod = (() => {
           amounts: 'Τι σημαίνουν Ελαφριά, Μέτρια και Βαριά. Δες το !blood amount.',
           images:
             'Οι εννέα προεπιλεγμένες εικόνες και όσες επιπλέον υπάρχουν. Δες το !blood image.',
-          startupMessage:
-            'Αν θα στέλνεται ψιθυριστά μια κάρτα στον GM όταν ξεκινά το Mod: η έκδοση και κουμπιά για το μενού, τις ρυθμίσεις και το handout βοήθειας.',
+          showReadyMessage:
+            'Αν ο GM λαμβάνει ψιθυριστά μια κάρτα κάθε φορά που ξεκινά το Mod, με κουμπιά για το μενού, τη Βοήθεια, τις Ρυθμίσεις και την Απόκρυψη κατά τη φόρτωση. Απενεργοποιημένο από προεπιλογή.',
         },
       },
       api: {
@@ -6005,6 +6070,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'Γλώσσες',
         body: 'Διάλεξε τη γλώσσα στην κάρτα Ρυθμίσεις ή με το !blood config language ακολουθούμενο από έναν κωδικό.',
+        switch: 'Κάντε κλικ σε έναν κωδικό για να αλλάξετε σε εκείνη τη γλώσσα.',
         colLanguage: 'Γλώσσα',
         colNative: 'Εγγενές όνομα',
         colCode: 'Κωδικός',
@@ -6030,7 +6096,6 @@ const BloodandHonorMod = (() => {
       images: 'תמונות דם',
       status: 'Blood and Honor - מצב',
       help: 'Blood and Honor - פקודות',
-      ready: 'Blood and Honor מוכן',
     },
     menu: {
       blood: 'דם',
@@ -6084,7 +6149,7 @@ const BloodandHonorMod = (() => {
       default: 'ברירת מחדל',
       remove: 'הסרה',
       addSelected: 'הוספת הנבחרים',
-      helpHandout: 'דף העזרה',
+      hideReady: 'הסתר בטעינה',
     },
     prompts: {
       clearAll: 'להסיר את הדם מכל העמודים?',
@@ -6155,7 +6220,7 @@ const BloodandHonorMod = (() => {
       colour: 'צבע הדם',
       playersClear: 'שחקנים רשאים לנקות דם',
       watch: 'מעקב אחר שינויי נקודות פגיעה של מודים אחרים',
-      startupMessage: 'הודעה בהפעלה',
+      showReadyMessage: 'הצג את הודעת המוכנות בטעינה',
     },
     notes: {
       barDefault: 'אוטומטי: לא נמצא פס של DeathTracker או של HealthColors, ולכן נעשה שימוש בפס 1.',
@@ -6259,7 +6324,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: 'כל ההגדרות חזרו לברירת המחדל.',
       journalRebuilt: 'דפי המידע {help} ו-{deck} נבנו מחדש.',
-      startupVersion: 'גרסה {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} מוכן.',
+      hint: 'כדי לראות כרטיס "מוכן" קצר בכל הפעלה של ארגז החול של ה-API, הפעילו את "{setting}" בהגדרות.',
     },
     errors: {
       hint: 'הקלידו !blood help כדי לראות את הפקודות.',
@@ -6422,8 +6490,8 @@ const BloodandHonorMod = (() => {
           levels: 'רמות דם לפי חלק מנקודות הפגיעה המרביות. ראו !blood level.',
           amounts: 'מה פירוש קל, בינוני וכבד. ראו !blood amount.',
           images: 'תשע תמונות ברירת המחדל וכל תמונה נוספת. ראו !blood image.',
-          startupMessage:
-            'האם נשלח כרטיס בלחישה למנחה כשהמוד מופעל: הגרסה, וכפתורים לתפריט, להגדרות ולדף העזרה.',
+          showReadyMessage:
+            'האם כרטיס נלחש למנהל המשחק בכל פעם שה-Mod מתחיל, עם כפתורים לתפריט, לעזרה, להגדרות ולהסתרה בטעינה. כבוי כברירת מחדל.',
         },
       },
       api: {
@@ -6466,6 +6534,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'שפות',
         body: 'בחרו את השפה בכרטיס הגדרות או בעזרת !blood config language ואחריו קוד.',
+        switch: 'לחצו על קוד כדי לעבור לשפה זו.',
         colLanguage: 'שפה',
         colNative: 'השם בשפה עצמה',
         colCode: 'קוד',
@@ -6491,7 +6560,6 @@ const BloodandHonorMod = (() => {
       images: 'Vérképek',
       status: 'Blood and Honor - Állapot',
       help: 'Blood and Honor - Parancsok',
-      ready: 'A Blood and Honor készen áll',
     },
     menu: {
       blood: 'Vér',
@@ -6545,7 +6613,7 @@ const BloodandHonorMod = (() => {
       default: 'Alapértelmezett',
       remove: 'Eltávolítás',
       addSelected: 'Kijelöltek hozzáadása',
-      helpHandout: 'Súgó handout',
+      hideReady: 'Elrejtés betöltéskor',
     },
     prompts: {
       clearAll: 'Eltávolítod a vért minden oldalról?',
@@ -6616,7 +6684,7 @@ const BloodandHonorMod = (() => {
       colour: 'Vér színe',
       playersClear: 'A játékosok letisztíthatják a vért',
       watch: 'Más Modok életerőpont-változásainak figyelése',
-      startupMessage: 'Üzenet indításkor',
+      showReadyMessage: 'Kész üzenet megjelenítése betöltéskor',
     },
     notes: {
       barDefault:
@@ -6728,7 +6796,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: 'Minden beállítás visszaállt az alapértelmezettre.',
       journalRebuilt: 'Újraépített segédletek: {help} és {deck}.',
-      startupVersion: 'Verzió: {version}',
+    },
+    ready: {
+      body: 'A Blood and Honor {version} készen áll.',
+      hint: 'Ha minden API-homokozó indításkor szeretnél egy rövid kész-kártyát látni, kapcsold be a Beállításokban ezt: „{setting}”.',
     },
     errors: {
       hint: 'A parancsokhoz írd be: !blood help.',
@@ -6896,8 +6967,8 @@ const BloodandHonorMod = (() => {
           levels: 'Vérszintek a maximális életerőpontok hányada szerint. Lásd: !blood level.',
           amounts: 'Mit jelent az Enyhe, a Közepes és az Erős. Lásd: !blood amount.',
           images: 'A kilenc alapértelmezett kép és a továbbiak. Lásd: !blood image.',
-          startupMessage:
-            'Kap-e a KM suttogott kártyát a Mod indulásakor: a verzió, valamint gombok a menühöz, a beállításokhoz és a súgó handouthoz.',
+          showReadyMessage:
+            'Kap-e a KM suttogva egy kártyát a Mod minden indulásakor, gombokkal a menühöz, a Súgóhoz, a Beállításokhoz és az Elrejtés betöltéskor lehetőséghez. Alapból ki van kapcsolva.',
         },
       },
       api: {
@@ -6942,6 +7013,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'Nyelvek',
         body: 'A nyelvet a Beállítások kártyán választhatod ki, vagy a !blood config language paranccsal, amelyet egy kód követ.',
+        switch: 'Kattints egy kódra az adott nyelvre váltáshoz.',
         colLanguage: 'Nyelv',
         colNative: 'Saját neve',
         colCode: 'Kód',
@@ -6967,7 +7039,6 @@ const BloodandHonorMod = (() => {
       images: 'Immagini del sangue',
       status: 'Blood and Honor - Stato',
       help: 'Blood and Honor - Comandi',
-      ready: 'Blood and Honor è pronto',
     },
     menu: {
       blood: 'Sangue',
@@ -7021,7 +7092,7 @@ const BloodandHonorMod = (() => {
       default: 'Predefinita',
       remove: 'Rimuovi',
       addSelected: 'Aggiungi selezionati',
-      helpHandout: 'Handout di aiuto',
+      hideReady: 'Nascondi al caricamento',
     },
     prompts: {
       clearAll: 'Rimuovere il sangue da tutte le pagine?',
@@ -7092,7 +7163,7 @@ const BloodandHonorMod = (() => {
       colour: 'Colore del sangue',
       playersClear: 'I giocatori possono pulire il sangue',
       watch: 'Controlla i punti ferita cambiati da altri Mod',
-      startupMessage: "Messaggio all'avvio",
+      showReadyMessage: 'Mostra il messaggio di pronto al caricamento',
     },
     notes: {
       barDefault:
@@ -7205,7 +7276,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: 'Ogni impostazione è tornata al valore predefinito.',
       journalRebuilt: 'Handout {help} e {deck} ricreati.',
-      startupVersion: 'Versione {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} è pronto.',
+      hint: "Per vedere una breve scheda di avvio ogni volta che parte la sandbox dell'API, attiva «{setting}» nelle Impostazioni.",
     },
     errors: {
       hint: 'Scrivi !blood help per vedere i comandi.',
@@ -7375,8 +7449,8 @@ const BloodandHonorMod = (() => {
           levels: 'Livelli di sangue per parte dei punti ferita massimi. Vedi !blood level.',
           amounts: 'Che cosa significano Leggero, Moderato e Abbondante. Vedi !blood amount.',
           images: 'Le nove immagini predefinite e quelle aggiunte. Vedi !blood image.',
-          startupMessage:
-            "Se all'avvio del Mod viene sussurrata una scheda al GM: la versione e i pulsanti per il menu, le impostazioni e l'handout di aiuto.",
+          showReadyMessage:
+            "Se al GM viene sussurrata una scheda a ogni avvio del Mod, con pulsanti per il menu, l'Aiuto, le Impostazioni e Nascondi al caricamento. Disattivato per impostazione predefinita.",
         },
       },
       api: {
@@ -7421,6 +7495,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'Lingue',
         body: 'Scegli la lingua nella scheda Impostazioni o con !blood config language seguito da un codice.',
+        switch: 'Fai clic su un codice per passare a quella lingua.',
         colLanguage: 'Lingua',
         colNative: 'Nome originale',
         colCode: 'Codice',
@@ -7446,7 +7521,6 @@ const BloodandHonorMod = (() => {
       images: '血の画像',
       status: 'Blood and Honor - 状況',
       help: 'Blood and Honor - コマンド',
-      ready: 'Blood and Honor の準備ができました',
     },
     menu: {
       blood: '血',
@@ -7500,7 +7574,7 @@ const BloodandHonorMod = (() => {
       default: 'デフォルト',
       remove: '削除',
       addSelected: '選択を追加',
-      helpHandout: 'ヘルプのハンドアウト',
+      hideReady: '読み込み時に隠す',
     },
     prompts: {
       clearAll: 'すべてのページの血を消しますか？',
@@ -7571,7 +7645,7 @@ const BloodandHonorMod = (() => {
       colour: '血の色',
       playersClear: 'プレイヤーが血を消せる',
       watch: '他の Mod によるヒット・ポイントの変化を監視',
-      startupMessage: '起動時のメッセージ',
+      showReadyMessage: '読み込み時に準備完了メッセージを表示',
     },
     notes: {
       barDefault:
@@ -7678,7 +7752,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}。',
       resetDone: 'すべての設定をデフォルトに戻しました。',
       journalRebuilt: 'ハンドアウト {help} と {deck} を再作成しました。',
-      startupVersion: 'バージョン {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} の準備ができました。',
+      hint: 'API サンドボックスが起動するたびに短い準備完了カードを表示するには、設定で「{setting}」をオンにしてください。',
     },
     errors: {
       hint: 'コマンドの一覧は !blood help と入力してください。',
@@ -7844,8 +7921,8 @@ const BloodandHonorMod = (() => {
           levels: '最大ヒット・ポイントに対する割合ごとの出血段階。 !blood level を参照。',
           amounts: '少量・中量・大量の意味。 !blood amount を参照。',
           images: '9 枚のデフォルト画像と追加した画像。 !blood image を参照。',
-          startupMessage:
-            'Mod の起動時に GM へカードをささやくかどうか: バージョンと、メニュー・設定・ヘルプのハンドアウトを開くボタン。',
+          showReadyMessage:
+            'Mod が起動するたびに、メニュー・ヘルプ・設定・「読み込み時に隠す」のボタン付きカードを GM にささやくかどうか。既定ではオフです。',
         },
       },
       api: {
@@ -7890,6 +7967,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: '言語',
         body: '言語は「設定」カードで選ぶか、 !blood config language にコードを続けて指定します。',
+        switch: 'コードをクリックするとその言語に切り替わります。',
         colLanguage: '言語',
         colNative: '現地語名',
         colCode: 'コード',
@@ -7915,7 +7993,6 @@ const BloodandHonorMod = (() => {
       images: '피 이미지',
       status: 'Blood and Honor - 상태',
       help: 'Blood and Honor - 명령어',
-      ready: 'Blood and Honor 준비 완료',
     },
     menu: {
       blood: '피',
@@ -7969,7 +8046,7 @@ const BloodandHonorMod = (() => {
       default: '기본값',
       remove: '제거',
       addSelected: '선택 항목 추가',
-      helpHandout: '도움말 핸드아웃',
+      hideReady: '불러올 때 숨기기',
     },
     prompts: {
       clearAll: '모든 페이지의 피를 지울까요?',
@@ -8040,7 +8117,7 @@ const BloodandHonorMod = (() => {
       colour: '피 색깔',
       playersClear: '플레이어가 피를 지울 수 있음',
       watch: '다른 Mod의 히트 포인트 변경 감시',
-      startupMessage: '시작 시 메시지',
+      showReadyMessage: '불러올 때 준비 메시지 표시',
     },
     notes: {
       barDefault: '자동: DeathTracker나 HealthColors의 바를 찾지 못해 바 1을 사용합니다.',
@@ -8145,7 +8222,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: '모든 설정을 기본값으로 되돌렸습니다.',
       journalRebuilt: '핸드아웃 {help} 및 {deck} 을(를) 다시 만들었습니다.',
-      startupVersion: '버전 {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} 준비 완료.',
+      hint: 'API 샌드박스가 시작될 때마다 짧은 준비 카드를 보려면 설정에서 "{setting}"을(를) 켜세요.',
     },
     errors: {
       hint: '명령어 목록을 보려면 !blood help 를 입력하세요.',
@@ -8311,8 +8391,8 @@ const BloodandHonorMod = (() => {
           levels: '최대 히트 포인트 비율에 따른 출혈 단계. !blood level 참고.',
           amounts: '적음, 보통, 많음의 의미. !blood amount 참고.',
           images: '기본 이미지 9개와 추가한 이미지. !blood image 참고.',
-          startupMessage:
-            'Mod가 시작될 때 GM에게 카드를 귓속말로 보낼지 여부: 버전과 메뉴, 설정, 도움말 핸드아웃 버튼.',
+          showReadyMessage:
+            'Mod가 시작될 때마다 메뉴, 도움말, 설정, 로드 시 숨기기 버튼이 있는 카드를 GM에게 귓속말로 보낼지 여부입니다. 기본값은 꺼짐입니다.',
         },
       },
       api: {
@@ -8356,6 +8436,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: '언어',
         body: '언어는 설정 카드에서 고르거나 !blood config language 뒤에 코드를 붙여 지정합니다.',
+        switch: '코드를 클릭하면 그 언어로 바뀝니다.',
         colLanguage: '언어',
         colNative: '원어 이름',
         colCode: '코드',
@@ -8381,7 +8462,6 @@ const BloodandHonorMod = (() => {
       images: 'Obrazy krwi',
       status: 'Blood and Honor - Stan',
       help: 'Blood and Honor - Polecenia',
-      ready: 'Blood and Honor jest gotowy',
     },
     menu: {
       blood: 'Krew',
@@ -8435,7 +8515,7 @@ const BloodandHonorMod = (() => {
       default: 'Domyślny',
       remove: 'Usuń',
       addSelected: 'Dodaj zaznaczone',
-      helpHandout: 'Handout pomocy',
+      hideReady: 'Ukryj przy wczytaniu',
     },
     prompts: {
       clearAll: 'Usunąć krew ze wszystkich stron?',
@@ -8506,7 +8586,7 @@ const BloodandHonorMod = (() => {
       colour: 'Kolor krwi',
       playersClear: 'Gracze mogą usuwać krew',
       watch: 'Śledź zmiany punktów wytrzymałości z innych Modów',
-      startupMessage: 'Wiadomość przy starcie',
+      showReadyMessage: 'Pokazuj komunikat gotowości przy wczytaniu',
     },
     notes: {
       barDefault:
@@ -8615,7 +8695,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: 'Wszystkie ustawienia wróciły do wartości domyślnych.',
       journalRebuilt: 'Odbudowano handouty {help} i {deck}.',
-      startupVersion: 'Wersja {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} jest gotowy.',
+      hint: 'Aby przy każdym uruchomieniu piaskownicy API widzieć krótką kartę gotowości, włącz „{setting}” w Ustawieniach.',
     },
     errors: {
       hint: 'Wpisz !blood help, aby zobaczyć polecenia.',
@@ -8784,8 +8867,8 @@ const BloodandHonorMod = (() => {
             'Poziomy krwi według części maksymalnych punktów wytrzymałości. Zobacz !blood level.',
           amounts: 'Co oznaczają ilości Lekka, Umiarkowana i Obfita. Zobacz !blood amount.',
           images: 'Dziewięć domyślnych obrazów i wszystkie dodatkowe. Zobacz !blood image.',
-          startupMessage:
-            'Czy po uruchomieniu Moda MG dostaje szeptem kartę: wersję oraz przyciski menu, ustawień i handoutu pomocy.',
+          showReadyMessage:
+            'Czy przy każdym uruchomieniu Moda MG dostaje szeptem kartę z przyciskami menu, Pomocy, Ustawień i Ukryj przy wczytaniu. Domyślnie wyłączone.',
         },
       },
       api: {
@@ -8830,6 +8913,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'Języki',
         body: 'Wybierz język na karcie Ustawienia albo poleceniem !blood config language z kodem języka.',
+        switch: 'Kliknij kod, aby przełączyć na ten język.',
         colLanguage: 'Język',
         colNative: 'Nazwa własna',
         colCode: 'Kod',
@@ -8855,7 +8939,6 @@ const BloodandHonorMod = (() => {
       images: 'Imagens de sangue',
       status: 'Blood and Honor - Estado',
       help: 'Blood and Honor - Comandos',
-      ready: 'Blood and Honor está pronto',
     },
     menu: {
       blood: 'Sangue',
@@ -8909,7 +8992,7 @@ const BloodandHonorMod = (() => {
       default: 'Predefinição',
       remove: 'Remover',
       addSelected: 'Adicionar selecionados',
-      helpHandout: 'Handout de ajuda',
+      hideReady: 'Ocultar ao carregar',
     },
     prompts: {
       clearAll: 'Remover o sangue de todas as páginas?',
@@ -8980,7 +9063,7 @@ const BloodandHonorMod = (() => {
       colour: 'Cor do sangue',
       playersClear: 'Os jogadores podem limpar o sangue',
       watch: 'Vigiar alterações de pontos de vida de outros Mods',
-      startupMessage: 'Mensagem ao iniciar',
+      showReadyMessage: 'Mostrar a mensagem de pronto ao carregar',
     },
     notes: {
       barDefault:
@@ -9091,7 +9174,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: 'Todas as definições voltaram aos valores predefinidos.',
       journalRebuilt: 'Handouts recriados: {help} e {deck}.',
-      startupVersion: 'Versão {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} está pronto.',
+      hint: 'Para ver um cartão curto de pronto sempre que a sandbox da API arrancar, ative "{setting}" nas Definições.',
     },
     errors: {
       hint: 'Escreva !blood help para ver os comandos.',
@@ -9259,8 +9345,8 @@ const BloodandHonorMod = (() => {
           levels: 'Níveis de sangue por fração dos pontos de vida máximos. Veja !blood level.',
           amounts: 'O que significam Ligeiro, Moderado e Intenso. Veja !blood amount.',
           images: 'As nove imagens predefinidas e as adicionais. Veja !blood image.',
-          startupMessage:
-            'Se é sussurrado um cartão ao GM quando o Mod arranca: a versão e botões para o menu, as definições e o handout de ajuda.',
+          showReadyMessage:
+            'Se um cartão é sussurrado ao mestre sempre que o Mod arranca, com botões para o menu, a Ajuda, as Definições e Ocultar ao carregar. Desativado por predefinição.',
         },
       },
       api: {
@@ -9306,6 +9392,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'Idiomas',
         body: 'Escolha o idioma no cartão Definições ou com !blood config language seguido de um código.',
+        switch: 'Clique num código para mudar para esse idioma.',
         colLanguage: 'Idioma',
         colNative: 'Nome próprio',
         colCode: 'Código',
@@ -9331,7 +9418,6 @@ const BloodandHonorMod = (() => {
       images: 'Imagens de sangue',
       status: 'Blood and Honor - Situação',
       help: 'Blood and Honor - Comandos',
-      ready: 'Blood and Honor está pronto',
     },
     menu: {
       blood: 'Sangue',
@@ -9385,7 +9471,7 @@ const BloodandHonorMod = (() => {
       default: 'Padrão',
       remove: 'Remover',
       addSelected: 'Adicionar selecionados',
-      helpHandout: 'Handout de ajuda',
+      hideReady: 'Ocultar ao carregar',
     },
     prompts: {
       clearAll: 'Remover o sangue de todas as páginas?',
@@ -9456,7 +9542,7 @@ const BloodandHonorMod = (() => {
       colour: 'Cor do sangue',
       playersClear: 'Jogadores podem limpar o sangue',
       watch: 'Observar mudanças de pontos de vida de outros Mods',
-      startupMessage: 'Mensagem ao iniciar',
+      showReadyMessage: 'Mostrar a mensagem de pronto ao carregar',
     },
     notes: {
       barDefault:
@@ -9566,7 +9652,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: 'Todas as configurações voltaram ao padrão.',
       journalRebuilt: 'Handouts recriados: {help} e {deck}.',
-      startupVersion: 'Versão {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} está pronto.',
+      hint: 'Para ver um cartão curto de pronto sempre que o sandbox da API iniciar, ative "{setting}" em Configurações.',
     },
     errors: {
       hint: 'Digite !blood help para ver os comandos.',
@@ -9734,8 +9823,8 @@ const BloodandHonorMod = (() => {
           levels: 'Níveis de sangue por fração dos pontos de vida máximos. Veja !blood level.',
           amounts: 'O que significam Leve, Moderado e Intenso. Veja !blood amount.',
           images: 'As nove imagens padrão e as adicionais. Veja !blood image.',
-          startupMessage:
-            'Se um cartão é sussurrado ao GM quando o Mod inicia: a versão e botões para o menu, as configurações e o handout de ajuda.',
+          showReadyMessage:
+            'Se um cartão é sussurrado ao mestre sempre que o Mod inicia, com botões para o menu, a Ajuda, as Configurações e Ocultar ao carregar. Desativado por padrão.',
         },
       },
       api: {
@@ -9781,6 +9870,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'Idiomas',
         body: 'Escolha o idioma no cartão Configurações ou com !blood config language seguido de um código.',
+        switch: 'Clique em um código para mudar para esse idioma.',
         colLanguage: 'Idioma',
         colNative: 'Nome próprio',
         colCode: 'Código',
@@ -9806,7 +9896,6 @@ const BloodandHonorMod = (() => {
       images: 'Изображения крови',
       status: 'Blood and Honor - Состояние',
       help: 'Blood and Honor - Команды',
-      ready: 'Blood and Honor готов к работе',
     },
     menu: {
       blood: 'Кровь',
@@ -9860,7 +9949,7 @@ const BloodandHonorMod = (() => {
       default: 'По умолчанию',
       remove: 'Удалить',
       addSelected: 'Добавить выбранные',
-      helpHandout: 'Раздатка справки',
+      hideReady: 'Скрыть при загрузке',
     },
     prompts: {
       clearAll: 'Убрать кровь на всех страницах?',
@@ -9931,7 +10020,7 @@ const BloodandHonorMod = (() => {
       colour: 'Цвет крови',
       playersClear: 'Игроки могут убирать кровь',
       watch: 'Следить за изменениями хитов от других модов',
-      startupMessage: 'Сообщение при запуске',
+      showReadyMessage: 'Показывать сообщение о готовности при загрузке',
     },
     notes: {
       barDefault: 'Авто: полоска DeathTracker или HealthColors не найдена, используется полоска 1.',
@@ -10040,7 +10129,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: 'Все настройки возвращены к значениям по умолчанию.',
       journalRebuilt: 'Раздаточные материалы пересозданы: {help} и {deck}.',
-      startupVersion: 'Версия {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} готов.',
+      hint: 'Чтобы при каждом запуске песочницы API видеть короткую карточку готовности, включите «{setting}» в Настройках.',
     },
     errors: {
       hint: 'Введите !blood help, чтобы увидеть команды.',
@@ -10208,8 +10300,8 @@ const BloodandHonorMod = (() => {
           levels: 'Уровни крови по доле от максимума хитов. Смотрите !blood level.',
           amounts: 'Что означают «Слабое», «Умеренное» и «Сильное». Смотрите !blood amount.',
           images: 'Девять стандартных изображений и все дополнительные. Смотрите !blood image.',
-          startupMessage:
-            'Отправлять ли GM шёпотом карточку при запуске Мода: версия и кнопки меню, настроек и раздатки справки.',
+          showReadyMessage:
+            'Отправлять ли ведущему шёпотом карточку при каждом запуске Мода, с кнопками меню, справки, настроек и «Скрыть при загрузке». По умолчанию выключено.',
         },
       },
       api: {
@@ -10254,6 +10346,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'Языки',
         body: 'Выберите язык в карточке «Настройки» или командой !blood config language, указав код.',
+        switch: 'Нажмите на код, чтобы переключиться на этот язык.',
         colLanguage: 'Язык',
         colNative: 'Самоназвание',
         colCode: 'Код',
@@ -10279,7 +10372,6 @@ const BloodandHonorMod = (() => {
       images: 'Imágenes de sangre',
       status: 'Blood and Honor - Estado',
       help: 'Blood and Honor - Comandos',
-      ready: 'Blood and Honor está listo',
     },
     menu: {
       blood: 'Sangre',
@@ -10333,7 +10425,7 @@ const BloodandHonorMod = (() => {
       default: 'Por defecto',
       remove: 'Quitar',
       addSelected: 'Añadir selección',
-      helpHandout: 'Handout de ayuda',
+      hideReady: 'Ocultar al cargar',
     },
     prompts: {
       clearAll: '¿Quitar la sangre de todas las páginas?',
@@ -10404,7 +10496,7 @@ const BloodandHonorMod = (() => {
       colour: 'Color de la sangre',
       playersClear: 'Los jugadores pueden limpiar la sangre',
       watch: 'Vigilar los cambios de puntos de golpe de otros Mods',
-      startupMessage: 'Mensaje al iniciar',
+      showReadyMessage: 'Mostrar el mensaje de listo al cargar',
     },
     notes: {
       barDefault:
@@ -10516,7 +10608,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: 'Todos los ajustes han vuelto a sus valores por defecto.',
       journalRebuilt: 'Se han reconstruido los handouts {help} y {deck}.',
-      startupVersion: 'Versión {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} está listo.',
+      hint: 'Para ver una tarjeta breve cada vez que se inicie el sandbox de la API, activa «{setting}» en Ajustes.',
     },
     errors: {
       hint: 'Escribe !blood help para ver los comandos.',
@@ -10684,8 +10779,8 @@ const BloodandHonorMod = (() => {
             'Niveles de sangre según la parte de los puntos de golpe máximos. Consulta !blood level.',
           amounts: 'Qué significan Leve, Moderada y Abundante. Consulta !blood amount.',
           images: 'Las nueve imágenes por defecto y las añadidas. Consulta !blood image.',
-          startupMessage:
-            'Si se susurra una tarjeta al GM cuando se inicia el Mod: la versión y botones para el menú, los ajustes y el handout de ayuda.',
+          showReadyMessage:
+            'Si se susurra al DJ una tarjeta cada vez que se inicia el Mod, con botones para el menú, la Ayuda, los Ajustes y Ocultar al cargar. Desactivado por defecto.',
         },
       },
       api: {
@@ -10731,6 +10826,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'Idiomas',
         body: 'Elige el idioma en la tarjeta Ajustes o con !blood config language seguido de un código.',
+        switch: 'Haz clic en un código para cambiar a ese idioma.',
         colLanguage: 'Idioma',
         colNative: 'Nombre propio',
         colCode: 'Código',
@@ -10756,7 +10852,6 @@ const BloodandHonorMod = (() => {
       images: 'Blodbilder',
       status: 'Blood and Honor - Status',
       help: 'Blood and Honor - Kommandon',
-      ready: 'Blood and Honor är redo',
     },
     menu: {
       blood: 'Blod',
@@ -10810,7 +10905,7 @@ const BloodandHonorMod = (() => {
       default: 'Standard',
       remove: 'Ta bort',
       addSelected: 'Lägg till markerade',
-      helpHandout: 'Hjälp-handout',
+      hideReady: 'Dölj vid laddning',
     },
     prompts: {
       clearAll: 'Ta bort blodet på alla sidor?',
@@ -10881,7 +10976,7 @@ const BloodandHonorMod = (() => {
       colour: 'Blodfärg',
       playersClear: 'Spelare får rensa blod',
       watch: 'Bevaka andra Mods ändringar av kroppspoäng',
-      startupMessage: 'Meddelande vid start',
+      showReadyMessage: 'Visa klar-meddelandet vid laddning',
     },
     notes: {
       barDefault:
@@ -10991,7 +11086,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: 'Alla inställningar är återställda till standard.',
       journalRebuilt: 'Handouterna {help} och {deck} har byggts om.',
-      startupVersion: 'Version {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} är redo.',
+      hint: 'Slå på "{setting}" under Inställningar för att se ett kort klar-kort varje gång API-sandlådan startar.',
     },
     errors: {
       hint: 'Skriv !blood help för att se kommandona.',
@@ -11157,8 +11255,8 @@ const BloodandHonorMod = (() => {
           levels: 'Blodnivåer efter andel av maximala kroppspoäng. Se !blood level.',
           amounts: 'Vad Lätt, Måttlig och Kraftig betyder. Se !blood amount.',
           images: 'De nio standardbilderna och eventuella ytterligare bilder. Se !blood image.',
-          startupMessage:
-            'Om ett kort viskas till GM när modden startar: versionen och knappar för menyn, inställningarna och hjälp-handouten.',
+          showReadyMessage:
+            'Om SL får ett kort viskat varje gång Moden startar, med knappar för menyn, Hjälp, Inställningar och Dölj vid inläsning. Av som standard.',
         },
       },
       api: {
@@ -11204,6 +11302,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'Språk',
         body: 'Välj språk på kortet Inställningar eller med !blood config language följt av en kod.',
+        switch: 'Klicka på en kod för att byta till det språket.',
         colLanguage: 'Språk',
         colNative: 'Eget namn',
         colCode: 'Kod',
@@ -11229,7 +11328,6 @@ const BloodandHonorMod = (() => {
       images: 'Kan Görselleri',
       status: 'Blood and Honor - Durum',
       help: 'Blood and Honor - Komutlar',
-      ready: 'Blood and Honor hazır',
     },
     menu: {
       blood: 'Kan',
@@ -11283,7 +11381,7 @@ const BloodandHonorMod = (() => {
       default: 'Varsayılan',
       remove: 'Kaldır',
       addSelected: 'Seçilileri ekle',
-      helpHandout: 'Yardım el notu',
+      hideReady: 'Yüklemede gizle',
     },
     prompts: {
       clearAll: 'Tüm sayfalardaki kan kaldırılsın mı?',
@@ -11354,7 +11452,7 @@ const BloodandHonorMod = (() => {
       colour: 'Kan rengi',
       playersClear: 'Oyuncular kanı temizleyebilir',
       watch: "Diğer Mod'ların can puanı değişikliklerini izle",
-      startupMessage: 'Başlangıç mesajı',
+      showReadyMessage: 'Yüklemede hazır mesajını göster',
     },
     notes: {
       barDefault:
@@ -11462,7 +11560,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: 'Tüm ayarlar varsayılana döndü.',
       journalRebuilt: '{help} ve {deck} el notları yeniden oluşturuldu.',
-      startupVersion: 'Sürüm {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} hazır.',
+      hint: 'API korumalı alanı her başladığında kısa bir hazır kartı görmek için Ayarlar\'da "{setting}" seçeneğini açın.',
     },
     errors: {
       hint: 'Komutlar için !blood help yazın.',
@@ -11628,8 +11729,8 @@ const BloodandHonorMod = (() => {
           levels: 'En yüksek can puanının oranına göre kan seviyeleri. Bkz. !blood level.',
           amounts: 'Hafif, Orta ve Ağır ne anlama gelir. Bkz. !blood amount.',
           images: 'Dokuz varsayılan görsel ve varsa ek görseller. Bkz. !blood image.',
-          startupMessage:
-            'Mod başladığında GM’ye fısıltıyla bir kart gönderilip gönderilmeyeceği: sürüm ile menü, ayarlar ve Yardım el notu düğmeleri.',
+          showReadyMessage:
+            "Mod her başladığında GM'ye menü, Yardım, Ayarlar ve Yüklemede gizle düğmeleri olan bir kartın fısıldanıp fısıldanmayacağı. Varsayılan olarak kapalı.",
         },
       },
       api: {
@@ -11674,6 +11775,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'Diller',
         body: 'Dili Ayarlar kartından ya da !blood config language ve ardından bir kod yazarak seçin.',
+        switch: 'O dile geçmek için bir koda tıklayın.',
         colLanguage: 'Dil',
         colNative: 'Kendi adı',
         colCode: 'Kod',
@@ -11699,7 +11801,6 @@ const BloodandHonorMod = (() => {
       images: 'Зображення крові',
       status: 'Blood and Honor - Стан',
       help: 'Blood and Honor - Команди',
-      ready: 'Blood and Honor готовий до роботи',
     },
     menu: {
       blood: 'Кров',
@@ -11753,7 +11854,7 @@ const BloodandHonorMod = (() => {
       default: 'Стандартне',
       remove: 'Вилучити',
       addSelected: 'Додати вибране',
-      helpHandout: 'Роздатка довідки',
+      hideReady: 'Сховати під час завантаження',
     },
     prompts: {
       clearAll: 'Прибрати кров на всіх сторінках?',
@@ -11824,7 +11925,7 @@ const BloodandHonorMod = (() => {
       colour: 'Колір крові',
       playersClear: 'Гравці можуть прибирати кров',
       watch: 'Стежити за змінами хітів від інших модів',
-      startupMessage: 'Повідомлення під час запуску',
+      showReadyMessage: 'Показувати повідомлення про готовність під час завантаження',
     },
     notes: {
       barDefault:
@@ -11932,7 +12033,10 @@ const BloodandHonorMod = (() => {
       settingChanged: '{setting}: {value}.',
       resetDone: 'Усі налаштування повернуто до стандартних.',
       journalRebuilt: 'Роздатки {help} і {deck} перебудовано.',
-      startupVersion: 'Версія {version}',
+    },
+    ready: {
+      body: 'Blood and Honor {version} готовий.',
+      hint: 'Щоб бачити коротку картку готовності під час кожного запуску пісочниці API, увімкніть «{setting}» у Налаштуваннях.',
     },
     errors: {
       hint: 'Введіть !blood help, щоб побачити команди.',
@@ -12099,8 +12203,8 @@ const BloodandHonorMod = (() => {
           levels: 'Рівні крові за часткою максимуму хітів. Див. !blood level.',
           amounts: 'Що означають Легка, Помірна та Сильна. Див. !blood amount.',
           images: "Дев'ять стандартних зображень і всі додаткові. Див. !blood image.",
-          startupMessage:
-            'Чи надсилати GM пошепки картку під час запуску Мода: версія та кнопки меню, налаштувань і роздатки довідки.',
+          showReadyMessage:
+            'Чи надсилати ведучому пошепки картку під час кожного запуску Мода, з кнопками меню, довідки, налаштувань і «Сховати під час завантаження». Типово вимкнено.',
         },
       },
       api: {
@@ -12145,6 +12249,7 @@ const BloodandHonorMod = (() => {
       languages: {
         heading: 'Мови',
         body: 'Оберіть мову на картці «Налаштування» або командою !blood config language, після якої йде код.',
+        switch: 'Натисніть код, щоб перейти на цю мову.',
         colLanguage: 'Мова',
         colNative: 'Власна назва',
         colCode: 'Код',
@@ -12816,7 +12921,11 @@ const BloodandHonorMod = (() => {
    * @returns {object} Settings.
    */
   function cleanSettings(raw) {
-    const stored = recordOf(raw);
+    const stored = { ...recordOf(raw) };
+    // 1.0.0 called the ready message "startupMessage".
+    if (!('showReadyMessage' in stored) && 'startupMessage' in stored) {
+      stored.showReadyMessage = stored.startupMessage;
+    }
     const settings = {};
     for (const key of Object.keys(DEFAULT_SETTINGS)) {
       const checked = checkSetting(key, key in stored ? stored[key] : DEFAULT_SETTINGS[key]);
@@ -12846,7 +12955,8 @@ const BloodandHonorMod = (() => {
       rules: cleanRules(raw.rules),
       pages: cleanPages(raw.pages),
       decals: cleanDecals(raw.decals),
-      notices: { ...base.notices, ...recordOf(raw.notices) },
+      // A stored state means the Mod has run here before: no welcome card.
+      notices: { ...base.notices, installed: true, ...recordOf(raw.notices) },
       nextGroup: Number.isInteger(raw.nextGroup) && raw.nextGroup > 0 ? raw.nextGroup : 1,
       last: isRecord(raw.last) && typeof raw.last.pageId === 'string' ? raw.last : null,
     };
@@ -14659,7 +14769,7 @@ const BloodandHonorMod = (() => {
 
   // The settings card's sections and what is in each.
   const SETTING_SECTIONS = [
-    ['general', ['enabled', 'bleeders', 'colour', 'language', 'startupMessage']],
+    ['general', ['enabled', 'bleeders', 'colour', 'language', 'showReadyMessage']],
     ['hp', ['hpBar', 'followBloodied', 'watch']],
     ['blood', ['spatter', 'trail', 'pool', 'poolOn', 'trailSpacing', 'trailMax']],
     ['limits', ['pageCap', 'lifetime', 'playersClear']],
@@ -16307,6 +16417,100 @@ const BloodandHonorMod = (() => {
     }
   }
 
+  // The welcome card (first install) and the ready card (each sandbox start,
+  // when the GM turns on "Ready message at load"). House pattern shared by
+  // MidNiteShadow7's Mods: off by default; Menu, Help, Settings and
+  // Hide-at-load buttons.
+
+  /**
+   * Returns a button that opens the Help handout, or runs `help` when the
+   * handout is missing.
+   *
+   * @param {string} lang Locale.
+   * @returns {string} HTML anchor.
+   */
+  function helpButton(lang) {
+    return buildSecondaryButton(t('buttons.help', lang), helpHandoutLink() || `${COMMAND} help`);
+  }
+
+  /**
+   * Builds the "<Mod> <version> is ready." line.
+   *
+   * @param {string} lang Locale.
+   * @returns {string} HTML.
+   */
+  function readyLine(lang) {
+    return `<div><strong>${escapeHtml(t('ready.body', lang, { version: SCRIPT_VERSION }))}</strong></div>`;
+  }
+
+  /**
+   * Builds the ready card's body.
+   *
+   * @returns {string[]} HTML parts.
+   */
+  function buildReadyBody() {
+    const lang = getLang();
+    return [
+      readyLine(lang),
+      buildButtonGrid(
+        [
+          buildButton(t('buttons.menu', lang), COMMAND),
+          helpButton(lang),
+          buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} config`),
+          buildSecondaryButton(
+            t('buttons.hideReady', lang),
+            `${COMMAND} config showReadyMessage off`
+          ),
+        ],
+        2
+      ),
+    ];
+  }
+
+  /**
+   * Builds the welcome card's body (first install only).
+   *
+   * @returns {string[]} HTML parts.
+   */
+  function buildWelcomeBody() {
+    const lang = getLang();
+    return [
+      readyLine(lang),
+      `<div>${t('messages.readyHint', lang, { command: COMMAND })}</div>`,
+      buildButtonGrid(
+        [
+          buildButton(t('buttons.menu', lang), COMMAND),
+          buildButton(t('buttons.status', lang), `${COMMAND} status`),
+          helpButton(lang),
+          buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} config`),
+        ],
+        2
+      ),
+      buildNote(t('ready.hint', lang, { setting: t('settings.showReadyMessage', lang) })),
+    ];
+  }
+
+  /**
+   * Whispers the GM the welcome card on first install, or the ready card when
+   * the setting is on. Call once from the ready handler, after the handouts
+   * are made (so the Help button can open the Help handout).
+   *
+   * @returns {'welcome'|'ready'|''} Which card was sent.
+   */
+  function sendStartMessage() {
+    const s = getState();
+    if (!s.notices.installed) {
+      s.notices.installed = true;
+      whisper(null, SCRIPT_NAME, buildWelcomeBody());
+      return 'welcome';
+    }
+    if (getSettings().showReadyMessage) {
+      whisper(null, SCRIPT_NAME, buildReadyBody());
+      return 'ready';
+    }
+    return '';
+  }
+
   // Catches hit point damage that Roll20 never reports. Roll20 raises no
   // change:graphic event when another Mod (AlterBars, for example) sets a token
   // bar, so the hit points of tokens on the pages someone is on are remembered
@@ -16634,31 +16838,6 @@ const BloodandHonorMod = (() => {
   }
 
   /**
-   * Whispers the start-up card to the GM when the Start-up message setting is
-   * on: the version, and buttons for the menu, the settings and the Help
-   * handout. A new install also gets a line saying what the Mod does. With the
-   * setting off nothing is sent.
-   *
-   * @param {boolean} fresh True the first time the Mod runs in a game.
-   * @returns {void}
-   */
-  function showStartup(fresh) {
-    if (!getSettings().startupMessage) {
-      return;
-    }
-    const lang = getLang();
-    const help = helpHandoutLink();
-    whisper(null, t('titles.ready', lang), [
-      `<div>${escapeHtml(t('messages.startupVersion', lang, { version: SCRIPT_VERSION }))}</div>`,
-      fresh ? `<div>${t('messages.readyHint', lang, { command: COMMAND })}</div>` : '',
-      buildDivider(),
-      buildButton(t('buttons.menu', lang), COMMAND),
-      buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} config`),
-      help ? buildSecondaryButton(t('buttons.helpHandout', lang), help) : '',
-    ]);
-  }
-
-  /**
    * Starts Blood and Honor once Roll20 is ready.
    *
    * @returns {void}
@@ -16668,7 +16847,7 @@ const BloodandHonorMod = (() => {
       return;
     }
     started = true;
-    const { fresh } = initialiseState();
+    initialiseState();
     applyGlobalConfig();
     on('chat:message', guarded('chat:message', handleChat));
     on('chat:message', guarded('watch', handleApiCommand));
@@ -16710,7 +16889,7 @@ const BloodandHonorMod = (() => {
     log(
       `-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] <=- ${sandboxNote}`
     );
-    showStartup(fresh);
+    sendStartMessage();
   }
 
   on('ready', start);

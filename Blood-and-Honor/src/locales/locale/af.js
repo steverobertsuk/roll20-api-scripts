@@ -7,7 +7,6 @@ export default {
     images: 'Bloedbeelde',
     status: 'Blood and Honor - Status',
     help: 'Blood and Honor - Opdragte',
-    ready: 'Blood and Honor is gereed',
   },
   menu: {
     blood: 'Bloed',
@@ -61,7 +60,7 @@ export default {
     default: 'Verstek',
     remove: 'Verwyder',
     addSelected: 'Voeg geselekteerde by',
-    helpHandout: 'Help-uitdeelstuk',
+    hideReady: 'Versteek by laai',
   },
   prompts: {
     clearAll: 'Verwyder die bloed op elke bladsy?',
@@ -132,7 +131,7 @@ export default {
     colour: 'Bloedkleur',
     playersClear: 'Spelers mag bloed skoonmaak',
     watch: 'Hou ander Mods se trefpuntveranderings dop',
-    startupMessage: 'Boodskap by aanvang',
+    showReadyMessage: 'Wys die gereed-boodskap by laai',
   },
   notes: {
     barDefault:
@@ -241,7 +240,10 @@ export default {
     settingChanged: '{setting}: {value}.',
     resetDone: 'Elke instelling is terug by sy verstekwaarde.',
     journalRebuilt: 'Die uitdeelstukke {help} en {deck} is herbou.',
-    startupVersion: 'Weergawe {version}',
+  },
+  ready: {
+    body: 'Blood and Honor {version} is gereed.',
+    hint: 'Skakel "{setting}" in Instellings aan om elke keer as die API-sandput begin \'n kort gereed-kaart te sien.',
   },
   errors: {
     hint: 'Tik !blood help vir die opdragte.',
@@ -408,8 +410,8 @@ export default {
         levels: 'Bloedvlakke volgens deel van maksimum trefpunte. Sien !blood level.',
         amounts: 'Wat Lig, Matig en Swaar beteken. Sien !blood amount.',
         images: 'Die nege verstekbeelde en enige verdere beelde. Sien !blood image.',
-        startupMessage:
-          'Of ’n kaart aan die GM gefluister word wanneer die Mod begin: die weergawe, en knoppies vir die kieslys, die instellings en die Help-uitdeelstuk.',
+        showReadyMessage:
+          "Of 'n kaart elke keer as die Mod begin aan die SL gefluister word, met knoppies vir die kieslys, Hulp, Instellings en Versteek by laai. By verstek af.",
       },
     },
     api: {
@@ -454,6 +456,7 @@ export default {
     languages: {
       heading: 'Tale',
       body: "Kies die taal op die Instellings-kaartjie of met !blood config language gevolg deur 'n kode.",
+      switch: "Klik op 'n kode om na daardie taal oor te skakel.",
       colLanguage: 'Taal',
       colNative: 'Eie naam',
       colCode: 'Kode',

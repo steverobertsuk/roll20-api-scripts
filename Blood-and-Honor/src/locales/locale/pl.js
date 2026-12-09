@@ -7,7 +7,6 @@ export default {
     images: 'Obrazy krwi',
     status: 'Blood and Honor - Stan',
     help: 'Blood and Honor - Polecenia',
-    ready: 'Blood and Honor jest gotowy',
   },
   menu: {
     blood: 'Krew',
@@ -61,7 +60,7 @@ export default {
     default: 'Domyślny',
     remove: 'Usuń',
     addSelected: 'Dodaj zaznaczone',
-    helpHandout: 'Handout pomocy',
+    hideReady: 'Ukryj przy wczytaniu',
   },
   prompts: {
     clearAll: 'Usunąć krew ze wszystkich stron?',
@@ -132,7 +131,7 @@ export default {
     colour: 'Kolor krwi',
     playersClear: 'Gracze mogą usuwać krew',
     watch: 'Śledź zmiany punktów wytrzymałości z innych Modów',
-    startupMessage: 'Wiadomość przy starcie',
+    showReadyMessage: 'Pokazuj komunikat gotowości przy wczytaniu',
   },
   notes: {
     barDefault:
@@ -241,7 +240,10 @@ export default {
     settingChanged: '{setting}: {value}.',
     resetDone: 'Wszystkie ustawienia wróciły do wartości domyślnych.',
     journalRebuilt: 'Odbudowano handouty {help} i {deck}.',
-    startupVersion: 'Wersja {version}',
+  },
+  ready: {
+    body: 'Blood and Honor {version} jest gotowy.',
+    hint: 'Aby przy każdym uruchomieniu piaskownicy API widzieć krótką kartę gotowości, włącz „{setting}” w Ustawieniach.',
   },
   errors: {
     hint: 'Wpisz !blood help, aby zobaczyć polecenia.',
@@ -410,8 +412,8 @@ export default {
           'Poziomy krwi według części maksymalnych punktów wytrzymałości. Zobacz !blood level.',
         amounts: 'Co oznaczają ilości Lekka, Umiarkowana i Obfita. Zobacz !blood amount.',
         images: 'Dziewięć domyślnych obrazów i wszystkie dodatkowe. Zobacz !blood image.',
-        startupMessage:
-          'Czy po uruchomieniu Moda MG dostaje szeptem kartę: wersję oraz przyciski menu, ustawień i handoutu pomocy.',
+        showReadyMessage:
+          'Czy przy każdym uruchomieniu Moda MG dostaje szeptem kartę z przyciskami menu, Pomocy, Ustawień i Ukryj przy wczytaniu. Domyślnie wyłączone.',
       },
     },
     api: {
@@ -456,6 +458,7 @@ export default {
     languages: {
       heading: 'Języki',
       body: 'Wybierz język na karcie Ustawienia albo poleceniem !blood config language z kodem języka.',
+      switch: 'Kliknij kod, aby przełączyć na ten język.',
       colLanguage: 'Język',
       colNative: 'Nazwa własna',
       colCode: 'Kod',

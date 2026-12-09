@@ -7,7 +7,6 @@ export default {
     images: 'Immagini del sangue',
     status: 'Blood and Honor - Stato',
     help: 'Blood and Honor - Comandi',
-    ready: 'Blood and Honor è pronto',
   },
   menu: {
     blood: 'Sangue',
@@ -61,7 +60,7 @@ export default {
     default: 'Predefinita',
     remove: 'Rimuovi',
     addSelected: 'Aggiungi selezionati',
-    helpHandout: 'Handout di aiuto',
+    hideReady: 'Nascondi al caricamento',
   },
   prompts: {
     clearAll: 'Rimuovere il sangue da tutte le pagine?',
@@ -132,7 +131,7 @@ export default {
     colour: 'Colore del sangue',
     playersClear: 'I giocatori possono pulire il sangue',
     watch: 'Controlla i punti ferita cambiati da altri Mod',
-    startupMessage: "Messaggio all'avvio",
+    showReadyMessage: 'Mostra il messaggio di pronto al caricamento',
   },
   notes: {
     barDefault:
@@ -243,7 +242,10 @@ export default {
     settingChanged: '{setting}: {value}.',
     resetDone: 'Ogni impostazione è tornata al valore predefinito.',
     journalRebuilt: 'Handout {help} e {deck} ricreati.',
-    startupVersion: 'Versione {version}',
+  },
+  ready: {
+    body: 'Blood and Honor {version} è pronto.',
+    hint: "Per vedere una breve scheda di avvio ogni volta che parte la sandbox dell'API, attiva «{setting}» nelle Impostazioni.",
   },
   errors: {
     hint: 'Scrivi !blood help per vedere i comandi.',
@@ -411,8 +413,8 @@ export default {
         levels: 'Livelli di sangue per parte dei punti ferita massimi. Vedi !blood level.',
         amounts: 'Che cosa significano Leggero, Moderato e Abbondante. Vedi !blood amount.',
         images: 'Le nove immagini predefinite e quelle aggiunte. Vedi !blood image.',
-        startupMessage:
-          "Se all'avvio del Mod viene sussurrata una scheda al GM: la versione e i pulsanti per il menu, le impostazioni e l'handout di aiuto.",
+        showReadyMessage:
+          "Se al GM viene sussurrata una scheda a ogni avvio del Mod, con pulsanti per il menu, l'Aiuto, le Impostazioni e Nascondi al caricamento. Disattivato per impostazione predefinita.",
       },
     },
     api: {
@@ -457,6 +459,7 @@ export default {
     languages: {
       heading: 'Lingue',
       body: 'Scegli la lingua nella scheda Impostazioni o con !blood config language seguito da un codice.',
+      switch: 'Fai clic su un codice per passare a quella lingua.',
       colLanguage: 'Lingua',
       colNative: 'Nome originale',
       colCode: 'Codice',

@@ -186,12 +186,12 @@
       "checked": "checked"
     },
     {
-      "name": "startupMessage",
-      "displayname": "Message At Start-up",
+      "name": "showReadyMessage",
+      "displayname": "Show the ready message at load",
       "type": "checkbox",
-      "value": "on",
-      "description": "Whisper a card to the GM when the Mod starts: the version, and buttons for the menu, the settings and the Help handout. Untick for no message.",
-      "checked": "checked"
+      "value": "true",
+      "description": "Whisper a card to the GM each time the Mod starts: the version, and buttons for the menu, the Help handout, the settings and Hide at load. A first install always gets a welcome card.",
+      "checked": ""
     },
     {
       "name": "amountLight",

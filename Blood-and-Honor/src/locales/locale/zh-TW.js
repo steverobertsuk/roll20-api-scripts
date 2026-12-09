@@ -7,7 +7,6 @@ export default {
     images: '血跡圖片',
     status: 'Blood and Honor - 狀態',
     help: 'Blood and Honor - 指令',
-    ready: 'Blood and Honor 已就緒',
   },
   menu: {
     blood: '血跡',
@@ -61,7 +60,7 @@ export default {
     default: '預設',
     remove: '移除',
     addSelected: '加入所選',
-    helpHandout: '說明講義',
+    hideReady: '載入時隱藏',
   },
   prompts: {
     clearAll: '要移除所有頁面上的血跡嗎？',
@@ -132,7 +131,7 @@ export default {
     colour: '血液顏色',
     playersClear: '玩家可清除血跡',
     watch: '監看其他 Mod 造成的生命值變動',
-    startupMessage: '啟動時的訊息',
+    showReadyMessage: '載入時顯示就緒訊息',
   },
   notes: {
     barDefault: '自動：找不到 DeathTracker 或 HealthColors 的狀態條，因此使用狀態條 1。',
@@ -234,7 +233,10 @@ export default {
     settingChanged: '{setting}：{value}。',
     resetDone: '所有設定已還原為預設值。',
     journalRebuilt: '已重建講義 {help} 與 {deck}。',
-    startupVersion: '版本 {version}',
+  },
+  ready: {
+    body: 'Blood and Honor {version} 已就緒。',
+    hint: '若要在每次 API 沙盒啟動時看到簡短的就緒卡片，請在設定中開啟「{setting}」。',
   },
   errors: {
     hint: '輸入 !blood help 查看指令。',
@@ -396,7 +398,8 @@ export default {
         levels: '依生命值上限比例劃分的血量等級。請見 !blood level。',
         amounts: '輕微、中等與大量各代表什麼。請見 !blood amount。',
         images: '九張預設圖片與任何額外圖片。請見 !blood image。',
-        startupMessage: 'Mod 啟動時是否以密語傳送卡片給 GM：版本，以及選單、設定與說明講義的按鈕。',
+        showReadyMessage:
+          '每次 Mod 啟動時，是否以密語傳給 GM 一張卡片，附有選單、說明、設定與「載入時隱藏」按鈕。預設為關閉。',
       },
     },
     api: {
@@ -438,6 +441,7 @@ export default {
     languages: {
       heading: '語言',
       body: '可在「設定」卡片中選擇語言，或使用 !blood config language 加上語言代碼。',
+      switch: '點選代碼即可切換到該語言。',
       colLanguage: '語言',
       colNative: '原文名稱',
       colCode: '代碼',

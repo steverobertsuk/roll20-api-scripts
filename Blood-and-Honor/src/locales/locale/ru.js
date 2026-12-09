@@ -7,7 +7,6 @@ export default {
     images: 'Изображения крови',
     status: 'Blood and Honor - Состояние',
     help: 'Blood and Honor - Команды',
-    ready: 'Blood and Honor готов к работе',
   },
   menu: {
     blood: 'Кровь',
@@ -61,7 +60,7 @@ export default {
     default: 'По умолчанию',
     remove: 'Удалить',
     addSelected: 'Добавить выбранные',
-    helpHandout: 'Раздатка справки',
+    hideReady: 'Скрыть при загрузке',
   },
   prompts: {
     clearAll: 'Убрать кровь на всех страницах?',
@@ -132,7 +131,7 @@ export default {
     colour: 'Цвет крови',
     playersClear: 'Игроки могут убирать кровь',
     watch: 'Следить за изменениями хитов от других модов',
-    startupMessage: 'Сообщение при запуске',
+    showReadyMessage: 'Показывать сообщение о готовности при загрузке',
   },
   notes: {
     barDefault: 'Авто: полоска DeathTracker или HealthColors не найдена, используется полоска 1.',
@@ -240,7 +239,10 @@ export default {
     settingChanged: '{setting}: {value}.',
     resetDone: 'Все настройки возвращены к значениям по умолчанию.',
     journalRebuilt: 'Раздаточные материалы пересозданы: {help} и {deck}.',
-    startupVersion: 'Версия {version}',
+  },
+  ready: {
+    body: 'Blood and Honor {version} готов.',
+    hint: 'Чтобы при каждом запуске песочницы API видеть короткую карточку готовности, включите «{setting}» в Настройках.',
   },
   errors: {
     hint: 'Введите !blood help, чтобы увидеть команды.',
@@ -407,8 +409,8 @@ export default {
         levels: 'Уровни крови по доле от максимума хитов. Смотрите !blood level.',
         amounts: 'Что означают «Слабое», «Умеренное» и «Сильное». Смотрите !blood amount.',
         images: 'Девять стандартных изображений и все дополнительные. Смотрите !blood image.',
-        startupMessage:
-          'Отправлять ли GM шёпотом карточку при запуске Мода: версия и кнопки меню, настроек и раздатки справки.',
+        showReadyMessage:
+          'Отправлять ли ведущему шёпотом карточку при каждом запуске Мода, с кнопками меню, справки, настроек и «Скрыть при загрузке». По умолчанию выключено.',
       },
     },
     api: {
@@ -453,6 +455,7 @@ export default {
     languages: {
       heading: 'Языки',
       body: 'Выберите язык в карточке «Настройки» или командой !blood config language, указав код.',
+      switch: 'Нажмите на код, чтобы переключиться на этот язык.',
       colLanguage: 'Язык',
       colNative: 'Самоназвание',
       colCode: 'Код',

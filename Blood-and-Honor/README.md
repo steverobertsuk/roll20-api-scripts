@@ -10,7 +10,7 @@ A Roll20 Mod that leaves blood on the map as the fight goes on: a **spatter** wh
 2. Save. Blood and Honor creates two GM-only handouts in the Journal:
    - **Blood and Honor - Help**: full instructions.
    - **Blood and Honor - Command Deck**: buttons for every command.
-3. Each time the Mod starts, the GM is whispered a card with the version and buttons for the menu, the settings and the Help handout. Switch it off with **Message at start-up** in Settings (`!blood config startupMessage off`).
+3. On a first install the GM is whispered a welcome card with buttons for the menu, the status, the Help handout and the settings. Later starts are quiet, unless **Show the ready message at load** is on in Settings (`!blood config showReadyMessage on`): then a short ready card with the version and Menu, Help, Settings and **Hide at load** buttons is whispered each time the Mod starts.
 
 ## Quick Start
 
@@ -129,25 +129,25 @@ Add `--ids id1,id2` to a command to name tokens instead of selecting them.
 
 Change settings from the **Settings** card, or with `!blood config` followed by the name and a value. They can also be set on the Mod page before the game starts.
 
-| Setting          | Default | What it does                                                                                                                                                |
-| ---------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `language`       | `en-US` | Language of menus, messages and handouts.                                                                                                                   |
-| `enabled`        | on      | Master switch for all automatic blood.                                                                                                                      |
-| `hpBar`          | `auto`  | The bar that holds hit points: auto, 1, 2 or 3. Auto follows DeathTracker, then HealthColors, then bar 1.                                                   |
-| `followBloodied` | off     | On: the first blood level starts at DeathTracker's Bloodied threshold. Needs DeathTracker.                                                                  |
-| `bleeders`       | `all`   | Who bleeds: all, players, npcs or selected (only tokens marked with `set bleed on`).                                                                        |
-| `spatter`        | on      | Spatters when a token inside a blood level is hit.                                                                                                          |
-| `trail`          | on      | Trails when a token inside a blood level moves.                                                                                                             |
-| `pool`           | on      | A pool when a token drops to 0 hit points.                                                                                                                  |
-| `trailSpacing`   | 2       | Cells between drops along a move (1 to 10). Heavy bleeding halves it.                                                                                       |
-| `trailMax`       | 6       | Most drops from one move (1 to 20).                                                                                                                         |
-| `poolOn`         | `zero`  | When the pool is laid: zero (at 0 hit points) or dead (when DeathTracker marks the token dead).                                                             |
-| `pageCap`        | 150     | Most blood graphics on one page (10 to 500). The oldest are removed first.                                                                                  |
-| `lifetime`       | 0       | Minutes before blood is removed on its own (0 to 1440). 0 keeps it until cleared.                                                                           |
-| `colour`         | `red`   | Default blood colour: a colour name or a hex colour.                                                                                                        |
-| `playersClear`   | off     | Whether players may clear the blood on their page.                                                                                                          |
-| `watch`          | on      | Look for hit point changes made by Mods that do not report them.                                                                                            |
-| `startupMessage` | on      | Whether a card is whispered to the GM when the Mod starts: the version, and buttons for the menu, the settings and the Help handout. Off: nothing is shown. |
+| Setting            | Default | What it does                                                                                                                                                            |
+| ------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `language`         | `en-US` | Language of menus, messages and handouts.                                                                                                                               |
+| `enabled`          | on      | Master switch for all automatic blood.                                                                                                                                  |
+| `hpBar`            | `auto`  | The bar that holds hit points: auto, 1, 2 or 3. Auto follows DeathTracker, then HealthColors, then bar 1.                                                               |
+| `followBloodied`   | off     | On: the first blood level starts at DeathTracker's Bloodied threshold. Needs DeathTracker.                                                                              |
+| `bleeders`         | `all`   | Who bleeds: all, players, npcs or selected (only tokens marked with `set bleed on`).                                                                                    |
+| `spatter`          | on      | Spatters when a token inside a blood level is hit.                                                                                                                      |
+| `trail`            | on      | Trails when a token inside a blood level moves.                                                                                                                         |
+| `pool`             | on      | A pool when a token drops to 0 hit points.                                                                                                                              |
+| `trailSpacing`     | 2       | Cells between drops along a move (1 to 10). Heavy bleeding halves it.                                                                                                   |
+| `trailMax`         | 6       | Most drops from one move (1 to 20).                                                                                                                                     |
+| `poolOn`           | `zero`  | When the pool is laid: zero (at 0 hit points) or dead (when DeathTracker marks the token dead).                                                                         |
+| `pageCap`          | 150     | Most blood graphics on one page (10 to 500). The oldest are removed first.                                                                                              |
+| `lifetime`         | 0       | Minutes before blood is removed on its own (0 to 1440). 0 keeps it until cleared.                                                                                       |
+| `colour`           | `red`   | Default blood colour: a colour name or a hex colour.                                                                                                                    |
+| `playersClear`     | off     | Whether players may clear the blood on their page.                                                                                                                      |
+| `watch`            | on      | Look for hit point changes made by Mods that do not report them.                                                                                                        |
+| `showReadyMessage` | off     | Whether a card is whispered to the GM each time the Mod starts, with buttons for the menu, Help, Settings and Hide at load. A first install always gets a welcome card. |
 
 Levels, amounts and images have their own cards and commands (`!blood level`, `!blood amount`, `!blood image`).
 

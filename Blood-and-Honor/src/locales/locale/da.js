@@ -7,7 +7,6 @@ export default {
     images: 'Blodbilleder',
     status: 'Blood and Honor - Status',
     help: 'Blood and Honor - Kommandoer',
-    ready: 'Blood and Honor er klar',
   },
   menu: {
     blood: 'Blod',
@@ -61,7 +60,7 @@ export default {
     default: 'Standard',
     remove: 'Fjern',
     addSelected: 'Tilføj markerede',
-    helpHandout: 'Hjælp-handout',
+    hideReady: 'Skjul ved indlæsning',
   },
   prompts: {
     clearAll: 'Fjern blodet på alle sider?',
@@ -132,7 +131,7 @@ export default {
     colour: 'Blodfarve',
     playersClear: 'Spillere må rydde blod',
     watch: "Hold øje med andre Mods' ændringer af hit points",
-    startupMessage: 'Besked ved opstart',
+    showReadyMessage: 'Vis klar-beskeden ved indlæsning',
   },
   notes: {
     barDefault:
@@ -242,7 +241,10 @@ export default {
     settingChanged: '{setting}: {value}.',
     resetDone: 'Alle indstillinger er tilbage på standard.',
     journalRebuilt: 'Genopbyggede handouts {help} og {deck}.',
-    startupVersion: 'Version {version}',
+  },
+  ready: {
+    body: 'Blood and Honor {version} er klar.',
+    hint: 'Slå "{setting}" til under Indstillinger for at se et kort klar-kort, hver gang API-sandkassen starter.',
   },
   errors: {
     hint: 'Skriv !blood help for at se kommandoerne.',
@@ -408,8 +410,8 @@ export default {
         levels: 'Blodniveauer efter andel af maksimale hit points. Se !blood level.',
         amounts: 'Hvad Let, Moderat og Kraftig betyder. Se !blood amount.',
         images: 'De ni standardbilleder og eventuelle yderligere. Se !blood image.',
-        startupMessage:
-          'Om et kort hviskes til GM, når Mod’et starter: versionen og knapper til menuen, indstillingerne og Hjælp-handoutet.',
+        showReadyMessage:
+          'Om GM får hvisket et kort, hver gang Mod’en starter, med knapper til menuen, Hjælp, Indstillinger og Skjul ved indlæsning. Slået fra som standard.',
       },
     },
     api: {
@@ -454,6 +456,7 @@ export default {
     languages: {
       heading: 'Sprog',
       body: 'Vælg sproget i panelet Indstillinger eller med !blood config language efterfulgt af en kode.',
+      switch: 'Klik på en kode for at skifte til det sprog.',
       colLanguage: 'Sprog',
       colNative: 'Eget navn',
       colCode: 'Kode',

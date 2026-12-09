@@ -7,7 +7,6 @@ export default {
     images: 'Blutbilder',
     status: 'Blood and Honor - Status',
     help: 'Blood and Honor - Befehle',
-    ready: 'Blood and Honor ist bereit',
   },
   menu: {
     blood: 'Blut',
@@ -61,7 +60,7 @@ export default {
     default: 'Standard',
     remove: 'Entfernen',
     addSelected: 'Auswahl hinzufügen',
-    helpHandout: 'Hilfe-Handout',
+    hideReady: 'Beim Laden ausblenden',
   },
   prompts: {
     clearAll: 'Das Blut auf allen Seiten entfernen?',
@@ -132,7 +131,7 @@ export default {
     colour: 'Blutfarbe',
     playersClear: 'Spieler dürfen Blut entfernen',
     watch: 'Trefferpunkt-Änderungen anderer Mods beobachten',
-    startupMessage: 'Meldung beim Start',
+    showReadyMessage: 'Bereit-Meldung beim Laden zeigen',
   },
   notes: {
     barDefault:
@@ -242,7 +241,10 @@ export default {
     settingChanged: '{setting}: {value}.',
     resetDone: 'Alle Einstellungen sind wieder auf dem Standard.',
     journalRebuilt: 'Die Handouts {help} und {deck} wurden neu erstellt.',
-    startupVersion: 'Version {version}',
+  },
+  ready: {
+    body: 'Blood and Honor {version} ist bereit.',
+    hint: 'Um bei jedem Start der API-Sandbox eine kurze Bereit-Karte zu sehen, schalte „{setting}“ in den Einstellungen ein.',
   },
   errors: {
     hint: 'Gib !blood help für die Befehle ein.',
@@ -410,8 +412,8 @@ export default {
         levels: 'Blutstufen nach Anteil der maximalen Trefferpunkte. Siehe !blood level.',
         amounts: 'Was Leicht, Mittel und Stark bedeuten. Siehe !blood amount.',
         images: 'Die neun Standardbilder und alle weiteren. Siehe !blood image.',
-        startupMessage:
-          'Ob dem SL beim Start des Mods eine Karte zugeflüstert wird: die Version sowie Schaltflächen für das Menü, die Einstellungen und das Hilfe-Handout.',
+        showReadyMessage:
+          'Ob dem SL bei jedem Start der Mod eine Karte zugeflüstert wird, mit Schaltflächen für das Menü, die Hilfe, die Einstellungen und Beim Laden ausblenden. Standardmäßig aus.',
       },
     },
     api: {
@@ -457,6 +459,7 @@ export default {
     languages: {
       heading: 'Sprachen',
       body: 'Wähle die Sprache in der Karte Einstellungen oder mit !blood config language gefolgt von einem Code.',
+      switch: 'Klicke auf einen Code, um zu dieser Sprache zu wechseln.',
       colLanguage: 'Sprache',
       colNative: 'Eigenname',
       colCode: 'Code',

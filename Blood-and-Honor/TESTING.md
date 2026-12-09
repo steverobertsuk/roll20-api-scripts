@@ -41,7 +41,8 @@ Checked on 6 December 2026 unless marked otherwise.
 - [x] A game owned by someone else: the default images are laid (they are in MidNiteShadow7's library). _Checked in a game created by another account, with MidNiteShadow7 as a GM: spatters and pools were laid by hand, every image loaded and showed in front of the map. The Mod, its blood and its handouts were removed afterwards._
 - [x] Combat Encounter Director 1.0.3: `!ced reset page` offers **Clear blood (n)** and the button clears it; with _Always_, `!ced reset all` clears and reports the count.
 - [x] Combat Encounter Director 1.0.3: loading an encounter clears the page it was saved on.
-- [x] Start-up: the GM is whispered **Blood and Honor is ready** with the version and Menu, Settings and Help handout buttons; the Help button opens the handout. With **Message at start-up** off, nothing is shown.
+- [x] Start-up (1.0.0): the GM is whispered **Blood and Honor is ready** with the version and Menu, Settings and Help handout buttons; the Help button opens the handout. With **Message at start-up** off, nothing is shown.
+- [ ] Start-up (1.1.0): a new game gets the welcome card once (Menu, Status, Help, Settings and the hint); a restart is quiet; with **Show the ready message at load** on, the ready card shows with Menu, Help, Settings and Hide at load, and Hide at load turns it off. An upgraded 1.0.0 game keeps its old Message at start-up choice.
 - [x] `!blood status`: **Blood by page** lists each page's count, with a note below saying what is counted and the most a page keeps.
 
 ### Notes from the live tests

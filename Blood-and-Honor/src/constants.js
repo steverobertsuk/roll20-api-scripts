@@ -196,7 +196,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   colour: DEFAULT_COLOUR,
   playersClear: false,
   watch: true,
-  startupMessage: true,
+  // Off by default (house pattern); a first install still gets the welcome card.
+  showReadyMessage: false,
 });
 
 // Settings shown as on/off switches.
@@ -208,7 +209,7 @@ export const BOOLEAN_SETTINGS = [
   'pool',
   'playersClear',
   'watch',
-  'startupMessage',
+  'showReadyMessage',
 ];
 
 // Colour palette for chat cards and handouts: the house layout shared by

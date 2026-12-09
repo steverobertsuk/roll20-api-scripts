@@ -7,7 +7,6 @@ export default {
     images: 'תמונות דם',
     status: 'Blood and Honor - מצב',
     help: 'Blood and Honor - פקודות',
-    ready: 'Blood and Honor מוכן',
   },
   menu: {
     blood: 'דם',
@@ -61,7 +60,7 @@ export default {
     default: 'ברירת מחדל',
     remove: 'הסרה',
     addSelected: 'הוספת הנבחרים',
-    helpHandout: 'דף העזרה',
+    hideReady: 'הסתר בטעינה',
   },
   prompts: {
     clearAll: 'להסיר את הדם מכל העמודים?',
@@ -132,7 +131,7 @@ export default {
     colour: 'צבע הדם',
     playersClear: 'שחקנים רשאים לנקות דם',
     watch: 'מעקב אחר שינויי נקודות פגיעה של מודים אחרים',
-    startupMessage: 'הודעה בהפעלה',
+    showReadyMessage: 'הצג את הודעת המוכנות בטעינה',
   },
   notes: {
     barDefault: 'אוטומטי: לא נמצא פס של DeathTracker או של HealthColors, ולכן נעשה שימוש בפס 1.',
@@ -235,7 +234,10 @@ export default {
     settingChanged: '{setting}: {value}.',
     resetDone: 'כל ההגדרות חזרו לברירת המחדל.',
     journalRebuilt: 'דפי המידע {help} ו-{deck} נבנו מחדש.',
-    startupVersion: 'גרסה {version}',
+  },
+  ready: {
+    body: 'Blood and Honor {version} מוכן.',
+    hint: 'כדי לראות כרטיס "מוכן" קצר בכל הפעלה של ארגז החול של ה-API, הפעילו את "{setting}" בהגדרות.',
   },
   errors: {
     hint: 'הקלידו !blood help כדי לראות את הפקודות.',
@@ -397,8 +399,8 @@ export default {
         levels: 'רמות דם לפי חלק מנקודות הפגיעה המרביות. ראו !blood level.',
         amounts: 'מה פירוש קל, בינוני וכבד. ראו !blood amount.',
         images: 'תשע תמונות ברירת המחדל וכל תמונה נוספת. ראו !blood image.',
-        startupMessage:
-          'האם נשלח כרטיס בלחישה למנחה כשהמוד מופעל: הגרסה, וכפתורים לתפריט, להגדרות ולדף העזרה.',
+        showReadyMessage:
+          'האם כרטיס נלחש למנהל המשחק בכל פעם שה-Mod מתחיל, עם כפתורים לתפריט, לעזרה, להגדרות ולהסתרה בטעינה. כבוי כברירת מחדל.',
       },
     },
     api: {
@@ -441,6 +443,7 @@ export default {
     languages: {
       heading: 'שפות',
       body: 'בחרו את השפה בכרטיס הגדרות או בעזרת !blood config language ואחריו קוד.',
+      switch: 'לחצו על קוד כדי לעבור לשפה זו.',
       colLanguage: 'שפה',
       colNative: 'השם בשפה עצמה',
       colCode: 'קוד',

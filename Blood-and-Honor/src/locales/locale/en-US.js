@@ -7,7 +7,6 @@ export default {
     images: 'Blood Images',
     status: 'Blood and Honor - Status',
     help: 'Blood and Honor - Commands',
-    ready: 'Blood and Honor is ready',
   },
   menu: {
     blood: 'Blood',
@@ -61,7 +60,7 @@ export default {
     default: 'Default',
     remove: 'Remove',
     addSelected: 'Add selected',
-    helpHandout: 'Help handout',
+    hideReady: 'Hide at load',
   },
   prompts: {
     clearAll: 'Remove the blood on every page?',
@@ -132,7 +131,7 @@ export default {
     colour: 'Blood colour',
     playersClear: 'Players may clear blood',
     watch: "Watch other Mods' hit point changes",
-    startupMessage: 'Message at start-up',
+    showReadyMessage: 'Show the ready message at load',
   },
   notes: {
     barDefault: 'Auto: no DeathTracker or HealthColors bar found, so bar 1 is used.',
@@ -237,7 +236,10 @@ export default {
     settingChanged: '{setting}: {value}.',
     resetDone: 'Every setting is back to its default.',
     journalRebuilt: 'Rebuilt the handouts {help} and {deck}.',
-    startupVersion: 'Version {version}',
+  },
+  ready: {
+    body: 'Blood and Honor {version} is ready.',
+    hint: 'To see a short ready card each time the API sandbox starts, turn on "{setting}" in Settings.',
   },
   errors: {
     hint: 'Type !blood help for the commands.',
@@ -402,8 +404,8 @@ export default {
         levels: 'Blood levels by share of maximum hit points. See !blood level.',
         amounts: 'What Light, Moderate and Heavy mean. See !blood amount.',
         images: 'The nine default images and any further ones. See !blood image.',
-        startupMessage:
-          'Whether a card is whispered to the GM when the Mod starts: the version, and buttons for the menu, the settings and the Help handout.',
+        showReadyMessage:
+          'Whether a card is whispered to the GM each time the Mod starts, with buttons for the menu, Help, Settings and Hide at load. Off by default.',
       },
     },
     api: {
@@ -448,6 +450,7 @@ export default {
     languages: {
       heading: 'Languages',
       body: 'Choose the language in the Settings card or with !blood config language followed by a code.',
+      switch: 'Click a code to switch to that language.',
       colLanguage: 'Language',
       colNative: 'Own name',
       colCode: 'Code',

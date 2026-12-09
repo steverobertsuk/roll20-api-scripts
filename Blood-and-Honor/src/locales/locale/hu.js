@@ -7,7 +7,6 @@ export default {
     images: 'Vérképek',
     status: 'Blood and Honor - Állapot',
     help: 'Blood and Honor - Parancsok',
-    ready: 'A Blood and Honor készen áll',
   },
   menu: {
     blood: 'Vér',
@@ -61,7 +60,7 @@ export default {
     default: 'Alapértelmezett',
     remove: 'Eltávolítás',
     addSelected: 'Kijelöltek hozzáadása',
-    helpHandout: 'Súgó handout',
+    hideReady: 'Elrejtés betöltéskor',
   },
   prompts: {
     clearAll: 'Eltávolítod a vért minden oldalról?',
@@ -132,7 +131,7 @@ export default {
     colour: 'Vér színe',
     playersClear: 'A játékosok letisztíthatják a vért',
     watch: 'Más Modok életerőpont-változásainak figyelése',
-    startupMessage: 'Üzenet indításkor',
+    showReadyMessage: 'Kész üzenet megjelenítése betöltéskor',
   },
   notes: {
     barDefault:
@@ -244,7 +243,10 @@ export default {
     settingChanged: '{setting}: {value}.',
     resetDone: 'Minden beállítás visszaállt az alapértelmezettre.',
     journalRebuilt: 'Újraépített segédletek: {help} és {deck}.',
-    startupVersion: 'Verzió: {version}',
+  },
+  ready: {
+    body: 'A Blood and Honor {version} készen áll.',
+    hint: 'Ha minden API-homokozó indításkor szeretnél egy rövid kész-kártyát látni, kapcsold be a Beállításokban ezt: „{setting}”.',
   },
   errors: {
     hint: 'A parancsokhoz írd be: !blood help.',
@@ -412,8 +414,8 @@ export default {
         levels: 'Vérszintek a maximális életerőpontok hányada szerint. Lásd: !blood level.',
         amounts: 'Mit jelent az Enyhe, a Közepes és az Erős. Lásd: !blood amount.',
         images: 'A kilenc alapértelmezett kép és a továbbiak. Lásd: !blood image.',
-        startupMessage:
-          'Kap-e a KM suttogott kártyát a Mod indulásakor: a verzió, valamint gombok a menühöz, a beállításokhoz és a súgó handouthoz.',
+        showReadyMessage:
+          'Kap-e a KM suttogva egy kártyát a Mod minden indulásakor, gombokkal a menühöz, a Súgóhoz, a Beállításokhoz és az Elrejtés betöltéskor lehetőséghez. Alapból ki van kapcsolva.',
       },
     },
     api: {
@@ -458,6 +460,7 @@ export default {
     languages: {
       heading: 'Nyelvek',
       body: 'A nyelvet a Beállítások kártyán választhatod ki, vagy a !blood config language paranccsal, amelyet egy kód követ.',
+      switch: 'Kattints egy kódra az adott nyelvre váltáshoz.',
       colLanguage: 'Nyelv',
       colNative: 'Saját neve',
       colCode: 'Kód',

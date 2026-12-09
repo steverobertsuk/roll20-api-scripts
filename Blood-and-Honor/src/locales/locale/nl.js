@@ -7,7 +7,6 @@ export default {
     images: 'Bloedafbeeldingen',
     status: 'Blood and Honor - Status',
     help: 'Blood and Honor - Commando’s',
-    ready: 'Blood and Honor is klaar',
   },
   menu: {
     blood: 'Bloed',
@@ -61,7 +60,7 @@ export default {
     default: 'Standaard',
     remove: 'Verwijderen',
     addSelected: 'Selectie toevoegen',
-    helpHandout: 'Help-handout',
+    hideReady: 'Verbergen bij laden',
   },
   prompts: {
     clearAll: 'Het bloed op elke pagina verwijderen?',
@@ -132,7 +131,7 @@ export default {
     colour: 'Bloedkleur',
     playersClear: 'Spelers mogen bloed wissen',
     watch: 'Letten op hitpointwijzigingen van andere Mods',
-    startupMessage: 'Bericht bij het opstarten',
+    showReadyMessage: 'Klaar-bericht tonen bij laden',
   },
   notes: {
     barDefault:
@@ -243,7 +242,10 @@ export default {
     settingChanged: '{setting}: {value}.',
     resetDone: 'Elke instelling staat weer op de standaardwaarde.',
     journalRebuilt: 'De handouts {help} en {deck} zijn opnieuw opgebouwd.',
-    startupVersion: 'Versie {version}',
+  },
+  ready: {
+    body: 'Blood and Honor {version} is klaar.',
+    hint: 'Zet "{setting}" aan bij Instellingen om elke keer dat de API-sandbox start een korte klaar-kaart te zien.',
   },
   errors: {
     hint: 'Typ !blood help voor de commando’s.',
@@ -412,8 +414,8 @@ export default {
         levels: 'Bloedniveaus per deel van de maximale hitpoints. Zie !blood level.',
         amounts: 'Wat Licht, Matig en Zwaar betekenen. Zie !blood amount.',
         images: 'De negen standaardafbeeldingen en eventuele extra. Zie !blood image.',
-        startupMessage:
-          'Of er bij het starten van de Mod een kaart naar de GM wordt gefluisterd: de versie en knoppen voor het menu, de instellingen en de Help-handout.',
+        showReadyMessage:
+          'Of de SL bij elke start van de Mod een kaart gefluisterd krijgt, met knoppen voor het menu, Help, Instellingen en Verbergen bij laden. Standaard uit.',
       },
     },
     api: {
@@ -459,6 +461,7 @@ export default {
     languages: {
       heading: 'Talen',
       body: 'Kies de taal op de kaart Instellingen of met !blood config language gevolgd door een code.',
+      switch: 'Klik op een code om naar die taal over te schakelen.',
       colLanguage: 'Taal',
       colNative: 'Eigen naam',
       colCode: 'Code',

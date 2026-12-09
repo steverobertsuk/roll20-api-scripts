@@ -30,6 +30,7 @@ node scripts/check-locale.mjs
 | Module           | Responsibility                                                                                                  |
 | ---------------- | --------------------------------------------------------------------------------------------------------------- |
 | `index.js`       | Startup, event registration, guarded handlers, the global `BloodAndHonor` object.                               |
+| `ready.js`       | The welcome card (first install) and the ready card (each start, when `showReadyMessage` is on).                |
 | `triggers.js`    | The rules: `judgeHp` (spatter, pool), `judgeMove` (trail), levels, last-seen hit points, DeathTracker status.   |
 | `decals.js`      | Laying blood graphics and recording them; clearing, undo, page cap, lifetime, bringing blood to the front.      |
 | `watch.js`       | Finds hit point changes Roll20 never reports: re-checks after Mod commands, and linked attribute changes.       |

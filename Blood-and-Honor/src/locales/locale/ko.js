@@ -7,7 +7,6 @@ export default {
     images: '피 이미지',
     status: 'Blood and Honor - 상태',
     help: 'Blood and Honor - 명령어',
-    ready: 'Blood and Honor 준비 완료',
   },
   menu: {
     blood: '피',
@@ -61,7 +60,7 @@ export default {
     default: '기본값',
     remove: '제거',
     addSelected: '선택 항목 추가',
-    helpHandout: '도움말 핸드아웃',
+    hideReady: '불러올 때 숨기기',
   },
   prompts: {
     clearAll: '모든 페이지의 피를 지울까요?',
@@ -132,7 +131,7 @@ export default {
     colour: '피 색깔',
     playersClear: '플레이어가 피를 지울 수 있음',
     watch: '다른 Mod의 히트 포인트 변경 감시',
-    startupMessage: '시작 시 메시지',
+    showReadyMessage: '불러올 때 준비 메시지 표시',
   },
   notes: {
     barDefault: '자동: DeathTracker나 HealthColors의 바를 찾지 못해 바 1을 사용합니다.',
@@ -237,7 +236,10 @@ export default {
     settingChanged: '{setting}: {value}.',
     resetDone: '모든 설정을 기본값으로 되돌렸습니다.',
     journalRebuilt: '핸드아웃 {help} 및 {deck} 을(를) 다시 만들었습니다.',
-    startupVersion: '버전 {version}',
+  },
+  ready: {
+    body: 'Blood and Honor {version} 준비 완료.',
+    hint: 'API 샌드박스가 시작될 때마다 짧은 준비 카드를 보려면 설정에서 "{setting}"을(를) 켜세요.',
   },
   errors: {
     hint: '명령어 목록을 보려면 !blood help 를 입력하세요.',
@@ -402,8 +404,8 @@ export default {
         levels: '최대 히트 포인트 비율에 따른 출혈 단계. !blood level 참고.',
         amounts: '적음, 보통, 많음의 의미. !blood amount 참고.',
         images: '기본 이미지 9개와 추가한 이미지. !blood image 참고.',
-        startupMessage:
-          'Mod가 시작될 때 GM에게 카드를 귓속말로 보낼지 여부: 버전과 메뉴, 설정, 도움말 핸드아웃 버튼.',
+        showReadyMessage:
+          'Mod가 시작될 때마다 메뉴, 도움말, 설정, 로드 시 숨기기 버튼이 있는 카드를 GM에게 귓속말로 보낼지 여부입니다. 기본값은 꺼짐입니다.',
       },
     },
     api: {
@@ -447,6 +449,7 @@ export default {
     languages: {
       heading: '언어',
       body: '언어는 설정 카드에서 고르거나 !blood config language 뒤에 코드를 붙여 지정합니다.',
+      switch: '코드를 클릭하면 그 언어로 바뀝니다.',
       colLanguage: '언어',
       colNative: '원어 이름',
       colCode: '코드',

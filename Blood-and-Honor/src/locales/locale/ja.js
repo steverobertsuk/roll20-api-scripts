@@ -7,7 +7,6 @@ export default {
     images: '血の画像',
     status: 'Blood and Honor - 状況',
     help: 'Blood and Honor - コマンド',
-    ready: 'Blood and Honor の準備ができました',
   },
   menu: {
     blood: '血',
@@ -61,7 +60,7 @@ export default {
     default: 'デフォルト',
     remove: '削除',
     addSelected: '選択を追加',
-    helpHandout: 'ヘルプのハンドアウト',
+    hideReady: '読み込み時に隠す',
   },
   prompts: {
     clearAll: 'すべてのページの血を消しますか？',
@@ -132,7 +131,7 @@ export default {
     colour: '血の色',
     playersClear: 'プレイヤーが血を消せる',
     watch: '他の Mod によるヒット・ポイントの変化を監視',
-    startupMessage: '起動時のメッセージ',
+    showReadyMessage: '読み込み時に準備完了メッセージを表示',
   },
   notes: {
     barDefault:
@@ -239,7 +238,10 @@ export default {
     settingChanged: '{setting}: {value}。',
     resetDone: 'すべての設定をデフォルトに戻しました。',
     journalRebuilt: 'ハンドアウト {help} と {deck} を再作成しました。',
-    startupVersion: 'バージョン {version}',
+  },
+  ready: {
+    body: 'Blood and Honor {version} の準備ができました。',
+    hint: 'API サンドボックスが起動するたびに短い準備完了カードを表示するには、設定で「{setting}」をオンにしてください。',
   },
   errors: {
     hint: 'コマンドの一覧は !blood help と入力してください。',
@@ -404,8 +406,8 @@ export default {
         levels: '最大ヒット・ポイントに対する割合ごとの出血段階。 !blood level を参照。',
         amounts: '少量・中量・大量の意味。 !blood amount を参照。',
         images: '9 枚のデフォルト画像と追加した画像。 !blood image を参照。',
-        startupMessage:
-          'Mod の起動時に GM へカードをささやくかどうか: バージョンと、メニュー・設定・ヘルプのハンドアウトを開くボタン。',
+        showReadyMessage:
+          'Mod が起動するたびに、メニュー・ヘルプ・設定・「読み込み時に隠す」のボタン付きカードを GM にささやくかどうか。既定ではオフです。',
       },
     },
     api: {
@@ -449,6 +451,7 @@ export default {
     languages: {
       heading: '言語',
       body: '言語は「設定」カードで選ぶか、 !blood config language にコードを続けて指定します。',
+      switch: 'コードをクリックするとその言語に切り替わります。',
       colLanguage: '言語',
       colNative: '現地語名',
       colCode: 'コード',
