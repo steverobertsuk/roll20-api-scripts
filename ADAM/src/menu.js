@@ -45,7 +45,7 @@ function buildCompass(flag, current) {
   const rows = COMPASS_ROWS.map((row) => {
     const cells = row.map((d) => {
       if (!d) {
-        return `<td style="width:${COMPASS_CELL_WIDTH};padding:0;text-align:center;vertical-align:middle;color:${COLOR_MUTED}">&#9679;</td>`;
+        return `<td style="width:${COMPASS_CELL_WIDTH};padding:0;text-align:center;vertical-align:middle;border:none;color:${COLOR_MUTED}">&#9679;</td>`;
       }
       const b = button(DIRECTION_LABELS[d], `${COMMAND} --${flag} ${d}`, {
         primary: d === current,

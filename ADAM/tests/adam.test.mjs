@@ -445,41 +445,47 @@ test('the chat help gives the GM a button to the Help handout', () => {
 });
 
 /**
- * Lists every table in some HTML with the style of each button cell in it
- * (a cell that draws a button: it holds the link).
+ * Lists every button grid or column of rows in some HTML (an outer table with
+ * 3px spacing) with, for each button, the style of the cell that holds it
+ * and of the one-cell table cell that draws it.
  *
  * @param {string} html Chat or handout HTML.
- * @returns {string[][]} For each table, the button cells' styles.
+ * @returns {Array<Array<{outer: string, inner: string}>>} For each grid, its buttons.
  */
 function buttonTables(html) {
   return html
-    .split('<table')
+    .split(/<table style="[^"]*border-spacing:3px[^"]*">/)
     .slice(1)
     .map((part) =>
-      [...part.matchAll(/<td(?: colspan="\d+")? style="([^"]*)"><a /g)].map((m) => m[1])
+      [
+        ...part.matchAll(
+          /<td(?: colspan="\d+")? style="([^"]*)"><table style="[^"]*"><tr><td style="([^"]*)"><a /g
+        ),
+      ].map((m) => ({ outer: m[1], inner: m[2] }))
     );
 }
 
 test('buttons are the same size and line up in every card (cell-drawn, never cut short)', () => {
   const api = game();
   const tok = api.token('Hero');
-  for (const [cmd, who] of [
-    ['!adam --config', 'gm1'],
-    ['!adam --menu', 'gm1'],
-    ['!adam --help', 'gm1'],
-  ]) {
+  for (const cmd of ['!adam --config', '!adam --menu', '!adam --help']) {
     const n = api.chat.length;
-    api.command(cmd, [tok], who);
+    api.command(cmd, [tok]);
     const html = api.chatSince(n);
     assert.doesNotMatch(html, /…|text-overflow/, cmd);
-    // Every link in the card is drawn by its table cell.
-    assert.equal((html.match(/<a /g) || []).length, buttonTables(html).flat().length, cmd);
-    for (const cells of buttonTables(html).filter((c) => c.length > 0)) {
-      const heights = new Set(cells.map((c) => /height:([\d.]+em)/.exec(c)?.[1]));
-      assert.equal(heights.size, 1, `${cmd}: one height per table`);
+    const grids = buttonTables(html);
+    // Every link in the card is drawn by its own one-cell table.
+    assert.equal((html.match(/<a /g) || []).length, grids.flat().length, cmd);
+    for (const cells of grids.filter((c) => c.length > 0)) {
+      const heights = new Set(cells.map((c) => /height:([\d.]+em)/.exec(c.inner)?.[1]));
+      assert.equal(heights.size, 1, `${cmd}: one height per grid`);
       assert.ok(!heights.has(undefined), cmd);
-      const widths = new Set(cells.map((c) => /width:([^;]+)/.exec(c)?.[1]).filter(Boolean));
-      assert.ok(widths.size <= 1, `${cmd}: one width per table`);
+      const widths = new Set(cells.map((c) => /width:([^;]+)/.exec(c.outer)?.[1]).filter(Boolean));
+      assert.ok(widths.size <= 1, `${cmd}: one width per grid`);
+      assert.ok(
+        cells.every((c) => c.outer.includes('border:none')),
+        `${cmd}: no handout frame`
+      );
     }
   }
 
@@ -488,7 +494,7 @@ test('buttons are the same size and line up in every card (cell-drawn, never cut
   api.command('!adam --config');
   const settings = buttonTables(api.chatSince(n))[0];
   assert.equal(settings.length, 3);
-  assert.ok(settings.every((c) => c.includes('width:120px')));
+  assert.ok(settings.every((c) => c.outer.includes('width:120px')));
 
   // Help handout: every language button has the same fixed width and border.
   const notes = api.handout('ADAM - Help').get('notes');
