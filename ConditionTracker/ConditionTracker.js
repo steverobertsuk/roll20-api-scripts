@@ -5,7 +5,7 @@
  * Name: Condition Tracker
  * Script: ConditionTracker.js
  * Version: 1.4.0
- * Built: 2026-12-09T14:11:39.002Z
+ * Built: 2026-12-09T14:53:19.317Z
  */
 const ConditionTrackerMod = (() => {
   'use strict';
@@ -256,7 +256,7 @@ const ConditionTrackerMod = (() => {
 
   const SCRIPT_NAME = 'Condition Tracker';
   const SCRIPT_VERSION = '1.4.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T14:11:39.002Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T14:53:19.317Z';
 
   const COLOR_BG_SOFT_BLACK = '#0A0A12';
   const COLOR_TEXT_ARCANE_SILVER = '#E6DFFF';
@@ -36643,10 +36643,13 @@ const ConditionTrackerMod = (() => {
    * @returns {boolean} True when a command handler ran.
    */
   function routePrimaryCommand(msg, args) {
-    const route = PRIMARY_ROUTES.find(([matches]) => matches(args));
-    if (!route) return false;
-    route[1](msg, args);
-    return true;
+    for (const [matches, handler] of PRIMARY_ROUTES) {
+      if (matches(args)) {
+        handler(msg, args);
+        return true;
+      }
+    }
+    return false;
   }
 
   /** True when a flag was given at all, even with no value. */
@@ -38051,7 +38054,7 @@ const ConditionTrackerMod = (() => {
             appended ? t('ui.apply.turnAppended', locale) : t('ui.apply.turnInserted', locale),
           ],
           [t('ui.removal.markerField', locale), escapeHtml(markerNotice)],
-          ['Duration', escapeHtml(formatDuration(condition.duration, locale))],
+          [t('ui.col.duration', locale), escapeHtml(formatDuration(condition.duration, locale))],
           ...(condition.once
             ? [[t('ui.apply.usesField', locale), escapeHtml(t('ui.wizard.onceBtn', locale))]]
             : []),
@@ -38061,34 +38064,46 @@ const ConditionTrackerMod = (() => {
     if (condition.once) {
       body.push(buildUsedButton(condition, locale));
     }
-
-    const config = getConfig();
-    if (config.enablePostApplyMacroButtons) {
-      const payload = getLastApplyPayload(playerId);
-      if (payload && payload.authorId === playerId) {
-        const allCmd = buildCreateMacroCommand('all', locale);
-        const selectedCmd = buildCreateMacroCommand('selected', locale);
-        const buttons = [];
-        if (mode !== 'all') {
-          buttons.push(
-            buildButton(
-              t('ui.btn.createMacroSameTargets', locale, {
-                targetName: condition.targetName || condition.targetTokenId,
-              }),
-              allCmd
-            )
-          );
-        }
-        if (mode !== 'selected') {
-          buttons.push(buildButton(t('ui.btn.createMacroSelectedTarget', locale), selectedCmd));
-        }
-        if (buttons.length > 0) {
-          body.push(heading(t('ui.heading.macroActions', locale)), ...buttons);
-        }
-      }
-    }
+    body.push(...buildPostApplyMacroButtons(playerId, condition, locale, mode));
 
     whisper(playerId, t('ui.title.applied', locale), body);
+  }
+
+  /**
+   * Builds the Create Macro buttons of the apply summary, when they are turned
+   * on and the last apply was this GM's.
+   *
+   * @param {string} playerId GM player id.
+   * @param {object} condition Active condition record.
+   * @param {string} locale Output locale.
+   * @param {'all'|'selected'|null} mode Macro mode: 'selected' or 'all' suppresses the matching button; null shows both.
+   * @returns {(string|object)[]} Heading and buttons, or nothing.
+   */
+  function buildPostApplyMacroButtons(playerId, condition, locale, mode) {
+    if (!getConfig().enablePostApplyMacroButtons) return [];
+    const payload = getLastApplyPayload(playerId);
+    if (payload?.authorId !== playerId) return [];
+
+    const buttons = [];
+    if (mode !== 'all') {
+      buttons.push(
+        buildButton(
+          t('ui.btn.createMacroSameTargets', locale, {
+            targetName: condition.targetName || condition.targetTokenId,
+          }),
+          buildCreateMacroCommand('all', locale)
+        )
+      );
+    }
+    if (mode !== 'selected') {
+      buttons.push(
+        buildButton(
+          t('ui.btn.createMacroSelectedTarget', locale),
+          buildCreateMacroCommand('selected', locale)
+        )
+      );
+    }
+    return buttons.length > 0 ? [heading(t('ui.heading.macroActions', locale)), ...buttons] : [];
   }
 
   /**
