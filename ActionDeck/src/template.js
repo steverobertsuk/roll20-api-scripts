@@ -33,10 +33,183 @@ const CALC_FUNCTIONS = {
   min: Math.min,
   max: Math.max,
 };
-const CALC_TOKEN =
-  /\s*(?:(\d+(?:\.\d+)?|\.\d+)|@\{([^}|]+)(?:\|(max))?\}|([a-z_]\w*)|(<=|>=|==|!=|[-+*/(),<>]))/iy;
+// The kinds of token in a calculation, tried in this order at each position.
+const CALC_TOKENS = [
+  [/(\d+(?:\.\d+)?|\.\d+)/y, (m) => ({ type: 'num', value: Number(m[1]) })],
+  [
+    /@\{([^}|]+)(?:\|(max))?\}/iy,
+    (m) => ({ type: 'ref', name: m[1].trim(), which: m[2] ? 'max' : 'current' }),
+  ],
+  [/([a-z_]\w*)/iy, (m) => ({ type: 'id', value: m[1] })],
+  [/(<=|>=|==|!=|[-+*/(),<>])/y, (m) => ({ type: 'op', value: m[1] })],
+];
+const CALC_SPACE = /\s+/y;
+// Comparisons give 1 or 0.
+const CALC_OPERATORS = {
+  '+': (a, b) => a + b,
+  '-': (a, b) => a - b,
+  '*': (a, b) => a * b,
+  '/': (a, b) => {
+    if (b === 0) {
+      throw new Error('cannot divide by zero');
+    }
+    return a / b;
+  },
+  '<': (a, b) => Number(a < b),
+  '>': (a, b) => Number(a > b),
+  '<=': (a, b) => Number(a <= b),
+  '>=': (a, b) => Number(a >= b),
+  '==': (a, b) => Number(a === b),
+  '!=': (a, b) => Number(a !== b),
+};
 // How many times a value that is itself one reference is followed.
 const CALC_FOLLOW = 5;
+// A plain number, as text.
+const PLAIN_NUMBER = /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+
+/**
+ * Reads the token that starts at a position.
+ *
+ * @param {string} source The calculation.
+ * @param {number} at Where the token starts.
+ * @returns {{token: object, end: number}|null} The token and where it ends, or null.
+ */
+function readCalcToken(source, at) {
+  for (const [re, make] of CALC_TOKENS) {
+    re.lastIndex = at;
+    const m = re.exec(source);
+    if (m) {
+      return { token: make(m), end: re.lastIndex };
+    }
+  }
+  return null;
+}
+
+/**
+ * Splits a calculation into tokens.
+ *
+ * @param {string} source The calculation.
+ * @returns {object[]|null} The tokens, or null when some text is not a token.
+ */
+function tokenizeCalc(source) {
+  const tokens = [];
+  let at = 0;
+  while (at < source.length) {
+    CALC_SPACE.lastIndex = at;
+    if (CALC_SPACE.exec(source)) {
+      at = CALC_SPACE.lastIndex;
+      continue;
+    }
+    const read = readCalcToken(source, at);
+    if (!read) {
+      return null;
+    }
+    tokens.push(read.token);
+    at = read.end;
+  }
+  return tokens;
+}
+
+/**
+ * A recursive-descent reader over calculation tokens.
+ */
+class CalcParser {
+  /**
+   * @param {object[]} tokens The tokens.
+   */
+  constructor(tokens) {
+    this.tokens = tokens;
+    this.pos = 0;
+  }
+
+  fail() {
+    throw new Error('syntax');
+  }
+
+  take(value) {
+    const token = this.tokens[this.pos];
+    if (token?.type === 'op' && token.value === value) {
+      this.pos += 1;
+      return true;
+    }
+    return false;
+  }
+
+  expect(value) {
+    if (!this.take(value)) {
+      this.fail();
+    }
+  }
+
+  binary(next, ops) {
+    let left = next();
+    while (this.tokens[this.pos]?.type === 'op' && ops.includes(this.tokens[this.pos].value)) {
+      const op = this.tokens[this.pos].value;
+      this.pos += 1;
+      left = { op, left, right: next() };
+    }
+    return left;
+  }
+
+  comparison() {
+    return this.binary(() => this.sum(), ['<', '>', '<=', '>=', '==', '!=']);
+  }
+
+  sum() {
+    return this.binary(() => this.product(), ['+', '-']);
+  }
+
+  product() {
+    return this.binary(() => this.primary(), ['*', '/']);
+  }
+
+  // A name is a function only when a bracket follows; otherwise it is a reference.
+  nameOrCall(name) {
+    const fn = name.toLowerCase();
+    if (!Object.hasOwn(CALC_FUNCTIONS, fn) || !this.take('(')) {
+      return { ref: name, which: 'current' };
+    }
+    const args = [];
+    do {
+      args.push(this.comparison());
+    } while (this.take(','));
+    this.expect(')');
+    return { fn, args };
+  }
+
+  primary() {
+    const token = this.tokens[this.pos];
+    if (!token) {
+      return this.fail();
+    }
+    this.pos += 1;
+    switch (token.type) {
+      case 'num':
+        return { num: token.value };
+      case 'ref':
+        return { ref: token.name, which: token.which };
+      case 'id':
+        return this.nameOrCall(token.value);
+      default:
+        return this.operator(token.value);
+    }
+  }
+
+  operator(value) {
+    if (value === '(') {
+      const inner = this.comparison();
+      this.expect(')');
+      return inner;
+    }
+    if (value === '-') {
+      return { op: '*', left: { num: -1 }, right: this.primary() };
+    }
+    if (value === '+') {
+      return this.primary();
+    }
+    return this.fail();
+  }
+}
 
 /**
  * Reads a calculation into a tree. Numbers, + - * /, brackets, comparisons
@@ -48,93 +221,16 @@ const CALC_FOLLOW = 5;
  * @returns {object|null} The tree, or null when the text is not a calculation.
  */
 export function parseCalc(text) {
-  const tokens = [];
-  CALC_TOKEN.lastIndex = 0;
-  let at = 0;
-  const source = String(text ?? '');
-  while (at < source.length) {
-    if (/^\s*$/.test(source.slice(at))) {
-      break;
-    }
-    CALC_TOKEN.lastIndex = at;
-    const m = CALC_TOKEN.exec(source);
-    if (!m) {
-      return null;
-    }
-    at = CALC_TOKEN.lastIndex;
-    if (m[1] !== undefined) {
-      tokens.push({ type: 'num', value: Number(m[1]) });
-    } else if (m[2] !== undefined) {
-      tokens.push({ type: 'ref', name: m[2].trim(), which: m[3] ? 'max' : 'current' });
-    } else if (m[4] !== undefined) {
-      tokens.push({ type: 'id', value: m[4] });
-    } else {
-      tokens.push({ type: 'op', value: m[5] });
-    }
+  const tokens = tokenizeCalc(String(text ?? ''));
+  if (!tokens) {
+    return null;
   }
-  let pos = 0;
-  const peek = (value) => tokens[pos]?.type === 'op' && tokens[pos].value === value;
-  const take = (value) => (peek(value) ? ((pos += 1), true) : false);
-  const fail = () => {
-    throw new Error('syntax');
-  };
-  let additive;
-  const primary = () => {
-    const token = tokens[pos];
-    if (!token) {
-      fail();
-    }
-    pos += 1;
-    if (token.type === 'num') {
-      return { num: token.value };
-    }
-    if (token.type === 'ref') {
-      return { ref: token.name, which: token.which };
-    }
-    if (token.type === 'id') {
-      const fn = token.value.toLowerCase();
-      // A name is a function only when a bracket follows; otherwise it is a reference.
-      if (!Object.hasOwn(CALC_FUNCTIONS, fn) || !take('(')) {
-        return { ref: token.value, which: 'current' };
-      }
-      const args = [];
-      do {
-        args.push(additive());
-      } while (take(','));
-      if (!take(')')) {
-        fail();
-      }
-      return { fn, args };
-    }
-    if (token.value === '(') {
-      const inner = additive();
-      if (!take(')')) {
-        fail();
-      }
-      return inner;
-    }
-    if (token.value === '-' || token.value === '+') {
-      const operand = primary();
-      return token.value === '-' ? { op: '*', left: { num: -1 }, right: operand } : operand;
-    }
-    return fail();
-  };
-  const binary = (next, ops) => () => {
-    let left = next();
-    while (tokens[pos]?.type === 'op' && ops.includes(tokens[pos].value)) {
-      const op = tokens[pos].value;
-      pos += 1;
-      left = { op, left, right: next() };
-    }
-    return left;
-  };
-  const multiplicative = binary(primary, ['*', '/']);
-  const sum = binary(multiplicative, ['+', '-']);
-  additive = binary(sum, ['<', '>', '<=', '>=', '==', '!=']);
+  const parser = new CalcParser(tokens);
   try {
-    const tree = additive();
-    return pos === tokens.length ? tree : null;
-  } catch (e) {
+    const tree = parser.comparison();
+    return parser.pos === tokens.length ? tree : null;
+  } catch {
+    // A parse error means the calculation is not valid: the caller reports it.
     return null;
   }
 }
@@ -155,7 +251,7 @@ function calcNumber(name, which, lookup) {
     if (text === '') {
       return 0;
     }
-    if (/^[-+]?(\d+\.?\d*|\.\d+)$/.test(text)) {
+    if (PLAIN_NUMBER.test(text)) {
       return Number(text);
     }
     const again = /^@\{([^}|]+)(?:\|(max))?\}$/.exec(text);
@@ -184,33 +280,7 @@ export function evaluateCalc(tree, lookup) {
   if ('fn' in tree) {
     return CALC_FUNCTIONS[tree.fn](...tree.args.map((arg) => evaluateCalc(arg, lookup)));
   }
-  const a = evaluateCalc(tree.left, lookup);
-  const b = evaluateCalc(tree.right, lookup);
-  switch (tree.op) {
-    case '+':
-      return a + b;
-    case '-':
-      return a - b;
-    case '*':
-      return a * b;
-    case '/':
-      if (b === 0) {
-        throw new Error('cannot divide by zero');
-      }
-      return a / b;
-    case '<':
-      return a < b ? 1 : 0;
-    case '>':
-      return a > b ? 1 : 0;
-    case '<=':
-      return a <= b ? 1 : 0;
-    case '>=':
-      return a >= b ? 1 : 0;
-    case '==':
-      return a === b ? 1 : 0;
-    default:
-      return a !== b ? 1 : 0;
-  }
+  return CALC_OPERATORS[tree.op](evaluateCalc(tree.left, lookup), evaluateCalc(tree.right, lookup));
 }
 
 /**
@@ -235,40 +305,80 @@ export function readPlaceholder(word, body) {
   if (SIMPLE.has(kind)) {
     return body === undefined ? { kind } : null;
   }
-  if (body === undefined) {
+  if (body === undefined || !Object.hasOwn(PLACEHOLDER_READERS, kind)) {
     return null;
   }
-  if (kind === 'calc') {
-    const tree = parseCalc(body);
-    return tree ? { kind, tree } : null;
-  }
-  if (kind === 'field') {
-    const name = body.trim();
-    return /^[\w-]+$/.test(name) ? { kind, name } : null;
-  }
-  if (kind === 'attr') {
-    const m = /^([^|{}]+?)\s*(?:\|\s*(max)\s*)?$/i.exec(body.trim());
-    return m ? { kind, attr: m[1].trim(), which: m[2] ? 'max' : 'current' } : null;
-  }
+  return PLACEHOLDER_READERS[kind](body);
+}
+
+/**
+ * Splits a placeholder body at its bars, checking the part before the first.
+ *
+ * @param {string} body The text after the colon.
+ * @returns {{first: string, rest: string[]}|null} The parts, or null when the first is not a label.
+ */
+function labelParts(body) {
   const [head, ...rest] = body.split('|');
   const first = head.trim();
-  if (!first || BAD_LABEL.test(first)) {
+  return !first || BAD_LABEL.test(first) ? null : { first, rest };
+}
+
+/**
+ * Reads the body of %%attr:name%% or %%attr:name|max%%.
+ *
+ * @param {string} body The text after the colon.
+ * @returns {Placeholder|null} The placeholder.
+ */
+function readAttrPlaceholder(body) {
+  const parts = body.trim().split('|');
+  const attr = parts[0].trim();
+  if (!attr || /[{}]/.test(attr) || parts.length > 2) {
     return null;
   }
-  if (kind === 'ask') {
-    return { kind, label: first, options: rest };
+  if (parts.length === 2 && parts[1].trim().toLowerCase() !== 'max') {
+    return null;
   }
-  if (kind === 'pick') {
-    const field = (rest[0] || '').trim();
-    if (rest.length > 1 || !/^[^_#\s]+(#\w+)?$/.test(first) || (rest.length === 1 && !field)) {
-      return null;
-    }
-    const [section, tag] = first.split('#');
-    const key = tag ? `${section.toLowerCase()}#${tag}` : section.toLowerCase();
-    return { kind, key, section, field };
-  }
-  return null;
+  return { kind: 'attr', attr, which: parts.length === 2 ? 'max' : 'current' };
 }
+
+/**
+ * Reads the body of %%pick:section%%, %%pick:section#tag%% or %%pick:section|field%%.
+ *
+ * @param {string} body The text after the colon.
+ * @returns {Placeholder|null} The placeholder.
+ */
+function readPickPlaceholder(body) {
+  const parts = labelParts(body);
+  if (!parts) {
+    return null;
+  }
+  const { first, rest } = parts;
+  const field = (rest[0] || '').trim();
+  if (rest.length > 1 || !/^[^_#\s]+(#\w+)?$/.test(first) || (rest.length === 1 && !field)) {
+    return null;
+  }
+  const [section, tag] = first.split('#');
+  const key = tag ? `${section.toLowerCase()}#${tag}` : section.toLowerCase();
+  return { kind: 'pick', key, section, field };
+}
+
+// Readers for placeholders that need a body, by kind.
+const PLACEHOLDER_READERS = {
+  calc: (body) => {
+    const tree = parseCalc(body);
+    return tree ? { kind: 'calc', tree } : null;
+  },
+  field: (body) => {
+    const name = body.trim();
+    return /^[\w-]+$/.test(name) ? { kind: 'field', name } : null;
+  },
+  attr: readAttrPlaceholder,
+  ask: (body) => {
+    const parts = labelParts(body);
+    return parts ? { kind: 'ask', label: parts.first, options: parts.rest } : null;
+  },
+  pick: readPickPlaceholder,
+};
 
 /**
  * Lists what a set of values asks for.
@@ -329,49 +439,52 @@ export function renderValue(value, ctx, missing, problems) {
     if (!found) {
       return whole;
     }
-    if (found.kind === 'ask') {
-      if (ctx.ask && Object.hasOwn(ctx.ask, found.label)) {
-        return String(ctx.ask[found.label]);
-      }
-      missing?.add(`ask:${found.label}`);
-      return whole;
-    }
-    if (found.kind === 'pick') {
-      const rowId = ctx.pick?.[found.key];
-      if (!rowId) {
-        missing?.add(`pick:${found.key}`);
-        return whole;
-      }
-      if (!found.field) {
-        return rowId;
-      }
-      return ctx.readField?.(found.section, rowId, found.field) ?? '';
-    }
-    if (found.kind === 'attr') {
-      return ctx.readAttr?.(found.attr, found.which) ?? '';
-    }
-    if (found.kind === 'field') {
-      try {
-        return ctx.field?.(found.name) ?? '';
-      } catch (e) {
-        problems?.add(e.message);
-        return whole;
-      }
-    }
-    if (found.kind === 'calc') {
-      try {
-        return calcText(evaluateCalc(found.tree, ctx.lookup || (() => undefined)));
-      } catch (e) {
-        problems?.add(e.message);
-        return whole;
-      }
-    }
-    if (found.kind === 'characterid') {
-      return ctx.characterId ?? '';
-    }
-    return ctx[found.kind] ?? '';
+    const render = PLACEHOLDER_RENDERERS[found.kind];
+    return render ? render(found, ctx, whole, missing, problems) : (ctx[found.kind] ?? '');
   });
 }
+
+/**
+ * Wraps a renderer that can fail: the reason is gathered and the placeholder left.
+ *
+ * @param {(found: Placeholder, ctx: RenderContext) => string} fn The renderer.
+ * @returns {Function} The wrapped renderer.
+ */
+function reporting(fn) {
+  return (found, ctx, whole, missing, problems) => {
+    try {
+      return fn(found, ctx);
+    } catch (e) {
+      problems?.add(e.message);
+      return whole;
+    }
+  };
+}
+
+// How each placeholder kind is filled in; the plain kinds read ctx[kind].
+const PLACEHOLDER_RENDERERS = {
+  ask: (found, ctx, whole, missing) => {
+    if (ctx.ask && Object.hasOwn(ctx.ask, found.label)) {
+      return String(ctx.ask[found.label]);
+    }
+    missing?.add(`ask:${found.label}`);
+    return whole;
+  },
+  pick: (found, ctx, whole, missing) => {
+    const rowId = ctx.pick?.[found.key];
+    if (!rowId) {
+      missing?.add(`pick:${found.key}`);
+      return whole;
+    }
+    return found.field ? (ctx.readField?.(found.section, rowId, found.field) ?? '') : rowId;
+  },
+  attr: (found, ctx) => ctx.readAttr?.(found.attr, found.which) ?? '',
+  field: reporting((found, ctx) => ctx.field?.(found.name) ?? ''),
+  calc: reporting((found, ctx) =>
+    calcText(evaluateCalc(found.tree, ctx.lookup || (() => undefined)))
+  ),
+  characterid: (found, ctx) => ctx.characterId ?? '',
+};
 
 /**
  * Escapes text for use inside a regular expression.
@@ -380,7 +493,7 @@ export function renderValue(value, ctx, missing, problems) {
  * @returns {string} Escaped text.
  */
 function escapeRegExp(text) {
-  return text.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 }
 
 /**
