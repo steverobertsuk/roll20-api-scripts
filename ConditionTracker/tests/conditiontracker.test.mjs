@@ -156,3 +156,74 @@ test('a restart keeps settings and markers changed in chat; changed One-Click op
   assert.equal(unticked.ctState().config.useMarkers, false);
   assert.equal(unticked.ctState().config.markers.Grappled, 'sleepy');
 });
+
+test('with moveDefeatedNpcsToMap on, an NPC at 0 HP leaves the Turn Tracker and goes to the map layer', async () => {
+  const g = await game();
+  await g.command(
+    `${C} --source Aria --target Goblin --condition Grappled --duration until removed`
+  );
+  await g.command(`${C} --config moveDefeatedNpcsToMap true`);
+  const before = g.chat.length;
+  await g.edit(g.gob.token, { bar1_value: 0 });
+  assert.equal(g.gob.token.attrs.layer, 'map');
+  assert.ok(!g.turnorder().some((r) => r.id === g.gob.token.id));
+  assert.equal(g.ctState().active.length, 0);
+  const said = g.chatSince(before);
+  assert.match(said, /Goblin Defeated/);
+  assert.match(said, /--config moveDefeatedNpcsToMap false/);
+  assert.doesNotMatch(said, /zero-hp-remove-from-turn/);
+});
+
+test('moveDefeatedNpcsToMap is off by default and never moves a PC', async () => {
+  const g = await game();
+  assert.equal(g.ctState().config.moveDefeatedNpcsToMap, false);
+  await g.edit(g.gob.token, { bar1_value: 0 });
+  assert.notEqual(g.gob.token.attrs.layer, 'map');
+  await g.command(`${C} --config moveDefeatedNpcsToMap true`);
+  await g.edit(g.aria.token, { bar1_value: 0 });
+  assert.notEqual(g.aria.token.attrs.layer, 'map');
+  assert.ok(g.turnorder().some((r) => r.id === g.aria.token.id));
+});
+
+test('the welcome message shows once; later starts are quiet unless showReadyMessage is on', async () => {
+  const g = await game();
+  assert.match(g.allChat(), /Thanks for installing Condition Tracker/);
+
+  const quiet = await game({ state: g.sandbox.state });
+  assert.doesNotMatch(quiet.allChat(), /Thanks for installing|Hide at Load/);
+
+  quiet.ctState().config.showReadyMessage = true;
+  const loud = await game({ state: quiet.sandbox.state });
+  assert.match(loud.allChat(), /Hide at Load/);
+  assert.match(loud.allChat(), /--config showReadyMessage false/);
+});
+
+test('the Help handout lists the languages with a button to switch to each', async () => {
+  const g = await game();
+  const notes = decode(g.handout(HELP_HANDOUT).attrs.notes);
+  assert.match(notes, /--config language fr/);
+  assert.match(notes, /Native name/);
+  assert.match(notes, /moveDefeatedNpcsToMap/);
+  assert.match(notes, /showReadyMessage/);
+});
+
+test('every chat message and the Help handout set their own background and text colour', async () => {
+  const g = await game();
+  await g.command(`${C} --menu`);
+  await g.command(`${C} --config`);
+  await g.command(`${C} --source Aria --target Goblin --condition Grappled --duration 1 round`);
+  await g.command(`${C} --source Aria --target Goblin --condition Nonsense`);
+  await g.command(`${C} --source Aria --target Goblin --condition Grappled`, [], 'p1');
+  await g.edit(g.orc.token, { bar1_value: 0 });
+  const first = (html) => (/<(?:div|table)\b[^>]*style="([^"]*)"/.exec(html) || [])[1] || '';
+  for (const { text } of g.chat) {
+    const body = text.replace(/^\/w\s+(?:"[^"]*"|\S+)\s+/, '').replace(/^\/direct\s+/, '');
+    if (!body.startsWith('<')) continue;
+    const style = first(body);
+    assert.match(style, /background/, `no background: ${body.slice(0, 120)}`);
+    assert.match(style, /(^|;)\s*color:/, `no color: ${body.slice(0, 120)}`);
+  }
+  const notes = g.handout(HELP_HANDOUT).attrs.notes;
+  assert.match(first(notes), /background/);
+  assert.match(first(notes), /(^|;)\s*color:/);
+});
