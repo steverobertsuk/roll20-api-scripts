@@ -5,7 +5,7 @@
  * Name: TaskAutomation
  * Script: TaskAutomation.js
  * Version: 1.1.0
- * Built: 2026-12-09T17:46:20.537Z
+ * Built: 2026-12-09T19:06:35.540Z
  */
 const TaskAutomationMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const TaskAutomationMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TaskAutomation';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T17:46:20.537Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T19:06:35.540Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -3749,7 +3749,8 @@ const TaskAutomationMod = (() => {
   /**
    * Builds the rows of a list: text on the left, buttons in fixed-width columns
    * at the right-hand edge, so the buttons of every row form straight columns of
-   * one width and height. A row may leave a column empty, or put plain HTML in it.
+   * one width and height. A row may leave a column empty, or put plain HTML in it;
+   * a column that no row uses is left out, so it does not squeeze the text.
    *
    * @param {Array<{labelHtml: string, buttons?: Array<object|string|null|undefined>}>} rows
    *   Rows: trusted label HTML; buttons from button(), or trusted HTML for a column.
@@ -3760,7 +3761,14 @@ const TaskAutomationMod = (() => {
     if (rows.length === 0) {
       return '';
     }
-    const widths = layout.widths || [LIST_BUTTON_PX];
+    const used = (layout.widths || [LIST_BUTTON_PX])
+      .map((width, i) => ({ width, i }))
+      .filter(({ i }) => rows.some((r) => (r.buttons || [])[i]));
+    const widths = used.map((c) => c.width);
+    rows = rows.map((r) => ({
+      labelHtml: r.labelHtml,
+      buttons: used.map(({ i }) => (r.buttons || [])[i]),
+    }));
     const lines = Math.max(
       1,
       ...widths.map((w, i) =>
@@ -16532,8 +16540,14 @@ const TaskAutomationMod = (() => {
     whisperError(playerId, t(`errors.${code}`, lang(), vars), hint === hintKey ? undefined : hint);
   }
 
-  /** Two button columns at the right of a list's rows. */
-  const TWO_COLUMNS = { widths: [LIST_BUTTON_PX, LIST_BUTTON_PX] };
+  /**
+   * Two narrow button columns at the right of a list's rows, for short labels
+   * (Start, Show, Pause, Resume, Inspect, Remove), so the text keeps its room.
+   */
+  const TWO_COLUMNS = { widths: [72, 72] };
+
+  /** The missed-work list's columns: Acknowledge needs a wider button. */
+  const INCIDENT_COLUMNS = { widths: [100, LIST_BUTTON_PX] };
 
   /**
    * Whispers a short success line, with optional buttons.
@@ -19262,7 +19276,7 @@ const TaskAutomationMod = (() => {
           playerId,
           t('titles.incidents', l),
           rows.length
-            ? buildButtonRows(rows, TWO_COLUMNS)
+            ? buildButtonRows(rows, INCIDENT_COLUMNS)
             : escapeHtml(t('dashboard.noIncidents', l))
         );
         return;

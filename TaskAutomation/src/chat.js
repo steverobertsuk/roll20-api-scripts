@@ -410,7 +410,8 @@ export function buildButtonGrid(buttons, columns = 2, widthPx = CHAT_BODY_PX) {
 /**
  * Builds the rows of a list: text on the left, buttons in fixed-width columns
  * at the right-hand edge, so the buttons of every row form straight columns of
- * one width and height. A row may leave a column empty, or put plain HTML in it.
+ * one width and height. A row may leave a column empty, or put plain HTML in it;
+ * a column that no row uses is left out, so it does not squeeze the text.
  *
  * @param {Array<{labelHtml: string, buttons?: Array<object|string|null|undefined>}>} rows
  *   Rows: trusted label HTML; buttons from button(), or trusted HTML for a column.
@@ -421,7 +422,14 @@ export function buildButtonRows(rows, layout = {}) {
   if (rows.length === 0) {
     return '';
   }
-  const widths = layout.widths || [LIST_BUTTON_PX];
+  const used = (layout.widths || [LIST_BUTTON_PX])
+    .map((width, i) => ({ width, i }))
+    .filter(({ i }) => rows.some((r) => (r.buttons || [])[i]));
+  const widths = used.map((c) => c.width);
+  rows = rows.map((r) => ({
+    labelHtml: r.labelHtml,
+    buttons: used.map(({ i }) => (r.buttons || [])[i]),
+  }));
   const lines = Math.max(
     1,
     ...widths.map((w, i) =>

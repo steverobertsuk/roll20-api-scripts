@@ -153,8 +153,14 @@ function fail(playerId, code, vars = {}) {
   whisperError(playerId, t(`errors.${code}`, lang(), vars), hint === hintKey ? undefined : hint);
 }
 
-/** Two button columns at the right of a list's rows. */
-const TWO_COLUMNS = { widths: [LIST_BUTTON_PX, LIST_BUTTON_PX] };
+/**
+ * Two narrow button columns at the right of a list's rows, for short labels
+ * (Start, Show, Pause, Resume, Inspect, Remove), so the text keeps its room.
+ */
+const TWO_COLUMNS = { widths: [72, 72] };
+
+/** The missed-work list's columns: Acknowledge needs a wider button. */
+const INCIDENT_COLUMNS = { widths: [100, LIST_BUTTON_PX] };
 
 /**
  * Whispers a short success line, with optional buttons.
@@ -2872,7 +2878,9 @@ function commandReport(playerId, words) {
       whisper(
         playerId,
         t('titles.incidents', l),
-        rows.length ? buildButtonRows(rows, TWO_COLUMNS) : escapeHtml(t('dashboard.noIncidents', l))
+        rows.length
+          ? buildButtonRows(rows, INCIDENT_COLUMNS)
+          : escapeHtml(t('dashboard.noIncidents', l))
       );
       return;
     }
