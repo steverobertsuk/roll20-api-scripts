@@ -66,13 +66,15 @@ export function refOf(character, row) {
 }
 
 /**
- * Makes text safe inside a roll query that sits in a button link.
+ * Makes text safe inside a roll query that sits in a button link. A * becomes
+ * an entity too: Roll20 reads a pair of them in a chat message as italics, so
+ * "*_name, *_item" arrived as "<em>_name, </em>_item".
  *
  * @param {string} text Text.
  * @returns {string} Safe text.
  */
 function queryText(text) {
-  return String(text).replaceAll(/[{}]/g, (c) => `&#${c.codePointAt(0)};`);
+  return String(text).replaceAll(/[{}*]/g, (c) => `&#${c.codePointAt(0)};`);
 }
 
 /**

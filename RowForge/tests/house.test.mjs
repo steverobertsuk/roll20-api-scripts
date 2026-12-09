@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addRow, makeBomb, MASTER_BOMB, start } from './helpers.mjs';
+import { addRow, buttonLinks, makeBomb, MASTER_BOMB, start } from './helpers.mjs';
 import { createSandbox } from './roll20-stub.mjs';
 
 const helpNotes = (api) =>
@@ -62,6 +62,14 @@ test('the setting shows in the settings card and the Help handout', () => {
   api.command('!rowforge set showReadyMessage maybe');
   assert.match(api.lastChat(), /background:#fee2e2/, 'a value that is not on or off is refused');
   assert.equal(api.modState().settings.showReadyMessage, false);
+});
+
+test('a * in a settings prompt is sent as an entity, so Roll20 does not read italics', () => {
+  const api = start();
+  api.command('!rowforge settings');
+  const link = buttonLinks(api).find((l) => l.startsWith('!rowforge set nameFields'));
+  assert.match(link, /label, &#42;_name, &#42;_item\}$/);
+  assert.doesNotMatch(api.lastChat(), /\*_name/);
 });
 
 test('One-Click checkboxes turn the ready message on, and an unticked box turns it off', () => {
