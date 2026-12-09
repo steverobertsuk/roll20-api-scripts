@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createSandbox, decode } from './roll20-stub.mjs';
+
+const C = '!condition-tracker';
+const HELP_HANDOUT = 'Condition Tracker — Help & Reference';
+
+/** A game with two PCs (Aria for p1, Bram for p2), two NPCs and a Turn Tracker. */
+async function game(options = {}) {
+  const g = createSandbox(options);
+  g.aria = g.character('Aria', { controlledby: 'p1' });
+  g.bram = g.character('Bram', { controlledby: 'p2' });
+  g.gob = g.character('Goblin');
+  g.orc = g.character('Orc Boss');
+  g.setTurnorder([
+    { id: g.aria.token.id, pr: 20, custom: '' },
+    { id: g.gob.token.id, pr: 15, custom: '' },
+    { id: g.bram.token.id, pr: 10, custom: '' },
+    { id: g.orc.token.id, pr: 5, custom: '' },
+  ]);
+  if (options.ready !== false) {
+    await g.ready();
+  }
+  return g;
+}
+
+/** Moves the top Turn Tracker row to the bottom, as Roll20's next turn does. */
+async function nextTurn(g) {
+  const rows = g.turnorder();
+  await g.turn([...rows.slice(1), rows[0]]);
+}
+
+test('start-up makes the five macros and the Help handout', async () => {
+  const g = await game();
+  const macros = [...g.objects.values()].filter((o) => o.attrs._type === 'macro');
+  assert.deepEqual(macros.map((m) => m.attrs.name).sort(), [
+    'ConditionTrackerClassify',
+    'ConditionTrackerMultiTarget',
+    'ConditionTrackerReportToken',
+    'ConditionTrackerSaved',
+    'ConditionTrackerWizard',
+  ]);
+  assert.ok(g.handout(HELP_HANDOUT), 'Help handout made');
+  assert.match(g.logs.join('\n'), /Condition Tracker v\d+\.\d+\.\d+/);
+});
+
+test('applying a condition adds a Turn Tracker row under the target and its marker', async () => {
+  const g = await game();
+  await g.command(`${C} --source Aria --target Goblin --condition Grappled --duration 1 round`);
+  const rows = g.turnorder();
+  const goblinAt = rows.findIndex((r) => r.id === g.gob.token.id);
+  assert.equal(rows[goblinAt + 1].custom, '🤛 Goblin grappled by Aria');
+  assert.equal(g.gob.token.attrs.statusmarkers, 'grab');
+  assert.equal(g.ctState().active.length, 1);
+  assert.match(g.allChat(), /Aria.*grapples.*Goblin/);
+});
+
+test('a one-round condition ends when the target finishes its turn', async () => {
+  const g = await game();
+  await g.command(`${C} --source Aria --target Goblin --condition Grappled --duration 1 round`);
+  await nextTurn(g); // Aria's turn ends, Goblin's starts
+  assert.equal(g.ctState().active.length, 1);
+  await nextTurn(g); // the condition row
+  await nextTurn(g); // Goblin's turn has ended
+  assert.equal(g.ctState().active.length, 0);
+  assert.equal(g.gob.token.attrs.statusmarkers, '');
+  assert.ok(!g.turnorder().some((r) => r.custom.includes('grappled')));
+});
+
+test('--remove takes the condition, its row and its marker away', async () => {
+  const g = await game();
+  await g.command(`${C} --source Bram --target Orc --condition Prone --duration until removed`);
+  const [condition] = g.ctState().active;
+  await g.command(`${C} --remove ${condition.id}`);
+  assert.equal(g.ctState().active.length, 0);
+  assert.equal(g.orc.token.attrs.statusmarkers, '');
+  assert.equal(g.turnorder().length, 4);
+});
+
+test('commands from players are refused', async () => {
+  const g = await game();
+  const before = g.chat.length;
+  await g.command(`${C} --source Aria --target Goblin --condition Grappled`, [], 'p1');
+  assert.equal(g.ctState().active.length, 0);
+  assert.match(g.chatSince(before), /GM-only/);
+});
+
+test('an NPC at 0 HP can be taken out of the Turn Tracker and moved to the map layer', async () => {
+  const g = await game();
+  const before = g.chat.length;
+  await g.edit(g.gob.token, { bar1_value: 0 });
+  assert.match(g.chatSince(before), /zero-hp-remove-from-turn/);
+  await g.command(`${C} --zero-hp-remove-from-turn ${g.gob.token.id}`);
+  assert.ok(!g.turnorder().some((r) => r.id === g.gob.token.id));
+  await g.command(`${C} --zero-hp-to-map ${g.gob.token.id}`);
+  assert.equal(g.gob.token.attrs.layer, 'map');
+});
+
+test('deleting a token removes the conditions it is part of', async () => {
+  const g = await game();
+  await g.command(
+    `${C} --source Aria --target Goblin --condition Grappled --duration until removed`
+  );
+  g.gob.token.remove();
+  assert.equal(g.ctState().active.length, 0);
+});
+
+test('the API lets another Mod apply and remove a condition by reference', async () => {
+  const g = await game();
+  const CT = g.sandbox.ConditionTracker;
+  const result = CT.apply({
+    sourceId: g.aria.token.id,
+    targetId: g.gob.token.id,
+    condition: 'Stunned',
+    duration: '1 round',
+    reference: 'trap1',
+    origin: 'Test',
+  });
+  assert.equal(result.ok, true);
+  assert.equal(CT.getConditions(g.gob.token.id).length, 1);
+  CT.remove({ reference: 'trap1' });
+  assert.equal(CT.getConditions(g.gob.token.id).length, 0);
+});
+
+test('--config language rebuilds the Help handout in that language', async () => {
+  const g = await game();
+  await g.command(`${C} --config language fr`);
+  assert.equal(g.ctState().config.language, 'fr');
+  assert.match(decode(g.handout(HELP_HANDOUT).attrs.notes), /lang="fr"|Démarrage|Commande/);
+});
+
+test('--config reset restores the defaults', async () => {
+  const g = await game();
+  await g.command(`${C} --config suppressPublicChat true`);
+  assert.equal(g.ctState().config.suppressPublicChat, true);
+  await g.command(`${C} --config reset`);
+  assert.equal(g.ctState().config.suppressPublicChat, false);
+});
