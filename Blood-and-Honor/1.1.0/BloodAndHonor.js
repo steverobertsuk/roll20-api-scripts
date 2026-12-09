@@ -5,7 +5,7 @@
  * Name: Blood and Honor
  * Script: BloodAndHonor.js
  * Version: 1.1.0
- * Built: 2026-12-09T05:35:19.872Z
+ * Built: 2026-12-09T05:41:03.394Z
  */
 const BloodandHonorMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const BloodandHonorMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'Blood and Honor';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T05:35:19.872Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T05:41:03.394Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -14530,6 +14530,61 @@ const BloodandHonorMod = (() => {
   }
 
   /**
+   * Builds one option of a roll query: a label and the value it sends.
+   *
+   * @param {string} label Label (made safe here).
+   * @param {string|number} value Value sent.
+   * @returns {string} Option text.
+   */
+  function option(label, value) {
+    return queryText(label) + ',' + value;
+  }
+
+  /**
+   * Builds a roll query that asks for a value.
+   *
+   * @param {string} prompt Question (made safe here).
+   * @param {string|string[]} options Options from option(), or a default value.
+   * @returns {string} Query text.
+   */
+  function query(prompt, options) {
+    const list = Array.isArray(options) ? options.join('|') : options;
+    return '?{' + queryText(prompt) + '|' + list + '}';
+  }
+
+  /**
+   * Builds a query that asks for an amount (light, moderate, heavy and,
+   * optionally, off).
+   *
+   * @param {string} lang Locale.
+   * @param {string[]} [names=AMOUNT_NAMES] Amounts offered.
+   * @returns {string} Query text.
+   */
+  function amountQuery(lang, names = AMOUNT_NAMES) {
+    return query(
+      t('prompts.amount', lang),
+      names.map((a) => option(t('amounts.' + a, lang), a))
+    );
+  }
+
+  /**
+   * Builds a query that asks "are you sure?" before a big change.
+   *
+   * @param {string} promptKey Key of the question.
+   * @param {string} goKey Key of the button that goes ahead.
+   * @param {string} go Value sent to go ahead.
+   * @param {string} stay Value sent to cancel.
+   * @param {string} lang Locale.
+   * @returns {string} Query text.
+   */
+  function confirmQuery(promptKey, goKey, go, stay, lang) {
+    return query(t(promptKey, lang), [
+      option(t('buttons.cancel', lang), stay),
+      option(t(goKey, lang), go),
+    ]);
+  }
+
+  /**
    * Returns the page a player is looking at: the GM's last page, or for a
    * player the page they have been put on.
    *
@@ -14608,7 +14663,7 @@ const BloodandHonorMod = (() => {
    */
   function colourOptions(lang) {
     return Object.keys(COLOUR_NAMES)
-      .map((name) => `${queryText(t(`colours.${name}`, lang))},${name}`)
+      .map((name) => option(t('colours.' + name, lang), name))
       .join('|');
   }
 
@@ -14625,6 +14680,7 @@ const BloodandHonorMod = (() => {
     const pageOn = !isPageOff(pageId);
     const b = (key, cmd) => buildButton(t(`buttons.${key}`, lang), `${COMMAND} ${cmd}`);
     const b2 = (key, cmd) => buildSecondaryButton(t(`buttons.${key}`, lang), `${COMMAND} ${cmd}`);
+    const pageCommand = pageOn ? 'page off' : 'page on';
     whisper(playerId, t('titles.menu', lang), [
       buildRow(
         t('menu.blood', lang),
@@ -14632,7 +14688,7 @@ const BloodandHonorMod = (() => {
       ),
       buildRow(
         t('menu.page', lang, { page: pageName(pageId, lang) }),
-        `${onOff(pageOn, lang)} ${b2(pageOn ? 'turnOff' : 'turnOn', `page ${pageOn ? 'off' : 'on'}`)}`
+        `${onOff(pageOn, lang)} ${b2(pageOn ? 'turnOff' : 'turnOn', pageCommand)}`
       ),
       buildRow(
         t('menu.count', lang),
@@ -14643,21 +14699,22 @@ const BloodandHonorMod = (() => {
       b('clearSelected', 'clear selected'),
       b2(
         'clearAll',
-        `clear ?{${queryText(t('prompts.clearAll', lang))}|${queryText(t('buttons.cancel', lang))},none|${queryText(t('buttons.clearAll', lang))},all}`
+        'clear ' + confirmQuery('prompts.clearAll', 'buttons.clearAll', 'all', 'none', lang)
       ),
       b2('undo', 'undo'),
       b2('front', 'front'),
       buildSectionLabel(t('sections.byHand', lang)),
-      b(
-        'spatter',
-        `spatter ?{${queryText(t('prompts.amount', lang))}|${AMOUNT_NAMES.map((a) => `${queryText(t(`amounts.${a}`, lang))},${a}`).join('|')}}`
-      ),
+      b('spatter', 'spatter ' + amountQuery(lang)),
       b('pool', 'pool'),
       b('trail', 'trail'),
       buildSectionLabel(t('sections.selected', lang)),
       b2(
         'colour',
-        `set colour ?{${queryText(t('prompts.colour', lang))}|${queryText(t('choices.defaultColour', lang))},default|${colourOptions(lang)}}`
+        'set colour ' +
+          query(t('prompts.colour', lang), [
+            option(t('choices.defaultColour', lang), 'default'),
+            colourOptions(lang),
+          ])
       ),
       b2('bleedOn', 'set bleed on'),
       b2('bleedOff', 'set bleed off'),
@@ -14720,40 +14777,71 @@ const BloodandHonorMod = (() => {
    */
   function settingCommand(key, value, lang) {
     const set = `${COMMAND} config ${key}`;
-    const label = queryText(t(`settings.${key}`, lang));
+    const label = t(`settings.${key}`, lang);
     if (BOOLEAN_SETTINGS.includes(key)) {
       return `${set} ${value ? 'off' : 'on'} --menu`;
     }
+    let ask = null;
     if (key === 'hpBar') {
-      const options = SETTING_CHOICES.hpBar
-        .map((v) =>
+      ask = query(
+        label,
+        SETTING_CHOICES.hpBar.map((v) =>
           v === 'auto'
-            ? `${queryText(t('choices.hpBar.auto', lang))},auto`
-            : `${queryText(t('choices.hpBar.bar', lang, { bar: v }))},${v}`
+            ? option(t('choices.hpBar.auto', lang), 'auto')
+            : option(t('choices.hpBar.bar', lang, { bar: v }), v)
         )
-        .join('|');
-      return `${set} ?{${label}|${options}} --menu`;
-    }
-    if (key in SETTING_CHOICES) {
-      const options = SETTING_CHOICES[key]
-        .map((v) => `${queryText(t(`choices.${key}.${v}`, lang))},${v}`)
-        .join('|');
-      return `${set} ?{${label}|${options}} --menu`;
-    }
-    if (key === 'colour') {
-      return `${set} ?{${label}|${colourOptions(lang)}} --menu`;
-    }
-    if (key in NUMBER_SETTINGS) {
+      );
+    } else if (key in SETTING_CHOICES) {
+      ask = query(
+        label,
+        SETTING_CHOICES[key].map((v) => option(t(`choices.${key}.${v}`, lang), v))
+      );
+    } else if (key === 'colour') {
+      ask = query(label, colourOptions(lang));
+    } else if (key in NUMBER_SETTINGS) {
       const [min, max] = NUMBER_SETTINGS[key];
-      return `${set} ?{${label} ${min}-${max}|${value}} --menu`;
+      ask = query(`${label} ${min}-${max}`, String(value));
+    } else if (key === 'language') {
+      ask = query(
+        label,
+        LOCALE_DEFINITIONS.map((d) => option(d.nativeName || d.name, d.code))
+      );
     }
-    if (key === 'language') {
-      const options = LOCALE_DEFINITIONS.map(
-        (d) => `${queryText(d.nativeName || d.name)},${d.code}`
-      ).join('|');
-      return `${set} ?{${label}|${options}} --menu`;
+    return ask ? `${set} ${ask} --menu` : set;
+  }
+
+  /**
+   * Builds the settings card's row for one setting, with any note under it.
+   *
+   * @param {string} key Setting.
+   * @param {object} s Settings.
+   * @param {string} lang Locale.
+   * @returns {string[]} HTML parts.
+   */
+  function settingRow(key, s, lang) {
+    const prefix = key === 'colour' ? swatch(s.colour) : '';
+    const parts = [
+      buildRow(
+        t(`settings.${key}`, lang),
+        buildSecondaryButton(
+          truncate(describeValue(key, s[key], lang), 26),
+          settingCommand(key, s[key], lang),
+          prefix
+        )
+      ),
+    ];
+    if (key === 'hpBar' && s.hpBar === 'auto') {
+      const from = hpBarSource().from;
+      parts.push(
+        note(
+          from === 'default' ? t('notes.barDefault', lang) : t('notes.barFrom', lang, { mod: from })
+        )
+      );
     }
-    return set;
+    if ((key === 'followBloodied' || key === 'poolOn') && !deathTrackerInstalled()) {
+      parts.push(note(t('notes.needsDeathTracker', lang)));
+    }
+    return parts;
   }
 
   /**
@@ -14767,46 +14855,23 @@ const BloodandHonorMod = (() => {
     const s = getSettings();
     const parts = [];
     for (const [section, keys] of SETTING_SECTIONS) {
-      parts.push(buildSectionLabel(t(`sections.${section}`, lang)));
-      for (const key of keys) {
-        const prefix = key === 'colour' ? swatch(s.colour) : '';
-        parts.push(
-          buildRow(
-            t(`settings.${key}`, lang),
-            buildSecondaryButton(
-              truncate(describeValue(key, s[key], lang), 26),
-              settingCommand(key, s[key], lang),
-              prefix
-            )
-          )
-        );
-        if (key === 'hpBar' && s.hpBar === 'auto') {
-          const from = hpBarSource().from;
-          parts.push(
-            note(
-              from === 'default'
-                ? t('notes.barDefault', lang)
-                : t('notes.barFrom', lang, { mod: from })
-            )
-          );
-        }
-        if ((key === 'followBloodied' || key === 'poolOn') && !deathTrackerInstalled()) {
-          parts.push(note(t('notes.needsDeathTracker', lang)));
-        }
-      }
+      parts.push(
+        buildSectionLabel(t(`sections.${section}`, lang)),
+        ...keys.flatMap((key) => settingRow(key, s, lang))
+      );
     }
-    parts.push(buildDivider());
-    parts.push(buildSecondaryButton(t('buttons.levels', lang), `${COMMAND} level`));
-    parts.push(buildSecondaryButton(t('buttons.amounts', lang), `${COMMAND} amount`));
-    parts.push(buildSecondaryButton(t('buttons.images', lang), `${COMMAND} image list`));
-    parts.push(buildSecondaryButton(t('buttons.rebuild', lang), `${COMMAND} journal rebuild`));
     parts.push(
+      buildDivider(),
+      buildSecondaryButton(t('buttons.levels', lang), `${COMMAND} level`),
+      buildSecondaryButton(t('buttons.amounts', lang), `${COMMAND} amount`),
+      buildSecondaryButton(t('buttons.images', lang), `${COMMAND} image list`),
+      buildSecondaryButton(t('buttons.rebuild', lang), `${COMMAND} journal rebuild`),
       buildSecondaryButton(
         t('buttons.reset', lang),
-        `${COMMAND} config ?{${queryText(t('prompts.reset', lang))}|${queryText(t('buttons.cancel', lang))},none|${queryText(t('buttons.reset', lang))},reset}`
-      )
+        `${COMMAND} config ` + confirmQuery('prompts.reset', 'buttons.reset', 'reset', 'none', lang)
+      ),
+      buildButton(t('buttons.back', lang), COMMAND)
     );
-    parts.push(buildButton(t('buttons.back', lang), COMMAND));
     whisper(playerId, t('titles.settings', lang), parts);
   }
 
@@ -14819,9 +14884,8 @@ const BloodandHonorMod = (() => {
   function showLevels(playerId) {
     const lang = getLang();
     const levels = getState().levels;
-    const amountOptions = LEVEL_AMOUNTS.map(
-      (a) => `${queryText(t(`amounts.${a}`, lang))},${a}`
-    ).join('|');
+    const askAmount = amountQuery(lang, LEVEL_AMOUNTS);
+    const askPercent = (value) => query(t('prompts.percent', lang), String(value));
     const parts = [note(t('notes.levels', lang))];
     levels.forEach((level, i) => {
       const n = i + 1;
@@ -14831,11 +14895,11 @@ const BloodandHonorMod = (() => {
           [
             buildSecondaryButton(
               `≤ ${level.percent}%`,
-              `${COMMAND} level ${n} ?{${queryText(t('prompts.percent', lang))}|${level.percent}} ${level.amount} --menu`
+              `${COMMAND} level ${n} ${askPercent(level.percent)} ${level.amount} --menu`
             ),
             buildSecondaryButton(
               t(`amounts.${level.amount}`, lang),
-              `${COMMAND} level ${n} ${level.percent} ?{${queryText(t('prompts.amount', lang))}|${amountOptions}} --menu`
+              `${COMMAND} level ${n} ${level.percent} ${askAmount} --menu`
             ),
             levels.length > 1
               ? buildSecondaryButton('✕', `${COMMAND} level remove ${n} --menu`)
@@ -14856,13 +14920,15 @@ const BloodandHonorMod = (() => {
       parts.push(
         buildSecondaryButton(
           t('buttons.addLevel', lang),
-          `${COMMAND} level add ?{${queryText(t('prompts.percent', lang))}|20} ?{${queryText(t('prompts.amount', lang))}|${amountOptions}} --menu`
+          `${COMMAND} level add ${askPercent(20)} ${askAmount} --menu`
         )
       );
     }
-    parts.push(buildSecondaryButton(t('buttons.reset', lang), `${COMMAND} level reset --menu`));
-    parts.push(buildSecondaryButton(t('buttons.amounts', lang), `${COMMAND} amount`));
-    parts.push(buildButton(t('buttons.back', lang), COMMAND));
+    parts.push(
+      buildSecondaryButton(t('buttons.reset', lang), `${COMMAND} level reset --menu`),
+      buildSecondaryButton(t('buttons.amounts', lang), `${COMMAND} amount`),
+      buildButton(t('buttons.back', lang), COMMAND)
+    );
     whisper(playerId, t('titles.levels', lang), parts);
   }
 
@@ -14887,16 +14953,20 @@ const BloodandHonorMod = (() => {
             t(`amountFields.${field}`, lang),
             buildSecondaryButton(
               `${value}${unit}`,
-              `${COMMAND} amount ${name} ${field} ?{${queryText(t(`amountFields.${field}`, lang))} ${min}-${max}|${value}} --menu`
+              `${COMMAND} amount ${name} ${field} ` +
+                query(`${t('amountFields.' + field, lang)} ${min}-${max}`, String(value)) +
+                ' --menu'
             )
           )
         );
       }
     }
-    parts.push(buildDivider());
-    parts.push(buildSecondaryButton(t('buttons.reset', lang), `${COMMAND} amount reset --menu`));
-    parts.push(buildSecondaryButton(t('buttons.levels', lang), `${COMMAND} level`));
-    parts.push(buildButton(t('buttons.back', lang), COMMAND));
+    parts.push(
+      buildDivider(),
+      buildSecondaryButton(t('buttons.reset', lang), `${COMMAND} amount reset --menu`),
+      buildSecondaryButton(t('buttons.levels', lang), `${COMMAND} level`),
+      buildButton(t('buttons.back', lang), COMMAND)
+    );
     whisper(playerId, t('titles.amounts', lang), parts);
   }
 
@@ -14953,7 +15023,7 @@ const BloodandHonorMod = (() => {
             picture,
             buildSecondaryButton(
               t('buttons.replace', lang),
-              `${cmd} ?{${queryText(t('prompts.address', lang))}|} --menu`
+              `${cmd} ${query(t('prompts.address', lang), '')} --menu`
             ),
             value ? buildSecondaryButton(t('buttons.default', lang), `${cmd} default --menu`) : '',
             value === 'off'
@@ -14973,7 +15043,11 @@ const BloodandHonorMod = (() => {
         parts.push(
           buildRow(
             `${i + 1}`,
-            `${thumb(address)}${buildSecondaryButton(t('buttons.remove', lang), `${COMMAND} image remove ${kind} ${i + 1} --menu`)}`
+            thumb(address) +
+              buildSecondaryButton(
+                t('buttons.remove', lang),
+                `${COMMAND} image remove ${kind} ${i + 1} --menu`
+              )
           )
         );
       });
@@ -14981,22 +15055,22 @@ const BloodandHonorMod = (() => {
         buildSecondaryButton(t('buttons.addSelected', lang), `${COMMAND} image add ${kind} --menu`)
       );
     }
-    parts.push(buildDivider());
     parts.push(
+      buildDivider(),
       note(
         t('images.inUse', lang, {
           spatters: candidates('spatter').length,
           pools: candidates('pool').length,
         })
-      )
-    );
-    parts.push(
+      ),
       buildSecondaryButton(
         t('buttons.reset', lang),
-        `${COMMAND} image ?{${queryText(t('prompts.resetImages', lang))}|${queryText(t('buttons.cancel', lang))},list|${queryText(t('buttons.reset', lang))},reset} --menu`
-      )
+        `${COMMAND} image ` +
+          confirmQuery('prompts.resetImages', 'buttons.reset', 'reset', 'list', lang) +
+          ' --menu'
+      ),
+      buildButton(t('buttons.back', lang), COMMAND)
     );
-    parts.push(buildButton(t('buttons.back', lang), COMMAND));
     whisper(playerId, t('titles.images', lang), parts);
   }
 
@@ -15059,7 +15133,7 @@ const BloodandHonorMod = (() => {
     for (const { pageId, count } of counts) {
       parts.push(
         buildRow(
-          `${pageName(pageId, lang)}${isPageOff(pageId) ? ` (${t('buttons.off', lang)})` : ''}`,
+          pageName(pageId, lang) + (isPageOff(pageId) ? ` (${t('buttons.off', lang)})` : ''),
           `<strong>${count}</strong>`
         )
       );
@@ -15075,20 +15149,18 @@ const BloodandHonorMod = (() => {
         )
       );
     }
-    parts.push(buildSectionLabel(t('status.mods', lang)));
     parts.push(
-      `<div style="font-size:0.9em">${escapeHtml(mods.length ? mods.join(', ') : t('status.noMods', lang))}</div>`
-    );
-    parts.push(
+      buildSectionLabel(t('status.mods', lang)),
+      `<div style="font-size:0.9em">${escapeHtml(mods.length ? mods.join(', ') : t('status.noMods', lang))}</div>`,
       note(
         t('images.inUse', lang, {
           spatters: candidates('spatter').length,
           pools: candidates('pool').length,
         })
-      )
+      ),
+      buildDivider(),
+      buildSecondaryButton(t('buttons.menu', lang), COMMAND)
     );
-    parts.push(buildDivider());
-    parts.push(buildSecondaryButton(t('buttons.menu', lang), COMMAND));
     whisper(playerId, t('titles.status', lang), parts);
   }
 
@@ -15102,7 +15174,7 @@ const BloodandHonorMod = (() => {
     const lang = getLang();
     const rows = COMMAND_LIST.map(
       ([cmd, key]) =>
-        `<div style="margin:2px 0"><code>${escapeForChat(`${COMMAND} ${cmd}`.trim())}</code><div style="font-size:0.85em;margin-left:8px">${escapeHtml(t(`help.${key}`, lang))}</div></div>`
+        `<div style="margin:2px 0"><code>${escapeForChat((COMMAND + ' ' + cmd).trim())}</code><div style="font-size:0.85em;margin-left:8px">${escapeHtml(t(`help.${key}`, lang))}</div></div>`
     );
     whisper(playerId, t('titles.help', lang), [
       ...rows,
