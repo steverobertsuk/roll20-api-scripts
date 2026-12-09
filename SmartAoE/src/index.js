@@ -4,7 +4,14 @@
 //  - David M. (djmoorehead): https://app.roll20.net/users/3987469 (original author, 0.x)
 //  - MidNiteShadow7: https://app.roll20.net/users/16506286/midniteshadow7 (1.x fixes and refactor)
 
-import { handleApplyCommand, handleClearCacheCommand, handlePingCommand, handleQueryCommand, handleRemoveCommand, handleRotateOriginCommand } from './commands.js';
+import {
+  handleApplyCommand,
+  handleClearCacheCommand,
+  handlePingCommand,
+  handleQueryCommand,
+  handleRemoveCommand,
+  handleRotateOriginCommand,
+} from './commands.js';
 import { scriptName, tokenMarkerURLs } from './constants.js';
 import { handleCreateAoeCommand } from './create.js';
 import { knownZeroHPMarkers } from './damage.js';

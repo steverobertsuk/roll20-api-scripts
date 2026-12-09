@@ -1,9 +1,23 @@
 // ————— MAP UPDATES —————
 
-import { distBetweenPts, getAngle2ControlToken, getClosestGridPt, getNearestOriginPt, getPossibleOriginPts } from './geometry.js';
+import {
+  distBetweenPts,
+  getAngle2ControlToken,
+  getClosestGridPt,
+  getNearestOriginPt,
+  getPossibleOriginPts,
+} from './geometry.js';
 import { updateAoELink } from './links.js';
 import { notifyObservers } from './observers.js';
-import { build5eCone, buildCirclePath, buildSquarePath, buildWallPath, createPath, deleteLinkedPaths, getWallParams } from './paths.js';
+import {
+  build5eCone,
+  buildCirclePath,
+  buildSquarePath,
+  buildWallPath,
+  createPath,
+  deleteLinkedPaths,
+  getWallParams,
+} from './paths.js';
 import { pt } from './points.js';
 import { filterLocationsByWalls, getIndexFromPtArray, getPathLocations } from './walls.js';
 
