@@ -31,7 +31,8 @@ export function keepOnPage(token, position) {
   const page = getObj('page', token.get('_pageid'));
   const pageWidth = Number(page?.get('width')) * PAGE_UNIT_PX;
   const pageHeight = Number(page?.get('height')) * PAGE_UNIT_PX;
-  if (!(pageWidth > 0) || !(pageHeight > 0)) return position;
+  if (!Number.isFinite(pageWidth) || pageWidth <= 0) return position;
+  if (!Number.isFinite(pageHeight) || pageHeight <= 0) return position;
   const halfWidth = (Number(token.get('width')) || 0) / 2;
   const halfHeight = (Number(token.get('height')) || 0) / 2;
   return {

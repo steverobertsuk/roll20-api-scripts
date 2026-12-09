@@ -5,14 +5,14 @@
  * Name: ADAM
  * Script: ADAM.js
  * Version: 1.0.0
- * Built: 2026-12-09T13:49:43.263Z
+ * Built: 2026-12-09T14:32:35.961Z
  */
 const ADAMMod = (() => {
   'use strict';
 
   const SCRIPT_NAME = 'ADAM';
   const ADAM_VERSION = '1.0.0';
-  const ADAM_LAST_UPDATED = '2026-12-09T13:49:43.263Z';
+  const ADAM_LAST_UPDATED = '2026-12-09T14:32:35.961Z';
 
   // House colours shared by MidNiteShadow7's Mods: the dark-slate layout from
   // GMEyesOnly, with ADAM's own teal as the accent and button colour.
@@ -640,7 +640,8 @@ const ADAMMod = (() => {
     const page = getObj('page', token.get('_pageid'));
     const pageWidth = Number(page?.get('width')) * PAGE_UNIT_PX;
     const pageHeight = Number(page?.get('height')) * PAGE_UNIT_PX;
-    if (!(pageWidth > 0) || !(pageHeight > 0)) return position;
+    if (!Number.isFinite(pageWidth) || pageWidth <= 0) return position;
+    if (!Number.isFinite(pageHeight) || pageHeight <= 0) return position;
     const halfWidth = (Number(token.get('width')) || 0) / 2;
     const halfHeight = (Number(token.get('height')) || 0) / 2;
     return {
@@ -7828,7 +7829,7 @@ const ADAMMod = (() => {
       `<div style="text-align:center;font-weight:bold;margin-bottom:2px">${tokenName}</div>`,
       buildRow(
         t('menu.stateLabel', language),
-        `<strong>${escapeHtml(t(`menu.states.${tokenState.currentState}`, language))}</strong>`
+        `<strong>${escapeHtml(t('menu.states.' + tokenState.currentState, language))}</strong>`
       ),
       buildRow(t('menu.facingLabel', language), `<strong>${facing.toUpperCase()}</strong>`),
       buildRow(t('menu.profileLabel', language), profileValue),
@@ -8129,9 +8130,8 @@ const ADAMMod = (() => {
    */
   function table(headings, rows) {
     const head = headings.map((h) => `<th style="${STYLE.th}">${escapeHtml(h)}</th>`).join('');
-    const body = rows
-      .map((cells) => `<tr>${cells.map((c) => `<td style="${STYLE.td}">${c}</td>`).join('')}</tr>`)
-      .join('');
+    const cell = (c) => `<td style="${STYLE.td}">${c}</td>`;
+    const body = rows.map((cells) => '<tr>' + cells.map(cell).join('') + '</tr>').join('');
     return `<table style="${STYLE.table}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   }
 
@@ -8527,8 +8527,10 @@ const ADAMMod = (() => {
     ];
     const helpUrl = helpHandoutUrl();
     if (isGM && helpUrl) {
-      rows.push(buildNote(t('settings.moreInHelp', lang)));
-      rows.push(buildButtonGrid([buildSecondaryButton(t('buttons.help', lang), helpUrl)], 1));
+      rows.push(
+        buildNote(t('settings.moreInHelp', lang)),
+        buildButtonGrid([buildSecondaryButton(t('buttons.help', lang), helpUrl)], 1)
+      );
     }
 
     whisperSender(msg, rows.join(''), t('titles.adamsSettings', lang));

@@ -84,7 +84,7 @@ export function showTokenMenu(msg, token) {
     `<div style="text-align:center;font-weight:bold;margin-bottom:2px">${tokenName}</div>`,
     buildRow(
       t('menu.stateLabel', language),
-      `<strong>${escapeHtml(t(`menu.states.${tokenState.currentState}`, language))}</strong>`
+      `<strong>${escapeHtml(t('menu.states.' + tokenState.currentState, language))}</strong>`
     ),
     buildRow(t('menu.facingLabel', language), `<strong>${facing.toUpperCase()}</strong>`),
     buildRow(t('menu.profileLabel', language), profileValue),

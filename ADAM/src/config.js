@@ -244,8 +244,10 @@ export function showSettingsCard(msg, isGM = false) {
   ];
   const helpUrl = helpHandoutUrl();
   if (isGM && helpUrl) {
-    rows.push(buildNote(t('settings.moreInHelp', lang)));
-    rows.push(buildButtonGrid([buildSecondaryButton(t('buttons.help', lang), helpUrl)], 1));
+    rows.push(
+      buildNote(t('settings.moreInHelp', lang)),
+      buildButtonGrid([buildSecondaryButton(t('buttons.help', lang), helpUrl)], 1)
+    );
   }
 
   whisperSender(msg, rows.join(''), t('titles.adamsSettings', lang));
