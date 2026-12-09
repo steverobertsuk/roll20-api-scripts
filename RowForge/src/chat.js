@@ -49,8 +49,7 @@ const CHAT_HEADER_STYLE = [
 
 const CHAT_CONTENT_STYLE = 'padding:5px 8px;line-height:1.5';
 
-// The Mod's icon at the left of every card header (house style). Nothing is
-// shown while RowForge has no icon.
+// The Mod's icon at the left of every card header (house style).
 const CHAT_ICON_STYLE =
   'width:18px;height:18px;vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px';
 

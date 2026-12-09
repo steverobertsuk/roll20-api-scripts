@@ -16,9 +16,12 @@ export const COMMAND = `!${SCRIPT_NAME.toLowerCase()}`;
 export const API_PLAYER_ID = 'API';
 
 export const HANDOUT_HELP_NAME = `${SCRIPT_NAME} - Help`;
-// Journal icon (the handout's avatar). Roll20 keeps it as `.../max.webp?<number>`,
-// so an icon is matched on its image path. Empty until RowForge has artwork.
-export const HANDOUT_ICON_PATH = '';
+// Journal icon (the handout's avatar) and chat-card header icon: the purple
+// RowForge icon in Roll20's file store, a 100 pixel copy because Roll20 shows
+// the full-size file at the top of an open handout. Roll20 keeps an avatar as
+// `.../max.webp?<number>`, so an icon is matched on its image path. Only the
+// webp files exist (thumb.png is a 404).
+export const HANDOUT_ICON_PATH = '/images/509885781/srr7N0mDBo8RNSy_ZFYlKQ/';
 export const HANDOUT_ICON = HANDOUT_ICON_PATH
   ? `https://files.d20.io${HANDOUT_ICON_PATH}thumb.webp`
   : '';

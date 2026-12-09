@@ -22,4 +22,5 @@ First version, not yet released: rows made from master rows kept on a template c
 - Chat menu, settings, a Help handout with a worked example, and a public `RowForge` object for other Mods.
 - The row template format is written down in `TEMPLATE_FORMAT.md` for other Mods to follow.
 - A welcome card on first install, and a ready card at each sandbox start when `showReadyMessage` is on (off by default; also a One-Click checkbox).
-- Chat cards in the house look shared by MidNiteShadow7's Mods: dark slate cards with RowForge's orange accent, set to read the same in Roll20's light and dark themes.
+- Chat cards in the house look shared by MidNiteShadow7's Mods: dark slate cards with RowForge's orange accent, set to read the same in Roll20's light and dark themes, with buttons of one size that line up.
+- The RowForge icon in every chat-card header and as the Help handout's journal icon.
