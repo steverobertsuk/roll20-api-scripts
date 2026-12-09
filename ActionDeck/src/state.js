@@ -256,7 +256,7 @@ export function getLang() {
  * @returns {{ok: boolean, value?: *}} Result with the cleaned value.
  */
 export function checkSetting(key, value) {
-  if (!(key in DEFAULT_SETTINGS)) {
+  if (!Object.hasOwn(DEFAULT_SETTINGS, key)) {
     return { ok: false };
   }
   const text = toText(value);

@@ -42,7 +42,7 @@ import { dropDeck, getDeck, getEntry, getLang, getState, setSetting } from './st
 import { drawShared, handleShared } from './shared.js';
 import { adjustEntry, useEntry } from './steps.js';
 import { handleTemplates } from './templatecommands.js';
-import { escapeForChat, toText } from './utils.js';
+import { escapeForChat, ownValue, toText } from './utils.js';
 
 /**
  * Splits a command line into words and --flags. A flag's value runs to the
@@ -195,7 +195,7 @@ const ADD_KINDS = {
   row: (id, a, b) => addRowEntry(id, a, b),
   check: (id, a) => addCheckEntry(id, a),
   resource: (id, a) => {
-    const def = packFor(id).resources[a];
+    const def = ownValue(packFor(id).resources, a);
     return def
       ? addResourceEntry(id, {
           attr: a,
@@ -259,7 +259,7 @@ function handleAdd(msg, character, words, flags) {
   if (what === 'row') {
     showRows(msg, character, a);
   } else if (what === 'check') {
-    showChecks(msg, character, packFor(id).checks[a]?.group || 'Checks');
+    showChecks(msg, character, ownValue(packFor(id).checks, a)?.group || 'Checks');
   }
 }
 
@@ -448,7 +448,7 @@ function redrawDecks() {
 function handleSet(msg, words) {
   const [key, ...rest] = words;
   const value = rest.join(' ');
-  const unknownPack = key === 'pack' && value !== 'auto' && !allPacks()[value];
+  const unknownPack = key === 'pack' && value !== 'auto' && !ownValue(allPacks(), value);
   if (unknownPack || !setSetting(key, value)) {
     whisperError(msg.playerid, t('errors.badSetting', getLang()));
     return;

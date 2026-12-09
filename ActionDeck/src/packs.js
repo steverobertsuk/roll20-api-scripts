@@ -8,7 +8,7 @@ import generic from './packs/generic.js';
 import pf2eRoll20 from './packs/pf2e-roll20.js';
 import { hasAttr } from './sheet.js';
 import { getSettings, getState } from './state.js';
-import { ensureIcon, escapeHtml, isRecord, toText } from './utils.js';
+import { ensureIcon, escapeHtml, isRecord, ownValue, toText } from './utils.js';
 
 export const BUILT_IN_PACKS = Object.freeze({
   [pf2eRoll20.id]: pf2eRoll20,
@@ -35,7 +35,7 @@ export function allPacks() {
 export function packFor(charId) {
   const packs = allPacks();
   const chosen = getSettings().pack;
-  if (chosen !== 'auto' && packs[chosen]) {
+  if (chosen !== 'auto' && ownValue(packs, chosen)) {
     return packs[chosen];
   }
   const found = Object.values(packs).find((pack) =>
@@ -108,15 +108,33 @@ export function checkPack(raw) {
 }
 
 /**
+ * Drops every tag: each "<" up to the next ">". A "<" with no ">" after it is kept.
+ *
+ * @param {string} text HTML.
+ * @returns {string} Text without tags.
+ */
+function stripTags(text) {
+  let out = '';
+  let at = 0;
+  for (;;) {
+    const open = text.indexOf('<', at);
+    const close = open < 0 ? -1 : text.indexOf('>', open);
+    if (close < 0) {
+      return out + text.slice(at);
+    }
+    out += text.slice(at, open);
+    at = close + 1;
+  }
+}
+
+/**
  * Turns a handout's notes back into the text typed into them.
  *
  * @param {string} html Handout notes.
  * @returns {string} Plain text.
  */
 export function notesToText(html) {
-  return String(html ?? '')
-    .replaceAll(/<br ?\/?>|<\/p>|<\/div>/gi, '\n')
-    .replaceAll(/<[^>]*>/g, '')
+  return stripTags(String(html ?? '').replaceAll(/<br ?\/?>|<\/p>|<\/div>/gi, '\n'))
     .replaceAll('&nbsp;', ' ')
     .replaceAll('&lt;', '<')
     .replaceAll('&gt;', '>')
@@ -132,7 +150,7 @@ export function notesToText(html) {
  * @returns {object|null} The handout, or null when there is no such pack.
  */
 export function exportPack(id) {
-  const pack = allPacks()[id];
+  const pack = ownValue(allPacks(), id);
   if (!pack) {
     return null;
   }

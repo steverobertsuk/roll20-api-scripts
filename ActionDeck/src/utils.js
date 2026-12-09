@@ -181,6 +181,18 @@ export function globMatcher(patterns) {
 }
 
 /**
+ * Reads a record's own value for a key typed by a user, so that names such
+ * as "constructor" never reach the object's built-in properties.
+ *
+ * @param {object|null|undefined} record The record.
+ * @param {string} key The key.
+ * @returns {*} The value, or undefined when the record has no such key of its own.
+ */
+export function ownValue(record, key) {
+  return record && Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
+/**
  * Reads JSON without throwing.
  *
  * @param {*} text JSON text.

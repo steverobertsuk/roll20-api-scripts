@@ -8,7 +8,7 @@ import { packFor } from './packs.js';
 import { stripInjection } from './resolve.js';
 import { getAttr, parseRowAttr, rowAttrName, rowExists, rowField, rowIds } from './sheet.js';
 import { getDeck, getState } from './state.js';
-import { shortId, toNumber, toText } from './utils.js';
+import { ownValue, shortId, toNumber, toText } from './utils.js';
 
 /**
  * @typedef {object} DeckButton
@@ -52,7 +52,7 @@ export function rollName(charId, pack, button) {
  * @returns {string} Name, or an empty string.
  */
 export function rowName(charId, pack, section, rowId) {
-  const field = pack.sections[section]?.nameField;
+  const field = ownValue(pack.sections, section)?.nameField;
   return field ? stripInjection(rowField(charId, section, rowId, field) ?? '') : '';
 }
 
@@ -231,7 +231,7 @@ export function entryButtons(charId, entry) {
  */
 export function addRowEntry(charId, section, rowId) {
   const pack = packFor(charId);
-  const def = pack.sections[section];
+  const def = ownValue(pack.sections, section);
   if (!def || !rowExists(charId, section, rowId)) {
     return null;
   }

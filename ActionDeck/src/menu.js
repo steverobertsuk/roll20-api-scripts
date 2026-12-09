@@ -36,7 +36,7 @@ import { allPacks, BUILT_IN_PACKS, packFor } from './packs.js';
 import { folderReport } from './render.js';
 import { controls, rowIds, selectedCharacters } from './sheet.js';
 import { getDeck, getLang, getSettings, getState } from './state.js';
-import { escapeForChat, truncate } from './utils.js';
+import { escapeForChat, ownValue, truncate } from './utils.js';
 
 // Every sub-command, with the key of its help text.
 export const COMMAND_LIST = [
@@ -355,7 +355,7 @@ export function showRows(msg, character, section) {
   const lang = getLang();
   const id = character.id;
   const pack = packFor(id);
-  const def = pack.sections[section];
+  const def = ownValue(pack.sections, section);
   const deck = getDeck(id);
   const parts = [];
   for (const rowId of def ? rowIds(id, section) : []) {

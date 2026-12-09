@@ -19,7 +19,7 @@ import {
 import { t } from './i18n.js';
 import { deckFrame, deckButtonHtml } from './render.js';
 import { getLang, getState } from './state.js';
-import { ensureIcon, escapeHtml, shortId, toText } from './utils.js';
+import { ensureIcon, escapeHtml, ownValue, shortId, toText } from './utils.js';
 
 /**
  * Returns a shared deck.
@@ -28,7 +28,7 @@ import { ensureIcon, escapeHtml, shortId, toText } from './utils.js';
  * @returns {object|null} Deck.
  */
 export function getShared(id) {
-  return getState().shared[id] || null;
+  return ownValue(getState().shared, id) || null;
 }
 
 /**
@@ -155,7 +155,7 @@ export function showShared(playerId, id) {
 export function handleShared(msg, words, flags) {
   const [action, id, arg] = words;
   const shared = getState().shared;
-  const deck = id ? shared[id] : null;
+  const deck = id ? ownValue(shared, id) : null;
   if (action === 'create' && toText(flags.name)) {
     const key = shortId();
     shared[key] = {
