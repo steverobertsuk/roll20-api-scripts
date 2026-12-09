@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addRow, buttonLinks, makeBomb, MASTER_BOMB, start } from './helpers.mjs';
+import { addRow, buttonLinks, IDS, makeBomb, MASTER_BOMB, start } from './helpers.mjs';
 import { createSandbox } from './roll20-stub.mjs';
 
 const helpNotes = (api) =>
@@ -70,6 +70,49 @@ test('a * in a settings prompt is sent as an entity, so Roll20 does not read ita
   const link = buttonLinks(api).find((l) => l.startsWith('!rowforge set nameFields'));
   assert.match(link, /label, &#42;_name, &#42;_item\}$/);
   assert.doesNotMatch(api.lastChat(), /\*_name/);
+});
+
+test('buttons beside a label all have one width and line up; grid buttons fill their cell', () => {
+  const api = start();
+  makeBomb(api);
+  addRow(api, 'kon', 'ranged-strikes', IDS.handMade, { weapon: 'Old bomb' });
+  api.advance(5000);
+  api.command(
+    `!rowforge attach --master ${MASTER_BOMB} --row kon|ranged-strikes|${IDS.handMade} --a Range|20 --p bombs|${IDS.bombFire}`
+  );
+  assert.match(api.lastChat(), /is now linked/);
+  for (const command of ['!rowforge settings', '!rowforge masters --to kon', '!rowforge rows']) {
+    api.chat.length = 0;
+    api.command(command);
+    const card = api.lastChat();
+    const rowButtons = [...card.matchAll(/<a href="[^"]*" style="([^"]*)"/g)]
+      .map((m) => m[1])
+      .filter((style) => !style.includes('height:100%'));
+    assert.ok(rowButtons.length > 0, command);
+    for (const style of rowButtons) {
+      assert.match(style, /width:68px/, `${command}: every row button has the one width`);
+    }
+    for (const [, cell] of card.matchAll(/<td style="text-align:right;width:(\d+)px/g)) {
+      assert.equal(Number(cell) % 72, 0, `${command}: a row's button column is whole slots`);
+    }
+    for (const [, style] of card.matchAll(
+      /<a href="[^"]*" style="([^"]*display:block;height:100%[^"]*)"/g
+    )) {
+      assert.match(style, /height:100%/, `${command}: grid buttons fill their cell`);
+    }
+  }
+  // Re-apply, Forget and Delete use three slots on every row; a row Delete
+  // does not apply to keeps its slot free, so the columns still line up.
+  api.chat.length = 0;
+  api.command('!rowforge rows');
+  const rows = api.lastChat();
+  const widths = [...rows.matchAll(/<td style="text-align:right;width:(\d+)px/g)].map((m) => m[1]);
+  assert.deepEqual(widths, ['216', '216'], 'a made row and a linked row');
+  assert.match(
+    rows,
+    /<span style="display:inline-block;width:68px/,
+    'the linked row keeps a free slot'
+  );
 });
 
 test('One-Click checkboxes turn the ready message on, and an unticked box turns it off', () => {
