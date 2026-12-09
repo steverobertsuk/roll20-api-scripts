@@ -1,7 +1,7 @@
 // Tests for the house look shared by MidNiteShadow7's Mods: the welcome and
 // ready cards, the show/hide setting and its One-Click checkbox, and colours
-// that read in Roll20's light and dark themes. RowForge has no icon yet and is
-// English only, so there is no icon or language-button test here.
+// that read in Roll20's light and dark themes, and the Mod icon. RowForge is
+// English only, so there is no language-button test here.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -152,7 +152,26 @@ test('cards use the house slate colours with the forge-orange accent', () => {
   const card = api.lastChat();
   assert.match(card, /background-color:#19212b/);
   assert.match(card, /border-bottom:2px solid #ff8a3d/);
-  assert.doesNotMatch(card, /<img/, 'no icon until RowForge has one');
+});
+
+test('commands in the help card set their own colours, for the light theme', () => {
+  const api = start();
+  api.command('!rowforge help');
+  const codes = [...api.lastChat().matchAll(/<code( style="[^"]*")?>/g)];
+  assert.ok(codes.length > 5);
+  for (const [, style] of codes) {
+    assert.match(style || '', /background:[^;]+;color:/);
+  }
+});
+
+test('the icon shows in chat-card headers and as the Help handout avatar only', () => {
+  const icon = 'https://files.d20.io/images/509885781/srr7N0mDBo8RNSy_ZFYlKQ/thumb.webp';
+  const api = start();
+  api.command('!rowforge');
+  assert.ok(api.lastChat().includes(`<img src="${icon}"`), 'chat-card header icon');
+  const help = api.ofType('handout').find((h) => h.get('name') === 'RowForge - Help');
+  assert.match(help.get('avatar'), /\/images\/509885781\/srr7N0mDBo8RNSy_ZFYlKQ\//);
+  assert.doesNotMatch(helpNotes(api), /<img/, 'Roll20 already draws the avatar above the notes');
 });
 
 test('every chat message and handout sets its own background and text colour (light and dark themes)', () => {
