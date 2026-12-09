@@ -5,8 +5,8 @@
 var Ammo = Ammo || (function() {
     'use strict';
 
-    var version = '0.3.11',
-        lastUpdate = 1591969685,
+    var version = '0.3.12',
+        lastUpdate = 1787668693,
 		schemaVersion = 0.1,
 
 	ch = function (c) {
@@ -85,18 +85,20 @@ var Ammo = Ammo || (function() {
 		if( playerIsGM(playerid) || valid ) {
 			attr.setWithWorker({current: adjustedValue});
             let verb = (adjustedValue < val) ? 'use' : 'gain';
-			sendMessage(
-				`<b>${chr.get('name')}</b> ${verb}s ${Math.abs(amount)} ${label} and has ${adjustedValue} remaining.  ${overage ? `Unable to ${verb} ${overage} ${label}.`:''}`,
-                who,
-                ec.output.whisper
-			);
-			if(!valid) {
-				sendMessage(
-					'Ignoring warnings and applying adjustment anyway.  Was: '+val+'/'+max+' Now: '+adjustedValue+'/'+max,
+            if(!ec.options.silent) {
+                sendMessage(
+                    `<b>${chr.get('name')}</b> ${verb}s ${Math.abs(amount)} ${label} and has ${adjustedValue} remaining.  ${overage ? `Unable to ${verb} ${overage} ${label}.`:''}`,
                     who,
                     ec.output.whisper
-				);
-			}
+                );
+                if(!valid) {
+                    sendMessage(
+                        'Ignoring warnings and applying adjustment anyway.  Was: '+val+'/'+max+' Now: '+adjustedValue+'/'+max,
+                        who,
+                        ec.output.whisper
+                    );
+                }
+            }
 		}
 	},
 
@@ -143,6 +145,10 @@ var Ammo = Ammo || (function() {
 		'<b><span style="font-family: serif;">!wammo '+ch('<')+'id'+ch('>')+' '+ch('<')+'attribute'+ch('>')+' '+ch('<')+'amount'+ch('>')+' '+ch('[')+'resource name'+ch(']')+'</span></b>'+
 		'<div style="padding-left: 10px;padding-right:20px">'+
 			'This command is identical to !ammo but will whisper all output.'+
+		'</div>'+
+		'<b><span style="font-family: serif;">--silent</span></b>'+
+		'<div style="padding-left: 10px;padding-right:20px">'+
+			'Suppress the success message after ammo is adjusted.  Warnings (not enough ammo, missing attribute, permission) are still shown.  Combine with --allow-partial to deplete ammo with no chat output at all.'+
 		'</div>'+
 	'</div>'+
 '</div>'
@@ -201,6 +207,7 @@ var Ammo = Ammo || (function() {
         let whisper = false;
         let ignoreMissing = false;
         let allowPartial = false;
+        let silent = false;
 
         let who=(getObj('player',msg.playerid)||{get:()=>'API'}).get('_displayname');
 		let attr, amount, chr, token, label;
@@ -227,6 +234,10 @@ var Ammo = Ammo || (function() {
 
                             case '--allow-partial':
                                 allowPartial = true;
+                                break;
+
+                            case '--silent':
+                                silent = true;
                                 break;
                         }
                     });
@@ -276,7 +287,8 @@ var Ammo = Ammo || (function() {
                             },
                             options: {
                                 ignoreMissing,
-                                allowPartial
+                                allowPartial,
+                                silent
                             }
                         });
 

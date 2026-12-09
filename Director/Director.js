@@ -1,34 +1,28 @@
-var API_Meta = API_Meta || {};
-API_Meta.Director = {
-    offset: Number.MAX_SAFE_INTEGER,
-    lineCount: -1
-}; {
-    try {
-        throw new Error('');
-    } catch (e) {
-        API_Meta.Director.offset = (parseInt(e.stack.split(/\n/)[1].replace(/^.*:(\d+):.*$/, '$1'), 10) - (4));
-    }
-}
+// Script:   Director
+// By:       Keith Curtis
+// Contact:  https://app.roll20.net/users/162065/keithcurtis
+// Changelog
+// 1.0.0 Debut script
+// 1.0.1 Grid Mode, fallback image system for Marketplace images
+// 1.0.2 Expanded Grid Mode up to 9x9 and tightened spacing, added Star system
+// 1.0.3 Fixed bugs where new install would crash trying to read st.items when undefined
+// 1.0.4 Added search function for scenes and images
+// 1.0.5 Improved Backdrop user interface, Report Function, Improvements to Help Mode, fixed set bug on search and report
+// 1.0.6 Added Captions, Report Count, Controls for .webm display. Settings which can be toggled show state.
+// 1.0.7 Bug fix on JB+ button, corrected the captions-on test
+// 1.0.8 Added search-again button on search results, improved backup handout selection, added move up/down/rename/redefine item buttons in edit mode, improved table rolling, Supernotes integration
+// 1.1.0 Backdrop changes now fade smoothly instead of snapping instantly, are restricted to proper Director stage pages, and only affect the scene actually live on the tabletop — browsing or pre-selecting a backdrop for a different scene no longer disturbs the live display. Fixed several star-highlight bugs: wrong color, highlighting the wrong token when two tokens shared a name, and lagging one step behind after switching backdrops. Backup and restore are more reliable, fixing a bug that could corrupt or fail to restore certain backups. Fixed Capture Image, which was documented but didn't work, along with a crash it could cause. Fixed the Repair function unexpectedly stopping any music that was playing. Fixed act/scene names or image titles containing a "|" character breaking rename/delete buttons or turning an editable rename prompt into a confusing dropdown. Added a new lightweight item type, Actor, that displays live from a single reference token instead of storing its own copy, with a one-click tool to convert existing Character or Variant items to Actor (including automatically finding and converting matching duplicates), a safeguard against placing its reference token somewhere it would get wiped, and fixes for duplicate-token creation and a non-working name-click during conversion. Fixed the Supernotes button sometimes pointing at a token that no longer existed. Rewrote and reorganized the in-program Help documentation to match how the script works today, including a new interface diagram, working jump-links to each section, and a collapsible section for advanced details so new users aren't overwhelmed. Added two new macro-friendly commands, --set and --reveal, that jump straight to any act, scene, and backdrop by name in a single click — --set fully cuts to the new scene, --reveal just crossfades the backdrop without disturbing anything else already set up — both matching names in any capitalization and explaining clearly in chat if a name can't be found. Added a Margins setting so the interface displays correctly whether the handout is docked in the VTT or popped out into its own window.
+// 1.1.1 Added a Slide Show button next to Set as Grid/Scene: sets the current scene live, then cycles its images through the backdrop on a timed loop, crossfading between them like a normal backdrop click. The interval is a new Settings control, Slide Interval (default 10 seconds). Only the caption updates while cycling; star highlights and track switching are applied once, to whichever image is showing, whenever the loop stops — by clicking the button again, clicking an image, Set Scene, Set Grid, or Wipe the Scene. The loop pauses on its own when no player or GM is viewing the stage page, and resumes once someone is. Does nothing if the scene has fewer than two images. Also fixed: making a backup didn't refresh the interface, so the Restore menu's list of backups could be out of date until something else happened to redraw it — most noticeably, a brand-new first backup wouldn't show up as an option right after you made it. Backup now refreshes the interface right away, so Restore always offers the one you just made.
 
 
-// Director, A Roll20 script to enhance theater of the mind-style play.
 on('ready', () =>
     {
 
-        const version = '1.0.8'; //version number set here
+        const version = '1.1.1'; //version number set here
         log('-=> Director v' + version + ' is loaded. Command !director creates control handout and provides link. Click that to open.');
 
-        //Changelog:
-        //1.0.0 Debut script
-        //1.0.1 Grid Mode, fallback image system for Marketplace images
-        //1.0.2 Expanded Grid Mode up to 9x9 and tighterned spacing, added Star system
-        //1.0.3 Fixed bugs where new install would crash trying to read st.items when undefined
-        //1.0.4 Added search function for scenes and images
-        //1.0.5 Improved Backdrop user interface, Report Function, Improvements to Help Mode, fixed set bug on search and report
-        //1.0.6 Added Captions, Report Count, Controls for .webm display. Settings which can be toggled show state.
-        //1.0.7 bug fix on JB+ button, Corrected the captions-on test
-        //1.0.8 Added search-again button on search results, improved backup handout selection, added move up/down/rename/redfine item buttons in edit mode, improved table rolling, Supernotes integration
-
+        // NPC/Actor features require Roll20's v1.5+ API sandbox.
+        const npcFeatureAvailable = Campaign().sandboxVersion !== '1.0';
 
         // == Director Script ==
         // Globals
@@ -53,14 +47,15 @@ on('ready', () =>
                         mode: 'light',
                         settingsExpanded: false,
                         muteBackdropAudio: false,
+                        marginsOn: false,
                     },
                     scenes:
                     {},
                     captions:
-                    { // updated for per-page templates
+                    {
                         enabled: false,
                         templates:
-                        {}, // was "template: null"
+                        {},
                         byPage:
                         {}
                     }
@@ -86,12 +81,12 @@ on('ready', () =>
             images: 'color:#ddd; background:#1e1e1e; border-right:1px solid #444; width:210px; font-family: Nunito, Arial, sans-serif; vertical-align:top; padding:8px;',
             items: 'color:#ddd; background:#1e1e1e; font-family: Nunito, Arial, sans-serif; vertical-align:top; padding:8px;',
             columnHeader: 'color:#ddd; background:#333; border-bottom:1px solid #555; margin:-8px -7px 1px -7px; padding:6px 8px; font-weight:bold; font-size:15px;',
-            helpContainer: 'background:transparent;padding:16px; font-size:13px; line-height:1.5; max-height:800px; overflow-y:auto;',
+            helpContainer: 'background:transparent;padding:16px; font-size:13px; line-height:1.5;',
 
             // === Buttons: Headers, Utility, Scene ===
             headerContainer: 'color:#ddd!important; background:#1a2833; border:1px solid #888; border-radius:4px; margin-top:-2px; margin-left:6px; padding:2px 6px; font-size:12px; float:right; text-decoration:none; position:relative; top:3px;',
             headerSubButton: 'color:#ddd!important; background:#2B3D4F; border:1px solid #888; border-radius:4px; margin:1px 0px 0px 4px; padding:1px 6px 0px 6px; font-size:12px; text-decoration:none; display:inline-block;',
-            headerButton: 'color:#ddd!important; background:##1a2833; border:1px solid #888; border-radius:4px; margin-top:-2px; margin-left:6px; padding:4px 6px; font-size:12px; float:right; text-decoration:none; position:relative; top:3px;',
+            headerButton: 'color:#ddd!important; background:#1a2833; border:1px solid #888; border-radius:4px; margin-top:-2px; margin-left:6px; padding:4px 6px; font-size:12px; float:right; text-decoration:none; position:relative; top:3px;',
             settingsButton: 'color:#ddd; background:transparent; width:90%; margin-top:6px; padding:4px 6px; font-size:12px; display:inline-block; text-align:center; text-decoration:none;',
             utilityButton: 'color:#ddd; background:#555; border:1px solid #777; border-radius:4px; width:90%; margin-top:6px; padding:4px 6px; font-size:12px; display:inline-block; text-align:center; text-decoration:none;',
             utilitySubButton: 'color:#ccc; background:#444; border:1px solid #666; border-radius:3px; margin:-1px -1px 0px 3px; padding:1px 5px; font-size:11px; float:right; text-decoration:none;',
@@ -445,6 +440,10 @@ on('ready', () =>
 
         const capitalize = (str) => str.charAt(0).toUpperCase() + str.slice(1);
 
+        // Roll20's ?{Prompt|Default} syntax can't escape "|", so any value used as a
+        // pre-filled default needs its pipes swapped out first, or it turns into a dropdown.
+        const sanitizeQueryDefault = (str) => String(str ?? '').replace(/\|/g, '¦');
+
         const generateUUID = () =>
         {
             const a = () => Math.random().toString(16).slice(2);
@@ -487,6 +486,28 @@ on('ready', () =>
                 return keys[0];
             }
             return null;
+        };
+
+        // Case-insensitive name lookups for --set/--reveal (macro-typed names). Returns the
+        // canonical stored key/title on a match, or null.
+        const findActKeyCI = (st, name) =>
+        {
+            const target = (name || '').toLowerCase();
+            return Object.keys(st.acts || {}).find(k => k.toLowerCase() === target) || null;
+        };
+
+        const findSceneKeyCI = (act, name) =>
+        {
+            const target = (name || '').toLowerCase();
+            return Object.keys(act?.scenes || {}).find(k => k.toLowerCase() === target) || null;
+        };
+
+        // First image (in display order) in the scene whose title matches, case-insensitively.
+        // Multiple images can share a title, so this only ever reaches the first one.
+        const findImageByTitleCI = (scene, name) =>
+        {
+            const target = (name || '').toLowerCase();
+            return (scene?.images || []).find(img => (img.title || '').toLowerCase() === target) || null;
         };
 
         // Utility: Styled chat message sender
@@ -612,6 +633,120 @@ on('ready', () =>
 
 
         // Backup and restore
+        //
+        // Handout notes/gmnotes must be populated via .set() after createObj, not passed into
+        // createObj's properties directly — Roll20's API has a known bug where that fails
+        // quietly (see https://wiki.roll20.net/API:Objects).
+        //
+        // The backup payload itself is base64url-encoded before being stored: state can contain
+        // percent-encoded text (e.g. from token/image URLs), and Roll20's handout notes storage
+        // percent-decodes stored text on save, which corrupts plain JSON backups containing
+        // those sequences. base64url's alphabet has no '%' or '+', so it's immune to that.
+        //
+        // No Buffer global exists in Roll20's sandbox, so base64url is implemented here on top
+        // of encodeURIComponent/decodeURIComponent instead.
+        const BASE64URL_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+        const BASE64_REV = (() =>
+        {
+            const map = {};
+            'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'.split('').forEach((c, idx) =>
+            {
+                map[c] = idx;
+            });
+            map['-'] = 62;
+            map['_'] = 63;
+            return map;
+        })();
+
+        // JS strings are UTF-16; base64 needs raw bytes. Walking encodeURIComponent's %XX
+        // output recovers the UTF-8 byte sequence without needing Buffer or TextEncoder.
+        const toUtf8Bytes = (str) =>
+        {
+            const bytes = [];
+            const encoded = encodeURIComponent(str);
+            for(let i = 0; i < encoded.length; i++)
+            {
+                const c = encoded[i];
+                if(c === '%')
+                {
+                    bytes.push(parseInt(encoded.substr(i + 1, 2), 16));
+                    i += 2;
+                }
+                else
+                {
+                    bytes.push(encoded.charCodeAt(i));
+                }
+            }
+            return bytes;
+        };
+
+        // Inverse of toUtf8Bytes: percent-encode every byte, then let decodeURIComponent
+        // reassemble the original (possibly multi-byte) characters.
+        const fromUtf8Bytes = (bytes) =>
+        {
+            let percentEncoded = '';
+            for(let i = 0; i < bytes.length; i++)
+            {
+                const hex = bytes[i].toString(16);
+                percentEncoded += '%' + (hex.length < 2 ? '0' : '') + hex;
+            }
+            return decodeURIComponent(percentEncoded);
+        };
+
+        const encodeBackupText = (str) =>
+        {
+            const bytes = toUtf8Bytes(str);
+            let result = '';
+            let i = 0;
+            for(; i + 3 <= bytes.length; i += 3)
+            {
+                const b0 = bytes[i], b1 = bytes[i + 1], b2 = bytes[i + 2];
+                result += BASE64URL_ALPHABET[b0 >> 2];
+                result += BASE64URL_ALPHABET[((b0 & 3) << 4) | (b1 >> 4)];
+                result += BASE64URL_ALPHABET[((b1 & 15) << 2) | (b2 >> 6)];
+                result += BASE64URL_ALPHABET[b2 & 63];
+            }
+            const rem = bytes.length - i;
+            if(rem === 1)
+            {
+                const b0 = bytes[i];
+                result += BASE64URL_ALPHABET[b0 >> 2];
+                result += BASE64URL_ALPHABET[(b0 & 3) << 4];
+            }
+            else if(rem === 2)
+            {
+                const b0 = bytes[i], b1 = bytes[i + 1];
+                result += BASE64URL_ALPHABET[b0 >> 2];
+                result += BASE64URL_ALPHABET[((b0 & 3) << 4) | (b1 >> 4)];
+                result += BASE64URL_ALPHABET[(b1 & 15) << 2];
+            }
+            return result;
+        };
+
+        // Reads current base64url backups plus older plain-JSON/base64 formats, so backups
+        // already saved in a campaign still load.
+        const decodeBackupText = (str) =>
+        {
+            const trimmed = String(str || '').trim();
+            if(trimmed.startsWith('{')) return trimmed; // plain JSON
+
+            const bytes = [];
+            let buffer = 0, bits = 0;
+            for(let i = 0; i < trimmed.length; i++)
+            {
+                const c = trimmed[i];
+                if(!(c in BASE64_REV)) continue; // skip '=' padding, whitespace, etc.
+                buffer = (buffer << 6) | BASE64_REV[c];
+                bits += 6;
+                if(bits >= 8)
+                {
+                    bits -= 8;
+                    bytes.push((buffer >> bits) & 0xFF);
+                }
+            }
+            return fromUtf8Bytes(bytes);
+        };
+
         const makeBackup = () =>
         {
             const st = getState();
@@ -629,11 +764,8 @@ on('ready', () =>
             const num = existing.length ? Math.max(...existing) + 1 : 1;
             const name = `Director Backup ${String(num).padStart(3, '0')}`;
 
-            createObj('handout',
-            {
-                name,
-                notes: JSON.stringify(st)
-            });
+            const handout = createObj('handout', { name });
+            handout.set('notes', encodeBackupText(JSON.stringify(st)));
 
             sendStyledMessage(scriptName, `Backup created: ${name}`);
         };
@@ -654,7 +786,7 @@ on('ready', () =>
             {
                 try
                 {
-                    const restored = JSON.parse(notes);
+                    const restored = JSON.parse(decodeBackupText(notes));
                     state[stateName] = restored;
                     sendStyledMessage(scriptName, `Restored from backup: ${name}`);
                     updateHandout();
@@ -777,27 +909,58 @@ on('ready', () =>
 
             const st = getState();
             let sceneName = getActiveScene();
+            let scene = null;
 
-            if(!sceneName)
+            if(sceneName)
+            {
+                // Find the act that actually owns the active scene by searching, the same
+                // way handleSetScene/handleSetGrid/set-backdrop do — st.activeAct is a
+                // separately-tracked field and isn't guaranteed to match the real owner.
+                for(const act of Object.values(st.acts || {}))
+                {
+                    if(act.scenes?.[sceneName])
+                    {
+                        scene = act.scenes[sceneName];
+                        break;
+                    }
+                }
+            }
+
+            if(!scene)
             {
                 sceneName = 'Default Scene';
-                if(!st.acts[st.activeAct]?.scenes[sceneName])
+
+                // Ensure there's an active act to hold the default scene — falling through
+                // with no act at all would create a bogus act literally named "null".
+                let actName = getActiveAct();
+                if(!actName || !st.acts[actName])
                 {
-                    if(!st.acts[st.activeAct]) st.acts[st.activeAct] = {
-                        scenes:
-                        {}
-                    };
-                    st.acts[st.activeAct].scenes[sceneName] = {
+                    actName = actName || 'Act 1';
+                    if(!st.acts[actName])
+                    {
+                        st.acts[actName] = { scenes: {}, scenesOrder: [] };
+                        if(!Array.isArray(st.actsOrder)) st.actsOrder = [];
+                        st.actsOrder.push(actName);
+                    }
+                }
+                st.activeAct = actName;
+
+                if(!st.acts[actName].scenes[sceneName])
+                {
+                    st.acts[actName].scenes[sceneName] = {
                         images: [],
                         items: [],
                         backdropId: null
                     };
+                    if(!Array.isArray(st.acts[actName].scenesOrder)) st.acts[actName].scenesOrder = [];
+                    st.acts[actName].scenesOrder.push(sceneName);
                     sendStyledMessage('Director', `No active scene found. Created default scene "${sceneName}".`);
                 }
+                scene = st.acts[actName].scenes[sceneName];
                 st.activeScene = sceneName;
             }
 
-            const images = st.acts[st.activeAct].scenes[sceneName].images;
+            const images = scene.images;
 
             const id = generateRowID();
             images.push(
@@ -818,8 +981,9 @@ on('ready', () =>
         {
             const colors = {
                 handout: '#2a80b9',
-                character: '#27ae60',
-                variant: '#16a085', // Teal for variants
+                character: '#16a085', // Teal
+                npc: '#27ae60', // Green — Actor is now the preferred scene-token type
+                variant: '#526f69', // Same teal-green hue, desaturated and darkened — signals "legacy, prefer Actor"
                 track: '#e67e22',
                 macro: '#e4048c',
                 table: '#7f6c4f',
@@ -834,9 +998,22 @@ on('ready', () =>
             let badgeLetter;
             if(type === 'variant') badgeLetter = 'V';
             else if(type === 'table') badgeLetter = 'R';
+            else if(type === 'npc') badgeLetter = 'A'; // "Actor" — internal type string stays npc, display label doesn't
             else badgeLetter = type.charAt(0).toUpperCase();
 
             return `<div style="${css.itemBadge} background:${getBadgeColor(type)};">${badgeLetter}</div>`;
+        };
+
+
+        // Display label for a stored item type. Internal type strings don't always match the
+        // user-facing name (npc → "Actor", table → "Rollable Table"); falls back to capitalized.
+        const typeDisplayName = (type) =>
+        {
+            const names = {
+                npc: 'Actor',
+                table: 'Rollable Table'
+            };
+            return names[type] || capitalize(type || '');
         };
 
 
@@ -883,10 +1060,98 @@ on('ready', () =>
             graphic.get('aura2_radius') === '';
 
 
+        // Recognizes a "Director page" (stage/scene/theater/theatre). Wipe Scene runs on these
+        // automatically on every scene change, so a token there is a bad pick for an NPC
+        // reference — it will vanish and orphan the reference.
+        const isDirectorPageName = (name) => /stage|scene|theater|theatre/.test((name || '').toLowerCase());
+
+
 
         const FALLBACK_IMG = 'https://files.d20.io/images/450376099/-A1LbVK3RyZu-huOhIlTSw/original.png?1753641861';
 
         const getSafeImgsrc = (imgsrc) => imgsrc.includes('/marketplace/') ? FALLBACK_IMG : imgsrc;
+
+
+        // Backdrop crossfade — eases between images instead of an instant swap. The new image
+        // is created on top at baseOpacity 0 and stepped up to 1, covering the old graphic,
+        // which is then removed.
+        const BACKDROP_FADE_STEPS = 16;
+        const BACKDROP_FADE_STEP_MS = 50; // ~800ms total
+
+        // Keyed by pageId: tracks a fade animating on that page, so a second set-backdrop click
+        // settles it instantly instead of letting two fades run at once.
+        const backdropFadeState = {};
+
+        // Immediately completes whatever fade is animating on pageId, if any, and returns the
+        // now-settled graphic, or null if nothing was in progress.
+        const finishBackdropFade = (pageId) =>
+        {
+            const fade = backdropFadeState[pageId];
+            if(!fade) return null;
+
+            clearTimeout(fade.timeoutId);
+            delete backdropFadeState[pageId];
+
+            try
+            {
+                fade.newGraphic.set('baseOpacity', 1);
+            }
+            catch(e) {}
+            try
+            {
+                if(fade.oldGraphic) fade.oldGraphic.remove();
+            }
+            catch(e) {}
+
+            return fade.newGraphic;
+        };
+
+        const stepBackdropFade = (pageId, step) =>
+        {
+            const fade = backdropFadeState[pageId];
+            if(!fade) return; // cancelled/finished elsewhere (e.g. a rapid re-click)
+
+            try
+            {
+                fade.newGraphic.set('baseOpacity', step / BACKDROP_FADE_STEPS);
+            }
+            catch(e)
+            {
+                // Graphic is gone (e.g. page/scene was wiped mid-fade) — give up quietly.
+                delete backdropFadeState[pageId];
+                return;
+            }
+
+            if(step >= BACKDROP_FADE_STEPS)
+            {
+                try
+                {
+                    if(fade.oldGraphic) fade.oldGraphic.remove();
+                }
+                catch(e) {}
+                delete backdropFadeState[pageId];
+                return;
+            }
+
+            fade.timeoutId = setTimeout(() => stepBackdropFade(pageId, step + 1), BACKDROP_FADE_STEP_MS);
+        };
+
+        // Starts a crossfade to newGraphic on pageId; oldGraphic is removed once the fade
+        // completes. If a fade is already animating on this page, it's snapped to completion
+        // first so rapid clicks don't let fades pile up.
+        const startBackdropFade = (pageId, oldGraphic, newGraphic) =>
+        {
+            const settledFromPriorFade = finishBackdropFade(pageId);
+            const effectiveOld = settledFromPriorFade || oldGraphic;
+
+            backdropFadeState[pageId] =
+            {
+                oldGraphic: effectiveOld,
+                newGraphic,
+                timeoutId: null
+            };
+            stepBackdropFade(pageId, 1);
+        };
 
 
 
@@ -952,7 +1217,7 @@ const createOrUpdateCaption = (actName, sceneName, imageTitle, pageId) =>
         return;
     }
 
-    // --- FIX: Find the act that owns the active scene ---
+    // Find the act that owns the active scene
     let effectiveActName = '';
     if(st.acts && typeof st.acts === 'object') {
         for(const [aName, actObj] of Object.entries(st.acts)) {
@@ -1172,6 +1437,9 @@ const createOrUpdateCaption = (actName, sceneName, imageTitle, pageId) =>
                 return sendStyledMessage('Set Scene', `Current page "${page.get('name')}" cannot be used as a Director page. The page title must contain one of these words:<br><i>stage, scene, theater, or theatre</i>.<br><br>Skipping scene setup.`);
             }
 
+            // Cancel any running Slide Show on this page before pushing a fresh scene.
+            cancelSlideShow(pageId);
+
             disableDynamicLighting(pageId);
 
             page.set(
@@ -1291,7 +1559,8 @@ const createOrUpdateCaption = (actName, sceneName, imageTitle, pageId) =>
                 btn.scene === currentScene &&
                 (
                     (btn.type === 'character' && btn.refId) ||
-                    (btn.type === 'variant')
+                    (btn.type === 'variant') ||
+                    (btn.type === 'npc' && btn.refId)
                 )
             );
 
@@ -1304,16 +1573,6 @@ const placeNextToken = () => {
         updateHandout();
         highlightStarredTokens(currentScene, pageId);
         return;
-    }
-
-    // --- Clear old token IDs for this scene on first run ---
-    if (!placeNextToken._initialized) {
-        placeNextToken._initialized = true;
-        const sceneObj = Object.values(st.acts).flatMap(act => Object.values(act.scenes || {}))
-                             .find(scene => scene.name === currentScene);
-        if (sceneObj && Array.isArray(sceneObj.items)) {
-            sceneObj.items.forEach(i => delete i.tokenId);
-        }
     }
 
     const btn = charItems.shift();
@@ -1356,6 +1615,44 @@ const placeNextToken = () => {
         return setTimeout(placeNextToken, 0);
     }
 
+    // NPC: duplicate the live reference token via createCopy() rather than a stored snapshot,
+    // so sizing always reflects the reference's current state. If the reference token is
+    // missing, skip and log — NPC buttons are never auto-pruned for a temporarily-gone reference.
+    if (btn.type === 'npc') {
+        try {
+            const refGraphic = getObj('graphic', btn.refId);
+            if (!refGraphic) {
+                log(`[Director] NPC reference token not found for "${btn.name}" (refId ${btn.refId}) — skipping placement.`);
+                return setTimeout(placeNextToken, 0);
+            }
+
+            const tokenWidth = refGraphic.get('width') || 70;
+            const tokenHeight = refGraphic.get('height') || 70;
+
+            if (tokenTop + tokenHeight > pageHeight - 50) {
+                tokenTop = 105;
+                tokenLeft += currentColumnMaxWidth + 70;
+                currentColumnMaxWidth = tokenWidth;
+            } else {
+                currentColumnMaxWidth = Math.max(currentColumnMaxWidth, tokenWidth);
+            }
+
+            const newToken = refGraphic.createCopy({
+                _pageid: pageId,
+                layer: 'objects',
+                left: tokenLeft + tokenWidth / 2,
+                top: tokenTop + tokenHeight / 2,
+            });
+            tagGraphicAsDirector(newToken);
+            btn.tokenId = newToken.id;
+
+            tokenTop += tokenHeight + 20;
+        } catch (e) {
+            log(`[Director] Error placing NPC "${btn.name}": ${e.message}`);
+        }
+        return setTimeout(placeNextToken, 0);
+    }
+
     const char = getObj('character', btn.refId);
     if (!char) return placeNextToken();
 
@@ -1364,7 +1661,9 @@ const placeNextToken = () => {
             const props = JSON.parse(blob);
             if (!props || !props.imgsrc) return placeNextToken();
 
-            props.imgsrc = getSafeImgsrc(cleanImg(props.imgsrc));
+            // Default tokens (unlike Variant snapshots) can use a Marketplace image directly —
+            // no fallback substitution needed here.
+            props.imgsrc = cleanImg(props.imgsrc);
             props._pageid = pageId;
             props.layer = 'objects';
 
@@ -1439,14 +1738,15 @@ const placeNextToken = () => {
             });
 
 
-            // Remove all gold stroke paths on GM layer for this page
+            // Remove all gold stroke paths (star highlights) on GM layer for this page.
+            // Matches both the hex value and the legacy named-color string 'gold'.
             const goldPaths = findObjs(
                 {
                     _type: 'pathv2',
                     _pageid: pageId,
                     layer: 'gmlayer'
                 })
-                .filter(p => p.get('stroke') === 'gold');
+                .filter(p => p.get('stroke') === '#ffd700' || p.get('stroke') === 'gold');
             goldPaths.forEach(p => p.remove());
 
 
@@ -1476,6 +1776,9 @@ const placeNextToken = () => {
             const page = getObj('page', pageId);
             if(!page)
                 return sendStyledMessage('Set Grid', 'No valid player page found, including fallback.');
+
+            // Cancel any running Slide Show on this page before pushing a fresh layout.
+            cancelSlideShow(pageId);
 
             enableDynamicLighting(pageId);
 
@@ -1531,7 +1834,7 @@ const placeNextToken = () => {
             const isWide = pageWidth > pageHeight;
             const isTall = pageHeight > pageWidth;
 
-            // Fix: Always include 2x2 layout if exactly 4 images to get perfect fit
+            // Always include 2x2 layout if exactly 4 images, for a perfect fit
             let filteredLayouts = layouts.filter(([c, r]) =>
             {
                 if(imgCount === 4 && c === 2 && r === 2)
@@ -1628,7 +1931,8 @@ const placeNextToken = () => {
                 btn.scene === currentScene &&
                 (
                     (btn.type === 'character' && btn.refId) ||
-                    (btn.type === 'variant')
+                    (btn.type === 'variant') ||
+                    (btn.type === 'npc' && btn.refId)
                 )
             );
 
@@ -1691,6 +1995,51 @@ const placeNextToken = () => {
                     return setTimeout(placeNextToken, 0);
                 }
 
+                // NPC: duplicate the live reference token via createCopy() — see the matching
+                // branch in handleSetScene's placeNextToken for the full rationale.
+                if(btn.type === 'npc')
+                {
+                    try
+                    {
+                        const refGraphic = getObj('graphic', btn.refId);
+                        if(!refGraphic)
+                        {
+                            log(`[Director] NPC reference token not found for "${btn.name}" (refId ${btn.refId}) — skipping placement.`);
+                            return setTimeout(placeNextToken, 0);
+                        }
+
+                        const tokenWidth = refGraphic.get('width') || 70;
+                        const tokenHeight = refGraphic.get('height') || 70;
+
+                        if(tokenTop + tokenHeight > pageHeight - 50)
+                        {
+                            tokenTop = 105;
+                            tokenLeft += currentColumnMaxWidth + 70;
+                            currentColumnMaxWidth = tokenWidth;
+                        }
+                        else
+                        {
+                            currentColumnMaxWidth = Math.max(currentColumnMaxWidth, tokenWidth);
+                        }
+
+                        const newToken = refGraphic.createCopy(
+                        {
+                            _pageid: pageId,
+                            layer: 'objects',
+                            left: tokenLeft + tokenWidth / 2,
+                            top: tokenTop + tokenHeight / 2,
+                        });
+                        tagGraphicAsDirector(newToken);
+
+                        tokenTop += tokenHeight + 20;
+                    }
+                    catch (e)
+                    {
+                        log(`[Director] Error placing NPC "${btn.name}": ${e.message}`);
+                    }
+                    return setTimeout(placeNextToken, 0);
+                }
+
                 const char = getObj('character', btn.refId);
                 if(!char) return placeNextToken();
 
@@ -1701,7 +2050,9 @@ const placeNextToken = () => {
                         const props = JSON.parse(blob);
                         if(!props || !props.imgsrc) return placeNextToken();
 
-                        props.imgsrc = getSafeImgsrc(cleanImg(props.imgsrc));
+                        // Default tokens (unlike Variant snapshots) can use a Marketplace image
+                        // directly — no fallback substitution needed here.
+                        props.imgsrc = cleanImg(props.imgsrc);
                         props._pageid = pageId;
                         props.layer = 'objects';
 
@@ -1779,8 +2130,27 @@ const placeNextToken = () => {
             return '';
         };
 
+        // Normalizes an imgsrc for "is this the same image?" comparisons (used by the bulk
+        // Convert-to-NPC matcher). Unlike cleanImg, never appends a cache-busting query string
+        // and never collapses a non-CDN URL to '', so repeated calls give a stable, comparable key.
+        const imgKeyForMatch = (src) =>
+        {
+            if(!src) return '';
+            const parts = src.match(/(.*\/images\/.*)(thumb|med|original|max)([^?]*)(\?[^?]+)?$/);
+            if(parts) return parts[1] + 'thumb' + parts[3];
+            return src.split('?')[0];
+        };
 
-        const renderHelpHtml = (css) => `
+
+        // handoutId is the handout this render is being written into (live "Director" handout
+        // or the standalone "Director Help" handout) — header-jump links need it to build the
+        // right URL for whichever document they'll live in.
+        const renderHelpHtml = (css, handoutId) => {
+            const helpMoreExpanded = !!getState().helpMoreExpanded;
+            const helpAnchor = (headerText) => handoutId
+                ? `http://journal.roll20.net/handout/${handoutId}/#${headerText.replace(/ /g, '%20')}`
+                : '#';
+            return `
 <div style="${css.helpContainer}">
   <h2>Director</h2>
   <p>The Director script supports "theater of the mind" style play in Roll20. It provides an interface for managing scenes, associated images, audio, and relevant game assets — all organized within a persistent handout.</p>
@@ -1791,13 +2161,16 @@ const placeNextToken = () => {
   <br>
 
   <h3>Interface Overview</h3>
-  <p>The interface appears in a Roll20 handout. It consists of four main sections:</p>
+  <img src="https://files.d20.io/images/501300273/C2EKEI0PH17ZYP4zAJP_9g/original.webp?1789660087" alt="Diagram labeling the interface's four main sections" style="float:right; width:280px; height:auto; margin:0 0 10px 14px; border:1px solid #666; border-radius:4px;">
+  <p>The interface appears in a Roll20 handout. It consists of five main sections:</p>
   <ul>
-    <li><b>Acts & Scenes</b> — scene navigation and management</li>
-    <li><b>Images</b> — backdrops, highlights, and associated tracks</li>
-    <li><b>Items</b> — characters, variants, macros, and other token types</li>
-    <li><b>Utility Controls</b> — edit mode, help toggle, settings, backup</li>
+    <li><a href="${helpAnchor('Header Buttons')}" style="color:inherit;"><b>Header</b></a> — search, edit mode, help toggle, and scene controls (Set as Grid/Scene, Slide Show, Wipe the Scene, Stop Audio)</li>
+    <li><a href="${helpAnchor('Acts & Scenes')}" style="color:inherit;"><b>Acts & Scenes</b></a> — scene navigation and management</li>
+    <li><a href="${helpAnchor('Images')}" style="color:inherit;"><b>Images</b></a> — a scene's list of images: click any one to make it the backdrop; the rest are highlights</li>
+    <li><a href="${helpAnchor('Items (Actor, Character, Variant, Handout, Tracks, Macros, Rollable Tables)')}" style="color:inherit;"><b>Items</b></a> — Actors, Characters, Variants, Handouts, Tracks, Macros, and Rollable Tables</li>
+    <li><a href="${helpAnchor('Settings')}" style="color:inherit;"><b>Settings</b></a> — light/dark mode, captions, margins, backup/restore, report generation, and repair</li>
   </ul>
+  <div style="clear:both;"></div>
   <br>
 
   <h3>Acts & Scenes</h3>
@@ -1826,11 +2199,9 @@ const placeNextToken = () => {
 
   <h3>Images</h3>
 <h4>Backdrop vs. Highlight</h4>
-<p><b>Backdrop</b> is the main background image for the scene, displayed on the map layer to set the overall environment.</p>
-<p><b>Highlights</b> are supplementary images layered above the backdrop on the object layer, used to draw attention to specific elements or areas.</p>
-<p>When a scene is set, the backdrop is placed on the map layer, while all highlights appear on the object layer, aligned left beyond the page boundary for easy visibility and interaction.</p>
-<p>To use a highlight, the gm can drag it onto the page, or select it and use the shift-Z keyboard command to preview it to the players.</p>
-<p>Highlights and Bacdrops can be switched on the fly by using the buttons found on each image in the handout (see below)
+<p>Each scene holds a single list of images. Click any image in that list to make it the <b>Backdrop</b> — the main background image for the scene, displayed on the map layer to set the overall environment. Every <i>other</i> image in the list is automatically a <b>Highlight</b>.</p>
+<p>When a scene is set, the backdrop is placed on the map layer, while all highlight images appear on the object layer, aligned left beyond the page boundary. From there, the GM can lightbox-preview a highlight (select it and use the shift-Z keyboard command) or drag it onto the map as a prop or visual aid whenever it's needed.</p>
+<p>Clicking an image to make it the backdrop — on the scene that's currently live on the tabletop — crossfades smoothly into the new image instead of swapping instantly (the full <b>Set Scene</b>/<b>Set Grid</b> commands below still place the backdrop instantly, with no crossfade). Clicking an image while browsing a <i>different</i> scene than the one actually live doesn't touch the tabletop at all — it just changes which image that scene will use the next time it's set, so you can line up backdrops ahead of time without disturbing what's currently on screen.
   <h4>Adding Images</h4>
   <p>To add an image:
     <ol>
@@ -1845,11 +2216,10 @@ const placeNextToken = () => {
   <h4>Image Controls</h4>
   <ul>
     <li><b>Title Overlay</b>: click to rename the image</li>
-    <li><b>Bottom-right icons</b>:
+    <li><b>Click the thumbnail</b>: sets this image as the scene's backdrop</li>
+    <li><b>Bottom-right icon</b>:
       <ul>
-        <li>${Pictos('`')} Set as backdrop</li>
-        <li>${Pictos('|')} Set as highlight</li>
-        <li>${Pictos('m')} Assign track (uses currently playing audio). When an image that has a track is made into the Backdrop image, and track assigned to it immediately starts playing.</li>
+        <li>${Pictos('m')} Assign track (uses currently playing audio). When an image that has a track is made into the Backdrop image, the track assigned to it immediately starts playing.</li>
       </ul>
     </li>
     <li>In <b>Edit Mode</b>: move, recapture, and delete options appear in the top-right corner</li>
@@ -1858,15 +2228,16 @@ const placeNextToken = () => {
 <p>Click to toggle. When this button is red, the audio track auto-play behavior of backdrops is suppressed.</p>
   <br>
 
-  <h3>Items (Characters, Variants, Tracks, Macros, Tables)</h3>
+  <h3>Items (Actor, Character, Variant, Handout, Tracks, Macros, Rollable Tables)</h3>
   <p>Items define what is placed or triggered when a scene is set. Items are scoped per scene.</p>
 
   <h4>Adding Items</h4>
 <p>Click a badge to add a new item:</p>
-<div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:10px;">
-  <div style="${css.itemBadge} background:${getBadgeColor('handout')}; float:none; position:relative;">H</div>
+<div style="margin-bottom:10px;">
+  ${npcFeatureAvailable ? `<div style="${css.itemBadge} background:${getBadgeColor('npc')}; float:none; position:relative;">A</div>` : ''}
   <div style="${css.itemBadge} background:${getBadgeColor('character')}; float:none; position:relative;">C</div>
   <div style="${css.itemBadge} background:${getBadgeColor('variant')}; float:none; position:relative;">V</div>
+  <div style="${css.itemBadge} background:${getBadgeColor('handout')}; float:none; position:relative;">H</div>
   <div style="${css.itemBadge} background:${getBadgeColor('track')}; float:none; position:relative;">T</div>
   <div style="${css.itemBadge} background:${getBadgeColor('macro')}; float:none; position:relative;">M</div>
   <div style="${css.itemBadge} background:${getBadgeColor('table')}; float:none; position:relative;">R</div>
@@ -1874,17 +2245,21 @@ const placeNextToken = () => {
 
 <h4>Item Behavior</h4>
 <ul style="list-style: none; padding-left: 0; margin-left: 10px;">
-  <li style="position: relative; padding-left: 30px; margin-bottom: 6px;">
-    <div style="${css.itemBadge} background:${getBadgeColor('handout')}; position: absolute; left: 0; top: 0;">H</div>
-    <b>Handouts</b>: Opens the handout
-  </li>
+  ${npcFeatureAvailable ? `<li style="position: relative; padding-left: 30px; margin-bottom: 6px;">
+    <div style="${css.itemBadge} background:${getBadgeColor('npc')}; position: absolute; left: 0; top: 0;">A</div>
+    <b>Actors</b>: Appears on scene set, copied live from its reference token. Opens the reference token's character sheet if it's linked to one; otherwise clicking does nothing. This is the preferred item type
+  </li>` : ''}
   <li style="position: relative; padding-left: 30px; margin-bottom: 6px;">
     <div style="${css.itemBadge} background:${getBadgeColor('character')}; position: absolute; left: 0; top: 0;">C</div>
     <b>Characters</b>: Opens the sheet if assigned; otherwise, prompts assignment
   </li>
   <li style="position: relative; padding-left: 30px; margin-bottom: 6px;">
     <div style="${css.itemBadge} background:${getBadgeColor('variant')}; position: absolute; left: 0; top: 0;">V</div>
-    <b>Variants</b>: Does not open — appears on scene set
+    <b>Variants</b>: Does not open — appears on scene set${npcFeatureAvailable ? ' (legacy — prefer Actor where possible)' : ''}
+  </li>
+  <li style="position: relative; padding-left: 30px; margin-bottom: 6px;">
+    <div style="${css.itemBadge} background:${getBadgeColor('handout')}; position: absolute; left: 0; top: 0;">H</div>
+    <b>Handouts</b>: Opens the handout
   </li>
   <li style="position: relative; padding-left: 30px; margin-bottom: 6px;">
     <div style="${css.itemBadge} background:${getBadgeColor('track')}; position: absolute; left: 0; top: 0;">T</div>
@@ -1905,23 +2280,42 @@ const placeNextToken = () => {
 </ul>
 
 
-  <p><i>Variants are token snapshots that share a sheet. Use these when default tokens cannot be reliably spawned, or to represent unique versions of a shared character sheet.</i></p>
+  <div style="border:1px solid #000; background:transparent; border-radius:4px; padding:6px 10px; margin:10px 0;">
+    <h4 style="margin:0;">
+      <a href="!director --toggle-help-more" style="text-decoration:none; color:inherit; cursor:pointer;">${helpMoreExpanded ? '▾' : '▸'} More about Actors, Characters and Variants</a>
+    </h4>
+    ${helpMoreExpanded ? `<div style="margin-top:8px;">
+      ${npcFeatureAvailable ? `<p><i>Actors reference a token directly instead of storing a snapshot — select one or more tokens and click the A badge. Each placement makes a live copy of the reference token, so edits to it (image, bars, auras, etc.) are picked up automatically next time it's placed, taking far less storage space than Variants. If a reference token is deleted or moved, that Actor is skipped at placement (not removed) until it's restored. This is the preferred type going forward.</i></p>
+      <p><i>The reference token must live somewhere permanent — a Token Page you keep for this purpose. (All Roll20-produced modules ship with a Token Page, which is a convenient place to keep your Actor reference tokens.) Director refuses to use a token sitting on a Director stage/scene/theater/theatre page as a reference, since those get wiped every time a scene is set, which would orphan any Actor pointing at it.</i></p>` : ''}
+
+      <p><i>Variants are token snapshots that share a sheet.${npcFeatureAvailable ? ' Kept for existing installations — prefer Actor for new items where possible.' : ' Use these when default tokens cannot be reliably spawned, or to represent unique versions of a shared character sheet.'}</i></p>
+
+      ${npcFeatureAvailable ? `<p><i>Converting a Character or Variant to an Actor (⇄, in Edit Mode): select the token to use as the reference first, then click the control. Director also scans every act and scene for other Character/Variant items that reference the same character sheet and share the same name (and, when comparing two Variants, the same image) and converts all of them to point at this same new reference token in one step, so scattered duplicates of the same Actor across a campaign don't have to be converted one at a time. An item with no linked character sheet has no reliable "same Actor" signal to match on, so it always converts alone.</i></p>` : ''}
+
+      ${npcFeatureAvailable
+        ? `<p><i>Actor and Character tokens can use Marketplace-asset images directly, since they're always created from a default token or an already-existing token. Variants create a brand-new token from a stored image, and the API can't place a Marketplace asset that way — if a Variant's assigned image is a Marketplace asset, Director substitutes a fallback image and warns you when this happens. This is another reason to prefer Actor over Variant.</i></p>`
+        : `<p><i>Character tokens can use Marketplace-asset images directly, since they're created from your character's default token. Variants create a brand-new token from a stored image, and the API can't place a Marketplace asset that way — if a Variant's assigned image is a Marketplace asset, Director substitutes a fallback image and warns you when this happens.</i></p>`}
+    </div>` : ''}
+  </div>
 
   <h4>Edit Controls</h4>
   <p>In Edit Mode, each item shows:</p>
   <ul>
     <li><b>${Pictos('{')}</b> — Move this item up the list</li>
     <li><b>${Pictos('}')}</b> — Move this item down the list</li>
-    <li><b>${Pictos('p')}</b> — Reassign</li>
+    <li><b>${Pictos('p')}</b> — Rename (changes the display name only, not what the item points to)</li>
+    <li><b>${Pictos('R')}</b> — Redefine (reassign what this item points to — a different character, handout, macro, table, track, or reference token)</li>
+    ${npcFeatureAvailable ? `<li><b>⇄</b> — Convert to Actor (Character and Variant items only). Select the token to use as the reference first, then click this — see below</li>` : ''}
     <li><b>${Pictos('#')}</b> — Delete</li>
-    <li><b>${Pictos('p')}</b> — Rename</li>
   </ul>
 
   <p>
-  <b>Star system:</b> Use stars to link specific characters to a backdrop image. For instance, if a scene has several shops, you can star each proprietor for their shop image. When that image is the backdrop, the linked characters’ tokens are highlighted in gold in the token list. This feature is disabled in Grid mode.<br>
+  <b>Star system:</b> Use stars to link specific Actors, Characters, or Variants to a backdrop image. For instance, if a scene has several shops, you can star each proprietor for their shop image. When that image is the backdrop, the starred items' tokens are highlighted in gold in the token list. This feature is disabled in Grid mode.<br>
   The Star Filter button in the header will filter to show only starred items. To temporarily show all characters without turning off the star filter, use the filter button to show all Characters.
   </p>
-  <b>Supernotes Integration:</b> If you have installed the Supernotes Mod script, a small info button will appear on the same line as each Character or Variant in the Items listt. Clicking this will whisper the item's token notes to chat.
+  <p>
+  <b>Supernotes Integration:</b> If you have installed the Supernotes Mod script, a small info button appears on the same line as each Actor, Character, or Variant in the Items list. Clicking it whispers the item's token notes to chat (using Supernotes' card layout).<br>
+  This button only shows when there's a live token for it to reference, so Supernotes is never called with an ID that no longer exists. For Actors, that means whenever the reference token still exists — regardless of which scene you're browsing. For Characters and Variants, it means only while their scene is the one actually live on the tabletop; browsing a different scene hides the button, since that scene's tokens aren't the ones currently on screen.
   </p>
   <br>
 
@@ -1949,6 +2343,10 @@ const placeNextToken = () => {
 → <i>"Scene: Castle Ward, Location: Yawning Portal"</i></p>
 
 <p>Each page can define its own caption style. Manual tweaks (move, recolor, resize) persist until the caption is refreshed by redefining or changing scenes. Captions are always brought to the front, so place any decorative graphics (scrolls, nameplates, etc.) behind them manually. Note that captions are not supported in Grid Mode.</p>
+<h4>Margins</h4>
+<p>Use Margins Off if you use the Director interface docked in the VTT, and turn them On if you use it popped out into its own window. Off is the default.</p>
+<h4>Slide Interval</h4>
+<p>How many seconds Slide Show holds each image before crossfading to the next. Default is 10 seconds. Click Set to enter a new value.</p>
 <h4>Backup</h4>
 <ul>
 <li><b>make: </b> creates a sequentially numbered handout called Director Backup ###. This handout can be used to restore a corrupted database, or transferred between campaigns to copy scene, act, and image definitions. Does not transfer Item buttons, but can restore them to the same campaign from which the backup was made </li>
@@ -1966,7 +2364,7 @@ const placeNextToken = () => {
     <ul>
       <li>Backdrop image (Map Layer)</li>
       <li>Highlight images (Object Layer, left-aligned off page edge)</li>
-      <li>Character and variant tokens (Object Layer, right-aligned off page edge)</li>
+      <li>Actor, Character, and Variant tokens (Object Layer, right-aligned off page edge)</li>
       <li>Any tokens that are starred for the current backdrop image are highlighted</li>
       <li>Starts assigned track (if set)</li>
     </ul>
@@ -1976,11 +2374,21 @@ const placeNextToken = () => {
       <li>up to nine images, arranged as grid (Map Layer)</li>
       <li>Surrounds each image with dynamic lighting barrier and turns on dynamic lighting with Daylight Mode</li>
       <li>Top strip of page is not part of grid (for holding player tokens)</li>
-      <li>Character and variant tokens (Object Layer, right-aligned off page edge)</li>
+      <li>Actor, Character, and Variant tokens (Object Layer, right-aligned off page edge)</li>
       <li>Star system is suppressed in Grid mode, since there are no single backdrops</li>
     </ul>
   </p>
   <p>Only works if the current page name contains: <i>scene, stage, theater, theatre</i></p>
+
+  <h4>Slide Show</h4>
+  <p><span style="${css.headerSubButton}; float:none; position:relative;">Slide Show ▶</span> sets the current scene live (same as Scene, above) and then cycles every image in the scene through the backdrop slot on a timed loop, crossfading between them exactly like clicking an image does. The icon changes to <span style="${css.headerSubButton}; float:none; position:relative;">■</span> while it's running.</p>
+  <ul>
+    <li>The time between images is set by the Slide Interval setting (default 10 seconds)</li>
+    <li>While cycling, only the caption updates with each image — star highlights and track start/stop are held until the loop stops, then applied to whichever image is showing, same as a normal click</li>
+    <li>Pauses on its own (without stopping) whenever no player or GM is actually viewing the stage page, and resumes once someone is</li>
+    <li>Stops on any of: clicking the button again, clicking an image to set it as backdrop, Set Scene, Set Grid, or Wipe the Scene</li>
+    <li>Does nothing if the scene has fewer than two images</li>
+  </ul>
 
   <h4>Wipe Scene</h4>
   <p><span style="${css.headerButton}; float:none; position:relative;">Wipe the Scene</span> removes all placed images and stops all audio.</p>
@@ -1990,7 +2398,7 @@ const placeNextToken = () => {
   <p><span style="${css.headerButton}; float:none; position:relative;">${Pictos(')')}</span> toggles editing. When enabled:</p>
   <ul>
     <li>Rename, delete, and move controls appear for acts, scenes, and images</li>
-    <li>Items are grouped by type and display reassign/delete controls</li>
+    <li>Items are grouped by type and display the full set of controls described under Edit Controls above (rename, redefine, convert to Actor, delete, and reorder)</li>
   </ul>
     <h4>JB+</h4>
   <p>If you have the Jukebox Plus script installed, this button will display and will put a link in chat for opening that program's controls.</p>
@@ -2009,8 +2417,37 @@ const placeNextToken = () => {
 !director --new-scene|Act I|Opening Scene
 !director --capture-image
   </pre>
+
+  <p>An entire scene setup can also be triggered from a single macro, which is handy for GMs who want a preset list of scenes keyed to macro buttons. Both commands take the Act, Scene, and Backdrop/Image name directly (spelled however you like — matching is case-insensitive), so these macros are easy to write and read by hand:</p>
+  <pre style="background:#eee; padding:6px; font-size:12px;">
+!director --set|Act I|Opening Scene|Tavern Interior
+  </pre>
+  <ul>
+    <li><b>--set|Act|Scene|Backdrop</b> — cuts straight to a brand-new scene: wipes whatever's currently up, then sets and pushes live the given act/scene/backdrop</li>
+    <li><b>--reveal|Act|Scene|Backdrop</b> — just navigates and sets the backdrop, no wipe, nothing pushed live. Matches the <b>Reveal</b> button on a search/Find result: it crossfades to a new backdrop within a scene that's already live, or pre-stages which scene/backdrop will show next if that scene isn't live yet</li>
+  </ul>
+  <p>If the Act, Scene, or Backdrop name can't be found, neither command changes anything — chat reports which name(s) couldn't be matched so you can check spelling.</p>
 </div>
-`;
+`; };
+
+// Keeps the exported "Director Help" handout (if one exists) in sync with state that affects
+// renderHelpHtml's output. No-op if the handout was never created.
+const refreshHelpHandoutIfExists = () =>
+{
+    const handout = findObjs(
+    {
+        type: 'handout',
+        name: 'Director Help'
+    })[0];
+    if(!handout) return;
+
+    const css = getCSS();
+    const helpHtml = renderHelpHtml(css, handout.id);
+    handout.set(
+    {
+        notes: helpHtml
+    });
+};
 
 const getJukeboxPlusHandoutLink = () => {
  const css = getCSS();
@@ -2080,15 +2517,12 @@ const highlightStarredTokens = (sceneName, pageId) =>
         return;
     }
 
-    const pageGraphics = findObjs(
-    {
-        _type: 'graphic',
-        _pageid: pageId
-    });
     const newHighlightIds = [];
 
     const padding = 12;
-    const strokeColor = 'gold';
+    // Roll20's pathv2 stroke/fill only support "transparent" or a hex color, not the named
+    // color 'gold' (renders black) — use gold's hex value instead.
+    const strokeColor = '#ffd700';
     const fillColor = 'transparent';
     const strokeWidth = 4;
 
@@ -2099,87 +2533,42 @@ const highlightStarredTokens = (sceneName, pageId) =>
         const btn = findButtonById(btnId);
         if(!btn) return;
 
-        let matched = [];
+        // Match the exact token this item placed (btn.tokenId), not by shared name — matching
+        // by name would highlight every token sharing it, not just the one starred.
+        if(!btn.tokenId) return;
+        const g = getObj('graphic', btn.tokenId);
+        if(!g || g.get('layer') !== 'objects') return;
 
-        if(btn.type === 'character' && btn.refId)
+        try
         {
-            const charObj = getObj('character', btn.refId);
-            if(charObj)
-            {
-                const charName = (charObj.get('name') || '').toLowerCase();
-                matched = pageGraphics.filter(g =>
-                {
-                    try
-                    {
-                        if(g.get('layer') !== 'objects') return false;
-                        const repId = g.get('represents');
-                        if(!repId) return false;
-                        const repChar = getObj('character', repId);
-                        if(!repChar) return false;
-                        return (repChar.get('name') || '').toLowerCase() === charName;
-                    }
-                    catch
-                    {
-                        return false;
-                    }
-                });
-            }
-        }
+            const gw = (g.get('width') || 70) + padding;
+            const gh = (g.get('height') || 70) + padding;
+            const gx = g.get('left');
+            const gy = g.get('top');
 
-        if(btn.type === 'variant')
-        {
-            const btnNameLower = (btn.name || '').toLowerCase();
-            matched = pageGraphics.filter(g =>
+            const path = createObj('pathv2',
             {
-                try
-                {
-                    return (
-                        g.get('layer') === 'objects' &&
-                        (g.get('name') || '').toLowerCase() === btnNameLower
-                    );
-                }
-                catch
-                {
-                    return false;
-                }
+                _pageid: pageId,
+                layer: 'gmlayer',
+                stroke: strokeColor,
+                stroke_width: strokeWidth,
+                fill: fillColor,
+                shape: 'rec',
+                points: JSON.stringify([
+                    [0, 0],
+                    [gw, gh]
+                ]),
+                x: gx,
+                y: gy,
+                rotation: 0
             });
+
+            if(path) newHighlightIds.push(path.id);
         }
-
-        if(!matched.length) return;
-
-        matched.forEach(g =>
+        catch (e)
         {
-            try
-            {
-                const gw = (g.get('width') || 70) + padding;
-                const gh = (g.get('height') || 70) + padding;
-                const gx = g.get('left');
-                const gy = g.get('top');
-
-                const path = createObj('pathv2',
-                {
-                    _pageid: pageId,
-                    layer: 'gmlayer',
-                    stroke: strokeColor,
-                    stroke_width: strokeWidth,
-                    fill: fillColor,
-                    shape: 'rec',
-                    points: JSON.stringify([
-                        [0, 0],
-                        [gw, gh]
-                    ]),
-                    x: gx,
-                    y: gy,
-                    rotation: 0
-                });
-
-                if(path) newHighlightIds.push(path.id);
-            }
-            catch (e)
-            {
-                log(`[Director] highlightStarredTokens: failed to create highlight for btn ${btnId}: ${e.message}`);
-            }
-        });
+            log(`[Director] highlightStarredTokens: failed to create highlight for btn ${btnId}: ${e.message}`);
+        }
     });
 
     st.starHighlights[pageId] = newHighlightIds;
@@ -2245,9 +2634,13 @@ const renderFilterBarInline = (css) =>
     const starFilterBtn = `<a href="!director --toggle-star-filter" style="${starMode ? css.utilitySubButtonActive : css.utilitySubButtonInactive} font-size:12px; margin-right:4px;" title="Toggle Star Filter Mode">★</a>`;
     const filterByType = (activeFilter === "all" ? '' : `<span style="${css.forceTextColor}opacity: 0.5; font-family: Arial; font-style: italic;">= ${activeFilter}s</span>`);
     const buttons = [
-        `<a href="!director --add-handout|?{Select Handout|${handoutOpts}}" style="${css.itemBadge} background:${getBadgeColor('handout')};" title="Add Handout Button">H</a>`,
+        // Actor is the preferred way to bring a token onto the stage — listed first.
+        // Requires Roll20's v1.5+ sandbox (createCopy) — hide the button entirely on
+        // older campaigns rather than let the GM create buttons that can't be placed.
+        ...(npcFeatureAvailable ? [`<a href="!director --add-item|npc" style="${css.itemBadge} background:${getBadgeColor('npc')};" title="Add Actor (from Selected Reference Token)">A</a>`] : []),
         `<a href="!director --add-character|?{Select Character|${charOpts}}" style="${css.itemBadge} background:${getBadgeColor('character')};" title="Add Character Button">C</a>`,
         `<a href="!director --add-item|variant" style="${css.itemBadge} background:${getBadgeColor('variant')};" title="Add Variant (from Selected Token)">V</a>`,
+        `<a href="!director --add-handout|?{Select Handout|${handoutOpts}}" style="${css.itemBadge} background:${getBadgeColor('handout')};" title="Add Handout Button">H</a>`,
         `<a href="!director --add-item|track" style="${css.itemBadge} background:${getBadgeColor('track')};" title="Add Track Button">T</a>`,
         `<a href="!director --add-macro|?{Select Macro|${macroOpts}}" style="${css.itemBadge} background:${getBadgeColor('macro')};" title="Add Macro Button">M</a>`,
         `<a href="!director --add-table|?{Select Table|${tableOpts}}" style="${css.itemBadge} background:${getBadgeColor('table')};" title="Add Rollable Table Button">R</a>`,
@@ -2319,7 +2712,7 @@ const renderItemsList = (css) =>
         const sceneMatch = btn.scene === currentScene;
         const typeMatch = activeFilter === 'all' ||
             btn.type === activeFilter ||
-            (activeFilter === 'character' && btn.type === 'variant');
+            (activeFilter === 'character' && (btn.type === 'variant' || btn.type === 'npc'));
         const excludeActions = btn.type !== 'action';
 
         if(!sceneMatch || !typeMatch || !excludeActions) return false;
@@ -2439,6 +2832,28 @@ const renderItemsList = (css) =>
                 tooltipAttr = ` title="Unlinked variant token"`;
             }
         }
+        else if(btn.type === 'npc')
+        {
+            const refGraphic = btn.refId && getObj('graphic', btn.refId);
+            const refCharId = refGraphic && refGraphic.get('represents');
+            if(refGraphic && refCharId)
+            {
+                // Same behavior as Character/Variant: clicking the name opens the sheet the
+                // reference token is linked to, not the token itself.
+                action = `http://journal.roll20.net/character/${refCharId}`;
+                tooltipAttr = ` title="Open character sheet"`;
+            }
+            else if(refGraphic)
+            {
+                action = 'javascript:void(0)';
+                tooltipAttr = ` title="Actor reference token: ${(btn.name || '').replace(/"/g, '&quot;')} (not linked to a character sheet)"`;
+            }
+            else
+            {
+                action = 'javascript:void(0)';
+                tooltipAttr = ` title="⚠ Actor reference token missing — was it deleted or moved? Placement will be skipped until it's restored."`;
+            }
+        }
         else if(btn.type === 'macro')
         {
             if(btn.refId)
@@ -2505,7 +2920,7 @@ const renderItemsList = (css) =>
 
 
 // --- build edit controls ---
-const isRedefinable = ['variant', 'character', 'handout', 'macro', 'table', 'track'].includes(btn.type);
+const isRedefinable = ['variant', 'npc', 'character', 'handout', 'macro', 'table', 'track'].includes(btn.type);
 
 // Build dropdown options with [ID] for handler parsing
 const buildOptsDropdown = (objs, labelFn = o => o.get('name')) =>
@@ -2524,6 +2939,10 @@ switch (btn.type) {
     case 'variant':
         // Use currently selected token(s)
         redefineCmd = `!director --redefine-item|${btn.id}|variant`;
+        break;
+    case 'npc':
+        // Use currently selected token as the new reference
+        redefineCmd = `!director --redefine-item|${btn.id}|npc`;
         break;
     case 'character':
         redefineCmd = `!director --redefine-item|${btn.id}|?{Select Character|${buildOptsDropdown(characters)}}`;
@@ -2548,7 +2967,7 @@ switch (btn.type) {
 // Build the edit buttons
 const editControls = isEditMode
     ? `
-    <a href="!director --renameitem|${btn.id}|?{New display name|${btn.displayName || btn.name}}"
+    <a href="!director --renameitem|${btn.id}|?{New display name|${sanitizeQueryDefault(btn.displayName || btn.name)}}"
        title="Rename Display Name"
        style="${css.utilityEditButton}; z-index: 9999;">${Pictos('p')}</a>
 
@@ -2558,8 +2977,13 @@ const editControls = isEditMode
 
     ${isRedefinable
         ? `<a href="${redefineCmd}"
-             title="Redefine this ${btn.type}"
+             title="Redefine this ${typeDisplayName(btn.type)}"
              style="${css.utilityEditButton}; z-index: 9999;">${Pictos('R')}</a>`
+        : ''}
+    ${((btn.type === 'variant' || btn.type === 'character') && npcFeatureAvailable)
+        ? `<a href="!director --convert-to-npc|${btn.id}"
+             title="Convert this ${typeDisplayName(btn.type)} to an Actor — select the token to use as its reference first, then click this"
+             style="${css.utilityEditButton}; z-index: 9999;">⇄</a>`
         : ''}
     <a href="!director --move-item-up|${btn.id}"
        title="Move Up"
@@ -2595,13 +3019,31 @@ const editControls = isEditMode
 
 
 // --- GM Note button ---
+// Which token ID Supernotes should look up depends on item type: NPC uses the permanent
+// btn.refId reference token; Character/Variant uses btn.tokenId, which is only valid while
+// this item's scene is the one live on the VTT (otherwise it's a stale ID from last placement).
+// A dead ID crashes Supernotes, so the button is hidden when there's no live token.
 let gmNoteHTML = '';
-if (btn.tokenId && state.Supernotes) {
-    gmNoteHTML = `
-      <a href="!gmnote --id${btn.tokenId}" 
-         title="Show GM Note for this token"
-         style="${css.unstarred}; top: 2px; right: 28px; cursor: pointer;">${Pictos('i')}</a>
-    `;
+if(state.Supernotes)
+{
+    let noteTokenId = null;
+    if(btn.type === 'npc')
+    {
+        if(btn.refId && getObj('graphic', btn.refId)) noteTokenId = btn.refId;
+    }
+    else if(btn.type === 'character' || btn.type === 'variant')
+    {
+        if(currentScene === st.lastSetScene && btn.tokenId && getObj('graphic', btn.tokenId)) noteTokenId = btn.tokenId;
+    }
+
+    if(noteTokenId)
+    {
+        gmNoteHTML = `
+          <a href="!gmnote --id${noteTokenId} --card"
+             title="Show GM Note for this token"
+             style="${css.unstarred}; top: 2px; right: 28px; cursor: pointer;">${Pictos('i')}</a>
+        `;
+    }
 }
 
 return `
@@ -2829,49 +3271,6 @@ function moveImageDown(imageId)
 
 
 
-const moveItem = (btnId, direction) => {
-    const st = getState();
-    if (!st.items?.buttons || !st.activeScene) return;
-
-    const items = st.items.buttons;
-
-    // Filter to only items in the current scene
-    const sceneItems = items.filter(i => i.scene === st.activeScene);
-
-    // Find the index of this button in the full items array
-    const btnIndex = items.findIndex(i => i.id === btnId);
-    if (btnIndex === -1) return;
-
-    // Find index in scene-specific array to check bounds
-    const sceneIndex = sceneItems.findIndex(i => i.id === btnId);
-
-    if ((direction === 'up' && sceneIndex === 0) ||
-        (direction === 'down' && sceneIndex === sceneItems.length - 1)) {
-        // Already at boundary, cannot move
-        return;
-    }
-
-    // Find the adjacent item's index in the full items array
-    let swapWithId;
-    if (direction === 'up') swapWithId = sceneItems[sceneIndex - 1].id;
-    else swapWithId = sceneItems[sceneIndex + 1].id;
-
-    const swapIndex = items.findIndex(i => i.id === swapWithId);
-    if (swapIndex === -1) return;
-
-    // Swap items
-    [items[btnIndex], items[swapIndex]] = [items[swapIndex], items[btnIndex]];
-
-    // Save back to state
-    st.items.buttons = items;
-    setState(st);
-
-    // Optionally re-render the items list
-    sendChat('Director', '/w gm Items list updated.');
-};
-
-
-
 
 
 
@@ -2956,7 +3355,7 @@ const updateHandout = () =>
             </td>
           </tr>
         </table>
-        ${renderHelpHtml(css)}
+        ${renderHelpHtml(css, handout.id)}
       </div>
     `;
         return handout.set(
@@ -3016,8 +3415,8 @@ const updateHandout = () =>
         // === Act-level edit controls ===
         const actControls = isEditMode ?
             `
-<a href="!director --rename-act|${actName}|?{New Act Name}" title="Rename Act" style="${css.utilityEditButton}">${Pictos('p')}</a>
-<a href="!director --delete-act-confirm|?{Are you sure you want to delete act &quot;${actName}&quot;? This will delete all scenes and assets within this act. This cannot be undone.|Delete|Cancel}|${actName}" 
+<a href="!director --rename-act|${encodeURIComponent(actName)}|?{New Act Name}" title="Rename Act" style="${css.utilityEditButton}">${Pictos('p')}</a>
+<a href="!director --delete-act-confirm|?{Are you sure you want to delete act &quot;${actName}&quot;? This will delete all scenes and assets within this act. This cannot be undone.|Delete|Cancel}|${encodeURIComponent(actName)}"
    title="Delete Act" style="${css.utilityEditButton}">
   ${Pictos('#')}
 </a>
@@ -3057,8 +3456,8 @@ const updateHandout = () =>
                 // === Scene-level edit controls ===
                 const sceneControls = isEditMode ?
                     `
-            <a href="!director --rename-scene|${actName}|${sceneName}|?{New Scene Name}" title="Rename Scene" style="${css.utilityEditButton}">${Pictos('p')}</a>
-<a href="!director --delete-scene-confirm|?{Are you sure you want to delete scene &quot;${sceneName}&quot; in act &quot;${actName}&quot;? This cannot be undone.|Delete|Cancel}|${actName}|${sceneName}" 
+            <a href="!director --rename-scene|${encodeURIComponent(actName)}|${encodeURIComponent(sceneName)}|?{New Scene Name}" title="Rename Scene" style="${css.utilityEditButton}">${Pictos('p')}</a>
+<a href="!director --delete-scene-confirm|?{Are you sure you want to delete scene &quot;${sceneName}&quot; in act &quot;${actName}&quot;? This cannot be undone.|Delete|Cancel}|${encodeURIComponent(actName)}|${encodeURIComponent(sceneName)}"
    title="Delete Scene" style="${css.utilityEditButton}">
   ${Pictos('#')}
 </a>
@@ -3102,7 +3501,7 @@ const updateHandout = () =>
             return `
       <div style="${css.imageContainer}; " data-id="${img.id}">
         <div style="${scenesObj[activeScene]?.backdropId === img.id ? css.imageBoxBackdropWrapper : css.imageBoxWrapper}; position: relative;">
-          <a href="!director --set-image-title|${img.id}|?{New title:|${img.title}}" style="${css.imageTitleOverlay}">${img.title || 'Untitled'}</a>
+          <a href="!director --set-image-title|${img.id}|?{New title:|${sanitizeQueryDefault(img.title)}}" style="${css.imageTitleOverlay}">${img.title || 'Untitled'}</a>
           <div> 
             <a href="!director --set-backdrop|${img.id}" style="${css.imageDiv}; position: relative;">
               <div style="position: relative; width: 208px; height: 117px; overflow: hidden;">
@@ -3159,7 +3558,7 @@ const backupOptions = backupHandouts.length > 0
     : 'No Backups Found';
 
     const html = `
-    <div style="width:100%;">
+    <div style="width:auto;${st.settings.marginsOn ? '' : ' margin:-35px -30px;'}">
       <table style="width:100%; border-collapse:collapse;">
         <tr>
           <td colspan="3" style="${css.header}">
@@ -3172,10 +3571,15 @@ Set as
    title="Place all Current Scene's Images on the page in a grid. All Characters are off to the right.">
   Grid
 </a>
-<a href="!director --set-scene" 
-   style="${css.headerSubButton}" 
+<a href="!director --set-scene"
+   style="${css.headerSubButton}"
    title="Place the Current Scene's Images and Characters on the Map">
   Scene
+</a>
+<a href="!director --toggle-slideshow"
+   style="${css.headerSubButton}"
+   title="${Object.keys(slideShowState).length ? 'Stop Slide Show' : 'Set the Scene, then cycle its images through the backdrop on a timed loop'}">
+  Slide Show ${Object.keys(slideShowState).length ? '■' : '▶'}
 </a>
 </div>
 <a href="!director --wipe-scene" 
@@ -3231,6 +3635,18 @@ ${getJukeboxPlusHandoutLink()}
   <a href="!director --define-caption" style="${css.utilitySubButton}">Set</a>
 </div>
 
+<div style="${css.utilityContainer}">
+  Margins
+  <a href="!director --margins|on" style="${css.utilitySubButton}${st.settings.marginsOn ? `; border: 1px solid #44aa44;` : ''}">On</a>
+  <a href="!director --margins|off" style="${css.utilitySubButton}${!st.settings.marginsOn ? `; border: 1px solid #44aa44;` : ''}">Off</a>
+</div>
+
+<div style="${css.utilityContainer}">
+  Slide Interval
+  <span style="${css.utilitySubButton}; cursor:default;">${st.settings.slideShowInterval || SLIDE_SHOW_DEFAULT_INTERVAL}s</span>
+  <a href="!director --slide-interval|?{Slide Interval (seconds)|${st.settings.slideShowInterval || SLIDE_SHOW_DEFAULT_INTERVAL}}" style="${css.utilitySubButton}">Set</a>
+</div>
+
                 <div style="${css.utilityContainer}">
                   Backup
                   <a href="!director --backup" style="${css.utilitySubButton}">make</a>
@@ -3282,6 +3698,434 @@ on('change:jukeboxtrack', () =>
     updateHandout(); // Refresh labels to reflect play status
 });
 
+
+
+// === Shared step logic for --set / --reveal ===
+// Pulled out of the matching standalone commands so --set and --reveal can call the same
+// logic instead of a duplicate copy. Standalone commands validate input, then delegate here.
+
+const doExpandActOnly = (actName) =>
+{
+    const st = getState();
+    st.actsExpanded = st.actsExpanded ||
+    {};
+
+    // Collapse all acts except the target
+    Object.keys(st.actsExpanded).forEach(key =>
+    {
+        st.actsExpanded[key] = (key === actName);
+    });
+
+    // Make sure target act exists
+    if(!(actName in st.actsExpanded))
+    {
+        st.actsExpanded[actName] = true;
+    }
+
+    updateHandout();
+};
+
+const doSetActiveScene = (sceneName) =>
+{
+    state[stateName].activeScene = sceneName;
+    updateHandout();
+};
+
+const doWipeScene = (playerid) =>
+{
+    const st = getState();
+
+    // Stop any playing tracks
+    const tracks = findObjs(
+    {
+        _type: 'jukeboxtrack'
+    });
+    tracks.forEach(track =>
+    {
+        if(track.get('playing'))
+        {
+            track.set('playing', false);
+        }
+    });
+
+    const currentScene = st.activeScene;
+    if(!currentScene)
+    {
+        sendStyledMessage('Wipe Scene', 'No active scene selected.');
+        return;
+    }
+
+    const pageId = getPageForPlayer(playerid) || Campaign().get('playerpageid');
+
+    // Cancel any running Slide Show on this page before clearing it.
+    if(pageId) cancelSlideShow(pageId);
+
+    wipeScene(currentScene, playerid);
+
+    // Remove caption for this page
+    if(pageId)
+    {
+        removeCaption(pageId);
+    }
+};
+
+// Finds the graphic currently standing in for img on pid's map layer (matches imgsrc,
+// falling back to name).
+const findLiveBackdropGraphic = (pid, img) =>
+{
+    if(!img) return null;
+    const allGraphics = findObjs(
+    {
+        _type: 'graphic',
+        _pageid: pid,
+        layer: 'map'
+    });
+    let g = allGraphics.find(gr => cleanImg(gr.get('imgsrc')) === cleanImg(img.url));
+    if(!g && img.title)
+    {
+        g = allGraphics.find(gr => gr.get('name') === img.title);
+    }
+    return g || null;
+};
+
+// Crossfades oldGraphic (if any) out and newImg in on pid's map layer. Shared by
+// doSetBackdrop and the Slide Show loop, which both want the fade without necessarily
+// the bookkeeping that follows it (see finalizeBackdropChange).
+const swapBackdropGraphic = (pid, oldGraphic, newImg, pageWidth, pageHeight) =>
+{
+    const centerX = pageWidth / 2;
+    const centerY = pageHeight / 2;
+    const maxWidth = pageWidth - 140;
+    const maxHeight = pageHeight - 140;
+    const dims = getScaledToFit(newImg.ratio, maxWidth, maxHeight);
+
+    const newGraphic = createObj('graphic',
+    {
+        _pageid: pid,
+        layer: 'map',
+        imgsrc: cleanImg(newImg.url),
+        left: centerX,
+        top: centerY,
+        width: dims.w,
+        height: dims.h,
+        isdrawing: true,
+        name: newImg.title || 'Backdrop',
+        showname: false,
+        showplayers_name: false,
+        baseOpacity: 0,
+    });
+    tagGraphicAsDirector(newGraphic);
+    toFront(newGraphic);
+
+    startBackdropFade(pid, oldGraphic, newGraphic);
+
+    return newGraphic;
+};
+
+// Everything a backdrop change does besides the fade: stop the outgoing track, start the
+// incoming one (unless muted), record the new backdropId, refresh star highlights, and
+// save/redraw. Shared by doSetBackdrop and Slide Show's stop handler.
+const finalizeBackdropChange = (scene, sceneName, imageId, pid, isLiveScene) =>
+{
+    const st = getState();
+
+    if(isLiveScene)
+    {
+        const oldBackdrop = scene.images.find(img => img.id === scene.backdropId);
+        if(oldBackdrop?.trackId)
+        {
+            const oldTrack = getObj('jukeboxtrack', oldBackdrop.trackId);
+            if(oldTrack?.get('playing'))
+            {
+                oldTrack.set('playing', false);
+            }
+        }
+    }
+
+    const newBackdrop = scene.images.find(img => img.id === imageId);
+
+    // Must happen before highlightStarredTokens below, which reads scene.backdropId to
+    // decide which starred list applies.
+    scene.backdropId = imageId;
+    const idx = scene.images.findIndex(img => img.id === imageId);
+    if(idx > 0)
+    {
+        const [backdrop] = scene.images.splice(idx, 1);
+        scene.images.unshift(backdrop);
+    }
+
+    if(isLiveScene)
+    {
+        if(newBackdrop?.trackId && !st.settings.muteBackdropAudio)
+        {
+            const newTrack = getObj('jukeboxtrack', newBackdrop.trackId);
+            if(newTrack && !newTrack.get('playing'))
+            {
+                newTrack.set('playing', true);
+            }
+        }
+
+        highlightStarredTokens(sceneName, pid);
+    }
+
+    updateState(st);
+    updateHandout();
+};
+
+// --- Slide Show --- cycles every image in the current scene through the backdrop slot
+// on a timed loop, reusing the backdrop crossfade. Built on chained setTimeouts (no
+// setInterval in the API sandbox), keyed by pageId like backdropFadeState.
+const slideShowState = {};
+const SLIDE_SHOW_DEFAULT_INTERVAL = 10; // seconds, until Settings' Slide Interval is set
+
+const slideShowIntervalMs = (st) =>
+    Math.max(1, Number(st.settings.slideShowInterval) || SLIDE_SHOW_DEFAULT_INTERVAL) * 1000;
+
+// True if any connected player or GM currently has pageId as their effective page.
+const isAnyoneViewingPage = (pageId) =>
+{
+    const onlinePlayers = findObjs(
+    {
+        _type: 'player'
+    }).filter(p => p.get('_online'));
+    return onlinePlayers.some(p => getPageForPlayer(p.id) === pageId);
+};
+
+// Silently cancels a running Slide Show on pid, no finalize — for handlers about to
+// change the page anyway (click an image, Set Scene, Set Grid, Wipe Scene).
+const cancelSlideShow = (pid) =>
+{
+    const show = slideShowState[pid];
+    if(!show) return;
+    clearTimeout(show.timeoutId);
+    delete slideShowState[pid];
+};
+
+// Explicit stop (the button, while running): freezes on whichever image is showing and
+// applies the normal click's bookkeeping to it.
+const stopSlideShow = (pid) =>
+{
+    const show = slideShowState[pid];
+    if(!show) return;
+
+    clearTimeout(show.timeoutId);
+    delete slideShowState[pid];
+
+    const st = getState();
+    let scene = null;
+    for(const act of Object.values(st.acts))
+    {
+        if(act.scenes?.[show.sceneName])
+        {
+            scene = act.scenes[show.sceneName];
+            break;
+        }
+    }
+    if(!scene) return;
+
+    finalizeBackdropChange(scene, show.sceneName, show.snapshot[show.index], pid, true);
+};
+
+const tickSlideShow = (pid) =>
+{
+    const show = slideShowState[pid];
+    if(!show) return;
+
+    const st = getState();
+    const intervalMs = slideShowIntervalMs(st);
+
+    if(!isAnyoneViewingPage(pid))
+    {
+        show.timeoutId = setTimeout(() => tickSlideShow(pid), intervalMs);
+        return;
+    }
+
+    let scene = null;
+    for(const act of Object.values(st.acts))
+    {
+        if(act.scenes?.[show.sceneName])
+        {
+            scene = act.scenes[show.sceneName];
+            break;
+        }
+    }
+    if(!scene)
+    {
+        delete slideShowState[pid];
+        return;
+    }
+
+    const page = getObj('page', pid);
+    if(!page)
+    {
+        delete slideShowState[pid];
+        return;
+    }
+
+    const currentImg = scene.images.find(img => img.id === show.snapshot[show.index]) || null;
+
+    let nextIdx = show.index;
+    let nextImg = null;
+    for(let step = 0; step < show.snapshot.length; step++)
+    {
+        nextIdx = (nextIdx + 1) % show.snapshot.length;
+        nextImg = scene.images.find(img => img.id === show.snapshot[nextIdx]);
+        if(nextImg) break;
+    }
+    if(!nextImg)
+    {
+        delete slideShowState[pid];
+        return;
+    }
+
+    const pageWidth = page.get('width') * 70;
+    const pageHeight = page.get('height') * 70;
+    swapBackdropGraphic(pid, findLiveBackdropGraphic(pid, currentImg), nextImg, pageWidth, pageHeight);
+
+    show.index = nextIdx;
+
+    // Captions keep up every tick; star highlights/track switching wait for the stop.
+    createOrUpdateCaption(getActiveAct(), show.sceneName, nextImg.title || 'Backdrop', pid);
+
+    show.timeoutId = setTimeout(() => tickSlideShow(pid), intervalMs);
+};
+
+const startSlideShow = (playerid) =>
+{
+    const st = getState();
+    const currentScene = st.activeScene;
+    if(!currentScene) return sendStyledMessage('Slide Show', 'No active scene is selected.');
+
+    let scene = null;
+    for(const act of Object.values(st.acts))
+    {
+        if(act.scenes?.[currentScene])
+        {
+            scene = act.scenes[currentScene];
+            break;
+        }
+    }
+    if(!scene) return sendStyledMessage('Slide Show', 'Active scene data not found.');
+
+    if(!scene.images || scene.images.length < 2) return;
+
+    handleSetScene(playerid); // full push; also sets st.lastSetScene
+
+    const pid = getPageForPlayer(playerid) || Campaign().get('playerpageid');
+    if(!pid) return;
+
+    // Snapshot taken once, up front, starting from whichever image handleSetScene just
+    // placed — avoids the cycle order getting scrambled by backdrop clicks reshuffling
+    // scene.images mid-loop.
+    const orderedIds = scene.images.map(img => img.id);
+    const startIdx = Math.max(0, orderedIds.indexOf(scene.backdropId));
+    const snapshot = orderedIds.slice(startIdx).concat(orderedIds.slice(0, startIdx));
+
+    slideShowState[pid] =
+    {
+        sceneName: currentScene,
+        snapshot,
+        index: 0,
+        timeoutId: null,
+    };
+
+    slideShowState[pid].timeoutId = setTimeout(() => tickSlideShow(pid), slideShowIntervalMs(st));
+
+    updateHandout();
+};
+
+// Core of "Set Backdrop" — shared by the standalone --set-backdrop command and the --set/
+// --reveal composite commands, which resolve a backdrop by name to an image id first and then
+// hand off to this exact same logic.
+const doSetBackdrop = (imageId, playerid) =>
+{
+    const st = getState();
+    const currentScene = st.activeScene;
+    if(!currentScene) return;
+
+    let scene = null;
+    for(const act of Object.values(st.acts))
+    {
+        if(act.scenes?.[currentScene])
+        {
+            scene = act.scenes[currentScene];
+            break;
+        }
+    }
+    if(!scene) return;
+
+    const newBackdrop = scene.images.find(img => img.id === imageId);
+    if(!newBackdrop)
+    {
+        sendStyledMessage('Set Backdrop', `Could not find image with ID ${imageId}.`);
+        return;
+    }
+
+    // Only the scene that's actually live on the VTT (st.lastSetScene) may touch the VTT page,
+    // jukebox, captions, or star highlights. Clicking a backdrop while browsing a different
+    // scene just changes what that scene will show next time it's set.
+    const isLiveScene = currentScene === st.lastSetScene;
+    let pid = null;
+
+    if(isLiveScene)
+    {
+        pid = getPageForPlayer(playerid);
+        if(!pid)
+        {
+            sendStyledMessage('Set Backdrop', 'No valid page found for your view.');
+            return;
+        }
+
+        const page = getObj('page', pid);
+        if(!page)
+        {
+            sendStyledMessage('Set Backdrop', 'Page object could not be found.');
+            return;
+        }
+
+        if(!isDirectorPageName(page.get('name')))
+        {
+            sendStyledMessage('Set Backdrop', `Current page "${page.get('name')}" cannot be used as a Director page. The page title must contain one of these words:<br><i>stage, scene, theater, or theatre</i>.<br><br>Skipping backdrop change.`);
+            return;
+        }
+
+        const existingPaths = findObjs(
+        {
+            _type: 'pathv2',
+            _pageid: pid,
+            layer: 'walls'
+        });
+        const blockingPaths = existingPaths.filter(p => p.get('stroke') === '#84d162');
+        if(blockingPaths.length > 0)
+        {
+            sendStyledMessage('Set Backdrop', `Cannot set backdrop. Please wipe the scene and use the Set as Scene command in order to use backdrops.`);
+            return;
+        }
+
+        // Clicking a backdrop thumbnail stops any Slide Show running on this page.
+        cancelSlideShow(pid);
+
+        const pageWidth = page.get('width') * 70;
+        const pageHeight = page.get('height') * 70;
+        const oldBackdrop = scene.images.find(img => img.id === scene.backdropId);
+        const targetGraphic = findLiveBackdropGraphic(pid, oldBackdrop);
+
+        // Crossfade in the new image rather than mutating targetGraphic's imgsrc directly.
+        // If there's no existing backdrop graphic, this just fades the new one in from nothing.
+        swapBackdropGraphic(pid, targetGraphic, newBackdrop, pageWidth, pageHeight);
+
+        // Update caption for new backdrop — uses getActiveAct() rather than the
+        // separately-tracked st.activeAct, which isn't guaranteed to match.
+        createOrUpdateCaption(
+            getActiveAct(),
+            currentScene,
+            newBackdrop.title || 'Backdrop',
+            pid
+        );
+    }
+
+    finalizeBackdropChange(scene, currentScene, imageId, pid, isLiveScene);
+};
 
 
 // --- Main Chat Handler ---
@@ -3349,7 +4193,7 @@ on('chat:message', (msg) =>
             case 'add-item':
             {
                 const type = val?.toLowerCase();
-                const validTypes = ['handout', 'character', 'track', 'macro', 'action', 'table', 'variant'];
+                const validTypes = ['handout', 'character', 'track', 'macro', 'action', 'table', 'variant', 'npc'];
                 if(!validTypes.includes(type))
                 {
                     sendStyledMessage('Director', `Invalid item type: "${val}".`);
@@ -3437,12 +4281,71 @@ if (type === 'track') {
                     break;
                 }
 
+                // === Actor (internal type: npc): create one button per selected token, storing
+                // only a reference to the token itself (no property snapshot) — createCopy()
+                // re-derives everything live from that token at placement time. ===
+                if(type === 'npc')
+                {
+                    if(!npcFeatureAvailable)
+                    {
+                        sendStyledMessage('Director', 'Actor items require Roll20\'s v1.5+ API sandbox (this campaign is on the classic sandbox). Use Variant instead, or ask Roll20 support about upgrading.');
+                        break;
+                    }
+                    if(!msg.selected || !msg.selected.length)
+                    {
+                        sendStyledMessage('Director', 'You must select one or more reference tokens to define as Actors.');
+                        break;
+                    }
+
+                    const created = [];
+                    const blocked = [];
+
+                    for(const sel of msg.selected)
+                    {
+                        const token = getObj('graphic', sel._id);
+                        if(!token) continue;
+
+                        // Refuse tokens sitting on a Director page (stage/scene/theater/
+                        // theatre) — see isDirectorPageName for why: they're routinely wiped.
+                        const tokenPage = getObj('page', token.get('_pageid'));
+                        if(isDirectorPageName(tokenPage?.get('name')))
+                        {
+                            blocked.push(token.get('name') || 'Unnamed token');
+                            continue;
+                        }
+
+                        st.items.buttons.push(
+                        {
+                            id: generateUUID(),
+                            type: 'npc',
+                            name: token.get('name') || 'New Actor',
+                            refId: token.id,
+                            scene: activeScene,
+                        });
+
+                        created.push(token.get('name') || 'New Actor');
+                    }
+
+                    updateHandout();
+
+                    if(!created.length && !blocked.length)
+                    {
+                        sendStyledMessage('Director', 'No valid tokens were selected.');
+                    }
+                    if(blocked.length)
+                    {
+                        sendStyledMessage('Director', `Skipped ${blocked.length} token${blocked.length > 1 ? 's' : ''} on a Director stage/scene page — these get wiped on the next scene change, so they can't be used as Actor references: ${blocked.join(', ')}. Move ${blocked.length > 1 ? 'them' : 'it'} to another page first (e.g. your Token Page), then try again.`, 'warning');
+                    }
+
+                    break;
+                }
+
                 // === DEFAULT: create placeholder for other types ===
                 st.items.buttons.push(
                 {
                     id: generateUUID(),
                     type,
-                    name: `New ${capitalize(type)}`,
+                    name: `New ${typeDisplayName(type)}`,
                     refId: null,
                     actionName: null,
                     scene: activeScene,
@@ -3507,6 +4410,38 @@ case 'redefine':
         break;
     }
 
+    // === NPC/Actor: point the reference at a newly-selected token (no snapshot stored) ===
+    if (type === 'npc')
+    {
+        if (!msg.selected || !msg.selected.length)
+        {
+            sendStyledMessage('Redefine Actor', 'Select a token to use as this Actor\'s new reference.');
+            break;
+        }
+
+        const token = getObj('graphic', msg.selected[0]._id);
+        if (!token)
+        {
+            sendStyledMessage('Redefine Actor', 'Invalid token selection.');
+            break;
+        }
+
+        const tokenPage = getObj('page', token.get('_pageid'));
+        if (isDirectorPageName(tokenPage?.get('name')))
+        {
+            sendStyledMessage('Redefine Actor', `"${token.get('name') || 'That token'}" is on a Director stage/scene page — it gets wiped on the next scene change, so it can't be used as an Actor reference. Move it to another page first (e.g. your Token Page), then try again.`, 'warning');
+            break;
+        }
+
+        btn.name = token.get('name') || 'New Actor';
+        btn.refId = token.id;
+        btn.scene = activeScene;
+
+        sendStyledMessage('Actor Redefined', `Actor "${btn.name}" now references the selected token.`);
+        updateHandout();
+        break;
+    }
+
     // === TRACK: reassign to currently playing track ===
     if (type === 'track')
     {
@@ -3541,14 +4476,14 @@ case 'redefine':
         const objs = findObjs({ _type: roll20Type });
         if (!objs.length)
         {
-            sendStyledMessage('Redefine', `No ${type}s found in the game.`);
+            sendStyledMessage('Redefine', `No ${typeDisplayName(type).toLowerCase()}s found in the game.`);
             break;
         }
 
         const options = objs.map(o => `${o.get('name')}[${o.id}]`).join('|');
         sendStyledMessage(
             'Redefine',
-            `[Select new ${capitalize(type)}](~!director --redefine-assign|${btnId}|?{Select ${capitalize(type)}|${options}})`
+            `[Select new ${typeDisplayName(type)}](~!director --redefine-assign|${btnId}|?{Select ${typeDisplayName(type)}|${options}})`
         );
         break;
     }
@@ -3577,7 +4512,7 @@ case 'redefine-assign':
     btn.name = newName;
     updateHandout();
 
-    sendStyledMessage('Redefine', `${capitalize(btn.type)} updated to "${newName}".`);
+    sendStyledMessage('Redefine', `${typeDisplayName(btn.type)} updated to "${newName}".`);
     break;
 }
 
@@ -3599,22 +4534,7 @@ case 'redefine-assign':
             case 'expand-act-only':
             {
                 const actName = decodeURIComponent(val);
-                st.actsExpanded = st.actsExpanded ||
-                {};
-
-                // Collapse all acts except the target
-                Object.keys(st.actsExpanded).forEach(key =>
-                {
-                    st.actsExpanded[key] = (key === actName);
-                });
-
-                // Make sure target act exists
-                if(!(actName in st.actsExpanded))
-                {
-                    st.actsExpanded[actName] = true;
-                }
-
-                updateHandout();
+                doExpandActOnly(actName);
                 break;
             }
 
@@ -3782,6 +4702,30 @@ case 'redefine-item': {
         break;
     }
 
+    if (type === 'npc') {
+        if (!msg.selected?.length) {
+            sendStyledMessage('Redefine Actor', 'Select a token to use as this Actor\'s new reference.');
+            break;
+        }
+        const token = getObj('graphic', msg.selected[0]._id);
+        if (!token) break;
+
+        const tokenPage = getObj('page', token.get('_pageid'));
+        if (isDirectorPageName(tokenPage?.get('name')))
+        {
+            sendStyledMessage('Redefine Actor', `"${token.get('name') || 'That token'}" is on a Director stage/scene page — it gets wiped on the next scene change, so it can't be used as an Actor reference. Move it to another page first (e.g. your Token Page), then try again.`, 'warning');
+            break;
+        }
+
+        btn.name = token.get('name') || 'New Actor';
+        btn.refId = token.id;
+        btn.scene = activeScene;
+
+        sendStyledMessage('Actor Redefined', `Actor "${btn.name}" now references the selected token.`);
+        updateHandout();
+        break;
+    }
+
     if (type === 'track') {
         const track = findObjs({ _type: 'jukeboxtrack' }).find(t => t.get('playing'));
         if (!track) break;
@@ -3802,14 +4746,14 @@ case 'redefine-item': {
             newId
         );
         if (!obj) {
-            sendStyledMessage('Redefine', `Invalid selection for ${type}.`);
+            sendStyledMessage('Redefine', `Invalid selection for ${typeDisplayName(type)}.`);
             break;
         }
         btn.refId = obj.id;
         btn.name = obj.get('name');
         btn.scene = activeScene;
 
-        sendStyledMessage('Redefine', `${capitalize(type)} updated to "${obj.get('name')}".`);
+        sendStyledMessage('Redefine', `${typeDisplayName(type)} updated to "${obj.get('name')}".`);
         updateHandout();
         break;
     }
@@ -3819,6 +4763,119 @@ case 'redefine-item': {
 }
 
 
+
+
+            case 'convert-to-npc':
+            {
+                const btnId = val.trim();
+                if(!btnId) break;
+
+                const btn = st.items?.buttons?.find(b => b.id === btnId);
+                if(!btn)
+                {
+                    sendStyledMessage('Convert to Actor', `No item found with ID ${btnId}.`);
+                    break;
+                }
+                if(btn.type !== 'variant' && btn.type !== 'character')
+                {
+                    sendStyledMessage('Convert to Actor', `"${btn.name}" is a ${typeDisplayName(btn.type)} — only Variant and Character items can be converted.`);
+                    break;
+                }
+                if(!npcFeatureAvailable)
+                {
+                    sendStyledMessage('Convert to Actor', 'Actor items require Roll20\'s v1.5+ API sandbox (this campaign is on the classic sandbox).');
+                    break;
+                }
+
+                // Requires exactly one selected token to use as the reference, same as Add Actor.
+                if(!msg.selected || !msg.selected.length)
+                {
+                    sendStyledMessage('Convert to Actor', `Select the token to use as the reference for "${btn.name}", then try again.`);
+                    break;
+                }
+                if(msg.selected.length > 1)
+                {
+                    sendStyledMessage('Convert to Actor', `Select only one token to use as the reference for "${btn.name}" — ${msg.selected.length} are currently selected.`);
+                    break;
+                }
+
+                const refGraphic = getObj('graphic', msg.selected[0]._id);
+                if(!refGraphic)
+                {
+                    sendStyledMessage('Convert to Actor', 'The selected token could not be found. It may have been deleted — reselect and try again.');
+                    break;
+                }
+
+                // Same volatility risk Add Actor and Redefine Actor already guard against: a token
+                // sitting on a Director stage/scene/theater/theatre page gets wiped on the next
+                // scene change (Wipe Scene runs automatically), which would orphan this Actor and
+                // every Variant bulk-matched onto it.
+                const refPage = getObj('page', refGraphic.get('_pageid'));
+                if(isDirectorPageName(refPage?.get('name')))
+                {
+                    sendStyledMessage('Convert to Actor', `"${refPage.get('name')}" is a Director stage/scene page — tokens there get wiped on the next scene change, so it can't be used as a reference. Move the token to another page (e.g. your Token Page) first, then try again.`);
+                    break;
+                }
+
+                const oldName = btn.name;
+                const matchType = btn.type; // 'variant' or 'character', captured before mutation below
+
+                // Finds other Variant/Character items representing the same thing, to repoint them
+                // at the same reference token. Matches on character sheet + name, plus image when
+                // both sides are Variants (Characters have no stored image, so name+sheet suffices).
+                const matchRefId = btn.refId;
+                const matchNameLower = (btn.name || '').toLowerCase();
+                const matchImgKey = matchType === 'variant' ? imgKeyForMatch(btn.tokenProps?.imgsrc) : null;
+
+                btn.type = 'npc';
+                btn.refId = refGraphic.id;
+                delete btn.tokenProps;
+
+                // An item with no linked character sheet has no reliable match signal, so it
+                // converts alone, never in bulk.
+                let bulkNote = '';
+                if(!matchRefId)
+                {
+                    bulkNote = ` This ${typeDisplayName(matchType)} has no linked character sheet, so it was converted on its own — bulk matching requires one.`;
+                }
+                else
+                {
+                    const bulkMatches = (st.items?.buttons || []).filter(other =>
+                    {
+                        if(other === btn) return false;
+                        if(other.type !== 'variant' && other.type !== 'character') return false;
+                        if(other.refId !== matchRefId) return false;
+                        if((other.name || '').toLowerCase() !== matchNameLower) return false;
+                        // Only require the image to match when BOTH sides are Variants — that's
+                        // the only pairing where per-instance art can actually diverge.
+                        if(matchType === 'variant' && other.type === 'variant')
+                        {
+                            return imgKeyForMatch(other.tokenProps?.imgsrc) === matchImgKey;
+                        }
+                        return true;
+                    });
+
+                    bulkMatches.forEach(other =>
+                    {
+                        other.type = 'npc';
+                        other.refId = refGraphic.id;
+                        delete other.tokenProps;
+                    });
+
+                    if(bulkMatches.length > 0)
+                    {
+                        const scenes = [...new Set(bulkMatches.map(b => b.scene).filter(Boolean))];
+                        const criteriaDesc = matchType === 'variant' ? 'same character sheet and name — plus matching art, for other Variants' : 'same character sheet and name';
+                        bulkNote = ` Also found ${bulkMatches.length} matching item${bulkMatches.length === 1 ? '' : 's'} (${criteriaDesc}) elsewhere${scenes.length ? ` in ${scenes.join(', ')}` : ''} and converted ${bulkMatches.length === 1 ? 'it' : 'them'} to point at this same reference token.`;
+                    }
+                }
+
+                updateState(st);
+                updateHandout();
+
+                sendStyledMessage('Convert to Actor', `"${oldName}" converted to Actor, using the selected token${refPage ? ` on "${refPage.get('name')}"` : ''} as its reference.${bulkNote}`);
+                break;
+            }
 
 
 
@@ -3861,7 +4918,6 @@ case 'redefine-item': {
                 break;
             }
 
-            //QX Needed?
             case 'set-character':
             {
                 const [btnId, charId] = params;
@@ -3889,26 +4945,6 @@ case 'redefine-item': {
                 {
                     sendStyledMessage('Director', `Character ID "${charId}" not found.`);
                     break;
-                }
-
-                // Check for marketplace image (non-blocking)
-                const defaultToken = char.get('defaulttoken');
-                if(defaultToken)
-                {
-                    try
-                    {
-                        const tokenObj = JSON.parse(defaultToken);
-                        const imgsrc = tokenObj.imgsrc || '';
-                        if(imgsrc.includes('/marketplace/'))
-                        {
-                            sendStyledMessage('Marketplace Image Detected', 'This asset uses a marketplace image and may not render correctly on the VTT. A fallback will be used at placement.');
-                            log(`This asset uses a marketplace image and may not render correctly on the VTT. A fallback will be used at placement.`);
-                        }
-                    }
-                    catch (e)
-                    {
-                        log(`⚠️ Unable to parse default token for character ID ${charId}`);
-                    }
                 }
 
                 const st = getState();
@@ -4404,137 +5440,7 @@ case 'roll-table': {
 
             case 'set-backdrop':
             {
-                const imageId = val;
-                const st = getState();
-                const currentScene = st.activeScene;
-                if(!currentScene) break;
-
-                let scene = null;
-                for(const act of Object.values(st.acts))
-                {
-                    if(act.scenes?.[currentScene])
-                    {
-                        scene = act.scenes[currentScene];
-                        break;
-                    }
-                }
-                if(!scene) break;
-
-                const newBackdrop = scene.images.find(img => img.id === imageId);
-                if(!newBackdrop)
-                {
-                    sendStyledMessage('Set Backdrop', `Could not find image with ID ${imageId}.`);
-                    break;
-                }
-
-                // Stop track for the current backdrop if it has one
-                const oldBackdrop = scene.images.find(img => img.id === scene.backdropId);
-                if(oldBackdrop?.trackId)
-                {
-                    const oldTrack = getObj('jukeboxtrack', oldBackdrop.trackId);
-                    if(oldTrack?.get('playing'))
-                    {
-                        oldTrack.set('playing', false);
-                    }
-                }
-
-                const pid = getPageForPlayer(playerid);
-                if(!pid)
-                {
-                    sendStyledMessage('Set Backdrop', 'No valid page found for your view.');
-                    break;
-                }
-
-                const page = getObj('page', pid);
-                if(!page)
-                {
-                    sendStyledMessage('Set Backdrop', 'Page object could not be found.');
-                    break;
-                }
-
-                const existingPaths = findObjs(
-                {
-                    _type: 'pathv2',
-                    _pageid: pid,
-                    layer: 'walls'
-                });
-                const blockingPaths = existingPaths.filter(p => p.get('stroke') === '#84d162');
-                if(blockingPaths.length > 0)
-                {
-                    sendStyledMessage('Set Backdrop', `Cannot set backdrop. Please wipe the scene and use the Set as Scene command in order to use backdrops.`);
-                    break;
-                }
-
-
-                const pageWidth = page.get('width') * 70;
-                const pageHeight = page.get('height') * 70;
-                const centerX = pageWidth / 2;
-                const centerY = pageHeight / 2;
-
-                // Find existing backdrop graphic (by matching imgsrc OR name)
-                const allGraphics = findObjs(
-                {
-                    _type: 'graphic',
-                    _pageid: pid,
-                    layer: 'map'
-                });
-                const cleanNewUrl = cleanImg(newBackdrop.url);
-                let targetGraphic = allGraphics.find(g => cleanImg(g.get('imgsrc')) === cleanImg(oldBackdrop?.url));
-                if(!targetGraphic && oldBackdrop?.title)
-                {
-                    targetGraphic = allGraphics.find(g => g.get('name') === oldBackdrop.title);
-                }
-
-                if(targetGraphic)
-                {
-                    const maxWidth = pageWidth - 140;
-                    const maxHeight = pageHeight - 140;
-                    const dims = getScaledToFit(newBackdrop.ratio, maxWidth, maxHeight);
-
-                    targetGraphic.set(
-                    {
-                        imgsrc: cleanNewUrl,
-                        width: dims.w,
-                        height: dims.h,
-                        left: centerX,
-                        top: centerY,
-                        name: newBackdrop.title || 'Backdrop',
-                    });
-                }
-
-                // Set the new backdrop
-                scene.backdropId = imageId;
-                const idx = scene.images.findIndex(img => img.id === imageId);
-                if(idx > 0)
-                {
-                    const [backdrop] = scene.images.splice(idx, 1);
-                    scene.images.unshift(backdrop);
-                }
-
-                // If the new backdrop has a track, start playing it — unless muted
-                if(newBackdrop.trackId && !st.settings.muteBackdropAudio)
-                {
-                    const newTrack = getObj('jukeboxtrack', newBackdrop.trackId);
-                    if(newTrack && !newTrack.get('playing'))
-                    {
-                        newTrack.set('playing', true);
-                    }
-                }
-
-                updateState(st);
-                updateHandout();
-
-                // Refresh GM-only starred-token highlights
-                highlightStarredTokens(currentScene, pid);
-
-                // Update caption for new backdrop
-                createOrUpdateCaption(
-                    st.activeAct,
-                    currentScene,
-                    newBackdrop.title || 'Backdrop',
-                    pid // pass pageId explicitly
-                );
-
+                doSetBackdrop(val, playerid);
                 break;
             }
 
@@ -4542,41 +5448,73 @@ case 'roll-table': {
             // --- Command handler ---
             case 'wipe-scene':
             {
-                const st = getState();
-
-                // Stop any playing tracks
-                const tracks = findObjs(
-                {
-                    _type: 'jukeboxtrack'
-                });
-                tracks.forEach(track =>
-                {
-                    if(track.get('playing'))
-                    {
-                        track.set('playing', false);
-                    }
-                });
-
-                const currentScene = st.activeScene;
-                if(!currentScene)
-                {
-                    sendStyledMessage('Wipe Scene', 'No active scene selected.');
-                    break;
-                }
-
-                const pageId = getPageForPlayer(msg.playerid) || Campaign().get('playerpageid');
-                wipeScene(currentScene, msg.playerid);
-
-                // Remove caption for this page
-                if(pageId)
-                {
-                    removeCaption(pageId);
-                }
+                doWipeScene(msg.playerid);
                 break;
             }
             case 'set-grid':
                 handleSetGrid(playerid);
                 break;
+
+
+            // --- Composite macro commands ---
+            // --set|Act|Scene|Backdrop Name    == wipe-scene, expand-act-only, set-active-scene,
+            //                                     set-backdrop, set-scene
+            // --reveal|Act|Scene|Backdrop Name == expand-act-only, set-active-scene, set-backdrop
+            //                                     (no wipe, no final set-scene)
+            // Both match names case-insensitively and validate the entire chain before touching
+            // any state; on failure nothing changes. Both delegate to the same shared step
+            // functions used by the standalone commands above.
+            case 'set':
+            case 'reveal':
+            {
+                const isSet = (cmd.trim() === 'set');
+                const commandLabel = isSet ? 'Set' : 'Reveal';
+                const [rawAct, rawScene, rawImageName] = params.map(p => decodeURIComponent((p || '').trim()));
+
+                if(!rawAct || !rawScene || !rawImageName)
+                {
+                    sendStyledMessage(commandLabel, `Usage: <b>--${isSet ? 'set' : 'reveal'}|Act|Scene|Backdrop Name</b> — all three must be specified.`);
+                    break;
+                }
+
+                const st = getState();
+                const bad = (name) => `<b style="color:crimson;">"${name}"</b>`;
+                const good = (name) => `"${name}"`;
+
+                const actKey = findActKeyCI(st, rawAct);
+                const act = actKey ? st.acts[actKey] : null;
+                const sceneKey = act ? findSceneKeyCI(act, rawScene) : null;
+                const scene = sceneKey ? act.scenes[sceneKey] : null;
+                const image = scene ? findImageByTitleCI(scene, rawImageName) : null;
+
+                if(!actKey || !sceneKey || !image)
+                {
+                    const chain = [
+                        actKey ? good(rawAct) : bad(rawAct),
+                        sceneKey ? good(rawScene) : bad(rawScene),
+                        image ? good(rawImageName) : bad(rawImageName)
+                    ].join(' &rarr; ');
+
+                    sendStyledMessage(
+                        commandLabel,
+                        `Could not find: ${chain}<br><br>The highlighted name(s) above could not be found. Check that they exist and are spelled correctly. Nothing was changed.`
+                    );
+                    break;
+                }
+
+                if(isSet)
+                {
+                    doWipeScene(playerid);
+                }
+                doExpandActOnly(actKey);
+                doSetActiveScene(sceneKey);
+                doSetBackdrop(image.id, playerid);
+                if(isSet)
+                {
+                    handleSetScene(playerid);
+                }
+                break;
+            }
 
 
             case 'open-handout':
@@ -4593,7 +5531,7 @@ case 'roll-table': {
                 const btn = st.items?.buttons?.find(b => b.id === btnId);
                 if(btn)
                 {
-                    sendStyledMessage('Not Implemented', `This is a placeholder for a <b>${btn.type}</b> item.`, 'warning');
+                    sendStyledMessage('Not Implemented', `This is a placeholder for a <b>${typeDisplayName(btn.type)}</b> item.`, 'warning');
                 }
                 break;
             }
@@ -4677,60 +5615,6 @@ case 'roll-table': {
             }
 
 
- 
-            case 'set-backdrop':
-            {
-                const imageId = val;
-                const st = getState();
-                st.captions = st.captions ||
-                {
-                    enabled: false,
-                    template: null,
-                    byPage:
-                    {}
-                };
-                const currentScene = st.activeScene;
-                if(!currentScene) break;
-
-                let scene = null;
-                for(const act of Object.values(st.acts))
-                {
-                    if(act.scenes?.[currentScene])
-                    {
-                        scene = act.scenes[currentScene];
-                        break;
-                    }
-                }
-                if(!scene) break;
-
-                const newBackdrop = scene.images.find(img => img.id === imageId);
-                if(!newBackdrop)
-                {
-                    sendStyledMessage('Set Backdrop', `Could not find image with ID ${imageId}.`);
-                    break;
-                }
-
-                const pid = getPageForPlayer(playerid);
-                if(!pid)
-                {
-                    sendStyledMessage('Set Backdrop', 'No valid page found for your view.');
-                    break;
-                }
-
-                // ... existing backdrop code here ...
-
-                // Update caption for new backdrop
-                createOrUpdateCaption(
-                    st.activeAct,
-                    currentScene,
-                    newBackdrop.title || 'Backdrop',
-                    pid // pass pageId explicitly
-                );
-
-
-                break;
-            }
-            
 case 'captions-on':
 {
     const st = getState();
@@ -4791,7 +5675,6 @@ case 'captions-on':
 
                 // remove any caption on the current page
                 const pageId = getPageForPlayer(msg.playerid) || Campaign().get('playerpageid');
-//                const pageId = Campaign().get('playerpageid');
                 removeCaption(pageId);
                 updateHandout();
 
@@ -4810,6 +5693,20 @@ case 'captions-on':
                 st.items.starMode = !st.items.starMode;
                 updateState(st);
                 updateHandout();
+                break;
+            }
+
+
+            case 'toggle-help-more':
+            {
+                const st = getState();
+                st.helpMoreExpanded = !st.helpMoreExpanded;
+                updateState(st);
+                updateHandout();
+                // Also refresh the exported Help handout, if one exists, so clicking this
+                // link from inside THAT handout updates what the GM is actually looking at
+                // instead of only the live interface handout.
+                refreshHelpHandoutIfExists();
                 break;
             }
 
@@ -4991,15 +5888,14 @@ case 'captions-on':
                     sendStyledMessage('Director', `Scene "${sceneName}" not found in act "${actName}".`);
                     break;
                 }
-                state[stateName].activeScene = sceneName;
-                updateHandout();
+                doSetActiveScene(sceneName);
                 break;
             }
 
 
             case 'rename-act':
             {
-                const oldName = params[0]?.trim();
+                const oldName = params[0] ? decodeURIComponent(params[0]).trim() : '';
                 const newName = params[1]?.trim();
                 if(!oldName || !newName)
                 {
@@ -5041,7 +5937,6 @@ case 'captions-on':
                     delete st.actsExpanded[oldName];
                 }
 
-                // Active scene fix is fine but redundant
                 if(st.activeScene && st.acts[newName].scenes?.[st.activeScene])
                 {
                     st.activeScene = st.activeScene;
@@ -5055,8 +5950,8 @@ case 'captions-on':
 
             case 'rename-scene':
             {
-                const actName = params[0]?.trim();
-                const oldSceneName = params[1]?.trim();
+                const actName = params[0] ? decodeURIComponent(params[0]).trim() : '';
+                const oldSceneName = params[1] ? decodeURIComponent(params[1]).trim() : '';
                 const newSceneName = params[2]?.trim();
 
                 const st = getState();
@@ -5117,7 +6012,9 @@ case 'captions-on':
 
             case 'delete-scene-confirm':
             {
-                const [choice, actName, sceneName] = val.split('|');
+                const [choice, encodedActName, encodedSceneName] = val.split('|');
+                const actName = encodedActName ? decodeURIComponent(encodedActName) : encodedActName;
+                const sceneName = encodedSceneName ? decodeURIComponent(encodedSceneName) : encodedSceneName;
                 if(choice === 'Cancel')
                 {
                     sendStyledMessage('Director', 'Delete scene cancelled.');
@@ -5133,7 +6030,8 @@ case 'captions-on':
 
             case 'delete-act-confirm':
             {
-                const [choice, actName] = val.split('|');
+                const [choice, encodedActName] = val.split('|');
+                const actName = encodedActName ? decodeURIComponent(encodedActName) : encodedActName;
                 if(choice === 'Cancel')
                 {
                     sendStyledMessage('Director', 'Delete act cancelled.');
@@ -5268,6 +6166,12 @@ case 'renameitem':
             }
 
 
+            case 'capture-image':
+            {
+                handleCaptureImage(msg);
+                break;
+            }
+
             case 'new-image':
             {
                 const css = getCSS();
@@ -5385,144 +6289,6 @@ case 'renameitem':
                 }
                 img.title = newTitle;
                 updateHandout();
-                break;
-            }
-
-            case 'set-backdrop':
-            {
-                const imageId = val;
-                const st = getState();
-                const currentScene = st.activeScene;
-                if(!currentScene) break;
-
-                // Find the scene object
-                let scene = null;
-                for(const act of Object.values(st.acts))
-                {
-                    if(act.scenes?.[currentScene])
-                    {
-                        scene = act.scenes[currentScene];
-                        break;
-                    }
-                }
-                if(!scene) break;
-
-                const newBackdrop = scene.images.find(img => img.id === imageId);
-                if(!newBackdrop)
-                {
-                    sendStyledMessage('Set Backdrop', `Could not find image with ID ${imageId}.`);
-                    break;
-                }
-
-                // Stop track for the current backdrop if it has one
-                const oldBackdrop = scene.images.find(img => img.id === scene.backdropId);
-                if(oldBackdrop?.trackId)
-                {
-                    const oldTrack = getObj('jukeboxtrack', oldBackdrop.trackId);
-                    if(oldTrack?.get('playing'))
-                    {
-                        oldTrack.set('playing', false);
-                    }
-                }
-
-                // Get the page ID for the player's view
-                const pid = getPageForPlayer(playerid);
-                if(!pid)
-                {
-                    sendStyledMessage('Set Backdrop', 'No valid page found for your view.');
-                    break;
-                }
-
-                const page = getObj('page', pid);
-                if(!page)
-                {
-                    sendStyledMessage('Set Backdrop', 'Page object could not be found.');
-                    break;
-                }
-
-                // Check for blocking paths (walls)
-                const existingPaths = findObjs(
-                {
-                    _type: 'pathv2',
-                    _pageid: pid,
-                    layer: 'walls'
-                });
-                const blockingPaths = existingPaths.filter(p => p.get('stroke') === '#84d162');
-                if(blockingPaths.length > 0)
-                {
-                    sendStyledMessage('Set Backdrop', `Cannot set backdrop. Please wipe the scene and use the Set as Scene command in order to use backdrops.`);
-                    break;
-                }
-
-                const pageWidth = page.get('width') * 70;
-                const pageHeight = page.get('height') * 70;
-                const centerX = pageWidth / 2;
-                const centerY = pageHeight / 2;
-
-                // Find existing backdrop graphic (match by imgsrc or name)
-                const allGraphics = findObjs(
-                {
-                    _type: 'graphic',
-                    _pageid: pid,
-                    layer: 'map'
-                });
-                const cleanNewUrl = cleanImg(newBackdrop.url);
-                let targetGraphic = allGraphics.find(g => cleanImg(g.get('imgsrc')) === cleanImg(oldBackdrop?.url));
-                if(!targetGraphic && oldBackdrop?.title)
-                {
-                    targetGraphic = allGraphics.find(g => g.get('name') === oldBackdrop.title);
-                }
-
-                if(targetGraphic)
-                {
-                    const maxWidth = pageWidth - 140;
-                    const maxHeight = pageHeight - 140;
-                    const dims = getScaledToFit(newBackdrop.ratio, maxWidth, maxHeight);
-
-                    targetGraphic.set(
-                    {
-                        imgsrc: cleanNewUrl,
-                        width: dims.w,
-                        height: dims.h,
-                        left: centerX,
-                        top: centerY,
-                        name: newBackdrop.title || 'Backdrop',
-                    });
-                }
-
-                // Set the new backdrop
-                scene.backdropId = imageId;
-                const idx = scene.images.findIndex(img => img.id === imageId);
-                if(idx > 0)
-                {
-                    const [backdrop] = scene.images.splice(idx, 1);
-                    scene.images.unshift(backdrop);
-                }
-
-                // Start the new backdrop's track if present and not muted
-                if(newBackdrop.trackId && !st.settings.muteBackdropAudio)
-                {
-                    const newTrack = getObj('jukeboxtrack', newBackdrop.trackId);
-                    if(newTrack && !newTrack.get('playing'))
-                    {
-                        newTrack.set('playing', true);
-                    }
-                }
-
-                // Update state and create/update caption
-                updateState(st);
-                createOrUpdateCaption(
-                    st.activeAct,
-                    currentScene,
-                    newBackdrop.title || 'Backdrop',
-                    pid
-                );
-
-                updateHandout();
-
-                // Refresh GM-only starred-token highlights for this page/scene
-                highlightStarredTokens(currentScene, pid);
-
                 break;
             }
 
@@ -5652,6 +6418,45 @@ case 'renameitem':
                 break;
             }
 
+            case 'margins':
+            {
+                if(val !== 'on' && val !== 'off')
+                {
+                    sendStyledMessage('Director', 'Margins must be "on" or "off".');
+                    break;
+                }
+                st.settings.marginsOn = (val === 'on');
+                updateHandout();
+                break;
+            }
+
+            case 'slide-interval':
+            {
+                const n = parseInt(val, 10);
+                if(!Number.isFinite(n) || n < 1)
+                {
+                    sendStyledMessage('Director', 'Slide Interval must be a whole number of seconds, 1 or greater.');
+                    break;
+                }
+                st.settings.slideShowInterval = n;
+                updateHandout();
+                break;
+            }
+
+            case 'toggle-slideshow':
+            {
+                const runningPid = Object.keys(slideShowState)[0];
+                if(runningPid)
+                {
+                    stopSlideShow(runningPid);
+                }
+                else
+                {
+                    startSlideShow(msg.playerid);
+                }
+                break;
+            }
+
             case 'toggle-settings':
             {
                 st.settings.settingsExpanded = !st.settings.settingsExpanded;
@@ -5662,6 +6467,7 @@ case 'renameitem':
             case 'backup':
             {
                 makeBackup();
+                updateHandout();
                 break;
             }
 
@@ -5941,18 +6747,6 @@ case 'renameitem':
             {
                 repairAllOrders();
                 sendStyledMessage('Director', 'All scene and act orders have been repaired.');
-                const tracks = findObjs(
-                {
-                    _type: 'jukeboxtrack'
-                });
-                tracks.forEach(track =>
-                {
-                    if(track.get('playing'))
-                    {
-                        track.set('playing', false);
-                    }
-                });
-
                 break;
             }
 
@@ -5969,12 +6763,6 @@ case 'renameitem':
 
             case 'make-help-handout':
             {
-                const css = getCSS();
-                let helpHtml = renderHelpHtml(css);
-
-                // Remove scrolling for handout
-                helpHtml = helpHtml.replace(/max-height:\s*800px;?\s*overflow-y:\s*auto;?/g, '');
-
                 const handoutName = 'Director Help';
                 let handout = findObjs(
                 {
@@ -5982,21 +6770,23 @@ case 'renameitem':
                     name: handoutName
                 })[0];
 
-                if(handout)
-                {
-                    handout.set(
-                    {
-                        notes: helpHtml
-                    });
-                }
-                else
+                // Header-jump links need this handout's own id to build correct
+                // http://journal.roll20.net/handout/<id>/#<header text> links, so the handout
+                // has to exist (even briefly empty) before renderHelpHtml runs.
+                if(!handout)
                 {
                     handout = createObj('handout',
                     {
-                        name: handoutName,
-                        notes: helpHtml
+                        name: handoutName
                     });
                 }
+
+                const css = getCSS();
+                const helpHtml = renderHelpHtml(css, handout.id);
+                handout.set(
+                {
+                    notes: helpHtml
+                });
 
                 sendStyledMessage('Director', `[Open the Help Handout](http://journal.roll20.net/handout/${handout.id})`);
                 break;
@@ -6028,13 +6818,3 @@ updateHandout();
 });
 
 });
-{
-    try
-    {
-        throw new Error('');
-    }
-    catch (e)
-    {
-        API_Meta.Director.lineCount = (parseInt(e.stack.split(/\n/)[1].replace(/^.*:(\d+):.*$/, '$1'), 10) - API_Meta.Director.offset);
-    }
-}

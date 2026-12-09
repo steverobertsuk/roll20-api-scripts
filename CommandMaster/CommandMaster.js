@@ -154,16 +154,19 @@ API_Meta.CommandMaster={offset:Number.MAX_SAFE_INTEGER,lineCount:-1};
  *                     force a dexterity adjustment to ranged weapon attacks. Updated resolveData() and
  *                     attrLookup() to use objects for optional parameters. Added Advantage/Disadvantage
  *                     DM macro button.
- * v5.3.1  30/05/2026  Corrected --add-treasure command display when None defined.  On first character sheet
+ * v5.3.1  30/04/2026  Corrected --add-treasure command display when None defined.  On first character sheet
  *                     token drop ask GM what type of token it should be.
+ * v5.4.0  31/05/2026  Added shots: creature data tag to support called shots and body part AC. Added 
+ *                     Surprise GM macro.
+ * v5.4.2  20/07/2026  No changes, just keeping in step with RPGM versions.
  */
  
 const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 	'use strict'; 
-	var version = '5.3.1',
+	var version = '5.4.2',
 		author = 'RED',
 		pending = null;
-	const lastUpdate = 1778841222;
+	const lastUpdate = 1786805106;
 
 	/*
 	 * Define redirections for functions moved to the RPGMaster library
@@ -231,6 +234,8 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 	const sendParsedMsg = (...m) => libRPGMaster.sendParsedMsg(...m);
     const sendGMquery = (...m) => libRPGMaster.sendGMquery(...m);
     const sendWait = (...m) => libRPGMaster.sendWait(...m);
+	const reportTimes = (...a) => libRPGMaster.reportTimes(...a);
+	const measureTime = (...a) => libRPGMaster.measureTime(...a);
 	
 	/*
 	 * Handle for reference to character sheet field mapping table.
@@ -894,7 +899,7 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 	
 	const messages = Object.freeze({
 		noChar:	'&{template:'+fields.warningTemplate+'} {{name=^^tname^^\'s\nMagic Items Bag}}{{desc=^^tname^^ does not have an associated Character Sheet, and so cannot attack}}',
-		initMsg:'&{template:'+fields.menuTemplate+'} {{name=Initialisation Complete}}{{desc=Initialisation complete.  Command macros created.  Go to Macro tab (next to the cog at the top of the Chat window), and select them to show In Bar, and turn on the Macro Quick Bar.  Then start by dragging some characters on to the map to create tokens, and use Token-setup and Add-Items on each}}',
+		initMsg:'&{template:'+fields.menuTemplate+'} {{name=Initialisation Complete}}{{desc=Initialisation complete.  **New** Command macros added.  Go to Collections tab (next to the cog at the top of the Chat window), and select them to show In Bar, and turn on the Macro Quick Bar.  Then start by dragging some characters on to the map to create tokens, and use Token-setup and Add-Items on each}}',
 		waitMsg:'&{template:'+fields.warningTemplate+'} {{name=Please Wait}}{{desc=Gathering data. Please wait for the menu to appear.}}',
 		convMsg:'&{template:'+fields.warningTemplate+'} {{name=Sheet Conversion}}{{Section1=You are about to convert the selected sheets to work with RPGMaster. This will move data from current tables and other places where it has previously been entered, and move it to where RPGMaster can make use of it. This means that the Character Sheets will probably become unusable in the way you were previously playing. <span style="color:red">***This cannot be undone!***</span> **It is highly recommended that you make copies of the Character Sheets before converting them** or, even better, make a complete copy of the campaign to use with RPGMaster in case you wish to reload any part from a previous version.}}',
 		imgMsg:	'&{template:'+fields.warningTemplate+'}{{name=Can\'t Copy Marketplace Image}}{{desc=Unfortunately, it is not possible to use a token image quick copy to copy an image from a token with a marketplace image. Please select a token with an image from your own image library.}}',
@@ -1139,52 +1144,6 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 		msg_orig = {},
 		time = Date.now();
 
-/*		
-	const CommandMaster_tmp = (function() {
-		var templates = {
-			button: _.template('<a style="display: inline-block; font-size: 100%; color: black; padding: 3px 3px 3px 3px; margin: 2px 2px 2px 2px; border: 1px solid black; border-radius: 0.5em; font-weight: bold; text-shadow: -1px -1px 1px #FFF, 1px -1px 1px #FFF, -1px 1px 1px #FFF, 1px 1px 1px #FFF; background-color: #C7D0D2;" href="<%= command %>"><%= text %></a>'),
-			confirm_box: _.template('<div style="font-weight: bold; background-color: #FFF; text-align: center; box-shadow: rgba(0,0,0,0.4) 3px 3px; border-radius: 1em; border: 1px solid black; margin: 5px 5px 5px 5px; padding: 2px 2px 2px 2px;">'
-					+ '<div style="border-bottom: 1px solid black;">'
-						+ '<%= message %>'
-					+ '</div>'
-					+ '<table style="text-align: center; width: 100%">'
-						+ '<tr>'
-							+ '<td>'
-								+ '<%= confirm_button %>'
-							+ '</td>'
-							+ '<td>'
-								+ '<%= reject_button %>'
-							+ '</td>'
-						+ '</tr>'
-					+ '</table>'
-				+ '</div>')
-			};
-
-		return {
-			getTemplate: function(tmpArgs, type) {
-				var retval;
-				
-				retval = _.find(templates, function(e,i) {
-					if (type === i) {
-						{return true;}
-					}
-				})(tmpArgs);
-				
-				return retval;
-			},
-			
-			hasTemplate: function(type) {
-				if (!type) 
-					{return false;}
-				return !!_.find(_.keys(templates), function(elem) {
-					{return (elem === type);}
-				});
-				
-			}
-		};
-	}());
-
-
 	/**
 	 * Init
 	 */
@@ -1403,14 +1362,6 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 	 
 	const parseStr=function(str=''){
 		return replacers.reduce((m, rep) => m.replace(rep[0], rep[1]), str);
-	}
-
-	/*
-	 * Function to encode special characters in a string
-	 */
-/*	 
-	var encodeStr=function(str){
-		return encoders.reduce((m, rep) => m.replace(rep[0], rep[1]), str);
 	}
 
 	/*
@@ -1730,7 +1681,6 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 //										.map(s => s.substring(0,80).trim());
 					spellbook = '';
 					setAttr( charCS, [fields.Spellbook[0]+col.book,fields.Spellbook[1]], _.uniq(names.concat(spellbook).sort(),true).join('|') );
-//					log('spells2convert: setting spellbook '+fields.Spellbook[0]+col.book+' to be '+_.uniq(names.concat(spellbook).sort(),true).join('|'));
 				});
 			});
 		});
@@ -1858,18 +1808,9 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 					for (let i=1; i<=9; ++i) {
 						if (!_.isUndefined(descObj['desc'+i])) content += '<p>'+descObj['desc'+i]+'</p>';
 						if (!_.isUndefined(descObj['hide'+i])) content += '<p>'+descObj['hide'+i]+'</p>';
-//						if (!_.isUndefined(descObj['desc'+i])) content += '<p>'+(descObj['desc'+i].replace(/\*\*\*(.*?)\*\*\*/img,'<b><i>$1</i></b>')
-//																								  .replace(/\*\*(.*?)\*\*/img,'<b>$1</b>')
-//																								  .replace(/\*(.*?)\*/img,'<i>$1</i>'))+'</p>';
-//						if (!_.isUndefined(descObj['hide'+i])) content += '<p>'+(descObj['hide'+i].replace(/\*\*\*(.*?)\*\*\*/img,'<b><i>$1</i></b>')
-//																								  .replace(/\*\*(.*?)\*\*/img,'<b>$1</b>')
-//																								  .replace(/\*(.*?)\*/img,'<i>$1</i>'))+'</p>';
 					};
 				};
 				_.each(descObj,(t,k) => {
-//					t = t.replace(/\*\*\*(.*?)\*\*\*/img,'<b><i>$1</i></b>');
-//					t = t.replace(/\*\*(.*?)\*\*/img,'<b>$1</b>');
-//					t = t.replace(/\*(.*?)\*/img,'<i>$1</i>');
 					descObj[k] = t;
 					if (!t || !t.length) return;
 					if (!onlyGM && k.toLowerCase().startsWith('section')) {
@@ -1962,14 +1903,10 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 			keys = [],
 			capacity = 100;
 			
-//		log('handleNPCthiefSkillPoints: returned from resolveData() '+attrLookup( charCS, fields.Race )+' raceData = '+_.pairs(raceData));
-		
 		_.each(rogueSkills,skill => keys.push(skill.factors[6]));
 			
 		raceData = _.pick(raceData, (val,key) => keys.includes(key));
 			
-//		log('handleNPCthiefSkillPoints: then after pick, '+attrLookup( charCS, fields.Race )+' raceData = '+_.pairs(raceData));
-		
 		if (rogue) {
 			let totalPoints = rogueLevelPoints( charCS, classes );
 			raceData = _.mapObject( raceData, (val,key) => evalAttr(val,charCS) );
@@ -2006,7 +1943,7 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 	 * race definition
 	 **/
 
-	const setCreatureAttrs = function( cmd, charCS, senderId, creature, token, qualifier=[] ) {	// isTurnable
+	const setCreatureAttrs = function( cmd, charCS, senderId, creature, token, qualifier=[] ) {
 	
 		const isReset = cmd.toUpperCase() === BT.RESET_CONTAINER,
 			  isCreature = !isReset && cmd.toUpperCase() !== BT.CONTAINER,
@@ -2071,10 +2008,10 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 			setAttr( charCS, fields.AgeVal, (_.isUndefined(age[1]) ? age[0] : evalAttr(age[1]) ));
 			let calcCac = evalAttr(parseStr(attrData.cac) || 10);
 			const cacVal = String(calcCac).match(/([^\[\]]+)\s*?([^\[]?\[[^\[].*\])?/i);
-//			log('setCreatureAttrs: attrData.cac = '+attrData.cac+', calCac = '+calcCac+', cacVal = '+cacVal);
-//			log('setCreatureAttrs: attrData.cac = '+attrData.cac+', calcCac = '+calcCac+', isNaN = '+isNaN(parseInt(cacVal[1])));
 			if (isNaN(parseInt(cacVal[1]))) calcCac = 10;
 			setAttr( charCS, fields.MonsterAC,calcCac,charCS);
+			setAttr( charCS, fields.CalledShots, attrData.shots )+'/Disarm:-1:-4/Parry:0:0';
+			setAttr( charCS, fields.SavedShots, attrData.shots )+'/Disarm:-1:-4/Parry:0:0';
 			setAttr( charCS, fields.Armour_normal, evalAttr(parseStr(attrData.cac || '10'),charCS) );
 			setAttr( charCS, fields.Monster_mov, attrData.mov+(attrData.fly ? ', FL'+attrData.fly : '')+(attrData.swim ? ', SW'+attrData.swim : '') );
 			setAttr( charCS, fields.MonsterThac0, evalAttr(attrData.thac0,charCS) );
@@ -2192,10 +2129,6 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 			creatureWeapDefs( charCS );
 			charCS.set('controlledby','');
 
-//		rest:			{api:'magic',action:'Rest'},
-//		specials:		{api:'attk',action:'Specials'},
-			
-			
 		} else {
 			_.each( findObjs({_characterid:charCS.id, _type:'ability'}), ab => ab.set('istokenaction',((ab.get('action').match(reAction) || [0,0])[1] == 1)));
 			if (creature && creature.trim().length) {
@@ -2309,7 +2242,6 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 					
 			if (spell) {
 				spellObj = getAbility( rootDB, spell, charCS );
-//				log('makeSpellsMenu: spellObj.obj[1] = '+(!!spellObj && spellObj.obj && spellObj.obj[1]));
 				if (!state.MagicMaster.viewActions && spellObj.obj) spellObj = greyOutButtons( tokenID, charCS, spellObj, '', ('[Return to menu](!cmd --add-spells '+cmdStr+')') );
 				content += '...Optionally [Review '+spellName+'](!&#13;'+sendToWho(charCS,senderId,false,true)+(spellObj.api ? '&#13;' : '')+'&#37;{'+spellObj.dB+'|'+spell.hyphened()+'})';
 			} else {
@@ -2507,8 +2439,6 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 				  services = getMagicList( fields.RaceDB, clTypeLists, 'service', senderId, '-', false, 'Specify a service' ),
 				  containers = getMagicList( fields.RaceDB, clTypeLists, 'container', senderId, '-' );
 				  
-//			log('makeClassMenu: npcs list = '+npcs);
-				
 			if (!fighter_level) {
 				fighter_class = '<span style='+design.dark_button+'>'+fighter_class+'</span>';
 			} else if (!fighter_def.obj) {
@@ -3059,10 +2989,6 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 							}
 						}
 					}
-//					msg = toConvert + ' has been replaced with ' + replaceWith;
-//					toConvert = replaceWith = '';
-//					setQty = 1;
-	//				sendAPI( '!attk --check-ac '+tokenID+'|' );
 					sendAPI( '!attk --nowaitmsg --check-ac '+tokenID+'|silent' );
 				};
 			});
@@ -4621,7 +4547,6 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 			  bar3val = curToken.get('bar3_value'),
 			  dtExists = String(bar1val) + String(bar2val) + String(bar3val);
 		
-//		log('tokenType: default token = '+dtExists+', length = '+dtExists.trim().length);
 		if (dtExists  && dtExists.trim().length) return;
 		const content = '&{template:'+fields.defaultTemplate+'}{{title=Character Type}}'
 				+ '{{desc=Select the type of Character from the following:\n[Player Character (PC)](!cmd --nowaitmsg --button '+BT.AB_TOKEN+'||) [Non-Player Character (NPC)](!cmd --nowaitmsg --button '+BT.AB_TOKEN+'||) [Solo Creature](!cmd --nowaitmsg --button '+BT.AB_TOKEN+'||) [Creature Mob](!cmd --nowaitmsg --button '+BT.AB_TOKEN_NONE+'||) [None of these](!magic --message '+tokenID+'|Setting Character Type|The token has not been changed.  Use the GM\'s *Token Setup > Manage Token Bars* to change token bar settings.)}}'
@@ -4629,7 +4554,6 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 				+ '{{hide2=**Solo Creature:** A creature that has a fully linked token and has a one to one relationship token to character sheet.}}'
 				+ '{{hide3=**Creature Mob:** One character sheet that has multiple tokens on the same page. The token bars are not fully linked to the character sheet so that each token can have different values.}}'
 				+ '{{hide4=**None of these:** Does not set a default token}}';
-//		log('tokenType: content = '+content);
 		if (delay) {
 			setTimeout( () => sendFeedback(content), 1000 );
 		} else {
@@ -4660,7 +4584,6 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 		try {
 			var errFlag = false;
 			
-			sendWait( senderId, 1, 'Cmd handleClassSelection' );
 			const checkOverwrite = function( tokenID, charCS, args ) {
 				args[0] = ([BT.CREATURE,BT.NPC,BT.SERVICE].includes(args[0].toUpperCase()) ? BT.CREATURE_CKD : BT.CONTAINER_CKD);
 				const content = '&{template:'+fields.warningTemplate+'}{{title=Overwrite '+charCS.get('name')+'?}}'
@@ -4730,7 +4653,7 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 						case BT.SERVICE:
 						case BT.CREATURE:
 						case BT.CONTAINER:
-							const pc = charCS.get('controlledby').split(','),
+						const pc = charCS.get('controlledby').split(','),
 								  race = attrLookup( charCS, fields.Race ),
 								  gender = (attrLookup( charCS, fields.Gender ) || '').dbName(),
 								  classObjs = classObjects( charCS ),
@@ -4750,7 +4673,7 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 							tokenType( token._id, true );
 							if (!newToken && !cmd === BT.RESET_CONTAINER) break;
 							handleSetTokenBars( [''], [token], senderId, true );
-							setDefaultTokenForCharacter( charCS, getObj('graphic',token._id) );
+//							setDefaultTokenForCharacter( charCS, getObj('graphic',token._id) );
 							break;
 						default:
 							sendError( 'Internal CommandMaster Error' );
@@ -4779,7 +4702,7 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 			
 			async function classAndRace( cmd, args, token, value, senderId, selected, msg, qualifier ) {
 				const errFlag = await setClassAndRace( cmd, args, token, value, senderId, qualifier );
-				if (!errFlag && selected.length === 1) makeClassMenu( args, selected, senderId, true, msg );
+//				if (!errFlag && selected.length === 1) makeClassMenu( args, selected, senderId, true, msg );
 			};
 			
 			const cmd = args[0],
@@ -4834,7 +4757,7 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 				args[2] = 'Wizard';
 				ability = false;
 				break;
-			case BT.LEVEL_P:
+			case BT.LEVEL_P:	
 				msg = 'Priest level '+(parseInt(value) || 0)+' selected';
 				args[2] = 'Priest';
 				ability = false;
@@ -5675,7 +5598,6 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 			case '3': attacks.attk3 = values; break;
 			default: log('Invalid attack number '+attkNo);
 			};
-//			log('handleEncodeCreature: attack '+attkNo+' confirmed, values = '+values+', attacks[attk'+attkNo+'] = '+attacks['attk'+attkNo]);
 		};
 		
 		let attkMsg = [];
@@ -5925,6 +5847,7 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 		macro = findObjs({ type: 'macro', name: 'Maint-Menu'},{caseInsensitive:true});
 		if (!macro || !macro.length || _.isUndefined(macro[0])) {
 			newMacro = createObj('macro',{name:'Maint-Menu',action:'!init --maint',playerid:senderID});
+			
 		}
 		macro = findObjs({ type: 'macro', name: 'Token-setup'},{caseInsensitive:true});
 		if (!macro || !macro.length || _.isUndefined(macro[0])) {
@@ -5957,6 +5880,10 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 		macro = findObjs({ type: 'macro', name: 'Dis/Advantage'},{caseInsensitive:true});
 		if (!macro || !macro.length || _.isUndefined(macro[0])) {
 			newMacro = createObj('macro',{name:'Dis/Advantage',action:'!attk --advantage @{selected|token_id}',playerid:senderID});
+		}
+		macro = findObjs({ type: 'macro', name: 'Surprise'},{caseInsensitive:true});
+		if (!macro || !macro.length || _.isUndefined(macro[0])) {
+			newMacro = createObj('macro',{name:'Surprise',action:'!init --surprise',playerid:senderID});
 		}
 		if (!!newMacro) {
 			const player = findObjs({ type: 'player', id: senderID });
@@ -6710,6 +6637,7 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 		const selected = msg.selected;
 			
 		const doCommandCmd = function( e, selected, senderId, isGM ) {
+			const startCmd = Date.now();
 			let arg = e, i=arg.indexOf(' '), cmd, argString;
 			sendDebug('Processing arg: '+arg);
 			
@@ -6717,6 +6645,7 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 			argString = (i<0 ? '' : arg.substring(i+1).trim());
 			arg = argString.split('|');
 			
+			let measure = true;
 			try {
 				switch (cmd.dbName()) {
 				case 'displayability':
@@ -6724,6 +6653,7 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 					break;
 				case 'register':
 					doRegistration(argString);
+					measure = false;
 					break;
 				case 'abilities':
 					if (isGM) doAbilityMenu(arg,selected,senderId);
@@ -6796,34 +6726,43 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 				case 'handouts':
 				case 'handout':
 					updateHandouts(handouts,false,senderId);
+					measure = false;
 					break;
 				case 'hsq':
 				case 'handshake':
 					doHsQueryResponse(arg);
+					measure = false;
 					break;
 				case 'hsr':
 					doHandleHsResponse(arg);
+					measure = false;
 					break;
 				case 'help':
 					showHelp(); 
+					measure = false;
 					break;
 				case 'relay':
 					doRelay(argString,senderId); 
 					break;
 				case 'debug':
 					doSetDebug(arg,senderId);
+					measure = false;
 					break;
 				case 'nowaitmsg':
+					measure = false;
 					break;
 				default:
+					measure = false;
 					showHelp(); 
 					sendFeedback('<span style="color: red;">Invalid command " <b>'+msg.content+'</b> "</span>',flags.feedbackName,flags.feedbackImg);
 				}
+				if (measure) measureTime( 'Total Cmd', startCmd );
 			} catch (err) {
 				log('CommandMaster handleChatMsg: JavaScript '+err.name+': '+err.message+' processing cmd '+cmd+' '+argString);
 				sendDebug('CommandMaster handleChatMsg: JavaScript '+err.name+': '+err.message+' processing cmd '+cmd+' '+argString);
 				sendCatchError('CommandMaster',msg_orig[senderId],err);
 			}
+			if (!!state.CommandMaster.debug) reportTimes('!cmd --'+e);
 		}
 			
 		msg_orig[senderId] = msg;
@@ -6847,8 +6786,6 @@ const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 			return;
 		}
 
-//		log('cmd chat: called, cmd = '+args);
-			
 		sendDebug('CommandMaster called');
 		time = Date.now();
 

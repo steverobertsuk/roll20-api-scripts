@@ -62,11 +62,13 @@ Scope notes:
 | `src/validation.js`           | Input validation and normalization for command arguments and config values.                                         |
 | `src/conditions.js`           | Condition normalization and message/display text composition for apply/remove output.                               |
 | `src/durations.js`            | Duration parsing and decrement/expiry logic.                                                                        |
+| `src/presets.js`              | One-click effect presets (for example Help) that pre-fill wizard arguments.                                         |
 | `src/turnOrder.js`            | Turn Tracker row creation, insertion/update/removal, signatures, migration, and lookup helpers.                     |
 | `src/removal.js`              | Unified condition removal pipeline with row removal, marker cleanup, and messaging.                                 |
 | `src/cleanup.js`              | Manual reconciliation for stale/orphaned state and Turn Tracker rows.                                               |
 | `src/markers.js`              | Marker application/removal helpers with safety checks for shared marker usage.                                      |
 | `src/macros.js`               | Macro install/update/reinstall logic for GM convenience macros.                                                     |
+| `src/api.js`                  | The `ConditionTracker` object for other Mods: `apply`, `remove`, `getConditions` (and `addCondition`).              |
 | `src/chat.js`                 | Chat rendering primitives for cards, tables, buttons, warnings/errors, and whispers.                                |
 | `src/i18n.js`                 | Locale normalization, translation lookup, fallback handling, locale direction, and localized language names.        |
 | `src/locales/`                | Locale metadata and one translation module per supported Roll20 account language.                                   |

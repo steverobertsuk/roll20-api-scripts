@@ -1412,6 +1412,122 @@ Chronicle:
   - "Chronicle"
   - "Utility"
 
-Trinkets&Trackers:
+TrinketsAndTrackers:
   - "T&T - Trinkets and Trackers"
   - "Utility"
+  
+Sequence:
+  - "Sequence"
+  - "Tokens"
+
+CombatEncounterDirector:
+  - "CombatEncounterDirector"
+  - "Utility"
+
+Choreograph:
+  - "Choreograph"
+  - "Utility"
+
+SwapTokenPositions:
+  - "SwapTokenPositions"
+  - "Utility"
+
+EasyReZorder:
+  - "EasyReZorder"
+  - "Utility"
+
+Gaslight:
+  - "Gaslight"
+  - "Utility"
+
+Mirror:
+  - "Mirror"
+  - "Utility"
+
+RollCapture:
+  - "RollCapture"
+  - "Utility"
+
+ScriptKit:
+  - "ScriptKit"
+  - "Utility"
+
+Tether:
+  - "Tether"
+  - "Utility"
+
+Locksmith:
+  - "Locksmith"
+  - "Utility"
+
+TrackDuration:
+  - "TrackDuration"
+  - "Utility"
+
+RollableTableManager:
+  - "RollableTableManager"
+  - "Utility"
+
+LanguageAccessManager:
+  - "LanguageAccessManager"
+  - "Utility"
+
+HandoutImageDisplay:
+  - "HandoutImageDisplay"
+  - "Utility"
+
+CombatAssistant:
+- "T&T - Combat Assistant"
+- "Utility"
+  
+InitiativePulse:
+- "Initiative Pulse"
+- "Utility"
+
+HandoutFormatter:
+- "HandoutFormatter"
+- "Utility"
+
+WorldAwareNPC:
+- "WorldAwareNPC"
+- "Utility"
+
+FaceOnMOve:
+- "FaceOnMOve"
+- "Utility"
+
+Darkness:
+- "Darkness"
+- "Dynamic Lighting"
+
+VoiceMenuManager:
+- "Voice Menu Manager"
+- "Utility"
+
+TavernGames:
+- "Tavern Games"
+- "Utility"
+
+Vehicle:
+- "Vehicle"
+- "Utility"
+
+TaskAutomation:
+- "TaskAutomation"
+- "Utility"
+
+Queue:
+- "Queue"
+- "Utility"
+
+LightMeter:
+- "LightMeter"
+- "Utility"
+
+Glossary:
+- "Glossary"
+- "Utility"
+
+GMEyesOnly:
+- "GMEyesOnly"
+- "Utility"

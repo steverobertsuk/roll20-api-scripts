@@ -1,18 +1,20 @@
 // Script:   Chronicle
 // By:       Keith Curtis
 // Contact:  https://app.roll20.net/users/162065/keithcurtis
-// Changelog
-// 0.1.0 Initial framework and data structures
-
 const Chronicle = (() => {
   'use strict';
-
   // ==================================================
   // Config
   // ==================================================
-
   const scriptName = 'Chronicle';
-  const version = '0.1.0';
+  const version = '1.0.5';
+  //Changelog
+  // 1.0.5 changed send to chat for grid to 7 day span instead of a hard-coded 7-day week, and improved navigation and display.
+  // 1.0.4 Fixed Mode display issues from Roll20 Dark/Light mode, Added Send to Chat behavior for Timeline view.
+  // 1.0.3 Corrected reversion in default calendar definitions
+  // 1.0.2 Added Interannual Day code to handle Traveller Imperial Calendar
+  // 1.0.1 Added custom weather and Climate options, made some display changes including parsing of images and links in the display. Fixed firefox Display bug.
+  // 1.0.0 Debut
   const lastUpdate = Math.floor(Date.now() / 1000);
   const schemaVersion = 0.1;
 
@@ -48,10 +50,10 @@ const Chronicle = (() => {
 <p>Click "Design" in the main interface to access configuration options.</p>
 
 <h4>Calendar Name</h4>
-<p>Chronicle ships with configuration for Gregorian and Harptos (the calendar used by the Forgotten Realms). Choose one of these, or create you own bly clicking New Calendar, and then set the name for your calendar system (e.g., "Mystara", "Exandrian"). The resto of these design instructions will assume that you are creating your own custom calendar. Otherwise, that is all you need to do.</p>
+<p>Chronicle ships with configuration for Gregorian, Harptos (the calendar used by the Forgotten Realms), Greyhawk, Eberron, Absalom Reckoning, and Traveller Imperial calendars. Choose one of these, or create you own bly clicking New Calendar, and then set the name for your calendar system (e.g., "Mystara", "Exandrian"). The resto of these design instructions will assume that you are creating your own custom calendar. Otherwise, that is all you need to do.</p>
 
 <h4>Calendar Description</h4>
-<p>Add context about your calendar system that appears in Design mode. This is useful for explaining the calendar's structure, cultural significance, or special properties to players. Preset calendars (Gregorian, Absalom Reckoning, Faerun, Greyhawk, Eberron) include detailed descriptions that you can edit or replace with your own text.</p>
+<p>Add context about your calendar system that appears in Design mode. This is useful for explaining the calendar's structure, cultural significance, or special properties to players. Preset calendars (Gregorian, Absalom Reckoning, Faerun, Greyhawk, Eberron, and Traveller Imperial) include detailed descriptions that you can edit or replace with your own text.</p>
 
 <h4>Months</h4>
 <p>Define each month with:</p>
@@ -80,7 +82,7 @@ const Chronicle = (() => {
 <p>Holidays appear in red text throughout the calendar. Click a holiday name to view its description privately (whisper) or announce it publicly to all players.</p>
 
 <h3>Special Days</h3>
-<p>Special days are intercalary days (like Midsummer) or leap days (like Shieldmeet) that fall outside the normal month/week structure.</p>
+<p>Special days are intercalary days (like Midsummer) or leap days (like Shieldmeet) that fall outside the normal month/week structure. Some calendars also include interannual days—special days that fall at the beginning or end of the year (such as the Holiday in the Traveller Imperial Calendar) and don't follow the weekly cycle.</p>
 
 <h4>Types</h4>
 <ul>
@@ -118,7 +120,7 @@ const Chronicle = (() => {
 <p><strong>Sprite System:</strong> Moons use a sprite sheet system ensuring compatibility with Roll20's handout system. The system handles all 8 lunar phases with full color support.</p>
 
 <h3>Weather System</h3>
-<p>Enable procedural weather generation based on climate zones.</p>
+<p>Enable procedural weather generation based on climate zones, or create custom weather effects.</p>
 
 <h4>Setup</h4>
 <ol>
@@ -129,6 +131,9 @@ const Chronicle = (() => {
 
 <h4>Generating Weather</h4>
 <p>Click "Generate Weather" in the Featured Date section to create weather for the current date. Generated weather persists and appears automatically when viewing that date.</p>
+
+<h4>Custom Weather</h4>
+<p>In addition to the climate-based weather generation, you can add custom weather effects to any date. Click the "Add Custom Weather" button in the Featured Date section to manually create weather entries such as storms, fog, earthquakes, or other non-standard atmospheric effects. You can add emojis to custom weather entries (such as 🌪️ for tornado, ⛏️ for earthquake, 🔥 for wildfire) to make them visually distinctive in the calendar and timeline.</p>
 
 <h2>Calendar Mode</h2>
 
@@ -205,6 +210,32 @@ const Chronicle = (() => {
 <li>Holidays and special days (clickable to announce descriptions)</li>
 <li>Events and notes for that date</li>
 </ul>
+
+<h3>Links and Images in Events/Notes</h3>
+
+<p>Events and notes support embedded links and images, allowing you to attach reference materials directly to your calendar entries. Links are automatically parsed and formatted based on type.</p>
+
+<h4>How Links Display</h4>
+<ul>
+<li><strong>Calendar Grid:</strong> Links appear as clickable styled text or thumbnail images. Image links show as small previews of the image.</li>
+<li><strong>Featured Date & Send to Chat:</strong> Links appear as clickable thumbnails or styled text buttons that open the link or command when clicked.</li>
+</ul>
+
+<h4>Supported Link Types</h4>
+
+<p><strong>Image Links (Inline Images):</strong> Display as clickable image thumbnails that send the image to chat when clicked.</p>
+<p style="margin-left: 20px; font-family: monospace;">Example: <code>[any text](https://example.com/image.png)</code></p>
+
+<p><strong>Roll20 Handout Links:</strong> Open a specific campaign handout when clicked.</p>
+<p style="margin-left: 20px; font-family: monospace;">Example: <code>[Open Lore](http://journal.roll20.net/handout/HANDOUT_ID)</code></p>
+
+<p><strong>Roll20 Character Links:</strong> Open a character sheet when clicked.</p>
+<p style="margin-left: 20px; font-family: monospace;">Example: <code>[Open Character](http://journal.roll20.net/character/CHARACTER_ID)</code></p>
+
+<p><strong>API Commands:</strong> Execute a Roll20 API command when clicked (useful for triggering other scripts or macros).</p>
+<p style="margin-left: 20px; font-family: monospace;">Example: <code>[Link Text](!API Command)</code></p>
+
+<p>Note that link parsing is very simple, and not as robust as the Roll20 chat engine. Use with caution.</p>
 
 <h2>Timeline Mode</h2>
 
@@ -330,11 +361,12 @@ const Chronicle = (() => {
     container: 'background: #1a1a1a; color: #eeeeee; padding: 10px; border: 1px solid #555555; border-radius: 5px; font-family: "Helvetica Neue", Arial, sans-serif; margin: -30px;',
     chatOutput: 'background: #4a4a4a; color: #eeeeee; padding: 8px 12px; border-left: 6px solid #6b8cae; border-top: 1px solid #6b8cae; border-right: 1px solid #6b8cae; border-bottom: 1px solid #6b8cae; border-radius: 3px; font-family: "Helvetica Neue", Arial, sans-serif; font-size: 13px; margin: 2px 0;',
     header: 'background: #2d2d2d; color: #eeeeee; padding: 10px; margin: -10px -10px 10px -10px; border-bottom: 2px solid #555555; font-weight: bold; font-size: 16px;',
+    headerColor: '#eeeeee',
     table: 'width: 100%; border-collapse: collapse; margin: 10px 0;',
     tableCell: 'border: 1px solid #555555; padding: 5px; text-align: center; color: #eeeeee; vertical-align: top;',
-    calendarDay: 'width: 14.28%; height: 60px; vertical-align: top; border: 1px solid #555555; padding: 2px; position: relative; cursor: pointer; background: #2d2d2d; color: #eeeeee;',
-    calendarDayOtherMonth: 'width: 14.28%; height: 60px; vertical-align: top; border: 1px solid #555555; padding: 2px; position: relative; opacity: 0.5; cursor: pointer; background: #2d2d2d; color: #eeeeee;',
-    calendarDayToday: 'width: 14.28%; height: 60px; vertical-align: top; border: 3px solid #5a9fd4; padding: 2px; position: relative; background: #3a3a3a; cursor: pointer; font-weight: bold; color: #eeeeee;',
+    calendarDay: 'width: 14.28%; min-height: 60px; vertical-align: top; border: 1px solid #555555; padding: 2px; position: relative; cursor: pointer; background: #2d2d2d; color: #eeeeee;',
+    calendarDayOtherMonth: 'width: 14.28%; min-height: 60px; vertical-align: top; border: 1px solid #555555; padding: 2px; position: relative; opacity: 0.5; cursor: pointer; background: #2d2d2d; color: #eeeeee;',
+    calendarDayToday: 'width: 14.28%; min-height: 60px; vertical-align: top; border: 3px solid #5a9fd4; padding: 2px; position: relative; background: #3a3a3a; cursor: pointer; font-weight: bold; color: #eeeeee;',
     emojiCircle: 'background: #1a1a1a; border: 1px solid #555; border-radius: 50%; max-width: 32px; max-height: 32px; display: flex; align-items: center; justify-content: center; font-size: 24px; margin: 1px; float: right; line-height: 1;',
     link: 'color: #5a9fd4; text-decoration: none;'
   };
@@ -349,6 +381,7 @@ const Chronicle = (() => {
     container: { background: '#eeeeee', color: '#111111', border: '1px solid #cccccc' },
     chatOutput: { background: '#dddddd', color: '#111111', 'border-left': '6px solid #4a7ac2', 'border-top': '1px solid #4a7ac2', 'border-right': '1px solid #4a7ac2', 'border-bottom': '1px solid #4a7ac2' },
     header: { background: '#f5f5f5', color: '#111111', border: '2px solid #cccccc' },
+    headerColor: '#111111',
     tableCell: { border: '1px solid #cccccc', color: '#111111' },
     calendarDay: { background: '#eeeeee', color: '#111111', border: '1px solid #cccccc' },
     calendarDayOtherMonth: { background: '#eeeeee', color: '#111111', border: '1px solid #cccccc' },
@@ -367,6 +400,7 @@ const Chronicle = (() => {
     container: { background: '#f4e8d0', color: '#2c1810', border: '1px solid #8b6f47' },
     chatOutput: { background: '#e8d4b0', color: '#2c1810', 'border-left': '6px solid #8b4513', 'border-top': '1px solid #8b4513', 'border-right': '1px solid #8b4513', 'border-bottom': '1px solid #8b4513' },
     header: { background: '#e8d4b0', color: '#2c1810', border: '2px solid #8b6f47' },
+    headerColor: '#2c1810',
     tableCell: { border: '1px solid #8b6f47', color: '#2c1810' },
     calendarDay: { background: '#f4e8d0', color: '#2c1810', border: '1px solid #8b6f47' },
     calendarDayOtherMonth: { background: '#f4e8d0', color: '#2c1810', border: '1px solid #8b6f47' },
@@ -462,6 +496,121 @@ const Chronicle = (() => {
   };
 
   // ==================================================
+  // Markdown Parser
+  // ==================================================
+
+  const MarkdownParser = {
+    
+    // Parse markdown [text](url) patterns
+    parse: (text) => {
+      if (!text) return [];
+      
+      const elements = [];
+      const regex = /\[([^\]]+)\]\(([^)]+)\)/g;
+      let match;
+      
+      while ((match = regex.exec(text)) !== null) {
+        const linkText = match[1];
+        const url = match[2];
+        const isImage = MarkdownParser.isImageUrl(url);
+        
+        elements.push({
+          type: isImage ? 'image' : 'link',
+          text: linkText,
+          url: url,
+          full: match[0],
+          isImage: isImage
+        });
+      }
+      
+      return elements;
+    },
+    
+    // Check if URL is an image based on extension
+    isImageUrl: (url) => {
+      const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg'];
+      const lowerUrl = url.toLowerCase();
+      return imageExtensions.some(ext => lowerUrl.endsWith(ext));
+    },
+    
+    // Get text with markdown elements removed (for alt text display)
+    stripMarkdown: (text) => {
+      if (!text) return text;
+      return text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1');
+    },
+    
+    // Render markdown elements as HTML for display
+    renderAsHtml: (text, calendar, options = {}) => {
+      if (!text) return '';
+      
+      const elements = MarkdownParser.parse(text);
+      if (elements.length === 0) return text; // No markdown, return as-is
+      
+      let html = '';
+      let lastIndex = 0;
+      
+      // Get CSS styles
+      const CSS_CURRENT = getCSS();
+      
+      // Get holiday link styling with Roll20 button style overrides
+      const holidayStyle = CSS_CURRENT.holiday + ' text-decoration: underline; cursor: pointer; background: none; border: none; padding: 0; margin: 0;';
+      
+      // Sort elements by position in text
+      const regex = /\[([^\]]+)\]\(([^)]+)\)/g;
+      let match;
+      const matches = [];
+      
+      while ((match = regex.exec(text)) !== null) {
+        matches.push({
+          start: match.index,
+          end: match.index + match[0].length,
+          linkText: match[1],
+          url: match[2]
+        });
+      }
+      
+      matches.forEach(m => {
+        // Add text before this element
+        if (lastIndex < m.start) {
+          html += text.substring(lastIndex, m.start);
+        }
+        
+        const isImage = MarkdownParser.isImageUrl(m.url);
+        
+        if (isImage) {
+          // Render image link
+          if (options.featured || options.sendToChat) {
+            // In featured date or send to chat, make image thumbnail clickable to whisper
+            const imgSize = options.sendToChat ? '24px' : '20px';
+            html += `<a style="${holidayStyle}" href="!chr --imagewhisper ${encodeURIComponent(m.url)}" title="${m.linkText}"><img src="${m.url}" style="max-height: ${imgSize}; max-width: ${imgSize}; width: auto; height: auto; margin: 0 3px; vertical-align: middle; display: inline-block; border: none; padding: 0;"></a>`;
+          } else {
+            // In calendar grid, show very small inline thumbnail
+            html += `<img src="${m.url}" style="max-height: 12px; max-width: 12px; width: auto; height: auto; margin: 0 1px; vertical-align: middle; display: inline-block; border: none; padding: 0;" alt="${m.linkText}" title="${m.linkText}">`;
+          }
+        } else {
+          // Render text link
+          if (options.featured || options.sendToChat) {
+            // In featured date or send to chat, use clickable anchor
+            html += `<a style="${holidayStyle}" href="${m.url}">${m.linkText}</a>`;
+          } else {
+            // In calendar grid, use span to avoid nested anchor tags (cell itself is clickable)
+            html += `<span style="${holidayStyle}">${m.linkText}</span>`;
+          }
+        }
+        
+        lastIndex = m.end;
+      });
+      
+      // Add remaining text
+      if (lastIndex < text.length) {
+        html += text.substring(lastIndex);
+      }
+      
+      return html;
+    }
+  };
+
+  // ==================================================
   // Data Models
   // ==================================================
 
@@ -474,6 +623,7 @@ const Chronicle = (() => {
       daysInYear: 365,
       months: [],
       interMonthDays: [], // Special days between months
+      interannualDays: [], // Days outside the year cycle (beginning/end of year)
       weeks: {
         enabled: true,
         daysInWeek: 7,
@@ -511,6 +661,13 @@ const Chronicle = (() => {
       frequency: frequency || null, // for leap days (e.g., 4 = every 4 years)
       offset: offset || 0, // for leap days (year % frequency === offset)
       description: description || ''
+    }),
+
+    createInterannualDay: (name, position = 'beginning', order = 0) => ({
+      id: `interannual_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      name: name,
+      position: position, // 'beginning' or 'end'
+      order: order // For ordering multiple interannual days at same position
     }),
 
     createMoon: (name, period, fullDayRef, size = 1, color = 'yellow', display = true) => ({
@@ -881,10 +1038,6 @@ const Chronicle = (() => {
   // Default Calendars
   // ==================================================
 
-  // ==================================================
-  // Default Calendars
-  // ==================================================
-
   const DefaultCalendars = {
 
     gregorian: () => {
@@ -923,18 +1076,28 @@ const Chronicle = (() => {
       };
       cal.holidays = [
         DataModels.createHoliday('New Year\'s Day', { month: 1, day: 1 }, true),
+        DataModels.createHoliday('Martin Luther King Jr. Day', { month: 1, day: 15 }, true),
+        DataModels.createHoliday('Valentine\'s Day', { month: 2, day: 14 }, true),
+        DataModels.createHoliday('St. Patrick\'s Day', { month: 3, day: 17 }, true),
+        DataModels.createHoliday('Passover (Pesach)', { month: 4, day: 8 }, true),
         DataModels.createHoliday('Earth Day', { month: 4, day: 22 }, true),
+        DataModels.createHoliday('Mother\'s Day', { month: 5, day: 12 }, true),
+        DataModels.createHoliday('Shavuot', { month: 5, day: 26 }, true),
         DataModels.createHoliday('Memorial Day', { month: 5, day: 26 }, true),
+        DataModels.createHoliday('Father\'s Day', { month: 6, day: 16 }, true),
         DataModels.createHoliday('Independence Day', { month: 7, day: 4 }, true),
+        DataModels.createHoliday('Labor Day', { month: 9, day: 3 }, true),
+        DataModels.createHoliday('Rosh Hashanah', { month: 9, day: 23 }, true),
+        DataModels.createHoliday('Yom Kippur', { month: 10, day: 2 }, true),
+        DataModels.createHoliday('Sukkot', { month: 9, day: 30 }, true),
         DataModels.createHoliday('Halloween', { month: 10, day: 31 }, true),
         DataModels.createHoliday('Thanksgiving', { month: 11, day: 22 }, true),
+        DataModels.createHoliday('Hanukkah (Chanukah)', { month: 12, day: 6 }, true),
         DataModels.createHoliday('Christmas', { month: 12, day: 25 }, true)
       ];
       cal.climate = null;
       cal.units = 'us';
-      cal.moons = [
-        DataModels.createMoon('Luna', 29.53059, { year: 2000, month: 1, day: 21 })
-      ];
+      cal.moons = [];
       return cal;
     },
 
@@ -978,9 +1141,7 @@ const Chronicle = (() => {
       ];
       cal.climate = null;
       cal.units = 'us';
-      cal.moons = [
-        DataModels.createMoon('Somal', 29.53059, { year: 4722, month: 1, day: 6 })
-      ];
+      cal.moons = [];
       return cal;
     },
 
@@ -1029,9 +1190,7 @@ const Chronicle = (() => {
       cal.holidays = [];
       cal.climate = null;
       cal.units = 'us';
-      cal.moons = [
-        DataModels.createMoon('Selune', 91, { year: 1, month: 8, day: 4 })
-      ];
+      cal.moons = [];
       return cal;
     },
 
@@ -1077,8 +1236,8 @@ const Chronicle = (() => {
       cal.climate = null;
       cal.units = 'us';
       cal.moons = [
-        DataModels.createMoon('Luna', 28, { year: 1, month: 8, day: 4 }, .8, 'cyan', true),
-        DataModels.createMoon('Celene', 91, { year: 1, month: 8, day: 4 }, 1, 'white', true)
+        DataModels.createMoon('Luna', 28, { year: 1, month: 8, day: 4 }),
+        DataModels.createMoon('Celene', 91, { year: 1, month: 8, day: 4 })
       ];
       return cal;
     },
@@ -1140,10 +1299,42 @@ const Chronicle = (() => {
         DataModels.createMoon('Vult', 29.2, { year: 1, month: 1, day: 12 }, 0.8, 'yellow', true)  // Large, visible, yellow
       ];
       return cal;
-    }
+    },
+
+    traveller: () => {
+      const cal = DataModels.createCalendar('Traveller');
+      cal.description = 'The standard Imperial Calendar used throughout the Third Imperium. The year begins with Holiday, a day outside the normal weekly cycle. This is followed by 364 numbered days, ensuring that Wonday always marks Day 2 of every year.';
+      cal.daysInYear = 365;  // Full year: Holiday (1) + month days (364)
+      cal.months = [
+        DataModels.createMonth('Day', 364, 0)
+      ];
+      cal.interannualDays = [
+        DataModels.createInterannualDay('Holiday', 'beginning', 0)
+      ];
+      cal.weeks = {
+        enabled: true,
+        daysInWeek: 7,
+        weekdayNames: ['Wonday', 'Tuday', 'Thirday', 'Forday', 'Fiday', 'Sixday', 'Senday'],
+        weekNames: [],
+        displayWeekNames: false,
+        canSpanMonths: true
+      };
+      cal.leapYears = {
+        enabled: false,
+        cycle: 4,
+        exceptions: []
+      };
+      cal.seasons = {
+        vernalEquinox: 1
+      };
+      cal.holidays = [];
+      cal.climate = null;
+      cal.units = 'us';
+      cal.moons = [];
+      return cal;
+    },
 
   };
-  
 
   // ==================================================
   // Parser
@@ -1395,7 +1586,109 @@ const Chronicle = (() => {
 
   const DateUtils = {
 
-    // Convert {year, month, day} to absolute day number
+    // ==================================================
+    // Interannual Day Helpers
+    // ==================================================
+
+    // Get all interannual days at a given position, sorted by order
+    getInterannualDaysAtPosition: (position, calendar) => {
+      if (!calendar.interannualDays || calendar.interannualDays.length === 0) return [];
+      return calendar.interannualDays
+        .filter(d => d.position === position)
+        .sort((a, b) => (a.order || 0) - (b.order || 0));
+    },
+
+    // Count interannual days at beginning (needed for month offset)
+    countInterannualDaysAtBeginning: (calendar) => {
+      if (!calendar.interannualDays || calendar.interannualDays.length === 0) return 0;
+      return calendar.interannualDays.filter(d => d.position === 'beginning').length;
+    },
+
+    // Count interannual days at end
+    countInterannualDaysAtEnd: (calendar) => {
+      if (!calendar.interannualDays || calendar.interannualDays.length === 0) return 0;
+      return calendar.interannualDays.filter(d => d.position === 'end').length;
+    },
+
+    // Convert interannual day reference to absolute day within the year
+    getAbsDayOfInterannualDay: (position, order, calendar) => {
+      if (!calendar.interannualDays || calendar.interannualDays.length === 0) return 0;
+
+      if (position === 'beginning') {
+        // Beginning interannual days are at the start: 1, 2, 3, ...
+        const beginningDays = DateUtils.getInterannualDaysAtPosition('beginning', calendar);
+        const index = beginningDays.findIndex(d => d.order === order);
+        return index >= 0 ? index + 1 : 0;
+      } else if (position === 'end') {
+        // End interannual days are at the end of the year
+        const baseDays = calendar.daysInYear;
+        const endDays = DateUtils.getInterannualDaysAtPosition('end', calendar);
+        const index = endDays.findIndex(d => d.order === order);
+        return index >= 0 ? baseDays + index + 1 : 0;
+      }
+      return 0;
+    },
+
+    // Get effective day for weekday calculation (excludes interannual days from sequence)
+    getEffectiveDayForWeekday: (absDay, year, calendar) => {
+      if (!calendar.interannualDays || calendar.interannualDays.length === 0) return absDay;
+
+      // Count interannual days that come before this absolute day in the year
+      let interannualsBefore = 0;
+
+      // Count beginning interannual days (they come before all other days)
+      const beginningCount = DateUtils.countInterannualDaysAtBeginning(calendar);
+      const baseDays = calendar.daysInYear;
+
+      if (absDay > beginningCount) {
+        interannualsBefore = beginningCount;
+      } else {
+        interannualsBefore = 0; // absDay is on or before a beginning interannual day
+      }
+
+      // Check for ending interannual days
+      const endingDays = DateUtils.getInterannualDaysAtPosition('end', calendar);
+      for (const day of endingDays) {
+        const endAbsDay = DateUtils.getAbsDayOfInterannualDay('end', day.order, calendar);
+        if (absDay > endAbsDay) {
+          interannualsBefore++;
+        }
+      }
+
+      return absDay - interannualsBefore;
+    },
+
+    // Check if an absolute day falls on an interannual day
+    isAbsDayOnInterannualDay: (absDay, calendar) => {
+      if (!calendar.interannualDays || calendar.interannualDays.length === 0) return false;
+
+      for (const day of calendar.interannualDays) {
+        const dayAbsDay = DateUtils.getAbsDayOfInterannualDay(day.position, day.order, calendar);
+        if (absDay === dayAbsDay) return true;
+      }
+      return false;
+    },
+
+    // Get interannual day reference from absolute day
+    getInterannualDayFromAbsDay: (absDay, calendar) => {
+      if (!calendar.interannualDays || calendar.interannualDays.length === 0) return null;
+
+      for (const day of calendar.interannualDays) {
+        const dayAbsDay = DateUtils.getAbsDayOfInterannualDay(day.position, day.order, calendar);
+        if (absDay === dayAbsDay) {
+          return {
+            id: day.id,
+            name: day.name,
+            position: day.position,
+            order: day.order,
+            dayOfYear: absDay
+          };
+        }
+      }
+      return null;
+    },
+
+    // Convert {year, month, day} or {year, isInterannual, position, order} to absolute day number
     toAbsoluteDay: (dateRef, calendar) => {
       if (!calendar || !dateRef) return 0;
 
@@ -1403,25 +1696,32 @@ const Chronicle = (() => {
 
       // Count all complete years before the current year
       if (dateRef.year > 0) {
-        // Positive years: count from year 1 to year-1
         for (let y = 1; y < dateRef.year; y++) {
           dayCount += DateUtils.getDaysInYear(y, calendar);
         }
       } else if (dateRef.year < 0) {
-        // Negative years: count backwards from year -1
         for (let y = -1; y >= dateRef.year; y--) {
           dayCount -= DateUtils.getDaysInYear(y, calendar);
         }
       }
-      // Year 0 is treated as day 0, no offset needed
 
-      // Add complete months in current year (always add, regardless of year sign)
+      // Handle interannual day reference
+      if (dateRef.isInterannual) {
+        const absDayInYear = DateUtils.getAbsDayOfInterannualDay(dateRef.position, dateRef.order, calendar);
+        if (absDayInYear === undefined || absDayInYear === null || isNaN(absDayInYear)) {
+          return dayCount; // Fall back to just the year count
+        }
+        return dayCount + absDayInYear;
+      }
+
+      // Handle regular month/day reference
+      // Add complete months in current year
       for (let m = 1; m < dateRef.month; m++) {
         const daysInMonth = DateUtils.getDaysInMonth(m, dateRef.year, calendar);
         dayCount += daysInMonth;
       }
 
-      // Add days in current month (always add, regardless of year sign)
+      // Add days in current month
       if (dateRef.day) {
         dayCount += dateRef.day;
       }
@@ -1431,13 +1731,17 @@ const Chronicle = (() => {
 
     // Get days in a specific year (accounting for leap years)
     getDaysInYear: (year, calendar) => {
-      if (!calendar.leapYears.enabled) return calendar.daysInYear;
-
-      if (year % calendar.leapYears.cycle === 0 && !calendar.leapYears.exceptions.includes(year)) {
-        return calendar.daysInYear + 1; // Leap year
+      // Base calculation for leap years
+      let baseDays = calendar.daysInYear;
+      if (calendar.leapYears?.enabled) {
+        if (year % calendar.leapYears.cycle === 0 && !calendar.leapYears.exceptions?.includes(year)) {
+          baseDays += 1; // Leap year
+        }
       }
 
-      return calendar.daysInYear;
+      // Note: Interannual days are NOT included in the year count because they're
+      // outside the normal month/day structure and don't affect absolute day calculations
+      return baseDays;
     },
 
     // Get days in a specific month
@@ -1453,6 +1757,62 @@ const Chronicle = (() => {
       }
 
       return month.days;
+    },
+
+    // Convert absolute day back to date reference {year, month, day} or interannual reference
+    getDateRefFromAbsoluteDay: (absDay, calendar) => {
+      if (!calendar) return { year: 0, month: 1, day: 1 };
+
+      // Find the year this absolute day falls in
+      let dayCount = 0;
+      let year = 1;
+
+      // Handle positive years
+      while (dayCount + DateUtils.getDaysInYear(year, calendar) < absDay) {
+        dayCount += DateUtils.getDaysInYear(year, calendar);
+        year++;
+      }
+
+      // Now calculate day within this year
+      const dayInYear = absDay - dayCount;
+
+      // Check if this is an interannual day
+      const interannualDay = DateUtils.getInterannualDayFromAbsDay(dayInYear, calendar);
+      if (interannualDay) {
+        return {
+          year: year,
+          isInterannual: true,
+          position: interannualDay.position,
+          order: interannualDay.order
+        };
+      }
+
+      // Account for beginning interannual days when calculating month/day
+      const beginningInterannualCount = DateUtils.countInterannualDaysAtBeginning(calendar);
+      const adjustedDayInYear = dayInYear - beginningInterannualCount;
+
+      if (adjustedDayInYear <= 0) {
+        // This shouldn't happen if interannualDay check worked, but safety net
+        return { year: year, month: 1, day: Math.max(1, adjustedDayInYear) };
+      }
+
+      // Calculate which month and day
+      let month = 1;
+      let dayCount2 = 0;
+
+      while (month <= calendar.months.length) {
+        const daysInMonth = DateUtils.getDaysInMonth(month, year, calendar);
+        if (dayCount2 + daysInMonth >= adjustedDayInYear) {
+          // Found the month
+          const dayInMonth = adjustedDayInYear - dayCount2;
+          return { year: year, month: month, day: dayInMonth };
+        }
+        dayCount2 += daysInMonth;
+        month++;
+      }
+
+      // Fallback (shouldn't reach here)
+      return { year: year, month: calendar.months.length || 1, day: 1 };
     },
 
     // Calculate distance between two dates
@@ -1535,53 +1895,56 @@ const Chronicle = (() => {
     getElapsedTime: (fromDate, toDate, calendar) => {
       if (!calendar || !fromDate || !toDate) return { years: 0, months: 0, days: 0, isNegative: false };
 
-      // Determine direction (which date is earlier)
-      let isNegative = false;
-      let start = fromDate;
-      let end = toDate;
+      // Calculate absolute day values using the same logic as timeline sorting
+      let fromAbsDay, toAbsDay;
       
-      if (toDate.year < fromDate.year ||
-          (toDate.year === fromDate.year && toDate.month < fromDate.month) ||
-          (toDate.year === fromDate.year && toDate.month === fromDate.month && toDate.day < fromDate.day)) {
-        isNegative = true;
-        start = toDate;
-        end = fromDate;
-      }
-      
-      // Calculate the difference
-      let years = end.year - start.year;
-      let months = end.month - start.month;
-      let days = end.day - start.day;
-      
-      // Adjust if days went negative
-      if (days < 0) {
-        months--;
-        if (start.month > 0 && start.month <= calendar.months.length) {
-          days += DateUtils.getDaysInMonth(start.month, start.year, calendar);
-        } else {
-          days += 30; // fallback
+      if (fromDate.isInterannual) {
+        let yearDays = 0;
+        if (fromDate.year > 1) {
+          for (let y = 1; y < fromDate.year; y++) {
+            yearDays += DateUtils.getDaysInYear(y, calendar);
+          }
         }
+        fromAbsDay = yearDays + DateUtils.getAbsDayOfInterannualDay(fromDate.position, fromDate.order, calendar);
+      } else {
+        const beginningInterannualCount = DateUtils.countInterannualDaysAtBeginning(calendar);
+        fromAbsDay = DateUtils.toAbsoluteDay(fromDate, calendar) + beginningInterannualCount;
       }
       
-      // Adjust if months went negative
-      if (months < 0) {
-        years--;
-        months += calendar.months.length;
+      if (toDate.isInterannual) {
+        let yearDays = 0;
+        if (toDate.year > 1) {
+          for (let y = 1; y < toDate.year; y++) {
+            yearDays += DateUtils.getDaysInYear(y, calendar);
+          }
+        }
+        toAbsDay = yearDays + DateUtils.getAbsDayOfInterannualDay(toDate.position, toDate.order, calendar);
+      } else {
+        const beginningInterannualCount = DateUtils.countInterannualDaysAtBeginning(calendar);
+        toAbsDay = DateUtils.toAbsoluteDay(toDate, calendar) + beginningInterannualCount;
       }
       
-      // Special case: if both dates are first day of their respective years, show only years
-      if (start.day === 1 && start.month === 1 && end.day === 1 && end.month === 1) {
-        return { years: years, months: 0, days: 0, isNegative: isNegative, isFirstOfYear: true };
+      let totalDays = Math.floor(toAbsDay - fromAbsDay);
+      const isNegative = totalDays < 0;
+      totalDays = Math.abs(totalDays);
+      
+      let years = 0;
+      let months = 0;
+      let days = totalDays;
+      
+      const daysInYear = DateUtils.getDaysInYear(fromDate.year || toDate.year, calendar);
+      if (days >= daysInYear) {
+        years = Math.floor(days / daysInYear);
+        days = days % daysInYear;
       }
       
-      return { 
-        years: years, 
-        months: months, 
-        days: days, 
-        isNegative: isNegative,
-        isFirstOfYear: false
-      };
-    }
+      if (days >= 30) {
+        months = Math.floor(days / 30);
+        days = days % 30;
+      }
+      
+      return { years: years, months: months, days: days, isNegative: isNegative, isFirstOfYear: false };
+    },
 
   };
 
@@ -1861,14 +2224,7 @@ const Chronicle = (() => {
       const CSS_CURRENT = getCSS();
       const modes = [
         { key: 'calendar', label: 'Calendar' },
-        { key: 'design', label: 'Design' },
         { key: 'timeline', label: 'Timeline' }
-      ];
-
-      const themes = [
-        { key: 'light', label: '☀️' },
-        { key: 'dark', label: '🌙' },
-        { key: 'fantasy', label: '📜' }
       ];
 
       let html = '<div style="' + CSS_CURRENT.header + 'padding: 10px; margin: -10px -10px 10px -10px;">';
@@ -1876,24 +2232,21 @@ const Chronicle = (() => {
       
       html += '<span style="float: right;">';
       
-      // Mode buttons (inline)
+      // Mode buttons (Calendar, Timeline)
       modes.forEach(m => {
         const style = m.key === currentMode ? CSS_CURRENT.button + 'font-weight: bold;' : CSS_CURRENT.button;
         html += Output.makeButton(m.label, `!chr --mode ${m.key}`, style);
       });
       
-      html += '<span style="margin: 0 8px;">|</span>';
-      
-      // Theme buttons (inline, same size as mode buttons)
-      themes.forEach(t => {
-        html += Output.makeButton(t.label, `!chr --theme ${t.key}`, CSS_CURRENT.button);
-      });
-      
-      html += '<span style="margin: 0 8px;">|</span>';
-      
-      // Utility buttons (inline, same size)
-      html += Output.makeButton('Help', '!chr --help', CSS_CURRENT.button);
+      // Send to Chat button
       html += Output.makeButton('Send to Chat', `!chr --chat ${currentMode}`, CSS_CURRENT.button);
+      
+      html += '<span style="margin: 0 8px;">|</span>';
+      
+      // Design and Help buttons
+      const designStyle = currentMode === 'design' ? CSS_CURRENT.button + 'font-weight: bold;' : CSS_CURRENT.button;
+      html += Output.makeButton('Design', `!chr --mode design`, designStyle);
+      html += Output.makeButton('?', '!chr --help', CSS_CURRENT.button);
       
       html += '</span>'; // Close float:right span
       html += '</div>';
@@ -1943,9 +2296,15 @@ const Chronicle = (() => {
       html += `<a style="${CSS_CURRENT.button}" href="!chr --jumptoday ?{Which day?|${currentDate.day}}">${currentDate.day}</a>`;
       html += ` `;
       
-      // Month picker with direct query
-      const monthList = calendar.months.map((m, idx) => `${m.name},${idx + 1}`).join('|');
-      html += `<a style="${CSS_CURRENT.button}" href="!chr --jumptomonth ?{Which month?|${monthList}}">${monthName}</a>`;
+      // Month picker with direct query (or simple link for single-month calendars)
+      let monthButtonHref;
+      if (calendar.months.length === 1) {
+        monthButtonHref = `!chr --jumptomonth 1`;
+      } else {
+        const monthList = calendar.months.map((m, idx) => `${m.name},${idx + 1}`).join('|');
+        monthButtonHref = `!chr --jumptomonth ?{Which month?|${monthList}}`;
+      }
+      html += `<a style="${CSS_CURRENT.button}" href="${monthButtonHref}">${monthName}</a>`;
       html += ` `;
       
       // Year picker with direct query
@@ -1999,7 +2358,24 @@ const Chronicle = (() => {
       }
       html += '</tr>';
 
-      // Get special days for this year that break the week cycle
+      // Render beginning interannual days (only when viewing month 1)
+      if (viewingDate.month === 1 && calendar.interannualDays?.length > 0) {
+        const beginningDays = DateUtils.getInterannualDaysAtPosition('beginning', calendar);
+        for (const day of beginningDays) {
+          html += '<tr>';
+          const specialDayBg = CSS_CURRENT.calendarDay.includes('2d2d2d') ? '#3d3d3d' : 
+                               CSS_CURRENT.calendarDay.includes('eeeeee') ? '#d8d8d8' : 
+                               '#e4d4c0';
+          html += `<td colspan="${daysInWeek}" style="padding: 8px; text-align: left; background: ${specialDayBg}; border: 2px solid #6a6a6a; font-weight: bold; font-size: 13px; cursor: pointer; padding-left: 15px;">`;
+          html += `<a style="text-decoration: none; color: inherit; display: block;" href="!chr --viewinterannual ${viewingDate.year}|${day.position}|${day.order}">`;
+          html += `<span style="${CSS_CURRENT.holiday}">${day.name}</span>`;
+          html += `</a>`;
+          html += `</td>`;
+          html += '</tr>';
+        }
+      }
+
+      // Get special days for this year that break the week cycle (between weeks intercalary days)
       const specialDaysThisYear = DateUtils.getSpecialDaysForYear(viewingDate.year, calendar);
       const betweenWeeksSpecialDays = specialDaysThisYear.filter(sd => 
         sd.breaksWeekCycle && 
@@ -2148,6 +2524,23 @@ const Chronicle = (() => {
         html += '</tr>';
       });
 
+      // Render ending interannual days (only when viewing the last month)
+      if (viewingDate.month === calendar.months.length && calendar.interannualDays?.length > 0) {
+        const endingDays = DateUtils.getInterannualDaysAtPosition('end', calendar);
+        for (const day of endingDays) {
+          html += '<tr>';
+          const specialDayBg = CSS_CURRENT.calendarDay.includes('2d2d2d') ? '#3d3d3d' : 
+                               CSS_CURRENT.calendarDay.includes('eeeeee') ? '#d8d8d8' : 
+                               '#e4d4c0';
+          html += `<td colspan="${daysInWeek}" style="padding: 8px; text-align: left; background: ${specialDayBg}; border: 2px solid #6a6a6a; font-weight: bold; font-size: 13px; cursor: pointer; padding-left: 15px;">`;
+          html += `<a style="text-decoration: none; color: inherit; display: block;" href="!chr --viewinterannual ${viewingDate.year}|${day.position}|${day.order}">`;
+          html += `<span style="${CSS_CURRENT.holiday}">${day.name}</span>`;
+          html += `</a>`;
+          html += `</td>`;
+          html += '</tr>';
+        }
+      }
+
       html += '</table>';
       return html;
     },
@@ -2187,17 +2580,19 @@ const Chronicle = (() => {
       );
 
       let html = `<td style="${style}">`;
-      html += `<a style="display: block; text-decoration: none; color: inherit; height: 100%;" href="!chr --viewdate ${date.year}|${date.month}|${date.day}">`;
+      html += `<a style="display: block; text-decoration: none; color: inherit; width: 100%; height: inherit; overflow: hidden;" href="!chr --viewdate ${date.year}|${date.month}|${date.day}">`;
       
       // Weather emoji (float right at top)
       if (weatherForDate) {
-        const weatherEmoji = WeatherGenerator.getWeatherEmoji(weatherForDate.description);
+        const weatherEmoji = weatherForDate.emoji || WeatherGenerator.getWeatherEmoji(weatherForDate.description);
         html += `<div style="${CSS_CURRENT.emojiCircle}">${weatherEmoji}</div>`;
       }
       
-      // Date number
+      // Date number - offset by beginning interannual days to show day-of-year
+      const beginningInterannualCount = DateUtils.countInterannualDaysAtBeginning(calendar);
+      const displayDay = date.day + beginningInterannualCount;
       html += `<div style="font-weight: bold; clear: none;">`;
-      html += `${date.day}`;
+      html += `${displayDay}`;
       html += `</div>`;
 
       // Moon phases (sprite-based)
@@ -2229,23 +2624,25 @@ const Chronicle = (() => {
       const hasContent = events.length > 0 || notes.length > 0;
       if (hasContent) {
         if (verboseMode) {
-          // Verbose: show actual content
-          html += '<div style="font-size: 11px; margin-top: 3px; clear: both;">';
+          // Verbose: show actual content with markdown rendered (but compact)
+          html += '<div style="font-size: 11px; margin-top: 3px; clear: none;">';
           if (events.length > 0) {
             html += '<strong>Events:</strong><br>';
             events.forEach(e => {
-              html += `• ${e.content.substring(0, 40)}${e.content.length > 40 ? '...' : ''}<br>`;
+              const rendered = MarkdownParser.renderAsHtml(e.content);
+              html += `• ${rendered}<br>`;
             });
           }
           if (notes.length > 0) {
             notes.forEach(n => {
-              html += `• ${n.content.substring(0, 40)}${n.content.length > 40 ? '...' : ''}<br>`;
+              const rendered = MarkdownParser.renderAsHtml(n.content);
+              html += `• ${rendered}<br>`;
             });
           }
           html += '</div>';
         } else {
           // Indicator only
-          html += '<div style="font-size: 9px; margin-top: 2px; font-weight: bold; clear: both;">';
+          html += '<div style="font-size: 9px; margin-top: 2px; font-weight: bold; clear: none;">';
           if (events.length > 0) html += `📅 `;
           if (notes.length > 0) html += `📝`;
           html += '</div>';
@@ -2297,34 +2694,75 @@ const Chronicle = (() => {
     renderDayDetails: (date, calendar, data) => {
       const CSS_CURRENT = getCSS();
       const verbose = State.config().verboseCalendar || false;
-      
-      const events = data.events.filter(e => 
-        e.dateRef.year === date.year && 
-        e.dateRef.month === date.month && 
-        e.dateRef.day === date.day
-      );
 
-      const notes = data.notes.filter(n => 
-        n.dateRef.year === date.year && 
-        n.dateRef.month === date.month && 
-        n.dateRef.day === date.day
-      );
-
-      const weather = data.weather.find(w =>
-        w.dateRef.year === date.year &&
-        w.dateRef.month === date.month &&
-        w.dateRef.day === date.day
-      );
-
-      const month = calendar.months[date.month - 1];
-      const monthName = month ? month.name : 'Unknown';
-
-      // Calculate day of year (1-based, counting from month 1 day 1)
-      let dayOfYear = 0;
-      for (let m = 1; m < date.month; m++) {
-        dayOfYear += DateUtils.getDaysInMonth(m, date.year, calendar);
+      // Check if this is an interannual day
+      let isInterannual = false;
+      let interannualDayInfo = null;
+      if (date.isInterannual) {
+        isInterannual = true;
+        interannualDayInfo = DateUtils.getInterannualDayFromAbsDay(
+          DateUtils.getAbsDayOfInterannualDay(date.position, date.order, calendar),
+          calendar
+        );
       }
-      dayOfYear += date.day;
+
+      // Filter events and notes - handle both regular and interannual dates
+      const events = data.events.filter(e => {
+        if (isInterannual) {
+          return e.dateRef.year === date.year && 
+                 e.dateRef.isInterannual === true &&
+                 e.dateRef.position === date.position &&
+                 e.dateRef.order === date.order;
+        } else {
+          return e.dateRef.year === date.year && 
+                 e.dateRef.month === date.month && 
+                 e.dateRef.day === date.day;
+        }
+      });
+
+      const notes = data.notes.filter(n => {
+        if (isInterannual) {
+          return n.dateRef.year === date.year && 
+                 n.dateRef.isInterannual === true &&
+                 n.dateRef.position === date.position &&
+                 n.dateRef.order === date.order;
+        } else {
+          return n.dateRef.year === date.year && 
+                 n.dateRef.month === date.month && 
+                 n.dateRef.day === date.day;
+        }
+      });
+
+      const weather = data.weather.find(w => {
+        if (isInterannual) {
+          return w.dateRef.year === date.year &&
+                 w.dateRef.isInterannual === true &&
+                 w.dateRef.position === date.position &&
+                 w.dateRef.order === date.order;
+        } else {
+          return w.dateRef.year === date.year &&
+                 w.dateRef.month === date.month &&
+                 w.dateRef.day === date.day;
+        }
+      });
+
+      // Calculate day of year and month name (handles both regular and interannual)
+      let dayOfYear = 0;
+      let monthName = '';
+      
+      if (isInterannual) {
+        dayOfYear = DateUtils.getAbsDayOfInterannualDay(date.position, date.order, calendar);
+        monthName = ''; // Not applicable for interannual days
+      } else {
+        const month = calendar.months[date.month - 1];
+        monthName = month ? month.name : 'Unknown';
+        // Calculate day of year (1-based, counting from month 1 day 1)
+        const beginningInterannualCount = DateUtils.countInterannualDaysAtBeginning(calendar);
+        for (let m = 1; m < date.month; m++) {
+          dayOfYear += DateUtils.getDaysInMonth(m, date.year, calendar);
+        }
+        dayOfYear += beginningInterannualCount + date.day;
+      }
 
       const daysInYear = DateUtils.getDaysInYear(date.year, calendar);
       const vernal = calendar.seasons.vernalEquinox || 80; // Default to day 80 if not set
@@ -2349,21 +2787,28 @@ const Chronicle = (() => {
 
       let html = '<div style="margin-top: 20px; padding: 10px; background: var(--bg-secondary); border-radius: 5px;">';
 
-
-      // Check if this date has a special day reference
-      if (date.specialDayId) {
+      // Display interannual day or regular date
+      if (isInterannual && interannualDayInfo) {
+        html += `<span style="font-size: 18px; font-weight: bold;">Featured Date: `;
+        html += `<a style="${CSS_CURRENT.holiday} text-decoration: underline; cursor: pointer;">${interannualDayInfo.name}</a>`;
+        html += `, Year ${date.year}</span>`;
+      } else if (date.specialDayId) {
         const specialDay = (calendar.interMonthDays || []).find(sd => sd.id === date.specialDayId);
         if (specialDay) {
           html += `<span style="font-size: 18px; font-weight: bold;">Featured Date: `;
           html += `<a style="${CSS_CURRENT.holiday} text-decoration: underline; cursor: pointer;" href="!chr --specialdaywhisper ${specialDay.id}">${specialDay.name}</a>`;
           html += `, ${date.year}</span>`;
         } else {
-          // Special day not found, fall back to regular display
-          html += `<span style="font-size: 18px; font-weight: bold;">Featured Date: ${monthName} ${date.day}, ${date.year}</span>`;
+          // Regular date with special day ID - apply offset for display
+          const beginningInterannualCount = DateUtils.countInterannualDaysAtBeginning(calendar);
+          const displayDay = date.day + beginningInterannualCount;
+          html += `<span style="font-size: 18px; font-weight: bold;">Featured Date: ${monthName} ${displayDay}, ${date.year}</span>`;
         }
       } else {
-        // Regular date display
-        html += `<span style="font-size: 18px; font-weight: bold;">Featured Date: ${monthName} ${date.day}, ${date.year}</span>`;
+        // Regular date - apply offset for display to match grid
+        const beginningInterannualCount = DateUtils.countInterannualDaysAtBeginning(calendar);
+        const displayDay = date.day + beginningInterannualCount;
+        html += `<span style="font-size: 18px; font-weight: bold;">Featured Date: ${monthName} ${displayDay}, ${date.year}</span>`;
       }
 
       // Control buttons with Roll20 queries
@@ -2403,10 +2848,34 @@ const Chronicle = (() => {
       // Weather
       if (weather) {
         html += '<div style="margin: 10px 0;"><strong>Weather:</strong> ';
+        // Show emoji (custom or generated from description) in styled circle
+        const weatherEmoji = weather.emoji || WeatherGenerator.getWeatherEmoji(weather.description);
+        const emojiStyle = CSS_CURRENT.emojiCircle.replace('float: right;', '').replace('float:right;', '') + 'display: inline-block; vertical-align: middle;';
+        html += `<div style="${emojiStyle}">${weatherEmoji}</div>`;
         html += weather.description;
         html += ` (${weather.temperature.value}°${weather.temperature.unit})`;
         html += Output.makeButton('Regenerate', `!chr --regenweather`, CSS_CURRENT.buttonSmall + `margin-left:10px;`);
         html += Output.makeButton('Clear Weather', `!chr --clearweather`, CSS_CURRENT.buttonSmall + `margin-left:5px;`);
+        
+        // Custom weather button with emoji selection
+        const weatherEmojis = [
+          '☀️ Clear', '⛅ Partly Cloudy', '☁️ Cloudy', '🌤️ Hazy', '🌫️ Fog/Mist',
+          '🌧️ Rain', '🌨️ Light Snow', '❄️ Heavy Snow', '⛈️ Thunderstorm', '🌬️ Windy',
+          '🔥 Wildfire', '⛏️ Earthquake', '💧 Flood', '🌪️ Tornado', '☄️ Meteor'
+        ];
+        let weatherDropdown = '?{Choose Weather and Description|';
+        weatherDropdown += weatherEmojis.map(e => {
+          const parts = e.split(' ');
+          const emoji = parts[0];
+          const label = parts.slice(1).join(' ');
+          return `${e},${emoji}`;
+        }).join('|');
+        weatherDropdown += '}|?{Weather Description}';
+        weatherDropdown += `|?{Temperature|${weather.temperature.value}}`;
+        
+        html += Output.makeButton('Custom', 
+          `!chr --customweather ${weatherDropdown}`, 
+          CSS_CURRENT.buttonSmall + `margin-left:5px;`);
         html += '</div>';
       }
 
@@ -2424,7 +2893,7 @@ const Chronicle = (() => {
           html += `<a style="${CSS_CURRENT.buttonSmall}" href="!chr --moveevent ${e.id}|?{New Year|${date.year}}|?{New Month (1-${calendar.months.length})|${date.month}}|?{New Day|${date.day}}">Move</a>`;
           
           // Content
-          html += ` ${e.content} `;
+          html += ` ${MarkdownParser.renderAsHtml(e.content, calendar, {featured: true})} `;
           
           // Verbose mode: show creator, tag management, and tags
           if (verbose) {
@@ -2470,7 +2939,7 @@ const Chronicle = (() => {
           html += `<a style="${CSS_CURRENT.buttonSmall}" href="!chr --movenote ${n.id}|?{New Year|${date.year}}|?{New Month (1-${calendar.months.length})|${date.month}}|?{New Day|${date.day}}">Move</a>`;
           
           // Content
-          html += ` ${n.content} `;
+          html += ` ${MarkdownParser.renderAsHtml(n.content, calendar, {featured: true})} `;
           
           // Verbose mode: show creator, tag management, and tags
           if (verbose) {
@@ -2511,7 +2980,24 @@ const Chronicle = (() => {
       const calendar = data.calendar || DataModels.createCalendar('New Calendar');
 
       let html = '<div style="padding: 10px;">';
-      html += '<h2>Calendar Design</h2>';
+      
+      // Theme Controls (on separate line)
+      const themes = [
+        { key: 'light', label: '☀️ Light', value: 'light' },
+        { key: 'dark', label: '🌙 Dark', value: 'dark' },
+        { key: 'fantasy', label: '📜 Fantasy', value: 'fantasy' }
+      ];
+      const currentTheme = State.config().theme || 'dark';
+      
+      html += '<div style="margin-bottom: 15px; text-align: right;">';
+      html += '<strong>Theme Controls:</strong> ';
+      themes.forEach(t => {
+        const style = t.value === currentTheme ? CSS_CURRENT.button + 'font-weight: bold;' : CSS_CURRENT.button;
+        html += Output.makeButton(t.label, `!chr --theme ${t.value}`, style);
+      });
+      html += '</div>';
+      
+      html += '<h2 style="color: ' + CSS_CURRENT.headerColor + ';">Calendar Design</h2>';
 
       // Calendar selection
       html += '<div style="margin: 20px 0;">';
@@ -2524,6 +3010,7 @@ const Chronicle = (() => {
       html += Output.makeButton('Load Faerun', `!chr --loadcal faerun`, CSS_CURRENT.button);
       html += Output.makeButton('Load Greyhawk', `!chr --loadcal greyhawk`, CSS_CURRENT.button);
       html += Output.makeButton('Load Eberron', `!chr --loadcal eberron`, CSS_CURRENT.button);
+      html += Output.makeButton('Load Traveller', `!chr --loadcal traveller`, CSS_CURRENT.button);
       
       // Find all custom calendar handouts
       const allHandouts = findObjs({ type: 'handout' });
@@ -2532,7 +3019,8 @@ const Chronicle = (() => {
         HANDOUT_PREFIX + ' Calendar: Absalom Reckoning',
         HANDOUT_PREFIX + ' Calendar: Faerun',
         HANDOUT_PREFIX + ' Calendar: Greyhawk',
-        HANDOUT_PREFIX + ' Calendar: Eberron'
+        HANDOUT_PREFIX + ' Calendar: Eberron',
+        HANDOUT_PREFIX + ' Calendar: Traveller'
       ];
       
       const customCalendars = allHandouts.filter(h => {
@@ -2567,7 +3055,7 @@ const Chronicle = (() => {
 
       // Basic settings
       html += '<div style="margin: 20px 0; padding: 10px; background: var(--bg-secondary);">';
-      html += '<h3>Basic Settings</h3>';
+      html += '<h3 style="color: ' + CSS_CURRENT.headerColor + ';">Basic Settings</h3>';
       html += `<p><strong>Calendar Name:</strong> ${calendar.name} `;
       html += Output.makeButton('Edit', `!chr --savename ?{Calendar Name|${calendar.name}}`, CSS_CURRENT.buttonSmall);
       html += '</p>';
@@ -2581,7 +3069,7 @@ const Chronicle = (() => {
 
       // Months
       html += '<div style="margin: 20px 0; padding: 10px; background: var(--bg-secondary);">';
-      html += '<h3>Months</h3>';
+      html += '<h3 style="color: ' + CSS_CURRENT.headerColor + ';">Months</h3>';
       if (calendar.months.length === 0) {
         html += '<p><em>No months defined</em></p>';
       } else {
@@ -2622,7 +3110,7 @@ const Chronicle = (() => {
 
       // Weekday names
       html += '<div style="margin: 20px 0; padding: 10px; background: var(--bg-secondary);">';
-      html += '<h3>Weekday Names</h3>';
+      html += '<h3 style="color: ' + CSS_CURRENT.headerColor + ';">Weekday Names</h3>';
       html += '<p>' + calendar.weeks.weekdayNames.join(', ') + '</p>';
       const weekdayStr = calendar.weeks.weekdayNames.join(',');
       html += Output.makeButton('Edit Weekdays', `!chr --saveweekdays ?{Weekday Names (comma-separated)|${weekdayStr}}`, CSS_CURRENT.button);
@@ -2630,7 +3118,7 @@ const Chronicle = (() => {
 
       // Holidays
       html += '<div style="margin: 20px 0; padding: 10px; background: var(--bg-secondary);">';
-      html += '<h3>Holidays</h3>';
+      html += '<h3 style="color: ' + CSS_CURRENT.headerColor + ';">Holidays</h3>';
       if (!calendar.holidays || calendar.holidays.length === 0) {
         html += '<p><em>No holidays defined</em></p>';
       } else {
@@ -2685,7 +3173,7 @@ const Chronicle = (() => {
 
       // Special Days
       html += '<div style="margin: 20px 0; padding: 10px; background: var(--bg-secondary);">';
-      html += '<h3>Special Days</h3>';
+      html += '<h3 style="color: ' + CSS_CURRENT.headerColor + ';">Special Days</h3>';
       html += '<p style="font-size: 11px; font-style: italic;">Intercalary days (like Midsummer, leap days) that occur outside normal month/week structure</p>';
       const specialDays = calendar.interMonthDays || [];
       if (specialDays.length === 0) {
@@ -2759,9 +3247,63 @@ const Chronicle = (() => {
       html += '</div>';
       html += '</div>';
 
-      // Moons
+      // Interannual Days
       html += '<div style="margin: 20px 0; padding: 10px; background: var(--bg-secondary);">';
-      html += '<h3>Moons</h3>';
+      html += '<h3 style="color: ' + CSS_CURRENT.headerColor + ';">Interannual Days (Year Holidays)</h3>';
+      const interannualDays = calendar.interannualDays || [];
+      
+      if (interannualDays.length === 0) {
+        html += '<p><em>No interannual days defined</em></p>';
+      } else {
+        html += '<table style="width: 100%; border-collapse: collapse;">';
+        html += '<tr style="background: var(--bg-primary); font-weight: bold;">';
+        html += '<td style="padding: 5px; border: 1px solid var(--border);">Position</td>';
+        html += '<td style="padding: 5px; border: 1px solid var(--border);">Order</td>';
+        html += '<td style="padding: 5px; border: 1px solid var(--border);">Name</td>';
+        html += '<td style="padding: 5px; border: 1px solid var(--border);">Actions</td>';
+        html += '</tr>';
+        
+        interannualDays.forEach((day, idx) => {
+          const escapedName = day.name.replace(/'/g, "\\'");
+          const positionLabel = day.position === 'beginning' ? 'Beginning of Year' : 'End of Year';
+          
+          html += '<tr>';
+          html += `<td style="padding: 5px; border: 1px solid var(--border);">${positionLabel}</td>`;
+          html += `<td style="padding: 5px; border: 1px solid var(--border);">${day.order}</td>`;
+          html += `<td style="padding: 5px; border: 1px solid var(--border);">${day.name}</td>`;
+          html += '<td style="padding: 5px; border: 1px solid var(--border);">';
+          
+          // Up arrow (move earlier in position)
+          if (idx > 0 && interannualDays[idx - 1].position === day.position) {
+            html += Output.makeButton('↑', `!chr --moveinterannual ${idx}|up`, CSS_CURRENT.buttonSmall);
+          }
+          
+          // Down arrow (move later in position)
+          if (idx < interannualDays.length - 1 && interannualDays[idx + 1].position === day.position) {
+            html += Output.makeButton('↓', `!chr --moveinterannual ${idx}|down`, CSS_CURRENT.buttonSmall);
+          }
+          
+          // Edit button
+          const editQuery = `!chr --updateinterannual ${idx}|?{Name|${escapedName}}`;
+          html += `<a style="${CSS_CURRENT.buttonSmall}" href="${editQuery}">Edit</a>`;
+          
+          // Delete button
+          html += Output.makeButton('Delete', `!chr --deleteinterannual ${idx}`, CSS_CURRENT.buttonSmall);
+          html += '</td>';
+          html += '</tr>';
+        });
+        
+        html += '</table>';
+      }
+      
+      html += '<div style="margin-top: 5px;">';
+      // Add Interannual Day query - embedded in button link
+      const interannualQuery = `!chr --addinterannual ?{Name}|?{Position|beginning,end}`;
+      html += `<a style="${CSS_CURRENT.button}" href="${interannualQuery}">Add Interannual Day</a>`;
+      html += '</div>';
+      html += '</div>';
+      html += '<div style="margin: 20px 0; padding: 10px; background: var(--bg-secondary);">';
+      html += '<h3 style="color: ' + CSS_CURRENT.headerColor + ';">Moons</h3>';
       const moons = data.moons;
       if (!moons || moons.length === 0) {
         html += '<p><em>No moons defined</em></p>';
@@ -2815,7 +3357,7 @@ const Chronicle = (() => {
 
       // Climate
       html += '<div style="margin: 20px 0; padding: 10px; background: var(--bg-secondary);">';
-      html += '<h3>Climate</h3>';
+      html += '<h3 style="color: ' + CSS_CURRENT.headerColor + ';">Climate</h3>';
       if (calendar.climate) {
         html += `<p><strong>${calendar.climate.climate_name}</strong> (${calendar.climate.koppen_code})</p>`;
         html += `<p><em>${calendar.climate.biome_hint}</em></p>`;
@@ -2826,6 +3368,37 @@ const Chronicle = (() => {
         `!chr --saveclimate ?{Latitude|tropical|subtropical|temperate|subarctic|polar}|?{Ocean Proximity|coastal|near_coastal|inland|continental}|?{Coast Type|west|east|none}|?{Elevation|lowland|highland|alpine}|?{Rainfall Pattern - If nearby mountains affect rainfall choose windward for the wetter side and leeward for the drier side otherwise choose neutral|windward|leeward|neutral}`, 
         CSS_CURRENT.button);
       
+      // Climate Override button with dropdown
+      const climateOptions = [
+        { code: 'Af', name: 'Tropical Rainforest', temp: 'Hot and humid year-round', precip: 'Heavy rainfall in all seasons', biome: 'Dense jungle - diverse wildlife' },
+        { code: 'Aw', name: 'Tropical Savanna', temp: 'Hot year-round', precip: 'Distinct wet and dry seasons', biome: 'Grasslands with scattered trees' },
+        { code: 'BWh', name: 'Hot Desert', temp: 'Extremely hot days - cool nights', precip: 'Minimal rainfall', biome: 'Sparse vegetation - dunes - arid plains' },
+        { code: 'BWk', name: 'Cold Desert', temp: 'Hot summers - cold winters', precip: 'Very low precipitation', biome: 'Rocky terrain - hardy shrubs' },
+        { code: 'BSk', name: 'Cold Steppe', temp: 'Warm summers - cold winters', precip: 'Low to moderate precipitation', biome: 'Short grasslands - sparse vegetation' },
+        { code: 'BSh', name: 'Hot Steppe', temp: 'Hot summers - mild winters', precip: 'Low precipitation', biome: 'Semi-arid grasslands' },
+        { code: 'Csa', name: 'Mediterranean', temp: 'Hot dry summers - mild wet winters', precip: 'Summer drought - winter rain', biome: 'Scrubland - drought-resistant trees' },
+        { code: 'Csb', name: 'Warm Mediterranean', temp: 'Warm dry summers - mild wet winters', precip: 'Summer drought - winter rain', biome: 'Mixed forest - chaparral' },
+        { code: 'Cfa', name: 'Humid Subtropical', temp: 'Hot summers - mild winters', precip: 'High humidity - frequent storms', biome: 'Mixed forests - broadleaf vegetation' },
+        { code: 'Cfb', name: 'Marine West Coast', temp: 'Mild temperatures year-round', precip: 'Frequent rainfall in all seasons', biome: 'Temperate rainforest - dense evergreen vegetation' },
+        { code: 'Cfc', name: 'Subpolar Oceanic', temp: 'Cool summers - mild winters', precip: 'Consistent rainfall', biome: 'Coniferous forest - mosses' },
+        { code: 'Dfa', name: 'Hot-Summer Humid Continental', temp: 'Hot summers - cold snowy winters', precip: 'Moderate precipitation year-round', biome: 'Deciduous and mixed forests' },
+        { code: 'Dfb', name: 'Warm-Summer Humid Continental', temp: 'Warm summers - cold winters', precip: 'Moderate precipitation year-round', biome: 'Deciduous forests - seasonal variation' },
+        { code: 'Dfc', name: 'Subarctic', temp: 'Cool summers - very cold winters', precip: 'Low to moderate precipitation', biome: 'Boreal forest - taiga' },
+        { code: 'Dfd', name: 'Extreme Subarctic', temp: 'Cool summers - extremely cold winters', precip: 'Low precipitation', biome: 'Sparse boreal forest' },
+        { code: 'ET', name: 'Tundra', temp: 'Cold year-round', precip: 'Low precipitation', biome: 'Permafrost - mosses - lichens' },
+        { code: 'EF', name: 'Ice Cap', temp: 'Extremely cold year-round', precip: 'Minimal precipitation', biome: 'Permanent ice and snow' }
+      ];
+      
+      let climateDropdown = '?{Choose a specific Climate|';
+      climateDropdown += climateOptions.map(c => 
+        `${c.code} ${c.name} - ${c.temp} - ${c.precip} - ${c.biome},${c.code}`
+      ).join('|');
+      climateDropdown += '}';
+      
+      html += Output.makeButton('Override Climate', 
+        `!chr --overrideclimate ${climateDropdown}`, 
+        CSS_CURRENT.buttonSmall);
+      
       // Temperature units toggle
       const currentUnits = calendar.units || 'us';
       const unitsLabel = currentUnits === 'us' ? 'F' : 'C';
@@ -2835,7 +3408,7 @@ const Chronicle = (() => {
 
       // Seasons
       html += '<div style="margin: 20px 0; padding: 10px; background: var(--bg-secondary);">';
-      html += '<h3>Seasons & Equinoxes</h3>';
+      html += '<h3 style="color: ' + CSS_CURRENT.headerColor + ';">Seasons & Equinoxes</h3>';
       html += `<p><strong>Vernal Equinox:</strong> Day ${calendar.seasons.vernalEquinox} of ${calendar.daysInYear} `;
       html += Output.makeButton('Edit', 
         `!chr --setvernalequinox ?{Day of Year for Vernal Equinox|${calendar.seasons.vernalEquinox}}`, 
@@ -2861,7 +3434,7 @@ const Chronicle = (() => {
 
       // Leap Years
       html += '<div style="margin: 20px 0; padding: 10px; background: var(--bg-secondary);">';
-      html += '<h3>Leap Years</h3>';
+      html += '<h3 style="color: ' + CSS_CURRENT.headerColor + ';">Leap Years</h3>';
       html += `<p><strong>Enabled:</strong> ${calendar.leapYears.enabled ? 'Yes' : 'No'} `;
       html += Output.makeButton('Toggle', `!chr --toggleleap`, CSS_CURRENT.buttonSmall);
       html += '</p>';
@@ -3231,18 +3804,48 @@ const Chronicle = (() => {
           html += 'No items match the selected filters';
           html += '</div>';
         } else {
-          // Group items by date
+          // Group items by date AND sort by proper date order
           const itemsByDate = {};
           filteredItems.forEach(item => {
-            const key = `${item.date.year}-${item.date.month}-${item.date.day}`;
+            // Create a key that works for both regular and interannual dates
+            let key;
+            if (item.date.isInterannual) {
+              key = `${item.date.year}-interannual-${item.date.position}-${item.date.order}`;
+            } else {
+              key = `${item.date.year}-${item.date.month}-${item.date.day}`;
+            }
             if (!itemsByDate[key]) {
+              // Calculate sortKey specially to account for interannual days coming first
+              let sortKey;
+              if (item.date.isInterannual) {
+                // Interannual days: calculate year + their position in year
+                let yearDays = 0;
+                if (item.date.year > 1) {
+                  for (let y = 1; y < item.date.year; y++) {
+                    yearDays += DateUtils.getDaysInYear(y, calendar);
+                  }
+                }
+                const absDayInYear = DateUtils.getAbsDayOfInterannualDay(item.date.position, item.date.order, calendar);
+                sortKey = yearDays + absDayInYear;
+              } else {
+                // Regular dates: add beginning interannual count so they come after those days
+                const beginningInterannualCount = DateUtils.countInterannualDaysAtBeginning(calendar);
+                sortKey = DateUtils.toAbsoluteDay(item.date, calendar) + beginningInterannualCount;
+              }
+              
               itemsByDate[key] = {
                 date: item.date,
-                items: []
+                items: [],
+                sortKey: sortKey
               };
             }
             itemsByDate[key].items.push(item);
           });
+          
+          // Convert to array and sort by absolute day (this is the key fix!)
+          const sortedDates = Object.values(itemsByDate).sort((a, b) => 
+            timelineState.sortAscending ? a.sortKey - b.sortKey : b.sortKey - a.sortKey
+          );
           
           // Render timeline table
           html += '<table style="width: 100%; border-collapse: collapse; border: none;">';
@@ -3250,16 +3853,18 @@ const Chronicle = (() => {
           let lastYear = null;
           let lastMonth = null;
           
-          Object.keys(itemsByDate).forEach(key => {
-            const entry = itemsByDate[key];
+          sortedDates.forEach(entry => {
             const d = entry.date;
-            const month = calendar.months[d.month - 1];
-            const monthName = month ? month.name : 'Unknown';
+            const month = d.isInterannual ? null : calendar.months[d.month - 1];
+            const monthName = d.isInterannual ? '' : (month ? month.name : 'Unknown');
             
-            // Calculate weekday
-            const absDay = DateUtils.toAbsoluteDay(d, calendar);
-            const weekdayIndex = (absDay - 1) % calendar.weeks.daysInWeek;
-            const weekdayName = calendar.weeks.weekdayNames[weekdayIndex] || 'Day';
+            // Calculate weekday (interannual days have no weekday)
+            let weekdayName = '';
+            if (!d.isInterannual) {
+              const absDay = DateUtils.toAbsoluteDay(d, calendar);
+              const weekdayIndex = (absDay - 1) % calendar.weeks.daysInWeek;
+              weekdayName = calendar.weeks.weekdayNames[weekdayIndex] || 'Day';
+            }
             
             // Check if only events (no notes or holidays)
             const hasOnlyEvents = entry.items.every(item => item.type === 'event');
@@ -3268,7 +3873,15 @@ const Chronicle = (() => {
             
             // Date column - theme-aware colors, clickable
             html += `<td style="padding: 5px 15px 5px 0; width: 150px; font-size: 11px; border: none; cursor: pointer;">`;
-            html += `<a style="text-decoration: none; color: inherit; display: block;" href="!chr --viewdate ${d.year}|${d.month}|${d.day}">`;
+            
+            // Create link based on date type
+            let dateLink;
+            if (d.isInterannual) {
+              dateLink = `!chr --viewinterannual ${d.year}|${d.position}|${d.order}`;
+            } else {
+              dateLink = `!chr --viewdate ${d.year}|${d.month}|${d.day}`;
+            }
+            html += `<a style="text-decoration: none; color: inherit; display: block;" href="${dateLink}">`;
             
             if (d.year !== lastYear) {
               html += `<strong style="font-size: 13px;">${d.year}</strong><br>`;
@@ -3276,14 +3889,26 @@ const Chronicle = (() => {
               lastMonth = null; // Reset month when year changes
             }
             
-            // Only show month/day if not just events
-            if (!hasOnlyEvents) {
-              if (d.month !== lastMonth) {
-                html += `<strong>${monthName}</strong><br>`;
-                lastMonth = d.month;
+            // Display date information based on type
+            if (d.isInterannual) {
+              // For interannual days, find and display the name
+              const interannualDay = DateUtils.getInterannualDayFromAbsDay(
+                DateUtils.getAbsDayOfInterannualDay(d.position, d.order, calendar),
+                calendar
+              );
+              if (interannualDay) {
+                html += `<span style="${CSS_CURRENT.holiday}">${interannualDay.name}</span>`;
               }
-              
-              html += `<span>${weekdayName} ${d.day}</span>`;
+            } else {
+              // For regular dates, show month and day
+              if (!hasOnlyEvents) {
+                if (d.month !== lastMonth) {
+                  html += `<strong>${monthName}</strong><br>`;
+                  lastMonth = d.month;
+                }
+                
+                html += `<span>${weekdayName} ${d.day}</span>`;
+              }
             }
             html += '</a>';
             html += '</td>';
@@ -3318,7 +3943,7 @@ const Chronicle = (() => {
                 
                 html += `<div style="margin-bottom: 8px; padding: 5px; background: var(--bg-secondary); border-left: 3px solid ${CSS_CURRENT.holiday};">`;
                 html += '<div style="margin-bottom: 5px;">';
-                html += e.content;
+                html += MarkdownParser.renderAsHtml(e.content, calendar, {sendToChat: true});
                 // Elapsed time button floating right
                 html += `<a style="${CSS_CURRENT.tag} float: right;" href="!chr --setfeatureddate ${e.dateRef.year}|${e.dateRef.month}|${e.dateRef.day}">${elapsedText}</a>`;
                 html += '</div>';
@@ -3334,7 +3959,7 @@ const Chronicle = (() => {
                   html += ' ';
                   e.tags.forEach(tag => {
                     const tagState = timelineState.selectedTags.includes(tag) ? 'active' : 'inactive';
-                    html += Output.makeButton(tag, `!chr --tl-tag ${tag}`, CSS_CURRENT.tag);
+                    html += `<a style="${CSS_CURRENT.tag}" href="!chr --edittag ${e.id}|event|${tag}|?{Edit tag &#39;${tag}&#39; (leave blank to delete)|${tag}}">${tag}</a>`;
                   });
                 }
                 html += '</div>';
@@ -3359,7 +3984,7 @@ const Chronicle = (() => {
                 
                 html += `<div style="margin-bottom: 8px; padding: 5px; background: var(--bg-secondary); border-left: 3px solid #888;">`;
                 html += '<div style="margin-bottom: 5px;">';
-                html += n.content;
+                html += MarkdownParser.renderAsHtml(n.content, calendar, {sendToChat: true});
                 // Elapsed time button floating right
                 html += `<a style="${CSS_CURRENT.tag} float: right;" href="!chr --setfeatureddate ${n.dateRef.year}|${n.dateRef.month}|${n.dateRef.day}">${elapsedText}</a>`;
                 html += '</div>';
@@ -3375,7 +4000,7 @@ const Chronicle = (() => {
                   html += ' ';
                   n.tags.forEach(tag => {
                     const tagState = timelineState.selectedTags.includes(tag) ? 'active' : 'inactive';
-                    html += Output.makeButton(tag, `!chr --tl-tag ${tag}`, CSS_CURRENT.tag);
+                    html += `<a style="${CSS_CURRENT.tag}" href="!chr --edittag ${n.id}|note|${tag}|?{Edit tag &#39;${tag}&#39; (leave blank to delete)|${tag}}">${tag}</a>`;
                   });
                 }
                 html += '</div>';
@@ -3395,7 +4020,7 @@ const Chronicle = (() => {
                 }
                 
                 html += '<div style="margin-bottom: 3px; position: relative;">';
-                html += item.content;
+                html += MarkdownParser.renderAsHtml(item.content, calendar, {sendToChat: true});
                 html += `<a style="${CSS_CURRENT.tag} float: right; margin-left: 10px;" href="!chr --setfeatureddate ${item.date.year}|${item.date.month}|${item.date.day}">${elapsedText}</a>`;
                 html += '</div>';
               }
@@ -3566,6 +4191,18 @@ const Chronicle = (() => {
         return Commands.clearWeather(msg);
       }
 
+      if (args.customweather) {
+        return Commands.customWeather(msg, args.customweather);
+      }
+
+      if (args.imagewhisper) {
+        return Commands.imageWhisper(msg, args.imagewhisper);
+      }
+
+      if (args.imageannounce) {
+        return Commands.imageAnnounce(msg, args.imageannounce);
+      }
+
       if (args.addmonth) {
         return Commands.addMonth(msg);
       }
@@ -3596,6 +4233,10 @@ const Chronicle = (() => {
 
       if (args.saveclimate) {
         return Commands.saveClimate(msg, args.saveclimate);
+      }
+
+      if (args.overrideclimate) {
+        return Commands.overrideClimate(msg, args.overrideclimate);
       }
 
       if (args.toggleunits) {
@@ -3668,6 +4309,26 @@ const Chronicle = (() => {
 
       if (args.setspecialday) {
         return Commands.setSpecialDay(msg, args.setspecialday);
+      }
+
+      if (args.addinterannual) {
+        return Commands.addInterannualDay(msg, args.addinterannual);
+      }
+
+      if (args.updateinterannual) {
+        return Commands.updateInterannualDay(msg, args.updateinterannual);
+      }
+
+      if (args.deleteinterannual) {
+        return Commands.deleteInterannualDay(msg, args.deleteinterannual);
+      }
+
+      if (args.moveinterannual) {
+        return Commands.moveInterannualDay(msg, args.moveinterannual);
+      }
+
+      if (args.viewinterannual) {
+        return Commands.viewInterannualDay(msg, args.viewinterannual);
       }
 
       if (args.deleteholiday !== undefined) {
@@ -3810,6 +4471,8 @@ const Chronicle = (() => {
       if (args.chat) {
         if (args.chat === 'calendar') {
           return Commands.sendCalendarToChat(msg);
+        } else if (args.chat === 'timeline') {
+          return Commands.sendTimelineToChat(msg);
         } else if (args.chat === 'design') {
           return Commands.sendDesignToChat(msg);
         }
@@ -3942,7 +4605,7 @@ const Chronicle = (() => {
       }
       
       // Check if loading a default calendar type
-      if (calType === 'gregorian' || calType === 'absalom' || calType === 'faerun' || calType === 'greyhawk' || calType === 'eberron') {
+      if (calType === 'gregorian' || calType === 'absalom' || calType === 'faerun' || calType === 'greyhawk' || calType === 'eberron' || calType === 'traveller') {
         // Get the default calendar
         if (calType === 'gregorian') {
           calendar = DefaultCalendars.gregorian();
@@ -3954,6 +4617,8 @@ const Chronicle = (() => {
           calendar = DefaultCalendars.greyhawk();
         } else if (calType === 'eberron') {
           calendar = DefaultCalendars.eberron();
+        } else if (calType === 'traveller') {
+          calendar = DefaultCalendars.traveller();
         }
         
         // Check if handouts already exist - if so, just load them instead of overwriting
@@ -3981,7 +4646,7 @@ const Chronicle = (() => {
       const handout = HandoutManager.findHandout(handoutName);
       
       if (!handout) {
-        Output.send(msg.who, `Calendar "${calType}" not found. Use <strong>!chr --loadcal list</strong> to see existing calendars, or <strong>!chr --loadcal gregorian</strong> / <strong>!chr --loadcal absalom</strong> / <strong>!chr --loadcal faerun</strong> / <strong>!chr --loadcal greyhawk</strong> / <strong>!chr --loadcal eberron</strong> to create a new one.`);
+        Output.send(msg.who, `Calendar "${calType}" not found. Use <strong>!chr --loadcal list</strong> to see existing calendars, or <strong>!chr --loadcal gregorian</strong> / <strong>!chr --loadcal absalom</strong> / <strong>!chr --loadcal faerun</strong> / <strong>!chr --loadcal greyhawk</strong> / <strong>!chr --loadcal eberron</strong> / <strong>!chr --loadcal traveller</strong> to create a new one.`);
         return;
       }
       
@@ -4770,9 +5435,15 @@ const Chronicle = (() => {
           return;
         }
 
-        // Build list of months for query
-        const monthList = calendar.months.map((m, idx) => `${m.name},${idx + 1}`).join('|');
-        Output.send(msg.who, `Click to jump to month: <br>${Output.makeButton('Select Month', `!chr --jumptomonth ?{Which month?|${monthList}}`, CSS_CURRENT.button)}`);
+        // Build list of months for query (or simple link for single-month calendars)
+        let monthButtonHref;
+        if (calendar.months.length === 1) {
+          monthButtonHref = `!chr --jumptomonth 1`;
+        } else {
+          const monthList = calendar.months.map((m, idx) => `${m.name},${idx + 1}`).join('|');
+          monthButtonHref = `!chr --jumptomonth ?{Which month?|${monthList}}`;
+        }
+        Output.send(msg.who, `Click to jump to month: <br>${Output.makeButton('Select Month', monthButtonHref, CSS_CURRENT.button)}`);
       });
     },
 
@@ -5039,6 +5710,65 @@ const Chronicle = (() => {
       });
     },
 
+    customWeather: (msg, weatherData) => {
+      DataLoader.loadAll((data) => {
+        const currentDate = State.config().currentDate;
+        const calendar = data.calendar;
+        let weather = data.weather || [];
+
+        // Parse the weather data: emoji, description, and temperature
+        const parts = weatherData.split('|');
+        if (parts.length < 2) {
+          Output.send(msg.who, 'Invalid weather format.');
+          return;
+        }
+
+        const emoji = parts[0].trim();
+        const description = parts[1].trim();
+        const temperatureInput = parts.length > 2 ? parts[2].trim() : '72';
+
+        if (!emoji || !description) {
+          Output.send(msg.who, 'Weather emoji and description are required.');
+          return;
+        }
+
+        // Parse temperature as number
+        const tempValue = parseInt(temperatureInput) || 72;
+
+        // Find existing weather for this date
+        const existing = weather.findIndex(w =>
+          w.dateRef.year === currentDate.year &&
+          w.dateRef.month === currentDate.month &&
+          w.dateRef.day === currentDate.day
+        );
+
+        // Create custom weather object
+        const customWeather = {
+          dateRef: { year: currentDate.year, month: currentDate.month, day: currentDate.day },
+          temperature: {
+            value: tempValue,
+            unit: calendar.units === 'metric' ? 'C' : 'F'
+          },
+          description: description,
+          emoji: emoji,
+          isCustom: true
+        };
+
+        if (existing >= 0) {
+          weather[existing] = customWeather;
+        } else {
+          weather.push(customWeather);
+        }
+
+        // Save weather
+        const events = data.events;
+        const notes = data.notes;
+        HandoutManager.saveEvents(calendar.name, events, notes, weather);
+
+        Commands.renderInterface(msg);
+      });
+    },
+
     addMonth: (msg) => {
       // Kept for backward compatibility - query is now in the button
       Output.send(msg.who, `Use the Add Month button in Design Mode to add a month.`);
@@ -5155,6 +5885,54 @@ const Chronicle = (() => {
         HandoutManager.saveCalendar(calendar);
 
         Commands.renderInterface(msg);
+      });
+    },
+
+    overrideClimate: (msg, koppenCode) => {
+      DataLoader.loadAll((data) => {
+        const calendar = data.calendar;
+        const code = koppenCode.trim();  // Don't convert to uppercase - keep the original case
+        
+        // Climate descriptions (must match the ones in UI)
+        const descriptions = {
+          'Af': { name: 'Tropical Rainforest', temp: 'Hot and humid year-round', precip: 'Heavy rainfall in all seasons', biome: 'Dense jungle - diverse wildlife' },
+          'Aw': { name: 'Tropical Savanna', temp: 'Hot year-round', precip: 'Distinct wet and dry seasons', biome: 'Grasslands with scattered trees' },
+          'BWh': { name: 'Hot Desert', temp: 'Extremely hot days - cool nights', precip: 'Minimal rainfall', biome: 'Sparse vegetation - dunes - arid plains' },
+          'BWk': { name: 'Cold Desert', temp: 'Hot summers - cold winters', precip: 'Very low precipitation', biome: 'Rocky terrain - hardy shrubs' },
+          'BSk': { name: 'Cold Steppe', temp: 'Warm summers - cold winters', precip: 'Low to moderate precipitation', biome: 'Short grasslands - sparse vegetation' },
+          'BSh': { name: 'Hot Steppe', temp: 'Hot summers - mild winters', precip: 'Low precipitation', biome: 'Semi-arid grasslands' },
+          'Csa': { name: 'Mediterranean', temp: 'Hot dry summers - mild wet winters', precip: 'Summer drought - winter rain', biome: 'Scrubland - drought-resistant trees' },
+          'Csb': { name: 'Warm Mediterranean', temp: 'Warm dry summers - mild wet winters', precip: 'Summer drought - winter rain', biome: 'Mixed forest - chaparral' },
+          'Cfa': { name: 'Humid Subtropical', temp: 'Hot summers - mild winters', precip: 'High humidity - frequent storms', biome: 'Mixed forests - broadleaf vegetation' },
+          'Cfb': { name: 'Marine West Coast', temp: 'Mild temperatures year-round', precip: 'Frequent rainfall in all seasons', biome: 'Temperate rainforest - dense evergreen vegetation' },
+          'Cfc': { name: 'Subpolar Oceanic', temp: 'Cool summers - mild winters', precip: 'Consistent rainfall', biome: 'Coniferous forest - mosses' },
+          'Dfa': { name: 'Hot-Summer Humid Continental', temp: 'Hot summers - cold snowy winters', precip: 'Moderate precipitation year-round', biome: 'Deciduous and mixed forests' },
+          'Dfb': { name: 'Warm-Summer Humid Continental', temp: 'Warm summers - cold winters', precip: 'Moderate precipitation year-round', biome: 'Deciduous forests - seasonal variation' },
+          'Dfc': { name: 'Subarctic', temp: 'Cool summers - very cold winters', precip: 'Low to moderate precipitation', biome: 'Boreal forest - taiga' },
+          'Dfd': { name: 'Extreme Subarctic', temp: 'Cool summers - extremely cold winters', precip: 'Low precipitation', biome: 'Sparse boreal forest' },
+          'ET': { name: 'Tundra', temp: 'Cold year-round', precip: 'Low precipitation', biome: 'Permafrost - mosses - lichens' },
+          'EF': { name: 'Ice Cap', temp: 'Extremely cold year-round', precip: 'Minimal precipitation', biome: 'Permanent ice and snow' }
+        };
+        
+        if (!descriptions[code]) {
+          Output.send(msg.who, `Invalid climate code: ${code}`);
+          return;
+        }
+        
+        const desc = descriptions[code];
+        const climate = {
+          koppen_code: code,
+          climate_name: desc.name,
+          temperature_profile: desc.temp,
+          precipitation_profile: desc.precip,
+          biome_hint: desc.biome
+        };
+        
+        calendar.climate = climate;
+        HandoutManager.saveCalendar(calendar);
+        Commands.renderInterface(msg);
+        
+        Output.send(msg.who, `Climate set to: ${desc.name} (${code})`);
       });
     },
 
@@ -5394,6 +6172,24 @@ const Chronicle = (() => {
 
         Output.broadcast(output);
       });
+    },
+
+    imageWhisper: (msg, imageUrl) => {
+      const CSS_CURRENT = getCSS();
+      let output = `<img src="${decodeURIComponent(imageUrl)}" style="max-width: 100%; height: auto; margin: 10px 0;">`;
+      output += `<br>`;
+      output += `<a style="${CSS_CURRENT.button}" href="!chr --imageannounce ${imageUrl}">Display Publicly</a>`;
+
+      Output.send(msg.who, output);
+    },
+
+    imageAnnounce: (msg, imageUrl) => {
+      const CSS_CURRENT = getCSS();
+      let output = `<div style="${CSS_CURRENT.chatOutput}">`;
+      output += `<img src="${decodeURIComponent(imageUrl)}" style="max-width: 100%; height: auto; margin: 10px 0;">`;
+      output += `</div>`;
+
+      Output.broadcast(output);
     },
 
     addSpecialDay: (msg, dayType) => {
@@ -5656,6 +6452,119 @@ const Chronicle = (() => {
       });
     },
 
+
+    addInterannualDay: (msg, data) => {
+      DataLoader.loadAll((calData) => {
+        const parts = data.split('|');
+        const name = parts[0] || 'Unnamed';
+        const position = parts[1] || 'beginning';
+
+        const calendar = calData.calendar;
+        if (!calendar.interannualDays) {
+          calendar.interannualDays = [];
+        }
+
+        // Find the highest order for this position
+        const daysAtPosition = calendar.interannualDays.filter(d => d.position === position);
+        const maxOrder = daysAtPosition.length > 0 ? Math.max(...daysAtPosition.map(d => d.order || 0)) : -1;
+
+        const newDay = DataModels.createInterannualDay(name, position, maxOrder + 1);
+        calendar.interannualDays.push(newDay);
+
+        HandoutManager.saveCalendar(calendar);
+        Commands.renderInterface(msg);
+      });
+    },
+
+    updateInterannualDay: (msg, data) => {
+      DataLoader.loadAll((calData) => {
+        const parts = data.split('|');
+        const idx = parseInt(parts[0]);
+        const name = parts[1] || 'Unnamed';
+
+        const calendar = calData.calendar;
+        if (calendar.interannualDays && calendar.interannualDays[idx]) {
+          calendar.interannualDays[idx].name = name;
+          HandoutManager.saveCalendar(calendar);
+        }
+
+        Commands.renderInterface(msg);
+      });
+    },
+
+    deleteInterannualDay: (msg, idxStr) => {
+      DataLoader.loadAll((calData) => {
+        const calendar = calData.calendar;
+        const idx = parseInt(idxStr);
+
+        if (calendar.interannualDays && idx >= 0 && idx < calendar.interannualDays.length) {
+          calendar.interannualDays.splice(idx, 1);
+          HandoutManager.saveCalendar(calendar);
+        }
+
+        Commands.renderInterface(msg);
+      });
+    },
+
+    moveInterannualDay: (msg, data) => {
+      DataLoader.loadAll((calData) => {
+        const parts = data.split('|');
+        const idx = parseInt(parts[0]);
+        const direction = parts[1];
+
+        const calendar = calData.calendar;
+        if (!calendar.interannualDays || idx < 0 || idx >= calendar.interannualDays.length) {
+          Commands.renderInterface(msg);
+          return;
+        }
+
+        const day = calendar.interannualDays[idx];
+        const daysAtPosition = calendar.interannualDays.filter(d => d.position === day.position);
+        const positionIndex = daysAtPosition.indexOf(day);
+
+        if (direction === 'up' && positionIndex > 0) {
+          // Swap orders with previous day
+          const prevDay = daysAtPosition[positionIndex - 1];
+          [day.order, prevDay.order] = [prevDay.order, day.order];
+          HandoutManager.saveCalendar(calendar);
+        } else if (direction === 'down' && positionIndex < daysAtPosition.length - 1) {
+          // Swap orders with next day
+          const nextDay = daysAtPosition[positionIndex + 1];
+          [day.order, nextDay.order] = [nextDay.order, day.order];
+          HandoutManager.saveCalendar(calendar);
+        }
+
+        Commands.renderInterface(msg);
+      });
+    },
+
+    viewInterannualDay: (msg, data) => {
+      DataLoader.loadAll((calData) => {
+        const parts = data.split('|');
+        const year = parseInt(parts[0]);
+        const position = parts[1];
+        const order = parseInt(parts[2]);
+
+        const calendar = calData.calendar;
+
+        // Set current date to this interannual day
+        State.setConfig('currentDate', {
+          year: year,
+          isInterannual: true,
+          position: position,
+          order: order
+        });
+
+        // Set viewing month (first month for beginning, last for end)
+        const viewMonth = position === 'beginning' ? 1 : calendar.months.length;
+        State.setConfig('viewingDate', {
+          year: year,
+          month: viewMonth
+        });
+
+        Commands.renderInterface(msg);
+      });
+    },
 
     deleteHoliday: (msg, idxStr) => {
       DataLoader.loadAll((data) => {
@@ -6086,7 +6995,9 @@ const Chronicle = (() => {
                     w.dateRef.day === currentDate.day
                   );
                   if (todayWeather) {
-                    output += `<div style="margin-top:5px;font-size:11px;"><strong>Weather:</strong> ${todayWeather.description} (${todayWeather.temperature.value}°${todayWeather.temperature.unit})</div>`;
+                    const weatherEmoji = todayWeather.emoji || WeatherGenerator.getWeatherEmoji(todayWeather.description);
+                    const emojiStyle = CSS_CURRENT.emojiCircle.replace('float: right;', '').replace('float:right;', '') + 'display: inline-block; vertical-align: middle;';
+                    output += `<div style="margin-top:5px;font-size:11px;"><strong>Weather:</strong> <div style="${emojiStyle}">${weatherEmoji}</div> ${todayWeather.description} (${todayWeather.temperature.value}°${todayWeather.temperature.unit})</div>`;
                   }
 
                   // Current day's holidays
@@ -6118,8 +7029,8 @@ const Chronicle = (() => {
                     !(e.tags && e.tags.includes('gm'))
                   );
                   if (todayEvents.length > 0) {
-                    output += '<div style="margin-top:5px;font-size:11px;"><strong>Events:</strong></div><ul style="margin:2px 0;padding-left:15px;font-size:10px;">';
-                    todayEvents.forEach(e => output += `<li>${e.content}</li>`);
+                    output += '<div style="margin-top:5px;font-size:11px;"><strong>Events:</strong></div><ul style="margin:2px 0;padding-left:15px;font-size:13px;">';
+                    todayEvents.forEach(e => output += `<li>${MarkdownParser.renderAsHtml(e.content, calendar, {sendToChat: true})}</li>`);
                     output += '</ul>';
                   }
 
@@ -6131,65 +7042,573 @@ const Chronicle = (() => {
                     !(n.tags && n.tags.includes('gm'))
                   );
                   if (todayNotes.length > 0) {
-                    output += '<div style="margin-top:5px;font-size:11px;"><strong>Notes:</strong></div><ul style="margin:2px 0;padding-left:15px;font-size:10px;">';
-                    todayNotes.forEach(n => output += `<li>${n.content}</li>`);
+                    output += '<div style="margin-top:5px;font-size:11px;"><strong>Notes:</strong></div><ul style="margin:2px 0;padding-left:15px;font-size:13px;">';
+                    todayNotes.forEach(n => output += `<li>${MarkdownParser.renderAsHtml(n.content, calendar, {sendToChat: true})}</li>`);
                     output += '</ul>';
                   }
 
-                  // Week context (simplified calendar)
+                  // Week context - 7 day grid centered on featured date (3 before, featured in middle, 3 after)
                   const daysInWeek = calendar.weeks.daysInWeek;
-                  const daysInMonth = DateUtils.getDaysInMonth(currentDate.month, currentDate.year, calendar);
-                  const currentAbsDay = DateUtils.toAbsoluteDay(currentDate, calendar);
-                  const currentWeekday = (currentAbsDay - 1) % daysInWeek;
-                  const weekStart = currentDate.day - currentWeekday;
-
-                  output += '<div style="margin-top:10px;"><strong>This Week:</strong></div>';
+                  
+                  output += '<div style="margin-top:10px;"><strong>7 Day Span:</strong></div>';
                   output += '<table style="width:100%;border-collapse:collapse;font-size:10px;margin:5px 0;">';
       
-                  // Weekday headers
+                  // Helper to convert absolute day back to date (accounts for both interannual and intercalary days)
+                  const absDateToDateRef = (absDay) => {
+                    if (absDay <= 0) return { year: 1, month: 1, day: 1 };
+                    
+                    let year = 1;
+                    let dayCount = absDay;
+                    
+                    // Find the year
+                    while (dayCount > DateUtils.getDaysInYear(year, calendar)) {
+                      dayCount -= DateUtils.getDaysInYear(year, calendar);
+                      year++;
+                    }
+                    
+                    // Check if it's an interannual (beginning) day
+                    const interannualDays = calendar.interannualDays || [];
+                    for (let iday of interannualDays) {
+                      if (iday.position === 'beginning') {
+                        const iabsDay = DateUtils.getAbsDayOfInterannualDay(iday.position, iday.order, calendar);
+                        if (dayCount === iabsDay) {
+                          return { year: year, isInterannual: true, position: iday.position, order: iday.order };
+                        }
+                      }
+                    }
+                    
+                    // Account for beginning interannual offset
+                    const beginningInterannualCount = DateUtils.countInterannualDaysAtBeginning(calendar);
+                    let adjustedDay = dayCount - beginningInterannualCount;
+                    
+                    // Find the month and day
+                    let month = 1;
+                    while (month <= calendar.months.length) {
+                      const daysInMonth = DateUtils.getDaysInMonth(month, year, calendar);
+                      
+                      if (adjustedDay <= daysInMonth) {
+                        // Check for intercalary days after this day
+                        const interCalDays = calendar.interMonthDays || [];
+                        for (let icd of interCalDays) {
+                          if (icd.afterDay === adjustedDay && icd.afterMonth === month) {
+                            return { year: year, month: month, day: adjustedDay, specialDayId: icd.id, isIntercalaryFollowing: true };
+                          }
+                        }
+                        // Regular day
+                        return { year: year, month: month, day: adjustedDay > 0 ? adjustedDay : 1 };
+                      }
+                      
+                      adjustedDay -= daysInMonth;
+                      
+                      // Check for intercalary days after this month
+                      const interCalDays = calendar.interMonthDays || [];
+                      const interCalAfter = interCalDays.filter(icd => icd.afterMonth === month && icd.afterDay >= daysInMonth);
+                      
+                      if (interCalAfter.length > 0 && adjustedDay > 0 && adjustedDay <= interCalAfter.length) {
+                        const icd = interCalAfter[adjustedDay - 1];
+                        return { year: year, month: month, day: daysInMonth, specialDayId: icd.id, isSpecialDay: true };
+                      }
+                      
+                      adjustedDay -= interCalAfter.length;
+                      month++;
+                    }
+                    
+                    // Check for ending interannual days
+                    for (let iday of interannualDays) {
+                      if (iday.position === 'end') {
+                        const iabsDay = DateUtils.getAbsDayOfInterannualDay(iday.position, iday.order, calendar);
+                        if (dayCount === iabsDay) {
+                          return { year: year, isInterannual: true, position: iday.position, order: iday.order };
+                        }
+                      }
+                    }
+                    
+                    // Fallback
+                    return { year: year, month: 1, day: 1 };
+                  };
+                  
+                  // Helper function to convert day 31 to intercalary if it exists
+                  const normalizeDate = (date) => {
+                    if (date.isIntercalary || date.isInterannual) return date;
+                    
+                    const daysInMonth = DateUtils.getDaysInMonth(date.month, date.year, calendar);
+                    if (date.day > daysInMonth) {
+                      // This is representing an intercalary day - find it
+                      const icd = (calendar.interMonthDays || []).find(d => 
+                        d.position.afterMonth === date.month && d.position.afterDay === daysInMonth
+                      );
+                      if (icd) {
+                        return {
+                          year: date.year,
+                          month: date.month,
+                          day: date.day,
+                          isIntercalary: true,
+                          specialDayId: icd.id
+                        };
+                      }
+                    }
+                    return date;
+                  };
+                  
+                  // Helper function to step forward/backward one day at a time, handling intercalary days
+                  const stepDate = (date, steps) => {
+                    let current = normalizeDate(JSON.parse(JSON.stringify(date)));
+                    const direction = steps > 0 ? 1 : -1;
+                    let remaining = Math.abs(steps);
+                    
+                    while (remaining > 0) {
+                      if (direction > 0) {
+                        // Stepping forward
+                        if (current.isIntercalary && current.specialDayId) {
+                          // Move from intercalary to next month day 1
+                          const icd = (calendar.interMonthDays || []).find(d => d.id === current.specialDayId);
+                          if (icd && icd.position.afterMonth !== undefined) {
+                            current.month = icd.position.afterMonth + 1;
+                            if (current.month > calendar.months.length) {
+                              current.month = 1;
+                              current.year++;
+                            }
+                          }
+                          current.day = 1;
+                          current.isIntercalary = false;
+                          current.specialDayId = undefined;
+                        } else if (current.isInterannual) {
+                          // Move from interannual to next month day 1
+                          current.month = (current.position === 'end') ? current.month + 1 : 1;
+                          if (current.month > calendar.months.length) {
+                            current.month = 1;
+                            current.year++;
+                          }
+                          current.day = 1;
+                          current.isInterannual = false;
+                          current.position = undefined;
+                          current.order = undefined;
+                        } else {
+                          const daysInMonth = DateUtils.getDaysInMonth(current.month, current.year, calendar);
+                          
+                          // Check if there's an intercalary day after this day in this month
+                          const interCalDays = (calendar.interMonthDays || []).filter(icd => 
+                            icd.position.afterMonth === current.month && icd.position.afterDay === current.day
+                          );
+                          
+                          if (interCalDays.length > 0) {
+                            // Move to intercalary day
+                            current.specialDayId = interCalDays[0].id;
+                            current.isIntercalary = true;
+                          } else if (current.day < daysInMonth) {
+                            // Regular next day (not at month end)
+                            current.day++;
+                          } else {
+                            // At last day of month, check for intercalary after this day
+                            const interCalAfterDay = (calendar.interMonthDays || []).find(icd => 
+                              icd.position.afterMonth === current.month && icd.position.afterDay === current.day
+                            );
+                            
+                            if (interCalAfterDay) {
+                              // Move to intercalary day
+                              current.specialDayId = interCalAfterDay.id;
+                              current.isIntercalary = true;
+                            } else if (current.month === calendar.months.length) {
+                              // At last day of last month - check for end of year interannual day
+                              const endOfYearDay = (calendar.interannualDays || []).find(iad => 
+                                iad.position === 'end'
+                              );
+                              if (endOfYearDay) {
+                                // Move to end of year interannual day
+                                current.month = calendar.months.length;
+                                current.day = undefined;
+                                current.isInterannual = true;
+                                current.position = 'end';
+                                current.order = endOfYearDay.order;
+                              } else {
+                                // Move to next month (which is month 1 of next year)
+                                current.month = 1;
+                                current.year++;
+                                current.day = 1;
+                              }
+                            } else {
+                              // Move to next month
+                              current.month++;
+                              current.day = 1;
+                            }
+                          }
+                        }
+                      } else {
+                        // Stepping backward
+                        if (current.isIntercalary) {
+                          // Move back to the day before the intercalary
+                          const icd = (calendar.interMonthDays || []).find(d => d.id === current.specialDayId);
+                          if (icd) {
+                            current.month = icd.position.afterMonth;
+                            current.day = icd.position.afterDay;
+                            current.isIntercalary = false;
+                            current.specialDayId = undefined;
+                          }
+                        } else if (current.isInterannual) {
+                          // Move back to last day of previous month/year
+                          if (current.position === 'beginning') {
+                            // At beginning of year - go to last month of previous year
+                            current.year--;
+                            current.month = calendar.months.length;
+                          } else {
+                            // At end of year - go to last month of current year  
+                            current.month = calendar.months.length;
+                          }
+                          const daysInLastMonth = DateUtils.getDaysInMonth(current.month, current.year, calendar);
+                          current.day = daysInLastMonth;
+                          current.isInterannual = false;
+                          current.position = undefined;
+                          current.order = undefined;
+                        } else if (current.day === 1) {
+                          // At first day of month
+                          if (current.month === 1) {
+                            // At first day of year - check for beginning of year interannual day
+                            const beginningOfYearDay = (calendar.interannualDays || []).find(iad => 
+                              iad.position === 'beginning'
+                            );
+                            if (beginningOfYearDay) {
+                              // Move to beginning of year interannual day (in current year)
+                              current.month = 1;
+                              current.day = undefined;
+                              current.isInterannual = true;
+                              current.position = 'beginning';
+                              current.order = beginningOfYearDay.order;
+                            } else {
+                              // Move to last day of previous month (last month of previous year)
+                              current.month = calendar.months.length;
+                              current.year--;
+                              current.day = DateUtils.getDaysInMonth(current.month, current.year, calendar);
+                            }
+                          } else {
+                            // At first day of other months
+                            current.month--;
+                            const daysInPrevMonth = DateUtils.getDaysInMonth(current.month, current.year, calendar);
+                            
+                            // Check for intercalary after the last day of previous month
+                            const interCalBeforeMonth = (calendar.interMonthDays || []).find(icd => 
+                              icd.position.afterMonth === current.month && icd.position.afterDay === daysInPrevMonth
+                            );
+                            
+                            if (interCalBeforeMonth) {
+                              current.specialDayId = interCalBeforeMonth.id;
+                              current.isIntercalary = true;
+                            } else {
+                              current.day = daysInPrevMonth;
+                            }
+                          }
+                        } else {
+                          // Regular day stepping backward
+                          // Check if there's an intercalary before the current day
+                          const interCalBeforeDay = (calendar.interMonthDays || []).find(icd => 
+                            icd.position.afterMonth === current.month && icd.position.afterDay === (current.day - 1)
+                          );
+                          
+                          if (interCalBeforeDay) {
+                            current.specialDayId = interCalBeforeDay.id;
+                            current.isIntercalary = true;
+                          } else {
+                            current.day--;
+                          }
+                        }
+                      }
+                      remaining--;
+                    }
+                    return current;
+                  };
+      
+                  // Pre-calculate all 7 dates for header alignment
+                  const normalizedCurrentDate = normalizeDate(currentDate);
+                  const sevenDayDates = [];
+                  for (let offset = -3; offset <= 3; offset++) {
+                    sevenDayDates.push(stepDate(normalizedCurrentDate, offset));
+                  }
+      
+                  // Weekday headers - use actual weekdays of the dates or intercalary names
                   output += '<tr>';
-                  for (let i = 0; i < Math.min(daysInWeek, 7); i++) {
-                    const dayName = calendar.weeks.weekdayNames[i] || i;
-                    output += `<th style="border:1px solid #666;padding:2px;vertical-align:top;">${dayName.substr(0, 2)}</th>`;
+                  for (let i = 0; i < 7; i++) {
+                    const date = sevenDayDates[i];
+                    let headerName = '';
+                    
+                    if (date.isInterannual) {
+                      const interannualDay = (calendar.interannualDays || []).find(d => 
+                        d.position === date.position && d.order === date.order
+                      );
+                      headerName = interannualDay ? interannualDay.name.substr(0, 3) : '???';
+                    } else if (date.isIntercalary && date.specialDayId) {
+                      const icd = (calendar.interMonthDays || []).find(d => d.id === date.specialDayId);
+                      headerName = icd ? icd.name.substr(0, 3) : '???';
+                    } else {
+                      const absDay = DateUtils.toAbsoluteDay(date, calendar);
+                      const weekdayIndex = (absDay - 1) % daysInWeek;
+                      const dayName = calendar.weeks.weekdayNames[weekdayIndex] || weekdayIndex;
+                      headerName = dayName.substr(0, 3);
+                    }
+                    output += `<th style="border:1px solid #666;padding:2px;vertical-align:top;">${headerName}</th>`;
                   }
                   output += '</tr>';
 
                   output += '<tr>';
-                  for (let i = 0; i < Math.min(daysInWeek, 7); i++) {
-                    const day = weekStart + i;
-                    if (day < 1 || day > daysInMonth) {
-                      output += '<td style="border:1px solid #666;padding:2px;opacity:0.3;vertical-align:top;">-</td>';
+                  
+                  // Render cells using pre-calculated dates
+                  for (let i = 0; i < 7; i++) {
+                    const targetDate = sevenDayDates[i];
+                    
+                    const isToday = targetDate.isInterannual 
+                      ? (currentDate.isInterannual && targetDate.position === currentDate.position && targetDate.order === currentDate.order && targetDate.year === currentDate.year)
+                      : targetDate.isIntercalary
+                        ? (currentDate.isIntercalary && targetDate.specialDayId === currentDate.specialDayId && targetDate.year === currentDate.year)
+                        : (!currentDate.isInterannual && !currentDate.isIntercalary && targetDate.month === currentDate.month && targetDate.day === currentDate.day && targetDate.year === currentDate.year);
+                    
+                    const style = isToday ? 
+                      'border:2px solid #6b8cae;padding:1px;font-weight:bold;vertical-align:top;background:#5a5a5a;' : 
+                      'border:1px solid #666;padding:2px;vertical-align:top;';
+                    
+                    let cellContent = '';
+                    if (targetDate.isInterannual) {
+                      const interannualDay = (calendar.interannualDays || []).find(d => 
+                        d.position === targetDate.position && d.order === targetDate.order
+                      );
+                      cellContent = interannualDay ? interannualDay.name.substr(0, 3) : '???';
+                    } else if (targetDate.isIntercalary && targetDate.specialDayId) {
+                      const icd = (calendar.interMonthDays || []).find(d => d.id === targetDate.specialDayId);
+                      cellContent = icd ? icd.name.substr(0, 3) : '???';
                     } else {
-                      const isToday = day === currentDate.day;
-                      const style = isToday ? 
-                        'border:2px solid #6b8cae;padding:1px;font-weight:bold;vertical-align:top;background:#5a5a5a;' : 
-                        'border:1px solid #666;padding:2px;vertical-align:top;';
-          
-                      output += `<td style="${style}"><div>${day}</div>`;
-          
-                      // Moon phases (SVG, visible moons only)
-                      if (moons && moons.length > 0) {
-                        const date = {year: currentDate.year, month: currentDate.month, day: day};
-                        const phases = MoonPhaseCalculator.getAllPhases(moons, date, calendar);
-                        if (phases.length > 0) {
-                          output += `<div style="font-size:8px;">`;
-                          phases.forEach(p => output += p.html);
-                          output += `</div>`;
-                        }
-                      }
-          
-                      // Weather emoji
-                      const w = weather.find(ww => ww.dateRef.year === currentDate.year && ww.dateRef.month === currentDate.month && ww.dateRef.day === day);
-                      if (w) output += `<div style="font-size:8px;">${WeatherGenerator.getWeatherEmoji(w.description)}</div>`;
-          
-                      output += '</td>';
+                      cellContent = targetDate.day.toString();
                     }
+                    
+                    output += `<td style="${style}"><div>${cellContent}</div>`;
+                    
+                    // Moon phases (for regular and intercalary dates, not interannual)
+                    if (!targetDate.isInterannual && moons && moons.length > 0) {
+                      const phases = MoonPhaseCalculator.getAllPhases(moons, targetDate, calendar);
+                      if (phases.length > 0) {
+                        output += `<div style="font-size:8px;">`;
+                        phases.forEach(p => output += p.html);
+                        output += `</div>`;
+                      }
+                    }
+                    
+                    // Weather emoji in frame (reduced size)
+                    const w = weather.find(ww => {
+                      if (targetDate.isInterannual) {
+                        return ww.dateRef.isInterannual && 
+                               ww.dateRef.position === targetDate.position && 
+                               ww.dateRef.order === targetDate.order &&
+                               ww.dateRef.year === targetDate.year;
+                      } else if (targetDate.isIntercalary && targetDate.specialDayId) {
+                        return ww.dateRef.specialDayId === targetDate.specialDayId &&
+                               ww.dateRef.year === targetDate.year;
+                      } else {
+                        return !ww.dateRef.isInterannual && !ww.dateRef.isIntercalary &&
+                               ww.dateRef.year === targetDate.year && 
+                               ww.dateRef.month === targetDate.month && 
+                               ww.dateRef.day === targetDate.day;
+                      }
+                    });
+                    if (w) {
+                      const weatherEmoji = w.emoji || WeatherGenerator.getWeatherEmoji(w.description);
+                      const emojiStyle = CSS_CURRENT.emojiCircle.replace('float: right;', '').replace('float:right;', '') + 'display: inline-block; margin-top: 2px; padding:3px 1px; font-size: 14px;';
+                      output += `<div style="${emojiStyle}">${weatherEmoji}</div>`;
+                    }
+                    
+                    output += '</td>';
                   }
                   output += '</tr></table>';
 
                   output += '</div>';
 
                   Output.broadcast(output);
+      });
+    },
+
+    sendTimelineToChat: (msg) => {
+      DataLoader.loadAll((data) => {
+        const CSS_CURRENT = getCSS();
+        const calendar = data.calendar;
+        const events = data.events || [];
+        const notes = data.notes || [];
+        const timelineState = State.config().timelineState || {
+          selectedTags: [],
+          tagMode: 'OR',
+          showUntagged: false,
+          showEvents: true,
+          showNotes: true
+        };
+
+        // Collect all items (events and notes)
+        let allItems = [];
+        
+        if (timelineState.showEvents) {
+          events.forEach(e => {
+            if (!(e.tags && e.tags.includes('gm'))) {
+              allItems.push({ ...e, type: 'event', date: e.dateRef });
+            }
+          });
+        }
+        
+        if (timelineState.showNotes) {
+          notes.forEach(n => {
+            if (!(n.tags && n.tags.includes('gm'))) {
+              allItems.push({ ...n, type: 'note', date: n.dateRef });
+            }
+          });
+        }
+
+        // Filter by tags
+        if (timelineState.selectedTags.length > 0) {
+          allItems = allItems.filter(item => {
+            const hasTags = item.tags && item.tags.length > 0;
+            const itemTags = item.tags || [];
+            
+            if (!hasTags && timelineState.showUntagged) {
+              return true;
+            }
+            
+            if (!hasTags) {
+              return false;
+            }
+            
+            if (timelineState.tagMode === 'OR') {
+              return timelineState.selectedTags.some(tag => itemTags.includes(tag));
+            } else {
+              return timelineState.selectedTags.every(tag => itemTags.includes(tag));
+            }
+          });
+        } else if (timelineState.showUntagged) {
+          allItems = allItems.filter(item => !item.tags || item.tags.length === 0);
+        } else {
+          allItems = [];
+        }
+
+        // Sort by date
+        allItems.sort((a, b) => {
+          const aAbsDay = a.date.isInterannual 
+            ? (() => {
+                let yearDays = 0;
+                if (a.date.year > 1) {
+                  for (let y = 1; y < a.date.year; y++) {
+                    yearDays += DateUtils.getDaysInYear(y, calendar);
+                  }
+                }
+                return yearDays + DateUtils.getAbsDayOfInterannualDay(a.date.position, a.date.order, calendar);
+              })()
+            : DateUtils.toAbsoluteDay(a.date, calendar) + DateUtils.countInterannualDaysAtBeginning(calendar);
+          
+          const bAbsDay = b.date.isInterannual
+            ? (() => {
+                let yearDays = 0;
+                if (b.date.year > 1) {
+                  for (let y = 1; y < b.date.year; y++) {
+                    yearDays += DateUtils.getDaysInYear(y, calendar);
+                  }
+                }
+                return yearDays + DateUtils.getAbsDayOfInterannualDay(b.date.position, b.date.order, calendar);
+              })()
+            : DateUtils.toAbsoluteDay(b.date, calendar) + DateUtils.countInterannualDaysAtBeginning(calendar);
+          
+          return aAbsDay - bAbsDay;
+        });
+
+        // Build output
+        let output = `<div style="${CSS_CURRENT.chatOutput}">`;
+        output += `<div style="font-weight: bold; margin-bottom: 10px; font-size: 14px;">Timeline</div>`;
+
+        // Build table
+        output += '<table style="width: 100%; border-collapse: collapse; border: none; font-size: 12px;">';
+        
+        let lastYear = null;
+        let lastMonth = null;
+
+        allItems.forEach(item => {
+          const d = item.date;
+          const month = d.isInterannual ? null : calendar.months[d.month - 1];
+          const monthName = d.isInterannual ? '' : (month ? month.name : 'Unknown');
+
+          // Calculate weekday
+          let weekdayName = '';
+          if (!d.isInterannual && d.month && d.day) {
+            const absDay = DateUtils.toAbsoluteDay(d, calendar);
+            const weekdayIndex = (absDay - 1) % calendar.weeks.daysInWeek;
+            weekdayName = calendar.weeks.weekdayNames[weekdayIndex] || 'Day';
+          }
+
+          // Calculate elapsed time using the exact format from timeline view
+          const referenceDate = State.config().currentDate || { year: 1, month: 1, day: 1 };
+          const elapsed = DateUtils.getElapsedTime(referenceDate, d, calendar);
+          let elapsedText = '';
+          if (elapsed.isFirstOfYear) {
+            elapsedText = (elapsed.isNegative ? '-' : '') + elapsed.years + 'y';
+          } else {
+            if (elapsed.years > 0) elapsedText += elapsed.years + 'y.';
+            if (elapsed.months > 0 || elapsed.years > 0) elapsedText += elapsed.months + 'm.';
+            elapsedText += elapsed.days + 'd';
+            if (elapsed.isNegative) elapsedText = '-' + elapsedText;
+          }
+
+          // Date cell
+          let dateCell = '';
+          
+          if (d.year !== lastYear) {
+            dateCell += `<strong style="font-size: 13px;">${d.year}</strong><br>`;
+            lastYear = d.year;
+            lastMonth = null;
+          }
+          
+          if (d.isInterannual) {
+            const interannualDay = (calendar.interannualDays || []).find(iad => 
+              iad.position === d.position && iad.order === d.order
+            );
+            dateCell += interannualDay ? interannualDay.name : 'Unknown';
+          } else if (d.month && d.day) {
+            if (d.month !== lastMonth) {
+              dateCell += `<strong>${monthName}</strong><br>`;
+              lastMonth = d.month;
+            }
+            dateCell += `<span>${weekdayName} ${d.day}</span>`;
+          }
+
+          // Build row
+          output += `<tr style="vertical-align: top;">`;
+          output += `<td style="padding: 5px 15px 5px 0; width: 75px; font-size: 11px; border: none;">${dateCell}</td>`;
+          output += `<td style="padding: 5px 0; font-size: 12px; border: none; position: relative;">`;
+          output += MarkdownParser.renderAsHtml(item.content, calendar, {sendToChat: true});
+          output += `<span style="${CSS_CURRENT.tag} float: right; margin-left: 10px; cursor: default;">${elapsedText}</span>`;
+          output += `</td>`;
+          output += `</tr>`;
+        });
+
+        output += '</table>';
+
+        // Active tags section
+        if (timelineState.selectedTags.length > 0) {
+          // Get all unique tags from events and notes
+          const allTags = new Set();
+          events.forEach(e => {
+            if (e.tags) e.tags.forEach(t => allTags.add(t));
+          });
+          notes.forEach(n => {
+            if (n.tags) n.tags.forEach(t => allTags.add(t));
+          });
+          
+          output += `<div style="margin-top: 10px; font-size: 11px; border-top: 1px solid #555555; padding-top: 5px;">`;
+          output += `<strong>Active Tags:</strong> `;
+          
+          if (timelineState.selectedTags.length === allTags.size) {
+            output += 'All tags active';
+          } else {
+            const displayTags = timelineState.selectedTags.slice(0, 10);
+            output += displayTags.join(', ');
+            if (timelineState.selectedTags.length > 10) {
+              output += ' ...';
+            }
+          }
+          
+          output += `</div>`;
+        }
+
+        output += '</div>';
+
+        Output.broadcast(output);
       });
     },
 
@@ -6549,7 +7968,7 @@ const Chronicle = (() => {
               // ==================================================
 
               const checkInstall = () => {
-                Logger.log(`v${version} [${new Date(lastUpdate * 1000)}]`);
+                log(`Chronicle v.${version} [${new Date(lastUpdate * 1000)}]. To use, type !chr in chat.`);
                 State.initialize();
                 return true;
               };

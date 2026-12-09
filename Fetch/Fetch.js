@@ -3,8 +3,8 @@
 Name            :   Fetch
 GitHub          :   https://github.com/TimRohr22/Cauldron/tree/master/Fetch
 Roll20 Contact  :   timmaugh
-Version         :   2.2.1
-Last Update	    :   19 MAY 2026
+Version         :   2.2.2
+Last Update	    :   12 JUL 2026
 =========================================================
 */
 var API_Meta = API_Meta || {};
@@ -13,12 +13,12 @@ API_Meta.Fetch = { offset: Number.MAX_SAFE_INTEGER, lineCount: -1 };
 
 const Fetch = (() => { //eslint-disable-line no-unused-vars
     const apiproject = 'Fetch';
-    const version = '2.2.0';
+    const version = '2.2.2';
     const apilogo = 'https://i.imgur.com/jeIkjvS.png';
     const apilogoalt = 'https://i.imgur.com/boYO3cf.png';
     const schemaVersion = 0.2;
     API_Meta[apiproject].version = version;
-    const vd = new Date(1770641544905);
+    const vd = new Date(1784330806533);
     const versionInfo = () => {
         log(`\u0166\u0166 ${apiproject} v${API_Meta[apiproject].version}, ${vd.getFullYear()}/${vd.getMonth() + 1}/${vd.getDate()} \u0166\u0166 -- offset ${API_Meta[apiproject].offset}`);
         if (!state.hasOwnProperty(apiproject) || state[apiproject].version !== schemaVersion) { //eslint-disable-line no-prototype-builtins
@@ -87,6 +87,7 @@ const Fetch = (() => { //eslint-disable-line no-unused-vars
         set: (p, v) => state[apiproject].settings[p] = v,
         get: (p) => { return state[apiproject].settings[p]; }
     };
+    let initialization; // see ready event handling
 
     // ==================================================
     //		UTILTIES
@@ -684,8 +685,8 @@ const Fetch = (() => { //eslint-disable-line no-unused-vars
         return simpleObj(card);
     };
     const getChar = ({ query: query = '', msg: msg } = {}) => {
-        let character;
-        if (typeof query !== 'string') return character;
+        let character = query;
+        if (typeof query !== 'string') return (character && character.id && initialization) ? simpleObj(character) : character;
         let qrx = new RegExp(escapeRegExp(query), 'i');
         let charsIControl = findObjs({ type: 'character' });
         charsIControl = playerIsGM(msg.playerid) || manageState.get('playerscanids') ? charsIControl : charsIControl.filter(c => {
@@ -716,8 +717,8 @@ const Fetch = (() => { //eslint-disable-line no-unused-vars
         return simpleObj(deck);
     };
     const getHandout = ({ query: query = '', msg: msg } = {}) => {
-        let handout;
-        if (typeof query !== 'string') return handout;
+        let handout = query;
+        if (typeof query !== 'string') return (handout && handout.id && initialization) ? simpleObj(handout) : handout;
         let qrx = new RegExp(escapeRegExp(query), 'i');
 
         let handoutsIControl = findObjs({ type: 'handout' });
@@ -756,7 +757,8 @@ const Fetch = (() => { //eslint-disable-line no-unused-vars
             findObjs({ type: 'page' }).filter(p => { return p.get('name') === query; })[0]);
     };
     const getPin = ({ query: query = '', msg: msg } = {}) => {
-        if (typeof query !== 'string') return;
+        let pin = query;
+        if (typeof query !== 'string') return (pin && pin.id && initialization) ? simpleObj(pin) : pin;
         let pinsICanSee = playerIsGM(msg.playerid) || manageState.get('playerscanids')
             ? findObjs({ type: 'pin' })
             : findObjs({ type: 'pin' }).filter(p => p.get('visibleTo') === 'all');
@@ -781,7 +783,9 @@ const Fetch = (() => { //eslint-disable-line no-unused-vars
     };
     const getStatus = ({ source: source = '', query: query = '', msg: msg = {}, msgId: msgId = generateUUID() } = {}) => {
         let token, rxret, status, index, modindex, statusblock;
-        token = typeof source === 'string' ? getGraphic({ query: source, msg: msg/*, pageid: getPageForPlayer(msg.playerid) */ }) : source;
+        token = typeof source === 'string'
+            ? getGraphic({ query: source, msg: msg/*, pageid: getPageForPlayer(msg.playerid) */ })
+            : source;
         if (!token) return;
         token = simpleObj(token);
         if (!tokenStatuses.hasOwnProperty(token.id) || tokenStatuses[token.id].msgId !== msgId) {
@@ -831,8 +835,8 @@ const Fetch = (() => { //eslint-disable-line no-unused-vars
         }
     };
     const getRollableTable = ({ query: query = '', msg: msg } = {}) => {
-        let table;
-        if (typeof query !== 'string') return table;
+        let table = query;
+        if (typeof query !== 'string') return (table && table.id && initialization) ? simpleObj(table) : table;
         let qrx = new RegExp(escapeRegExp(query), 'i');
 
         let tablesIControl = findObjs({ type: 'rollabletable' });
@@ -844,13 +848,12 @@ const Fetch = (() => { //eslint-disable-line no-unused-vars
                 qrx.lastIndex = 0;
                 return qrx.test(tbl.get('name'));
             })[0];
-        if (table && table.id) {
-            table = simpleObj(table);
-        }
-        return simpleObj(table);
+        return (table && table.id) ? simpleObj(table) : undefined;
     };
     const getTableItems = ({ query: query = '', tbl: tbl = '', msg: msg } = {}) => {
-        let item = getObjOrNull('tableitem', query);
+        let item = query;
+        if (typeof query !== 'string') return (item && item.id && initialization) ? simpleObj(item) : item;
+        item = getObjOrNull('tableitem', query);
         let table;
         if (tbl) {
             table = typeof tbl === 'string'
@@ -987,37 +990,37 @@ const Fetch = (() => { //eslint-disable-line no-unused-vars
         let lib = {
             campaign: () => Campaign(),
             // card
-            character: () => getChar({ query: o.id, msg: { playerid: getFirstGM().id } }),
+            character: () => getChar({ query: o }),
             custfx: () => getCustFx({ query: o.id }),
             // deck
             // door
-            handout: () => getHandout({ query: o.id, msg: { playerid: getFirstGM().id } }),
+            handout: () => getHandout({ query: o }),
             graphic: () => getGraphic({ query: o.id, pageid: o.pageid }),
             // macro
             marker: () => getMarker({ query: JSON.parse(Campaign().get('token_markers'))[0].tag }),
             page: () => getPage({ query: o.id }),
             // path
             // pathv2
-            pin: () => getPin({ query: o.id, msg: { playerid: getFirstGM().id } }),
+            pin: () => getPin({ query: o }),
             // player
-            rollabletable: () => getRollableTable({ query: o.id, msg: { playerid: getFirstGM().id } }),
+            rollabletable: () => getRollableTable({ query: o }),
             status: () => {
                 let cmarkers = campMarkers('tag');
                 let source = findObjs({ type: 'graphic' }).filter(g => g.get('statusmarkers').length && g.get('statusmarkers').split(/\s*,\s*/).every(s => cmarkers.includes(s)))[0];
                 if (!source || !source.id) { return; }
                 let query = source.get('statusmarkers').split(/\s*,\s*/)[0].split(/::/)[0];
-                let m = { playerid: getFirstGM().id };
-                return getStatus({ source, query, msg: m });
+                return getStatus({ source, query });
             },
             tableitem: () => {
-                return getTableItems({ query: o.id,/* tbl: o.rollabletableid,*/ msg: { playerid: getFirstGM().id } })
+                return getTableItems({ query: o })
             },
             tag: () => {
-                let o = findObjs({ type: 'character' }).filter(c => c.get('tags').length)[0] ||
-                    findObjs({ type: 'handout' }).filter(h => h.get('tags').length)[0];
-                return o
-                    ? getTag({ oid: o.id, otype: o.get('type'), query: o.get('tags')[0], pid: getFirstGM().id })
-                    : { is: 'no', count: 0 };
+                return { type: 'tag', is: 'no', count: 0 };
+                // o = findObjs({ type: 'character' }).filter(c => c.get('tags').length)[0] ||
+                //     findObjs({ type: 'handout' }).filter(h => h.get('tags').length)[0];
+                // return o
+                //     ? getTag({ oid: o.id, otype: o.get('type'), query: o.get('tags')[0], pid: getFirstGM().id })
+                //     : { type: 'tag', is: 'no', count: 0 };
 
             },
             // text
@@ -2021,7 +2024,10 @@ const Fetch = (() => { //eslint-disable-line no-unused-vars
         html = Messenger.Html();
         css = Messenger.Css();
         HE = Messenger.HE;
+
+        initialization = true;
         buildPropContainers();
+        initialization = false;
 
         on('chat:message', handleConfig);
         on('chat:message', handlePropReport);

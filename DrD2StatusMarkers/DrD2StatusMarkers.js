@@ -9,8 +9,8 @@
 var DrD2StatusMarkers = DrD2StatusMarkers || (function() {
     'use strict';
     
-    const version = '0.1.4';
-    const lastUpdate = 1739435813976;
+    const version = '0.1.5';
+    const lastUpdate = 1781162585805;
     const markerAttributes = ['body_scarred', 'spirit_scarred', 'influence_scarred', 'danger', 'advantages', 'companion_bond_scarred', 'load'];
     const markerMap = {
         body_scarred: 'RED',
@@ -20,7 +20,7 @@ var DrD2StatusMarkers = DrD2StatusMarkers || (function() {
         advantages: 'BLK',
         companion_bond_scarred: 'GRY',
         load: 'load'
-    };
+    },
     
     checkInstall = function () {
         log(`-=> DrD2StatusMarkers v${version} <=- [${new Date(lastUpdate)}]`);

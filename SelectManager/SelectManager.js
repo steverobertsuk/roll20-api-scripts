@@ -3,8 +3,8 @@
 Name            :   SelectManager
 GitHub          :   https://github.com/TimRohr22/Cauldron/tree/master/SelectManager
 Roll20 Contact  :   timmaugh && The Aaron
-Version         :   1.1.13
-Last Update     :   27 DEC 2025
+Version         :   1.1.15
+Last Update     :   23 JUN 2026
 =========================================================
 */
 var API_Meta = API_Meta || {};
@@ -16,12 +16,12 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
     //		VERSION
     // ==================================================
     const apiproject = 'SelectManager';
-    const version = '1.1.13';
+    const version = '1.1.15';
     const schemaVersion = 0.4;
     const apilogo = 'https://i.imgur.com/ewyOzMU.png';
     const apilogoalt = 'https://i.imgur.com/3U8c9rE.png'
     API_Meta[apiproject].version = version;
-    const vd = new Date(1766852681848);
+    const vd = new Date(1782227947459);
     const versionInfo = () => {
         log(`\u0166\u0166 ${apiproject} v${API_Meta[apiproject].version}, ${vd.getFullYear()}/${vd.getMonth() + 1}/${vd.getDate()} \u0166\u0166 -- offset ${API_Meta[apiproject].offset}`);
         if (!state.hasOwnProperty(apiproject) || state[apiproject].version !== schemaVersion) {
@@ -231,7 +231,7 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
         if (msg.playerid === 'API') msg.playerid = preservedMsgObj[maintrigger].playerid;
         let pageid = getPageForPlayer(msg.playerid);
         let qrx = RX(query);
-        let alltokens = [...findObjs({ type: 'graphic', pageid: pageid }), ...findObjs({ type: 'text', pageid: pageid }), ...findObjs({ type: 'path', pageid: pageid })]
+        let alltokens = [...findObjs({ type: 'graphic', id: query }), ...findObjs({ type: 'graphic', pageid: pageid }), ...findObjs({ type: 'text', pageid: pageid }), ...findObjs({ type: 'path', pageid: pageid })]
             .filter(t => t.get('layer') === 'objects' || asGM(msg));
         if (owner) {
             alltokens = alltokens.filter(t => asGM(msg) || playersCanUseIDs() || playerCanControl(t, msg.playerid));

@@ -27,8 +27,8 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 	*/
 
 	const APINAME = "ScriptCards";
-	const APIVERSION = "3.0.20";
-	const NUMERIC_VERSION = "300200"
+	const APIVERSION = "3.0.23d";
+	const NUMERIC_VERSION = "300234"
 	const APIAUTHOR = "Kurt Jaegers";
 	const debugMode = false;
 
@@ -731,16 +731,29 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 						cardContent += "}";
 					}
 
-					var libraries = cardContent.match(/\+\+\+.+?\+\+\+/g);
+					var libraries = cardContent.match(/\+\+\+[\s\S]*?\+\+\+(?=(?:(?:(?!\$\{|\$\})[\s\S])*\$\{(?:(?!\$\{|\$\})[\s\S])*\$\})*(?:(?!\$\{|\$\})[\s\S])*$)/g);
 					if (libraries) {
 						cardContent = insertLibraryContent(cardContent, libraries[0].replace(/\+\+\+/g, ""));
-						cardContent = cardContent.replace(/\+\+\+.+?\+\+\+/g, "")
+						//cardContent = cardContent.replace(/\+\+\+(?=(?:(?:(?!\$\{|\$\})[\s\S])*\$\{(?:(?!\$\{|\$\})[\s\S])*\$\})*(?:(?!\$\{|\$\})[\s\S])*$)/g, "")
+						cardContent = removeLibraryBlocks(cardContent);
 					}
 
 					// Split the card into an array of tag-based (--) lines
-					let cardWork = cardContent.match(/\{\{(.*?)\}\}/gis)
-					if (cardWork && cardWork[0]) {
-						var cardLines = cardWork[0].substring(2, cardWork[0].length - 3).split("--")
+					//let cardWork = cardContent.match(/\{\{(.*?)\}\}/gis)
+					let cardWork = getFirstOutermostDoubleBraceBlock(cardContent);
+					//cardWork = cardWork.trim().slice(2, cardWork.length - 2);
+					cardWork = cardWork.trim().slice(2, -2);
+					if (cardWork) {
+						cardWork = cardWork.replaceAll("!{!{", "{{").replaceAll("!}!}", "}}");
+						//var cardLines = cardWork[0].substring(2, cardWork[0].length - 3).split("--")
+						var cardLines;
+						if ((cardWork.indexOf("$}") > -1) && (cardWork.indexOf("${") > -1)) {
+							cardLines = cardWork
+								.substring(2, cardWork.length - 3)
+								.split(/--(?=(?:(?:(?!\$\{|\$\})[\s\S])*\$\{(?:(?!\$\{|\$\})[\s\S])*\$\})*(?:(?!\$\{|\$\})[\s\S])*$)/);
+						} else {
+							cardLines = cardWork.split("--");
+						}
 					}
 					//var cardLines = cardContent.match(/\{\{(.*?)\}\}/gis) ? (" " + cardContent.match(/\{\{(.*?)\}\}/gis)[0]).substring(2,-2).split("--") : []
 				}
@@ -1148,6 +1161,10 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 		if (state[APINAME].triggersenabled == undefined) { state[APINAME].triggersenabled = true; }
 		if (state[APINAME].playerscandelete == undefined) { state[APINAME].playerscandelete = false; }
 
+		if (APIVERSION.indexOf("EXPERIMENTAL") !== -1) {
+			sendChat(APINAME, "/w gm " + APINAME + " version " + APIVERSION + " initializing. Warning: This version is experimental and may contain bugs. Use with caution.");
+		}
+
 		reload_template_mule();
 
 		const findBioMule = findObjs({ _type: "character", name: "ScriptCards_BioMule" })[0];
@@ -1206,7 +1223,9 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 				handleAbilityTrigger('change:graphic', (obj, prev) => {
 					let replacement = "";
 					for (const property in prev) {
-						replacement += ` ${getSafeTriggerString("GraphicOld" + property, prev[property])} ${getSafeTriggerString("GraphicNew" + property, obj.get(property))} `;
+						if (property !== "gmnotes" && property !== "notes" && property !== "bio") {
+							replacement += ` ${getSafeTriggerString("GraphicOld" + property, prev[property])} ${getSafeTriggerString("GraphicNew" + property, obj.get(property))} `;
+						}
 					}
 					return replacement;
 				});
@@ -1410,8 +1429,15 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 		if (content === undefined) { return content }
 		if (!(typeof content.match == 'function')) { return content }
 		content = content.replace(/\[&zwnj;/g, "[")
-		while (content.match(/\[(?:[\$|\&|\@|\%|\*|\~|\=|\:|\?])[^\[\]]*?(?!\.+[\[])(\])/g) != null) {
-			var thisMatch = content.match(/\[(?:[\$|\&|\@|\%|\*|\~|\=|\:|\?])[^\[\]]*?(?!\.+[\[])(\])/g)[0];
+		var rexMatch;
+		if (content.indexOf("${") != -1 && content.indexOf("$}") != -1) {
+			rexMatch = /\[(?:[\$|\&|\@|\%|\*|\~|\=|\:|\?])[^\[\]]*?(?!\.+[\[])(\])/g
+		} else {
+			rexMatch = /(?=(?:(?:(?!\$\{|\$\})[\s\S])*\$\{(?:(?!\$\{|\$\})[\s\S])*\$\})*(?:(?!\$\{|\$\})[\s\S])*$)\[(?:[\$&@%\*~=:\?])[^\[\]]*?(?!\.+[\[])(\])/g
+		}
+		//while (content.match(/\[(?:[\$|\&|\@|\%|\*|\~|\=|\:|\?])[^\[\]]*?(?!\.+[\[])(\])/g) != null) {
+		while (content.match(rexMatch) != null) {
+			var thisMatch = content.match(rexMatch)[0];
 			var replacement = "";
 			switch (thisMatch.charAt(1)) {
 				case "&":
@@ -1825,6 +1851,7 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 						var returnID = false;
 
 						var attrName = workString.substring(workString.indexOf(":") + 1, workString.length - 1);
+
 						if (attrName.indexOf(":::") >= 0) {
 							defaultValue = attrName.substring(attrName.indexOf(":::") + 3, attrName.length);
 							attrName = attrName.substring(0, attrName.indexOf(":::"))
@@ -1837,6 +1864,14 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 								character = getObj("character", token.get("represents"));
 							}
 						}
+						/*
+						if (character != null && is2024Sheet(character.id)) {
+							if (!(attrName.startsWith("c-") || attrName.startsWith("b-"))) {
+								attrName = "b-" + attrName;
+								log(`Assuming reference to bar attribute for 2024 sheet and modifying attribute name to ${attrName}`)
+							}
+						}
+						*/
 						if (character != null) {
 							if (attrName.endsWith("^")) {
 								attrName = attrName.substring(0, attrName.length - 1);
@@ -1973,9 +2008,13 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 							var propertyName = objectInfo[3];
 							var thisObj = getObj(objectType, objectID);
 							if (thisObj != null && !(propertyName == "action")) {
-								replacement = thisObj.get(propertyName) || "";
+								if (bioFields[propertyName.toLowerCase()] == 1 || propertyName.toLowerCase() == "defaulttoken") {
+									replacement = await getBioField(thisObj, propertyName) || "";
+								} else {
+									replacement = thisObj.get(propertyName) || "";
+								}
 							} else {
-								replacement = ""
+								replacement = "";
 							}
 							if (thisObj != null && objectType == "player" && propertyName.toLowerCase() == "isgm") {
 								replacement = (playerIsGM(thisObj.id)) ? 1 : 0
@@ -2068,6 +2107,10 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 			if (failCount > failLimit) return content;
 		}
 		return content;
+	}
+
+	function stripEscapmentMarkers(content) {
+		return content.replaceAll("${", "").replaceAll("$}", "");
 	}
 
 	function getLineTag(line, linenum, logerror) {
@@ -2880,9 +2923,71 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 		return repRowIds;
 	}
 
-	function getSectionAttrs(charid, entryname, sectionname, searchtext, fuzzy) {
+	function getSectionAttrs(charid, entryname, sectionname, searchtext, fuzzy, joiner = "|") {
 		var return_set = [];
 		var char_attrs = findObjs({ type: "attribute", _characterid: charid });
+		try {
+			var action_prefix = undefined;
+			if (!fuzzy) {
+				for (let i = 0; i < char_attrs.length; i++) {
+					let attr = char_attrs[i];
+					let attrName = attr.get("name");
+					let attrCurrent = attr.get("current");
+					if (attrName.startsWith(sectionname) && attrName.endsWith(searchtext) && attrCurrent == entryname) {
+						action_prefix = attrName.slice(0, -searchtext.length);
+						break;
+					}
+				}
+			} else {
+				var thisRegex = new RegExp(entryname, "i");
+				for (let i = 0; i < char_attrs.length; i++) {
+					let attr = char_attrs[i];
+					let attrName = attr.get("name");
+					let attrCurrent = attr.get("current");
+					if (attrName.startsWith(sectionname) && attrName.match(searchtext) && attrCurrent.match(thisRegex)) {
+						action_prefix = attrName.slice(0, -searchtext.length);
+						break;
+					}
+				}
+			}
+			if (!action_prefix) {
+				return return_set;
+			}
+		} catch {
+			return return_set;
+		}
+
+		try {
+			action_attrs = [];
+			for (let i = 0; i < char_attrs.length; i++) {
+				if (char_attrs[i].get("name").startsWith(action_prefix)) {
+					action_attrs.push(char_attrs[i]);
+				}
+			}
+		} catch {
+			return return_set;
+		}
+
+		for (let i = 0; i < action_attrs.length; i++) {
+			let z = action_attrs[i];
+			if (z.get("name")) {
+				return_set.push(z.get("name").toString().replace(action_prefix, "") + "|" + z.get("current").toString().replace(/(?:\r\n|\r|\n)/g, "<br>").replace("@{", "").replace("}", ""));
+				return_set.push(z.get("name").toString().replace(action_prefix, "") + "_max|" + z.get("max").toString());
+			}
+		}
+
+		var PrefixEntry = "xxxActionIDxxxx" + joiner + action_prefix.replace(sectionname + "_", "");
+		PrefixEntry = PrefixEntry.substring(0, PrefixEntry.length - 1);
+
+		return_set.unshift(PrefixEntry);
+
+		return (return_set);
+	}
+
+	function getSectionAttrsEx(charid, entryname, sectionname, searchtext, fuzzy, joiner = "|") {
+		var return_set = [];
+		var char_attrs = findObjs({ type: "attribute", _characterid: charid });
+
 		try {
 			if (!fuzzy) {
 				var action_prefix = char_attrs
@@ -2912,20 +3017,15 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 
 		action_attrs.forEach(function (z) {
 			if (z.get("name")) {
-				return_set.push(z.get("name").toString().replace(action_prefix, "") + "|" + z.get("current").toString().replace(/(?:\r\n|\r|\n)/g, "<br>").replace("@{", "").replace("}", ""));
-				return_set.push(z.get("name").toString().replace(action_prefix, "") + "_max|" + z.get("max").toString());
+				return_set.push(z.get("name").toString().replace(action_prefix, "") + joiner + z.get("current").toString().replace(/(?:\r\n|\r|\n)/g, "<br>").replace("@{", "").replace("}", ""));
+				return_set.push(z.get("name").toString().replace(action_prefix, "") + "_max" + joiner + z.get("max").toString());
 			}
 		})
-
-		var PrefixEntry = "xxxActionIDxxxx|" + action_prefix.replace(sectionname + "_", "");
-		PrefixEntry = PrefixEntry.substring(0, PrefixEntry.length - 1);
-
-		return_set.unshift(PrefixEntry);
 
 		return (return_set);
 	}
 
-	function getSectionAttrsByID(charid, sectionname, sectionID) {
+	function getSectionAttrsByID(charid, sectionname, sectionID, joiner = "|") {
 		var return_set = [];
 		var action_prefix = sectionname + "_" + sectionID + "_";
 
@@ -2938,12 +3038,34 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 
 		action_attrs.forEach(function (z) {
 			try {
-				return_set.push(z.get("name").replace(action_prefix, "") + "|" + z.get("current").toString().replace(/(?:\r\n|\r|\n)/g, "<br>"));//.replace(/[\[\]\@]/g, " "));
-				return_set.push(z.get("name").replace(action_prefix, "") + "_max|" + z.get("max").toString());
+				return_set.push(z.get("name").replace(action_prefix, "") + joiner + z.get("current").toString().replace(/(?:\r\n|\r|\n)/g, "<br>"));//.replace(/[\[\]\@]/g, " "));
+				return_set.push(z.get("name").replace(action_prefix, "") + "_max" + joiner + z.get("max").toString());
 				// eslint-disable-next-line no-empty
 			} catch { log(`Attribute lookup error parsing ${z.get("name'")}`) }
 		})
 		return (return_set);
+	}
+
+	function copyRepeatingSectionRow(destCharacter, repeatingSectionName, repeatingSection, delimiter, destRepeatinSection) {
+		let newRowID = generateRowID();
+		stringVariables["SC_LAST_CREATED_ROWID"] = newRowID;
+
+		for (let x = 0; x < repeatingSection.length; x += 2) {
+			try {
+				let attrName = repeatingSection[x].split(delimiter)[0].trim();
+				let attrValue = repeatingSection[x].split(delimiter)[1].trim();
+				let attrMax = repeatingSection[x + 1].split(delimiter)[1].trim();
+				let newAttribute = createObj("attribute", {
+					name: `${destRepeatinSection}_${newRowID}_${attrName}`,
+					_characterid: destCharacter.id,
+					current: "",
+					max: attrMax
+				})
+				newAttribute.setWithWorker({ current: attrValue });
+			} catch (err) {
+				log(`Error processing repeating section row ${x}: ${err}`);
+			}
+		}
 	}
 
 	function rollOnRollableTable(tableName) {
@@ -4213,6 +4335,7 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 										let settingName = setting.shift();
 										let settingValue = setting.join(":");
 										if (settingValue) {
+											settingValue = settingValue.trim();
 											if (settingValue.startsWith('"') && settingValue.endsWith('"')) {
 												settingValue = settingValue.substring(1, settingValue.length - 1);
 											}
@@ -4238,20 +4361,29 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 									break;
 
 								case "t": {
-									let regexSplit = /\|(?=(?:[^"]*"[^"]*")*[^"]*$)/
+									let regexSplit = /\|(?=(?:[^"]*"[^"]*")*[^"]*$)(?=(?:(?:(?!\$\{|\$\})[\s\S])*\$\{(?:(?!\$\{|\$\})[\s\S])*\$\})*(?:(?!\$\{|\$\})[\s\S])*$)/
 									let settings = thisContent.split(regexSplit);
 									let tProps = {}
-									for (let x = 0; x < settings.length; x++) {
-										//log(`Setting ${x} is ${settings[x]}`)
-										let setting = settings[x].match(/(".*?"|[^":\s]+)(?=\s*:|\s*$)/g);
-										if (setting[1]) {
-											if (setting[1].startsWith('"') && setting[1].endsWith('"')) {
-												setting[1] = setting[1].substring(1, setting[1].length - 1);
+									if (settings) {
+										for (let x = 0; x < settings.length; x++) {
+											if (settings[x]) {
+												let setting = settings[x].match(/(".*?"|[^":\s]+)(?=\s*:|\s*$)/g);
+												let settingName = setting[0];
+												let settingValue = settings[x].substring(settings[x].indexOf(":") + 1);
+
+												if (settingName) {
+													if (settingValue.startsWith('"') && settingValue.endsWith('"')) {
+														settingValue = settingValue.substring(1, settingValue.length - 1);
+													}
+													if (settingName.startsWith("t-") || settingName.startsWith("T-")) {
+														settingName = settingName.substring(2);
+													}
+													if (settingName.toLowerCase() === "imgsrc") {
+														settingValue = getCleanImgsrc(settingValue.replaceAll("\\\"", ""));
+													}
+													tProps[settingName] = getSafeTokenProperty(settingName, stripEscapmentMarkers(settingValue));
+												}
 											}
-											if (setting[0].startsWith("t-") || setting[0].startsWith("T-")) {
-												setting[0] = setting[0].substring(2);
-											}
-											tProps[setting[0]] = getSafeTokenProperty(setting[0], setting[1]);
 										}
 									}
 									if (tProps["subtype"] == undefined) { tProps["subtype"] = "token"; }
@@ -4410,6 +4542,19 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 							}
 							break;
 
+						case "x": {
+							// object deletion - currently tokens only
+							log(`ScriptCards: Attempting to delete object with id ${thisTag.substring(3)} from script run by ${stringVariables.SendingPlayerName}`);
+							var tokenID = thisTag.substring(3);
+							if (tokenID.toLowerCase() == "s" && cardParameters.sourcetoken) { tokenID = cardParameters.sourcetoken; }
+							if (tokenID.toLowerCase() == "t" && cardParameters.targettoken) { tokenID = cardParameters.targettoken; }
+							var theToken = getObj("graphic", tokenID);
+							if (theToken) {
+								log(`ScriptCards: Deleting token with id ${theToken.id} from script run by ${stringVariables.SendingPlayerName}`);
+								theToken.remove();
+							}
+						}
+
 						case "h": {
 							var handoutID = thisTag.substring(3);
 							let regexSplit = /\|(?=(?:[^"]*"[^"]*")*[^"]*$)/
@@ -4493,7 +4638,10 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 							var tokenID = thisTag.substring(3);
 							if (tokenID.toLowerCase() == "s" && cardParameters.sourcetoken) { tokenID = cardParameters.sourcetoken; }
 							if (tokenID.toLowerCase() == "t" && cardParameters.targettoken) { tokenID = cardParameters.targettoken; }
-							let settings = thisContent.split(/(?<![\\\\])\|/);
+							let regexSplit = /\|(?=(?:[^"]*"[^"]*")*[^"]*$)(?=(?:(?:(?!\$\{|\$\})[\s\S])*\$\{(?:(?!\$\{|\$\})[\s\S])*\$\})*(?:(?!\$\{|\$\})[\s\S])*$)/
+							let settings = thisContent.split(regexSplit);
+							log(`Settings for token modification: ${settings}`)
+							//let settings = thisContent.split(/(?<![\\\\])\|/);
 							let theToken = getObj("graphic", tokenID);
 							let prevTok = JSON.parse(JSON.stringify(theToken));
 
@@ -4506,6 +4654,7 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 										settingName = settingName.substring(2);
 									}
 									let settingValue = thisSetting.join(':').replace(/\\\\\|/gi, "|");
+									settingValue = stripEscapmentMarkers(settingValue);
 
 									if (settingName.toLowerCase() == "night_vision_effect" && (settingValue.trim().toLowerCase() == "dimming")) {
 										settingValue = "Dimming_0"
@@ -4882,6 +5031,9 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 			}
 			rowData = processInlineFormatting(rowData, cardParameters, false);
 			rawRowData = processInlineFormatting(rawRowData, cardParameters, true);
+
+			rowData = stripEscapmentMarkers(rowData);
+			rawRowData = stripEscapmentMarkers(rawRowData);
 
 			thisTag.charAt(0) == "+" ? outputLines.push(rowData) : gmonlyLines.push(rowData)
 			thisTag.charAt(0) == "+" ? bareoutputLines.push(rawRowData) : null
@@ -5389,11 +5541,82 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 					}
 					break;
 
+				case "repeatingrow":
+					var variableName = thisTag.substring(1);
+					if (params.length >= 6) {
+						if (params[1].toLowerCase() == "copybyindex") {
+							let sourceCharacter = getObj("character", params[2]);
+							let destCharacter = getObj("character", params[3]);
+							let section = params[4];
+							let sourceRow = params[5];
+							let destRepeatinSection = section;
+							if (params[6]) { destRepeatinSection = params[6]; }
+							repeatingSectionIDs = getRepeatingSectionIDs(params[2], params[4]);
+							if (repeatingSectionIDs) {
+								repeatingIndex = Number(sourceRow);
+								repeatingCharID = sourceCharacter.id;
+								repeatingSectionName = section;
+								fillCharAttrs(findObjs({ _type: 'attribute', _characterid: repeatingCharID }));
+								repeatingSection = getSectionAttrsByID(repeatingCharID, repeatingSectionName, repeatingSectionIDs[repeatingIndex], "-|-");
+
+								copyRepeatingSectionRow(destCharacter, repeatingSectionName, repeatingSection, "-|-", destRepeatinSection);
+							}
+						}
+					}
+
+					if (params.length >= 7) {
+						if (params[1].toLowerCase() == "copybyfieldmatch") {
+							let sourceCharacter = getObj("character", params[2]);
+							let destCharacter = getObj("character", params[3]);
+							let section = params[4];
+							let matchField = params[5];
+							let matchValue = params[6];
+							let destRepeatinSection = section;
+							if (params[7]) { destRepeatinSection = params[7]; }
+							repeatingSectionIDs = getRepeatingSectionIDs(params[2], params[4]);
+							if (repeatingSectionIDs) {
+								repeatingCharID = sourceCharacter.id;
+								repeatingSectionName = section;
+								fillCharAttrs(findObjs({ _type: 'attribute', _characterid: repeatingCharID }));
+								repeatingSection = getSectionAttrsEx(sourceCharacter.id, matchValue, section, matchField, true, "-|-");
+								if (repeatingSection) {
+									copyRepeatingSectionRow(destCharacter, repeatingSectionName, repeatingSection, "-|-", destRepeatinSection);
+								} else {
+								}
+							} else {
+								log(`DEBUG: repeatingSectionIDs not found`);
+							}
+						}
+					}
+					break;
+
 				case "turnorder":
 					var variableName = thisTag.substring(1);
 					if (params.length >= 2) {
 						if (params[1].toLowerCase() == "clear") {
 							Campaign().set("turnorder", "");
+						}
+						if ((params[1].toLowerCase() == "next") || params[1].toLowerCase() == "advance") {
+							let turnorder = [];
+							if (Campaign().get("turnorder") !== "") {
+								turnorder = JSON.parse(Campaign().get("turnorder"));
+							}
+							if (turnorder.length > 0) {
+								let currentTurn = turnorder.shift(); // Remove first element
+								turnorder.push(currentTurn); // Add it to the end
+								Campaign().set("turnorder", JSON.stringify(turnorder));
+							}
+						}
+						if ((params[1].toLowerCase() == "previous") || params[1].toLowerCase() == "rewind") {
+							let turnorder = [];
+							if (Campaign().get("turnorder") !== "") {
+								turnorder = JSON.parse(Campaign().get("turnorder"));
+							}
+							if (turnorder.length > 0) {
+								let lastTurn = turnorder.pop(); // Remove last element
+								turnorder.unshift(lastTurn); // Add it to the beginning
+								Campaign().set("turnorder", JSON.stringify(turnorder));
+							}
 						}
 						if (params[1].toLowerCase() == "getcurrentactor") {
 							var turnorder = [];
@@ -7536,6 +7759,68 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 		return extractKeyValuePairs(obj);
 	}
 
+	function is2024Sheet(charID) {
+		let char = getObj("character", charID);
+		if (char) {
+			return char.get("charactersheetname") === "dnd2024byroll20"
+		} else {
+			return false;
+		}
+	}
+
+	function getFirstOutermostDoubleBraceBlock(text) {
+		let depth = 0;
+		let start = -1;
+		let inProtectedBlock = false;
+
+		for (let i = 0; i < text.length; i++) {
+			const two = text.slice(i, i + 2);
+
+			// Enter ${ ... $} protected block.
+			// While in this mode, {{ and }} are ignored completely.
+			if (!inProtectedBlock && two === "${") {
+				inProtectedBlock = true;
+				i++;
+				continue;
+			}
+
+			// Exit ${ ... $} protected block.
+			if (inProtectedBlock && two === "$}") {
+				inProtectedBlock = false;
+				i++;
+				continue;
+			}
+
+			// Ignore everything inside ${ ... $}
+			if (inProtectedBlock) {
+				continue;
+			}
+
+			// Start or nested {{
+			if (two === "{{") {
+				if (depth === 0) {
+					start = i;
+				}
+
+				depth++;
+				i++;
+				continue;
+			}
+
+			// End }}
+			if (two === "}}" && depth > 0) {
+				depth--;
+				i++;
+
+				if (depth === 0 && start !== -1) {
+					return text.slice(start, i + 1);
+				}
+			}
+		}
+
+		return null;
+	}
+
 	function extractKeyValuePairs(obj, prefix = '') {
 		let result = [];
 
@@ -7559,6 +7844,54 @@ const ScriptCards = (async () => { // eslint-disable-line no-unused-vars
 		}
 
 		return result;
+	}
+
+	function removeLibraryBlocks(text) {
+		const protectedBlocks = [];
+
+		// Protect ${ ... $} blocks
+		text = text.replace(/\$\{[\s\S]*?\$\}/g, match => {
+			const placeholder = `__PROTECTED_BLOCK_${protectedBlocks.length}__`;
+			protectedBlocks.push(match);
+			return placeholder;
+		});
+
+		// Remove +++ ... +++ blocks outside protected areas
+		text = text.replace(/\+\+\+[\s\S]*?\+\+\+/g, "");
+
+		// Restore protected blocks
+		text = text.replace(/__PROTECTED_BLOCK_(\d+)__/g, (_, index) => {
+			return protectedBlocks[Number(index)];
+		});
+
+		return text;
+	}
+
+	function NewGetAttrByName(characterId, attrName, valueType) {
+		if (!characterId || !attrName) {
+			return undefined;
+		}
+
+		let attrs = findObjs({
+			_type: "attribute",
+			_characterid: characterId
+		}) || [];
+
+		let targetName = String(attrName).toLowerCase();
+		let attrObj = attrs.find(function (attr) {
+			let name = attr.get("name");
+			return name && String(name).toLowerCase() === targetName;
+		});
+
+		if (!attrObj) {
+			return undefined;
+		}
+
+		if (valueType && String(valueType).toLowerCase() === "max") {
+			return attrObj.get("max");
+		}
+
+		return attrObj.get("current");
 	}
 })();
 
