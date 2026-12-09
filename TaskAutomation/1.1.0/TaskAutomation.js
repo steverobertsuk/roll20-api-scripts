@@ -5,7 +5,7 @@
  * Name: TaskAutomation
  * Script: TaskAutomation.js
  * Version: 1.1.0
- * Built: 2026-12-09T16:34:56.512Z
+ * Built: 2026-12-09T17:46:20.537Z
  */
 const TaskAutomationMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const TaskAutomationMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TaskAutomation';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T16:34:56.512Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T17:46:20.537Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -3448,17 +3448,21 @@ const TaskAutomationMod = (() => {
 
   // Aligned buttons (house rule, 2026-12-09; Blood and Honor's method): every
   // button in a grid or a column of rows has the same width and height and lines
-  // up with its neighbours. The table cell draws the button, so all cells of a
-  // row share one height; widths are fixed, so labels wrap instead of widening a
-  // button (they are never cut short); and the height is set once per card from
-  // the longest label, so a wrapped label does not leave the others shorter.
+  // up with its neighbours. Each button is a one-cell table with a set height,
+  // inside a cell of a fixed width: labels wrap instead of widening a button
+  // (they are never cut short), the height is set once per table from the
+  // longest label so a wrapped label does not leave the others shorter, and a
+  // row made taller by its text does not stretch the button. Live-checked fixes
+  // from Blood and Honor (48d4fe63, 528f21ca).
 
-  // Usable width of a chat card's body and of the Dashboard handout, and a
-  // character's width at the buttons' font size, used to guess how many lines a
-  // label needs.
+  // Usable width of a chat card's body and of the Dashboard handout; the usual
+  // character width at the buttons' font size (lower-case letters and digits,
+  // measured in Roll20, rounded up); and the border and padding around a
+  // button's text. Used to guess how many lines a label needs.
   const CHAT_BODY_PX = 250;
   const HANDOUT_BODY_PX = 600;
-  const CHAR_PX = 6.5;
+  const CHAR_PX = 7.2;
+  const BUTTON_TEXT_INSET_PX = 12;
   const BUTTON_LINE_EM = 1.35;
   const BUTTON_CELL_PAD_EM = 0.45;
 
@@ -3467,8 +3471,12 @@ const TaskAutomationMod = (() => {
   const STACK_BUTTON_PX = 110;
 
   // Rows and grids use the same spacing, so their buttons share a right-hand edge.
+  // Every table and cell sets border:none, as Roll20's handout styles otherwise
+  // draw a white frame round each one.
   const BUTTON_TABLE_STYLE =
-    'width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0';
+    'width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0;border:none';
+  const INNER_TABLE_STYLE =
+    'width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;margin:0;border:none';
 
   // The colours of each kind of button.
   const BUTTON_TONES = {
@@ -3589,6 +3597,55 @@ const TaskAutomationMod = (() => {
     };
   }
 
+  /** Character widths in pixels in a chat button, by kind (Proxima Nova at 12.3 px, measured in Roll20). */
+  const CHAR_WIDTHS = [
+    [/[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/, 12.5],
+    [/[ijlI.,:;'!|]/, 3],
+    [/[\sftr()[\]\-1]/, 4.2],
+    [/[mwMWOQ%≤✕@…]/, 10.5],
+    [/[A-Z]/, 8.8],
+  ];
+
+  /**
+   * Guesses a character's width in pixels in a chat button, rounded up a little.
+   *
+   * @param {string} c One character.
+   * @returns {number} Width in pixels.
+   */
+  function charWidth(c) {
+    const kind = CHAR_WIDTHS.find(([pattern]) => pattern.test(c));
+    return kind ? kind[1] : CHAR_PX;
+  }
+
+  /**
+   * Guesses how many lines a label takes in a button whose text area is `room`
+   * pixels wide, wrapping between words as the browser does (and inside a word
+   * that is longer than a line).
+   *
+   * @param {string} text Label.
+   * @param {number} room Text width in pixels.
+   * @returns {number} Lines, at least 1.
+   */
+  function textLines(text, room) {
+    const space = charWidth(' ');
+    let lines = 1;
+    let used = 0;
+    for (const word of text.split(/\s+/).filter(Boolean)) {
+      const width = Array.from(word).reduce((sum, c) => sum + charWidth(c), 0);
+      const needed = used ? used + space + width : width;
+      if (needed <= room) {
+        used = needed;
+      } else if (width <= room) {
+        lines += used ? 1 : 0;
+        used = width;
+      } else {
+        lines += (used ? 1 : 0) + Math.ceil(width / room) - 1;
+        used = width % room;
+      }
+    }
+    return lines;
+  }
+
   /**
    * Guesses how many lines the longest label needs in a button of a given width.
    *
@@ -3597,13 +3654,16 @@ const TaskAutomationMod = (() => {
    * @returns {number} Lines, at least 1.
    */
   function buttonLines(buttons, widthPx) {
-    const perLine = Math.max(3, Math.floor((widthPx - 10) / CHAR_PX));
-    const lengths = buttons.filter((b) => b && typeof b === 'object').map((b) => b.label.length);
-    return Math.max(1, ...lengths.map((n) => Math.ceil(n / perLine)));
+    const room = Math.max(20, widthPx - BUTTON_TEXT_INSET_PX);
+    const lines = buttons
+      .filter((b) => b && typeof b === 'object')
+      .map((b) => textLines(b.label, room));
+    return Math.max(1, ...lines);
   }
 
   /**
-   * Draws one button as a table cell.
+   * Draws one button: a cell of the layout's width holding a one-cell table of
+   * the set height, so a row made taller by its text does not stretch it.
    *
    * @param {object} b Button from button().
    * @param {{lines: number, width?: string, colspan?: number}} layout Height in lines, width and span.
@@ -3620,10 +3680,7 @@ const TaskAutomationMod = (() => {
       'text-align:center',
       'vertical-align:middle',
       `height:${height}em`,
-      width ? `width:${width}` : '',
-    ]
-      .filter(Boolean)
-      .join(';');
+    ].join(';');
     const anchor = [
       `color:${tone.text}`,
       'background:transparent',
@@ -3640,7 +3697,20 @@ const TaskAutomationMod = (() => {
       .filter(Boolean)
       .join(';');
     const span = colspan > 1 ? ` colspan="${colspan}"` : '';
-    return `<td${span} style="${cell}"><a href="${escapeHtml(b.command)}" style="${anchor}">${escapeHtml(b.label)}</a></td>`;
+    const outer = [
+      'padding:0',
+      'border:none',
+      'vertical-align:middle',
+      width ? `width:${width}` : '',
+    ]
+      .filter(Boolean)
+      .join(';');
+    return [
+      `<td${span} style="${outer}">`,
+      `<table style="${INNER_TABLE_STYLE}"><tr>`,
+      `<td style="${cell}"><a href="${escapeHtml(b.command)}" style="${anchor}">${escapeHtml(b.label)}</a></td>`,
+      '</tr></table></td>',
+    ].join('');
   }
 
   /**
@@ -3669,7 +3739,7 @@ const TaskAutomationMod = (() => {
       }
       const cells = row.map((b) => buttonCell(b, { lines, width }));
       while (cells.length < columns) {
-        cells.push(`<td style="width:${width}"></td>`);
+        cells.push(`<td style="width:${width};border:none"></td>`);
       }
       rows.push(`<tr>${cells.join('')}</tr>`);
     }
@@ -3702,7 +3772,7 @@ const TaskAutomationMod = (() => {
     );
     const body = rows.map((row) => {
       const cells = [
-        `<td style="font-size:0.9em;vertical-align:middle;padding-right:4px">${row.labelHtml}</td>`,
+        `<td style="font-size:0.9em;vertical-align:middle;padding-right:4px;border:none">${row.labelHtml}</td>`,
       ];
       widths.forEach((w, i) => {
         const b = (row.buttons || [])[i];
@@ -3710,7 +3780,7 @@ const TaskAutomationMod = (() => {
           cells.push(buttonCell(b, { lines, width: `${w}px` }));
         } else {
           cells.push(
-            `<td style="width:${w}px;padding:0;text-align:center;vertical-align:middle">${typeof b === 'string' ? b : ''}</td>`
+            `<td style="width:${w}px;padding:0;border:none;text-align:center;vertical-align:middle">${typeof b === 'string' ? b : ''}</td>`
           );
         }
       });
@@ -3735,7 +3805,7 @@ const TaskAutomationMod = (() => {
     const lines = buttonLines(list, widthPx);
     const width = `${widthPx}px`;
     const rows = list.map((b) => `<tr>${buttonCell(b, { lines, width })}</tr>`);
-    return `<table style="border-collapse:separate;border-spacing:0 3px;margin:0">${rows.join('')}</table>`;
+    return `<table style="border-collapse:separate;border-spacing:0 3px;margin:0;border:none">${rows.join('')}</table>`;
   }
 
   /**
