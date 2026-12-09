@@ -249,62 +249,37 @@ export const handlePingCommand = async function (msg) {
  * @returns {Promise<void>}
  */
 export const handleRotateOriginCommand = async function (msg) {
-  let newIndex;
-  let aoeLinks;
-
   const { whisperString } = getCaller(msg);
-
   const cmd = msg.content.split(/\s+/);
-
-  if (cmd.length > 1) {
-    let tok;
-    let direction; // either +1 or -1
-
-    tok = msg.selected?.[0] ? getObj('graphic', msg.selected[0]._id) : undefined;
-
-    if (!tok) {
-      sendChat(scriptName, `${whisperString} You must select a token to proceed`);
+  if (cmd.length <= 1) {
+    return;
+  }
+  const tok = msg.selected?.[0] ? getObj('graphic', msg.selected[0]._id) : undefined;
+  if (!tok) {
+    sendChat(scriptName, `${whisperString} You must select a token to proceed`);
+    return;
+  }
+  //"ccw" rotates the originPt counter-clockwise; anything else clockwise
+  const direction = /ccw/i.exec(cmd[1]) ? -1 : 1;
+  const aoeLinks = getAoELinks(tok.get('id'));
+  if (!aoeLinks) {
+    return;
+  }
+  //for each link associated with selected token (could be originTok or controlTok)
+  aoeLinks.links.forEach((link, a) => {
+    //if floating AoE, rotating the origin point has no meaning (unless it is a wall, lol)
+    if (link.aoeFloat !== false && !/wall/i.exec(link.aoeType)) {
       return;
     }
+    //find new index (recycle through array of potential originPts)
+    const count = link.originPts.length;
+    link.originIndex = (((link.originIndex + direction) % count) + count) % count;
 
-    if (cmd[1].match(/ccw/i)) {
-      //rotate originPt counter-clockwise
-      direction = -1;
-    } else {
-      //default: rotate originPt clockwise
-      direction = 1;
-    }
-
-    aoeLinks = getAoELinks(tok.get('id'));
-
-    if (aoeLinks && aoeLinks.indices.length > 0) {
-      //for each link associated with selected token (could be originTok or controlTok)
-      for (let a = 0; a < aoeLinks.indices.length; a++) {
-        if (aoeLinks.links[a].aoeFloat === false || aoeLinks.links[a].aoeType.match(/wall/i)) {
-          //if floating AoE, rotating the origin point has no meaning (unless it is a wall, lol)
-
-          //find new index (recycle through array of potential originPts)
-          if (aoeLinks.links[a].originIndex + direction < 0) {
-            newIndex = aoeLinks.links[a].originPts.length - 1;
-          } else if (aoeLinks.links[a].originIndex + direction > aoeLinks.links[a].originPts.length - 1) {
-            newIndex = 0;
-          } else {
-            newIndex = aoeLinks.links[a].originIndex + direction;
-          }
-          aoeLinks.links[a].originIndex = newIndex;
-
-          //Update the State object with new origin index
-          const oTok = getObj('graphic', aoeLinks.links[a].originTokID);
-          if (!oTok) continue; //the caster token was deleted
-          const oX = oTok.get('left');
-          const oY = oTok.get('top');
-          const offsetX = aoeLinks.links[a].originPts[aoeLinks.links[a].originIndex].x - oX;
-          const offsetY = aoeLinks.links[a].originPts[aoeLinks.links[a].originIndex].y - oY;
-          //Re-draw this AoE only (it used to redraw every linked AoE with this one's offsets)
-          const thisLink = { links: [aoeLinks.links[a]], indices: [aoeLinks.indices[a]] };
-          updateMapWithAoE(thisLink, false, offsetX, offsetY);
-        }
-      }
-    }
-  }
+    const oTok = getObj('graphic', link.originTokID);
+    if (!oTok) return; //the caster token was deleted
+    const offsetX = link.originPts[link.originIndex].x - oTok.get('left');
+    const offsetY = link.originPts[link.originIndex].y - oTok.get('top');
+    //Re-draw this AoE only (it used to redraw every linked AoE with this one's offsets)
+    updateMapWithAoE({ links: [link], indices: [aoeLinks.indices[a]] }, false, offsetX, offsetY);
+  });
 };

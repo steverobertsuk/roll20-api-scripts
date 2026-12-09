@@ -11751,6 +11751,190 @@
    "-id0026": {}
   }
  },
+ "rotate a cone origin both ways": {
+  "steps": [
+   {
+    "step": "!smartaoe {{ --aoeType|cone, 60 --radius|20ft --origin|nearest }}",
+    "chat": [],
+    "logs": [],
+    "fx": [],
+    "order": [
+     [
+      "back",
+      "-id0092"
+     ],
+     [
+      "back",
+      "-id0004"
+     ],
+     [
+      "back",
+      "-id0093"
+     ]
+    ]
+   },
+   {
+    "step": "move control 525,455",
+    "chat": [],
+    "logs": [],
+    "fx": [],
+    "order": []
+   },
+   {
+    "step": "!smartrotateorigin cw",
+    "chat": [],
+    "logs": [],
+    "fx": [],
+    "order": []
+   },
+   {
+    "step": "!smartrotateorigin cw",
+    "chat": [],
+    "logs": [],
+    "fx": [],
+    "order": []
+   },
+   {
+    "step": "!smartrotateorigin ccw",
+    "chat": [],
+    "logs": [],
+    "fx": [],
+    "order": []
+   },
+   {
+    "step": "!smartrotateorigin ccw",
+    "chat": [],
+    "logs": [],
+    "fx": [],
+    "order": []
+   },
+   {
+    "step": "!smartrotateorigin ccw",
+    "chat": [],
+    "logs": [],
+    "fx": [],
+    "order": []
+   }
+  ],
+  "objects": [
+   "-id0001 character \"Wizard\" #859b8beab3bf",
+   "-id0002 attribute \"hp\" #48cba4177166",
+   "-id0003 attribute \"spell_save_dc\" #00b800f69639",
+   "-id0004 graphic \"Wizard\" 315,315 70x70 #5372b9dd503b",
+   "-id0005 character \"Goblin A\" #859b8beab3bf",
+   "-id0006 attribute \"npc\" #1b6588bb402b",
+   "-id0007 attribute \"npc_dex_save\" #61bfdcafd86c",
+   "-id0008 attribute \"dexterity_save_bonus\" #61bfdcafd86c",
+   "-id0009 attribute \"npc_resistances\" #dc481d2f81ce",
+   "-id0010 attribute \"npc_immunities\" #dc481d2f81ce",
+   "-id0011 graphic \"Goblin A\" 525,315 70x70 #390c34fbe3af",
+   "-id0012 character \"Goblin B\" #859b8beab3bf",
+   "-id0013 attribute \"npc\" #d59e8cabbe40",
+   "-id0014 attribute \"npc_dex_save\" #47923512ca91",
+   "-id0015 attribute \"dexterity_save_bonus\" #47923512ca91",
+   "-id0016 attribute \"npc_resistances\" #eb0e1cc72a5b",
+   "-id0017 attribute \"npc_immunities\" #c4319bd2e2ca",
+   "-id0018 graphic \"Goblin B\" 595,385 70x70 #e51227e8b12c",
+   "-id0019 character \"Goblin C\" #859b8beab3bf",
+   "-id0020 attribute \"npc\" #c3fcd8d3a552",
+   "-id0021 attribute \"npc_dex_save\" #609bf6b95412",
+   "-id0022 attribute \"dexterity_save_bonus\" #609bf6b95412",
+   "-id0023 attribute \"npc_vulnerabilities\" #89669288028b",
+   "-id0024 attribute \"npc_immunities\" #9b9f7a2cc37f",
+   "-id0025 graphic \"Goblin C\" 455,175 70x70 #b0c7c960bfec",
+   "-id0026 character \"Ogre\" #859b8beab3bf",
+   "-id0027 attribute \"npc\" #d0ce18c24a04",
+   "-id0028 attribute \"npc_dex_save\" #9b53f76345e2",
+   "-id0029 attribute \"dexterity_save_bonus\" #9b53f76345e2",
+   "-id0030 attribute \"npc_immunities\" #a8546ed46904",
+   "-id0031 graphic \"Ogre\" 735,525 140x140 #98af4d7207e1",
+   "-id0032 character \"AoEControlToken\" #6a095b27bfe3",
+   "-id0034 ability \"CW\" #677cdcbfd72f",
+   "-id0035 ability \"CCW\" #afb11c55cf6f",
+   "-id0036 ability \"Trigger-ALL\" #3c40a67d3991",
+   "-id0037 ability \"Trigger-Target\" #5bda0d272470",
+   "-id0038 ability \"5ft-Square\" #695bcdda7de7",
+   "-id0039 ability \"10ft-Square\" #689bca0a7931",
+   "-id0040 ability \"20ft-Square\" #0b75981c5ff8",
+   "-id0041 ability \"30ft-Square\" #0660cc7046c0",
+   "-id0042 ability \"40ft-Square\" #5eb77aa3fcb7",
+   "-id0043 ability \"Variable-Square\" #370bbc2cf9f6",
+   "-id0044 ability \"5ft-Circle\" #b030956a53b6",
+   "-id0045 ability \"10ft-Circle\" #45ffaf4a15fb",
+   "-id0046 ability \"20ft-Circle\" #edf7fb060e7a",
+   "-id0047 ability \"30ft-Circle\" #dc1eb67fd1db",
+   "-id0048 ability \"40ft-Circle\" #7a3a78d8851f",
+   "-id0049 ability \"Variable-Circle\" #dada49905644",
+   "-id0050 ability \"5ft-PF-Circle\" #36e5b8e528c8",
+   "-id0051 ability \"10ft-PF-Circle\" #fea315ffecd7",
+   "-id0052 ability \"20ft-PF-Circle\" #40ed14bd4edc",
+   "-id0053 ability \"30ft-PF-Circle\" #8c5b02daae46",
+   "-id0054 ability \"40ft-PF-Circle\" #a8c65a553698",
+   "-id0055 ability \"Variable-PF-Circle\" #d1b78b77f326",
+   "-id0056 ability \"5ft-Square-Caster\" #5f8ebc2940df",
+   "-id0057 ability \"10ft-Square-Caster\" #7ab539a28578",
+   "-id0058 ability \"15ft-Square-Caster\" #11bc2771ee6a",
+   "-id0059 ability \"20ft-Square-Caster\" #f921ff41eb11",
+   "-id0060 ability \"30ft-Square-Caster\" #d86b311129c8",
+   "-id0061 ability \"40ft-Square-Caster\" #9ecfbad1db8c",
+   "-id0062 ability \"5ft-Circle-Caster\" #542a6d9477b6",
+   "-id0063 ability \"10ft-Circle-Caster\" #2f308e5395f9",
+   "-id0064 ability \"15ft-Circle-Caster\" #171490f9bff1",
+   "-id0065 ability \"20ft-Circle-Caster\" #1720fbb7a297",
+   "-id0066 ability \"30ft-Circle-Caster\" #3ea0d64ad918",
+   "-id0067 ability \"40ft-Circle-Caster\" #31a9e8015875",
+   "-id0068 ability \"5ft-PF-Circle-Caster\" #a47b90da2d82",
+   "-id0069 ability \"10ft-PF-Circle-Caster\" #69a1f0da9eff",
+   "-id0070 ability \"15ft-PF-Circle-Caster\" #d9fe914503d0",
+   "-id0071 ability \"20ft-PF-Circle-Caster\" #8505dd85075f",
+   "-id0072 ability \"30ft-PF-Circle-Caster\" #375340e8b114",
+   "-id0073 ability \"40ft-PF-Circle-Caster\" #e3f6cfeb3734",
+   "-id0074 ability \"30ft-Line\" #283a288744ec",
+   "-id0075 ability \"60ft-Line\" #e983666b8a3d",
+   "-id0076 ability \"100ft-Line\" #f6b9fd440183",
+   "-id0077 ability \"Variable-Line\" #f09eee524970",
+   "-id0078 ability \"15ft-5eCone\" #429b42d9c352",
+   "-id0079 ability \"30ft-5eCone\" #62c67cba5d56",
+   "-id0080 ability \"60ft-5eCone\" #bd895bb94cf2",
+   "-id0081 ability \"Variable-5eCone\" #2039d1b2a1b6",
+   "-id0082 ability \"15ft-PFCone\" #d954013afea4",
+   "-id0083 ability \"30ft-PFCone\" #39a44f6ff888",
+   "-id0084 ability \"60ft-PFCone\" #7e1285e96a21",
+   "-id0085 ability \"Variable-PFCone\" #1781c30f1d98",
+   "-id0086 ability \"15ft-Cone\" #ee9cec34958b",
+   "-id0087 ability \"30ft-Cone\" #0ca6aaab8ad8",
+   "-id0088 ability \"60ft-Cone\" #ea8990e70228",
+   "-id0089 ability \"Variable-Cone\" #66e95763ce47",
+   "-id0090 macro \"AoEGenerator\" #6a5442ce5997",
+   "-id0091 handout \"SmartAoE — Help & Reference\" #fe4a8bef4817",
+   "-id0092 graphic \"AoEControlToken\" 525,455 70x70 #93dc9973c634",
+   "-id0170 path 455,385 70x70 #0e04dd007075",
+   "-id0171 path 455,455 70x70 #0e04dd007075",
+   "-id0172 path 455,525 70x70 #0e04dd007075",
+   "-id0173 path 525,385 70x70 #0e04dd007075",
+   "-id0174 path 525,455 70x70 #0e04dd007075",
+   "-id0175 path 525,525 70x70 #0e04dd007075",
+   "-id0176 path 595,385 70x70 #0e04dd007075",
+   "-id0177 path 595,455 70x70 #0e04dd007075",
+   "-id0178 path 350,280 560x560 #4828bb15f792",
+   "gm1 player #b8fe657a045f",
+   "p1 player #d4eb21b6f603",
+   "page1 page \"Battle\" #1ba72136eb73"
+  ],
+  "state": {
+   "version": "0.1",
+   "links": [
+    "cone -id0004 -id0092 [-id0170 -id0171 -id0172 -id0173 -id0174 -id0175 -id0176 -id0177 -id0178] #bb11180cd85a"
+   ]
+  },
+  "sheets": {
+   "-id0001": {},
+   "-id0005": {},
+   "-id0012": {},
+   "-id0019": {},
+   "-id0026": {}
+  }
+ },
  "other commands": {
   "steps": [
    {

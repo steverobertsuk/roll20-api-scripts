@@ -314,6 +314,15 @@ Object.assign(SCENARIOS, {
     `!smarttrigger $control`,
     `${AOE} --aoeType|circle, float --radius|30ft --ignore|bad ${END} @caster`,
   ]),
+  'rotate a cone origin both ways': flow([
+    `${AOE} --aoeType|cone, 60 --radius|20ft --origin|nearest ${END} @caster`,
+    ['move', 'control', 525, 455],
+    `!smartrotateorigin cw @caster`,
+    `!smartrotateorigin cw @caster`,
+    `!smartrotateorigin ccw @caster`,
+    `!smartrotateorigin ccw @caster`,
+    `!smartrotateorigin ccw @caster`,
+  ]),
   'other commands': flow([
     `${AOE} --aoeType|circle, float --radius|20ft ${END} @caster`,
     ['move', 'control', 595, 385],
