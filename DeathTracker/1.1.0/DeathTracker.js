@@ -5,7 +5,7 @@
  * Name: DeathTracker
  * Script: DeathTracker.js
  * Version: 1.1.0
- * Built: 2026-12-09T12:19:38.950Z
+ * Built: 2026-12-09T12:22:58.237Z
  */
 const DeathTrackerMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const DeathTrackerMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'DeathTracker';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T12:19:38.950Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T12:22:58.237Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -11108,7 +11108,7 @@ const DeathTrackerMod = (() => {
    */
   function gmPageId(playerId) {
     const player = getObj('player', playerId);
-    return (player && player.get('_lastpage')) || Campaign().get('playerpageid');
+    return player?.get('_lastpage') || Campaign().get('playerpageid');
   }
 
   /**
@@ -11133,7 +11133,8 @@ const DeathTrackerMod = (() => {
    */
   function statusLabel(status, lang) {
     const colour = STATUS_COLOURS[status] || '#a99fc9';
-    return `<span style="color:${colour};font-weight:bold">${escapeHtml(t(`status.${status || 'none'}`, lang))}</span>`;
+    const label = escapeHtml(t('status.' + (status || 'none'), lang));
+    return `<span style="color:${colour};font-weight:bold">${label}</span>`;
   }
 
   /**
@@ -11147,10 +11148,10 @@ const DeathTrackerMod = (() => {
     const rec = getRecord(token.id);
     const { value, max } = readHp(token, getSettings().hpBar);
     const name = escapeForChat(truncate(token.get('name') || t('status.unnamed', lang), 32));
-    const hp =
-      value === null
-        ? ''
-        : t(max ? 'status.hp' : 'status.hpNoMax', lang, { hp: value, max: max ?? '' });
+    let hp = '';
+    if (value !== null) {
+      hp = t(max ? 'status.hp' : 'status.hpNoMax', lang, { hp: value, max: max ?? '' });
+    }
     const role = t(isPc(token) ? 'status.pc' : 'status.npc', lang);
     let extra = '';
     if (rec?.saves && [STATUS.DYING, STATUS.STABLE].includes(rec.status)) {
@@ -11190,6 +11191,7 @@ const DeathTrackerMod = (() => {
       .map((s) => `${statusLabel(s, lang)} ${counts[s]}`)
       .join(' • ');
     const sandbox = getSandboxVersion() || t('menu.sandboxUnknown', lang);
+    const hcNote = healthColorsInstalled() ? ' • ' + escapeHtml(t('menu.hcNote', lang)) : '';
     whisper(playerId, t('titles.menu', lang), [
       `<div style="font-size:0.85em">${escapeHtml(t('status.page', lang, { page: escapeForChat(page?.get('name') || '') }))}</div>`,
       buildSectionLabel(t('menu.summary', lang)),
@@ -11213,7 +11215,7 @@ const DeathTrackerMod = (() => {
       buildButton(t('buttons.settings', lang), `${COMMAND} settings`),
       buildSecondaryButton(t('buttons.help', lang), `${COMMAND} help`),
       buildDivider(),
-      `<div style="font-size:0.8em;color:#a99fc9">v${SCRIPT_VERSION} • ${escapeHtml(t('menu.sandbox', lang, { version: sandbox }))}${healthColorsInstalled() ? ` • ${escapeHtml(t('menu.hcNote', lang))}` : ''}</div>`,
+      `<div style="font-size:0.8em;color:#a99fc9">v${SCRIPT_VERSION} • ${escapeHtml(t('menu.sandbox', lang, { version: sandbox }))}${hcNote}</div>`,
     ]);
   }
 
@@ -11235,6 +11237,23 @@ const DeathTrackerMod = (() => {
   }
 
   /**
+   * Describes a "who handles what" choice, flagging a Mod that is not installed.
+   *
+   * @param {string} value 'DeathTracker', 'HealthColors' or 'off'.
+   * @param {string} lang Locale.
+   * @returns {string} Text.
+   */
+  function describeOwner(value, lang) {
+    if (value === 'off') {
+      return t('buttons.off', lang);
+    }
+    const missing =
+      (value === 'HealthColors' && !healthColorsShares()) ||
+      (value !== 'HealthColors' && value !== 'DeathTracker');
+    return missing ? `${value} (${t('choices.notInstalled', lang)})` : value;
+  }
+
+  /**
    * Describes a setting's value for the settings card.
    *
    * @param {string} key Setting.
@@ -11244,13 +11263,7 @@ const DeathTrackerMod = (() => {
    */
   function describeValue(key, value, lang) {
     if (key in OWNER_SETTINGS) {
-      if (value === 'off') {
-        return t('buttons.off', lang);
-      }
-      const missing =
-        (value === 'HealthColors' && !healthColorsShares()) ||
-        (value !== 'HealthColors' && value !== 'DeathTracker');
-      return missing ? `${value} (${t('choices.notInstalled', lang)})` : value;
+      return describeOwner(value, lang);
     }
     if (BOOLEAN_SETTINGS.includes(key)) {
       return t(value ? 'buttons.on' : 'buttons.off', lang);
@@ -11280,17 +11293,18 @@ const DeathTrackerMod = (() => {
    */
   function settingCommand(key, value, lang) {
     const set = `${COMMAND} set ${key}`;
+    const title = queryText(t('settings.' + key, lang));
     if (key in OWNER_SETTINGS) {
-      return `${set} ?{${queryText(t(`settings.${key}`, lang))}|DeathTracker|HealthColors|${queryText(t('buttons.off', lang))},off} --settings`;
+      return `${set} ?{${title}|DeathTracker|HealthColors|${queryText(t('buttons.off', lang))},off} --settings`;
     }
     if (BOOLEAN_SETTINGS.includes(key)) {
       return `${set} ${value ? 'off' : 'on'} --settings`;
     }
     if (key in SETTING_CHOICES) {
       const options = SETTING_CHOICES[key]
-        .map((v) => `${queryText(t(`choices.${key}.${v}`, lang))},${v}`)
+        .map((v) => queryText(t(`choices.${key}.${v}`, lang)) + ',' + v)
         .join('|');
-      return `${set} ?{${queryText(t(`settings.${key}`, lang))}|${options}} --settings`;
+      return `${set} ?{${title}|${options}} --settings`;
     }
     if (MARKER_SETTINGS.includes(key)) {
       const options = [
@@ -11364,11 +11378,13 @@ const DeathTrackerMod = (() => {
         );
       }
     }
-    parts.push(buildDivider());
-    parts.push(buildSecondaryButton(t('buttons.macro', lang), `${COMMAND} macro`));
-    parts.push(buildSecondaryButton(t('buttons.rebuild', lang), `${COMMAND} journal rebuild`));
-    parts.push(buildSecondaryButton(t('buttons.reset', lang), `${COMMAND} reset`));
-    parts.push(buildButton(t('buttons.back', lang), COMMAND));
+    parts.push(
+      buildDivider(),
+      buildSecondaryButton(t('buttons.macro', lang), `${COMMAND} macro`),
+      buildSecondaryButton(t('buttons.rebuild', lang), `${COMMAND} journal rebuild`),
+      buildSecondaryButton(t('buttons.reset', lang), `${COMMAND} reset`),
+      buildButton(t('buttons.back', lang), COMMAND)
+    );
     whisper(playerId, t('titles.settings', lang), parts);
   }
 
@@ -11380,10 +11396,13 @@ const DeathTrackerMod = (() => {
    */
   function showMarkers(playerId) {
     const lang = getLang();
-    const rows = listMarkers().map(
-      (m) =>
-        `<div style="font-size:0.9em">${escapeForChat(m.name)}${m.name === m.tag ? '' : ` <span style="color:#a99fc9">(${escapeForChat(m.tag)})</span>`}</div>`
-    );
+    const rows = listMarkers().map((m) => {
+      const tag =
+        m.name === m.tag
+          ? ''
+          : ' <span style="color:#a99fc9">(' + escapeForChat(m.tag) + ')</span>';
+      return `<div style="font-size:0.9em">${escapeForChat(m.name)}${tag}</div>`;
+    });
     whisper(playerId, t('titles.markers', lang), [
       ...rows,
       buildDivider(),
@@ -11399,10 +11418,11 @@ const DeathTrackerMod = (() => {
    */
   function showHelp(playerId) {
     const lang = getLang();
-    const rows = COMMAND_LIST.map(
-      ([cmd, key]) =>
-        `<div style="margin:2px 0"><code>${escapeForChat(`${COMMAND} ${cmd}`.trim())}</code><div style="font-size:0.85em;margin-left:8px">${escapeHtml(t(`help.${key}`, lang))}</div></div>`
-    );
+    const rows = COMMAND_LIST.map(([cmd, key]) => {
+      const line = escapeForChat((COMMAND + ' ' + cmd).trim());
+      const text = escapeHtml(t('help.' + key, lang));
+      return `<div style="margin:2px 0"><code>${line}</code><div style="font-size:0.85em;margin-left:8px">${text}</div></div>`;
+    });
     whisper(playerId, t('titles.help', lang), [
       ...rows,
       `<div style="font-size:0.85em">${escapeHtml(t('help.ids', lang))}</div>`,
