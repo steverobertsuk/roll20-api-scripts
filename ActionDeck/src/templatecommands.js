@@ -282,8 +282,10 @@ function mastersBody(character, masters, targets) {
     }
   }
   for (const target of targets) {
-    body.push(buildSectionLabel(tr('createOn', { character: target.get('name') })));
-    body.push(...masters.map((master) => createRowLine(master, target)));
+    body.push(
+      buildSectionLabel(tr('createOn', { character: target.get('name') })),
+      ...masters.map((master) => createRowLine(master, target))
+    );
   }
   return body;
 }
@@ -608,6 +610,30 @@ function reapplyReport(result, preview) {
 }
 
 /**
+ * The buttons under a re-apply report: Re-apply now after a preview that
+ * would change something, and Overwrite when hand-made changes were kept.
+ *
+ * @param {{again: string, preview: boolean, anyWritten: boolean, anyKept: boolean}} report What the report found.
+ * @returns {string[]} Buttons.
+ */
+function reapplyButtons({ again, preview, anyWritten, anyKept }) {
+  const buttons = [];
+  if (preview && anyWritten) {
+    buttons.push(buildButton(tr('reapplyNow'), `${COMMAND} template reapply ${again}`));
+  }
+  if (anyKept) {
+    const previewFlag = preview ? ' --preview' : '';
+    buttons.push(
+      buildSecondaryButton(
+        tr('overwrite'),
+        `${COMMAND} template reapply ${again} --force${previewFlag}`
+      )
+    );
+  }
+  return buttons;
+}
+
+/**
  * Handles `template reapply`: pushes masters to the rows made from them.
  *
  * @param {object} msg Chat message.
@@ -652,19 +678,10 @@ function handleReapply(msg, parsed) {
       drawDeck(charId);
     }
   }
-  const buttons = [];
-  if (preview && anyWritten) {
-    buttons.push(buildButton(tr('reapplyNow'), `${COMMAND} template reapply ${again}`));
-  }
   if (anyKept) {
-    buttons.push(
-      buildSecondaryButton(
-        tr('overwrite'),
-        `${COMMAND} template reapply ${again} --force${preview ? ' --preview' : ''}`
-      )
-    );
     lines.push(`<div style="font-size:0.85em">${escapeForChat(tr('keptHint'))}</div>`);
   }
+  const buttons = reapplyButtons({ again, preview, anyWritten, anyKept });
   whisper(msg.playerid, title, [...lines, buildButtonGrid(buttons)]);
 }
 
