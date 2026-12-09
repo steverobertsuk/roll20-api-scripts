@@ -177,17 +177,16 @@ export function showMenu(playerId) {
       button(t('buttons.clear', lang), `${COMMAND} clear`),
     ]),
     buildSectionLabel(t('menu.tools', lang)),
-    buildButtonGrid(
-      [
-        button(t('buttons.pc', lang), `${COMMAND} pc`),
-        button(t('buttons.npc', lang), `${COMMAND} npc`),
-        button(t('buttons.auto', lang), `${COMMAND} auto`),
-        button(t('buttons.markers', lang), `${COMMAND} markers`),
-        button(t('buttons.settings', lang), `${COMMAND} settings`, { primary: true }),
-        button(t('buttons.help', lang), `${COMMAND} help`),
-      ],
-      3
-    ),
+    // Two columns, like the grid above: in three, "Decide automatically"
+    // broke inside the word in Roll20 (checked live 2026-12-09).
+    buildButtonGrid([
+      button(t('buttons.pc', lang), `${COMMAND} pc`),
+      button(t('buttons.npc', lang), `${COMMAND} npc`),
+      button(t('buttons.auto', lang), `${COMMAND} auto`),
+      button(t('buttons.markers', lang), `${COMMAND} markers`),
+      button(t('buttons.settings', lang), `${COMMAND} settings`, { primary: true }),
+      button(t('buttons.help', lang), `${COMMAND} help`),
+    ]),
     buildDivider(),
     buildNote(`v${SCRIPT_VERSION} • ${t('menu.sandbox', lang, { version: sandbox })}${hcNote}`),
   ]);

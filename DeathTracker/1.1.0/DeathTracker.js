@@ -5,7 +5,7 @@
  * Name: DeathTracker
  * Script: DeathTracker.js
  * Version: 1.1.0
- * Built: 2026-12-09T20:36:54.380Z
+ * Built: 2026-12-09T21:36:45.232Z
  */
 const DeathTrackerMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const DeathTrackerMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'DeathTracker';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T20:36:54.380Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T21:36:45.232Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -11747,17 +11747,16 @@ const DeathTrackerMod = (() => {
         button(t('buttons.clear', lang), `${COMMAND} clear`),
       ]),
       buildSectionLabel(t('menu.tools', lang)),
-      buildButtonGrid(
-        [
-          button(t('buttons.pc', lang), `${COMMAND} pc`),
-          button(t('buttons.npc', lang), `${COMMAND} npc`),
-          button(t('buttons.auto', lang), `${COMMAND} auto`),
-          button(t('buttons.markers', lang), `${COMMAND} markers`),
-          button(t('buttons.settings', lang), `${COMMAND} settings`, { primary: true }),
-          button(t('buttons.help', lang), `${COMMAND} help`),
-        ],
-        3
-      ),
+      // Two columns, like the grid above: in three, "Decide automatically"
+      // broke inside the word in Roll20 (checked live 2026-12-09).
+      buildButtonGrid([
+        button(t('buttons.pc', lang), `${COMMAND} pc`),
+        button(t('buttons.npc', lang), `${COMMAND} npc`),
+        button(t('buttons.auto', lang), `${COMMAND} auto`),
+        button(t('buttons.markers', lang), `${COMMAND} markers`),
+        button(t('buttons.settings', lang), `${COMMAND} settings`, { primary: true }),
+        button(t('buttons.help', lang), `${COMMAND} help`),
+      ]),
       buildDivider(),
       buildNote(`v${SCRIPT_VERSION} • ${t('menu.sandbox', lang, { version: sandbox })}${hcNote}`),
     ]);
