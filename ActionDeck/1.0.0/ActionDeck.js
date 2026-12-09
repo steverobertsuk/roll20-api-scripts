@@ -5,7 +5,7 @@
  * Name: ActionDeck
  * Script: ActionDeck.js
  * Version: 1.0.0
- * Built: 2026-12-09T05:59:39.075Z
+ * Built: 2026-12-09T06:47:21.904Z
  */
 const ActionDeckMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const ActionDeckMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'ActionDeck';
   const SCRIPT_VERSION = '1.0.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T05:59:39.075Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T06:47:21.904Z';
 
   const STATE_KEY = 'ActionDeck';
   const SCHEMA_VERSION = 1;
@@ -137,20 +137,31 @@ const ActionDeckMod = (() => {
     // empty until chosen), and how the name of a master row starts.
     templateCharacter: '',
     masterPrefix: 'Master',
+    // Whisper the GM a ready card with Menu, Help and Settings buttons each time
+    // the API sandbox starts (house pattern: off by default).
+    showReadyMessage: false,
   };
 
-  const COLOR_HEADER_BG = '#1d1638';
-  const COLOR_HEADER_TEXT = '#f3edff';
-  const COLOR_CARD_BG_TOP = '#2a1f4f';
-  const COLOR_CARD_BG_BOTTOM = '#151027';
-  const COLOR_BORDER = '#4b3a85';
-  const COLOR_TEXT = '#ece8f7';
-  const COLOR_MUTED = '#a99fc9';
+  // Settings that are on or off.
+  const BOOLEAN_SETTINGS = Object.freeze(['showReadyMessage']);
+
+  // Settings that One-Click install options (script.json useroptions) can set.
+  const USEROPTION_KEYS = Object.freeze(['showReadyMessage']);
+
+  // House colours shared by MidNiteShadow7's Mods: the dark slate card, border
+  // and text, with ActionDeck's own purple as the accent and primary button.
+  const COLOR_HEADER_BG = '#1e2733';
+  const COLOR_HEADER_TEXT = '#eef3f8';
+  const COLOR_CARD_BG_TOP = '#33414f';
+  const COLOR_CARD_BG_BOTTOM = '#19212b';
+  const COLOR_BORDER = '#4f6276';
+  const COLOR_TEXT = '#e7edf3';
+  const COLOR_MUTED = '#a7b5c3';
   const COLOR_ACCENT = '#b388ff';
   const COLOR_BUTTON_BG = '#6a0dad';
   const COLOR_BUTTON_TEXT = '#ffffff';
-  const COLOR_BUTTON2_BG = '#2f2556';
-  const COLOR_BUTTON2_BORDER = '#5b4a99';
+  const COLOR_BUTTON_ALT_BG = '#26303c';
+  const COLOR_BUTTON_ALT_BORDER = '#5d7186';
   const COLOR_WARNING_BG = '#fef3c7';
   const COLOR_WARNING_BORDER = '#92400e';
   const COLOR_WARNING_TEXT = '#92400e';
@@ -395,6 +406,26 @@ const ActionDeckMod = (() => {
 
   const CHAT_CONTENT_STYLE = 'padding:5px 8px;line-height:1.5';
 
+  // The Mod's icon at the left of every card header (house style).
+  const CHAT_ICON_STYLE =
+    'width:18px;height:18px;vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px';
+
+  // A one-line message: a small box with its own background and text colour, so
+  // it reads the same in Roll20's light and dark themes.
+  const LINE_STYLE = [
+    `border:1px solid ${COLOR_BORDER}`,
+    `border-left:3px solid ${COLOR_ACCENT}`,
+    'border-radius:3px',
+    'padding:3px 6px',
+    'margin:2px 0',
+    `background:${COLOR_CARD_BG_BOTTOM}`,
+    `color:${COLOR_TEXT}`,
+    'font-size:0.92em',
+  ].join(';');
+
+  // Small print under an item or at the foot of a card.
+  const NOTE_STYLE = `color:${COLOR_MUTED};font-size:0.85em;line-height:1.35;margin:2px 0`;
+
   // How a button sits in a line of text, and how it fills a cell of a button grid.
   const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
   const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
@@ -412,9 +443,9 @@ const ActionDeckMod = (() => {
   ].join(';');
 
   const BUTTON_SECONDARY_STYLE = [
-    `background:${COLOR_BUTTON2_BG}`,
+    `background:${COLOR_BUTTON_ALT_BG}`,
     `color:${COLOR_TEXT}`,
-    `border:1px solid ${COLOR_BUTTON2_BORDER}`,
+    `border:1px solid ${COLOR_BUTTON_ALT_BORDER}`,
     'padding:2px 7px',
     'border-radius:3px',
     'text-decoration:none',
@@ -434,7 +465,7 @@ const ActionDeckMod = (() => {
     'margin:8px 0 3px 0',
   ].join(';');
 
-  const DIVIDER_STYLE = `border:none;border-top:1px solid ${COLOR_BORDER};margin:4px 0`;
+  const DIVIDER_STYLE = `border:none;border-top:1px solid ${COLOR_BORDER};margin:6px 0 4px 0`;
 
   /**
    * Returns the whisper target for a player, falling back to all GMs.
@@ -519,12 +550,38 @@ const ActionDeckMod = (() => {
    * @returns {string} HTML string.
    */
   function buildCard$1(title, body) {
+    const icon = HANDOUT_ICON
+      ? `<img src="${HANDOUT_ICON}" alt="" style="${CHAT_ICON_STYLE}">`
+      : '';
     return [
       `<div style="${CHAT_CARD_STYLE}">`,
-      `<div style="${CHAT_HEADER_STYLE}">${escapeHtml(title)}</div>`,
+      `<div style="${CHAT_HEADER_STYLE}">${icon}${escapeHtml(title)}</div>`,
       `<div style="${CHAT_CONTENT_STYLE}">${body}</div>`,
       '</div>',
     ].join('');
+  }
+
+  /**
+   * Builds a one-line message: a small box with its own colours, for a line
+   * that does not need a whole card.
+   *
+   * @param {string} html Trusted HTML.
+   * @param {string} [extraStyle=''] More CSS, such as 'font-style:italic'.
+   * @returns {string} HTML string.
+   */
+  function buildLine(html, extraStyle = '') {
+    const style = extraStyle ? `${LINE_STYLE};${extraStyle}` : LINE_STYLE;
+    return `<div style="${style}">${html}</div>`;
+  }
+
+  /**
+   * Builds a line of small print.
+   *
+   * @param {string} text Text (escaped).
+   * @returns {string} HTML string.
+   */
+  function buildNote(text) {
+    return `<div style="${NOTE_STYLE}">${escapeHtml(text)}</div>`;
   }
 
   /**
@@ -1554,6 +1611,13 @@ const ActionDeckMod = (() => {
 
   // Afrikaans.
   var localeAf = {
+    welcome: {
+      body: 'ActionDeck {version} is geïnstalleer. Kies ’n token en druk Skep deck om sy karakter ’n deck aksieknoppies te gee, of maak die kieslys oop.',
+    },
+    ready: {
+      body: 'ActionDeck {version} is gereed.',
+      hint: 'Skakel "{setting}" in die instellings aan om so ’n kaart te sien elke keer as die API-sandbox begin.',
+    },
     titles: {
       ready: 'ActionDeck is gereed',
       deck: 'Deck: {character}',
@@ -1605,6 +1669,8 @@ const ActionDeckMod = (() => {
       packLoadNew: "Laai nog 'n pakket",
       templates: 'Ry-sjablone',
       newRow: "Nuwe bladry uit 'n meester",
+      menu: 'Kieslys',
+      hideReady: 'Versteek by laai',
     },
     menu: {
       selected: 'Gekose tokens',
@@ -1735,6 +1801,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'Name van meesterrye begin met',
         help: "Ry-sjablone: 'n ry op daardie karakter word as 'n meester gelys wanneer sy naam hiermee begin. Los leeg om elke ry te lys.",
+      },
+      showReadyMessage: {
+        label: 'Wys die gereedboodskap by laai',
+        help: 'Fluister die GM ’n kort kaart met Kieslys-, Hulp- en Instellings-knoppies elke keer as die API-sandbox begin. By verstek af.',
+        options: { on: 'Aan', off: 'Af' },
       },
       deckName: {
         label: 'Naam van die deck se uitdeelstuk',
@@ -2072,6 +2143,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'Taal',
         colNative: 'Eie naam',
         colCode: 'Kode',
+        switch: 'Die GM kan op ’n kode klik om na daardie taal oor te skakel.',
       },
       credits: {
         heading: 'Erkennings',
@@ -2082,6 +2154,13 @@ const ActionDeckMod = (() => {
 
   // Català (Catalan).
   var localeCa = {
+    welcome: {
+      body: 'ActionDeck {version} està instal·lat. Selecciona una fitxa i prem Crea un panell per donar al seu personatge un panell de botons d’acció, o obre el menú.',
+    },
+    ready: {
+      body: 'ActionDeck {version} està a punt.',
+      hint: 'Per veure una targeta com aquesta cada cop que s’inicia el sandbox de l’API, activa «{setting}» a la configuració.',
+    },
     titles: {
       ready: 'ActionDeck està a punt',
       deck: 'Panell: {character}',
@@ -2133,6 +2212,8 @@ const ActionDeckMod = (() => {
       packLoadNew: 'Carrega un altre paquet',
       templates: 'Plantilles de fila',
       newRow: "Fila nova del full a partir d'una mestra",
+      menu: 'Menú',
+      hideReady: 'Amaga en carregar',
     },
     menu: {
       selected: 'Fitxes seleccionades',
@@ -2263,6 +2344,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'Els noms de les files mestres comencen per',
         help: "Plantilles de fila: una fila d'aquest personatge surt com a mestra quan el seu nom comença així. Deixa-ho buit per llistar totes les files.",
+      },
+      showReadyMessage: {
+        label: 'Mostra el missatge de preparat en carregar',
+        help: 'Xiuxiueja al DJ una targeta curta amb els botons Menú, Ajuda i Configuració cada cop que s’inicia el sandbox de l’API. Desactivat per defecte.',
+        options: { on: 'Activat', off: 'Desactivat' },
       },
       deckName: {
         label: 'Nom del document del panell',
@@ -2604,6 +2690,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'Llengua',
         colNative: 'Nom propi',
         colCode: 'Codi',
+        switch: 'El DJ pot fer clic en un codi per canviar a aquella llengua.',
       },
       credits: {
         heading: 'Crèdits',
@@ -2614,6 +2701,13 @@ const ActionDeckMod = (() => {
 
   // Traditional Chinese (Taiwan)
   var localeZhTW = {
+    welcome: {
+      body: 'ActionDeck {version} 已安裝。選取一個標記並按「建立面板」，為它的角色建立一組動作按鈕面板，或開啟選單。',
+    },
+    ready: {
+      body: 'ActionDeck {version} 已就緒。',
+      hint: '若想在每次 API 沙盒啟動時看到這樣的卡片，請在設定中開啟「{setting}」。',
+    },
     titles: {
       ready: 'ActionDeck 已就緒',
       deck: '面板：{character}',
@@ -2665,6 +2759,8 @@ const ActionDeckMod = (() => {
       packLoadNew: '載入其他資料包',
       templates: '條目範本',
       newRow: '從母版新增角色卡條目',
+      menu: '選單',
+      hideReady: '載入時隱藏',
     },
     menu: {
       selected: '已選取的指示物',
@@ -2789,6 +2885,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: '母版條目名稱的開頭',
         help: '條目範本：該角色的條目名稱以此開頭時，就會列為母版。留空則列出所有條目。',
+      },
+      showReadyMessage: {
+        label: '載入時顯示就緒訊息',
+        help: '每次 API 沙盒啟動時，向 GM 密語一張附有選單、說明和設定按鈕的簡短卡片。預設關閉。',
+        options: { on: '開啟', off: '關閉' },
       },
       deckName: {
         label: '面板講義名稱',
@@ -3105,6 +3206,7 @@ const ActionDeckMod = (() => {
         colLanguage: '語言',
         colNative: '原文名稱',
         colCode: '代碼',
+        switch: 'GM 可以點擊代碼切換到該語言。',
       },
       credits: {
         heading: '製作人員',
@@ -3115,6 +3217,13 @@ const ActionDeckMod = (() => {
 
   // Czech (Čeština).
   var localeCs = {
+    welcome: {
+      body: 'ActionDeck {version} je nainstalován. Vyber žeton a stiskni Vytvořit deck, aby jeho postava dostala deck akčních tlačítek, nebo otevři menu.',
+    },
+    ready: {
+      body: 'ActionDeck {version} je připraven.',
+      hint: 'Chceš-li takovou kartu vidět při každém spuštění API sandboxu, zapni v nastavení „{setting}“.',
+    },
     titles: {
       ready: 'ActionDeck je připraven',
       deck: 'Deck: {character}',
@@ -3166,6 +3275,8 @@ const ActionDeckMod = (() => {
       packLoadNew: 'Načíst jiný balíček',
       templates: 'Šablony řádků',
       newRow: 'Nový řádek deníku ze vzoru',
+      menu: 'Menu',
+      hideReady: 'Skrýt při načtení',
     },
     menu: {
       selected: 'Vybrané tokeny',
@@ -3296,6 +3407,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'Názvy vzorových řádků začínají na',
         help: 'Šablony řádků: řádek této postavy se uvádí jako vzor, když jeho název začíná takto. Nech prázdné, mají-li se vypsat všechny řádky.',
+      },
+      showReadyMessage: {
+        label: 'Zobrazit zprávu o připravenosti při načtení',
+        help: 'Při každém spuštění API sandboxu pošle PJ šeptem krátkou kartu s tlačítky Menu, Nápověda a Nastavení. Ve výchozím stavu vypnuto.',
+        options: { on: 'Zapnuto', off: 'Vypnuto' },
       },
       deckName: {
         label: 'Název handoutu decku',
@@ -3629,6 +3745,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'Jazyk',
         colNative: 'Vlastní název',
         colCode: 'Kód',
+        switch: 'PJ může kliknutím na kód přepnout na daný jazyk.',
       },
       credits: {
         heading: 'Poděkování',
@@ -3639,6 +3756,13 @@ const ActionDeckMod = (() => {
 
   // Danish (Dansk).
   var localeDa = {
+    welcome: {
+      body: 'ActionDeck {version} er installeret. Vælg en token og tryk på Opret deck for at give dens figur et deck med handlingsknapper, eller åbn menuen.',
+    },
+    ready: {
+      body: 'ActionDeck {version} er klar.',
+      hint: 'Slå "{setting}" til i indstillingerne for at se et kort som dette, hver gang API-sandkassen starter.',
+    },
     titles: {
       ready: 'ActionDeck er klar',
       deck: 'Deck: {character}',
@@ -3690,6 +3814,8 @@ const ActionDeckMod = (() => {
       packLoadNew: 'Indlæs en anden pakke',
       templates: 'Rækkeskabeloner',
       newRow: 'Ny arkrække fra en master',
+      menu: 'Menu',
+      hideReady: 'Skjul ved start',
     },
     menu: {
       selected: 'Valgte tokens',
@@ -3820,6 +3946,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'Navne på masterrækker begynder med',
         help: 'Rækkeskabeloner: en række på den karakter vises som master, når dens navn begynder med dette. Lad feltet stå tomt for at vise alle rækker.',
+      },
+      showReadyMessage: {
+        label: 'Vis klar-beskeden ved start',
+        help: 'Hvisk et kort kort med knapperne Menu, Hjælp og Indstillinger til GM, hver gang API-sandkassen starter. Slået fra som standard.',
+        options: { on: 'Til', off: 'Fra' },
       },
       deckName: {
         label: 'Navn på deckets handout',
@@ -4150,6 +4281,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'Sprog',
         colNative: 'Eget navn',
         colCode: 'Kode',
+        switch: 'GM kan klikke på en kode for at skifte til det sprog.',
       },
       credits: {
         heading: 'Tak til',
@@ -4160,6 +4292,13 @@ const ActionDeckMod = (() => {
 
   // Dutch (Nederlands).
   var localeNl = {
+    welcome: {
+      body: 'ActionDeck {version} is geïnstalleerd. Selecteer een token en druk op Deck maken om zijn personage een deck met actieknoppen te geven, of open het menu.',
+    },
+    ready: {
+      body: 'ActionDeck {version} is klaar.',
+      hint: 'Zet "{setting}" aan in de instellingen om zo’n kaart te zien telkens als de API-sandbox start.',
+    },
     titles: {
       ready: 'ActionDeck is klaar',
       deck: 'Deck: {character}',
@@ -4211,6 +4350,8 @@ const ActionDeckMod = (() => {
       packLoadNew: 'Ander pakket laden',
       templates: 'Rijsjablonen',
       newRow: 'Nieuwe bladrij vanuit een master',
+      menu: 'Menu',
+      hideReady: 'Verbergen bij laden',
     },
     menu: {
       selected: 'Geselecteerde tokens',
@@ -4341,6 +4482,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'Namen van masterrijen beginnen met',
         help: 'Rijsjablonen: een rij op dat personage wordt als master getoond wanneer de naam hiermee begint. Laat leeg om elke rij te tonen.',
+      },
+      showReadyMessage: {
+        label: 'Klaar-bericht tonen bij laden',
+        help: 'Fluistert de GM een korte kaart met de knoppen Menu, Help en Instellingen telkens als de API-sandbox start. Standaard uit.',
+        options: { on: 'Aan', off: 'Uit' },
       },
       deckName: {
         label: 'Naam van de deck-hand-out',
@@ -4688,6 +4834,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'Taal',
         colNative: 'Eigen naam',
         colCode: 'Code',
+        switch: 'De GM kan op een code klikken om naar die taal over te schakelen.',
       },
       credits: {
         heading: 'Met dank aan',
@@ -4700,6 +4847,13 @@ const ActionDeckMod = (() => {
   // macro.prompt*, macro.kind*, settings.*.label and settings.*.options.*) must
   // not contain a comma, a vertical bar or a closing brace.
   var localeEnUS = {
+    welcome: {
+      body: 'ActionDeck {version} is installed. Select a token and press Create deck to give its character a deck of action buttons, or open the menu.',
+    },
+    ready: {
+      body: 'ActionDeck {version} is ready.',
+      hint: 'To see a card like this each time the API sandbox starts, turn on "{setting}" in the settings.',
+    },
     titles: {
       ready: 'ActionDeck is ready',
       deck: 'Deck: {character}',
@@ -4751,6 +4905,8 @@ const ActionDeckMod = (() => {
       packLoadNew: 'Load another pack',
       templates: 'Row templates',
       newRow: 'New sheet row from a master',
+      menu: 'Menu',
+      hideReady: 'Hide at load',
     },
     menu: {
       selected: 'Selected tokens',
@@ -4881,6 +5037,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'Master row names start with',
         help: 'Row templates: a row on that character is listed as a master when its name starts with this. Leave empty to list every row.',
+      },
+      showReadyMessage: {
+        label: 'Show the ready message at load',
+        help: 'Whisper the GM a short card with Menu, Help and Settings buttons each time the API sandbox starts. Off by default.',
+        options: { on: 'On', off: 'Off' },
       },
       deckName: {
         label: 'Deck handout name',
@@ -5214,6 +5375,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'Language',
         colNative: 'Own name',
         colCode: 'Code',
+        switch: 'The GM can click a code to switch to that language.',
       },
       credits: {
         heading: 'Credits',
@@ -5224,6 +5386,13 @@ const ActionDeckMod = (() => {
 
   // Finnish (Suomi).
   var localeFi = {
+    welcome: {
+      body: 'ActionDeck {version} on asennettu. Valitse pelimerkki ja paina Luo pakka antaaksesi sen hahmolle pakan toimintonappeja, tai avaa valikko.',
+    },
+    ready: {
+      body: 'ActionDeck {version} on valmis.',
+      hint: 'Jos haluat nähdä tällaisen kortin aina API-hiekkalaatikon käynnistyessä, ota asetuksista käyttöön ”{setting}”.',
+    },
     titles: {
       ready: 'ActionDeck on valmis',
       deck: 'Pakka: {character}',
@@ -5275,6 +5444,8 @@ const ActionDeckMod = (() => {
       packLoadNew: 'Lataa toinen paketti',
       templates: 'Rivimallit',
       newRow: 'Uusi lomakerivi pohjarivistä',
+      menu: 'Valikko',
+      hideReady: 'Piilota käynnistyksessä',
     },
     menu: {
       selected: 'Valitut tokenit',
@@ -5405,6 +5576,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'Pohjarivien nimien alku',
         help: 'Rivimallit: kyseisen hahmon rivi luetellaan pohjarivinä, kun sen nimi alkaa tällä. Jätä tyhjäksi, jos haluat luetella kaikki rivit.',
+      },
+      showReadyMessage: {
+        label: 'Näytä valmis-viesti käynnistyksessä',
+        help: 'Kuiskaa PJ:lle lyhyen kortin, jossa on Valikko-, Ohje- ja Asetukset-napit, aina kun API-hiekkalaatikko käynnistyy. Oletuksena pois.',
+        options: { on: 'Päällä', off: 'Pois' },
       },
       deckName: {
         label: 'Pakan monisteen nimi',
@@ -5742,6 +5918,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'Kieli',
         colNative: 'Oma nimi',
         colCode: 'Koodi',
+        switch: 'PJ voi vaihtaa kieltä napsauttamalla sen koodia.',
       },
       credits: {
         heading: 'Tekijät',
@@ -5752,6 +5929,13 @@ const ActionDeckMod = (() => {
 
   // Français (French).
   var localeFr = {
+    welcome: {
+      body: 'ActionDeck {version} est installé. Sélectionnez un jeton et appuyez sur Créer un panneau pour donner à son personnage un panneau de boutons d’action, ou ouvrez le menu.',
+    },
+    ready: {
+      body: 'ActionDeck {version} est prêt.',
+      hint: 'Pour voir une carte comme celle-ci à chaque démarrage du bac à sable de l’API, activez « {setting} » dans les paramètres.',
+    },
     titles: {
       ready: 'ActionDeck est prêt',
       deck: 'Panneau : {character}',
@@ -5803,6 +5987,8 @@ const ActionDeckMod = (() => {
       packLoadNew: 'Charger un autre pack',
       templates: 'Modèles de ligne',
       newRow: 'Nouvelle ligne de fiche depuis une matrice',
+      menu: 'Menu',
+      hideReady: 'Masquer au chargement',
     },
     menu: {
       selected: 'Jetons sélectionnés',
@@ -5933,6 +6119,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'Les noms des matrices commencent par',
         help: 'Modèles de ligne : une ligne de ce personnage est listée comme matrice quand son nom commence par ceci. Laissez vide pour lister toutes les lignes.',
+      },
+      showReadyMessage: {
+        label: 'Afficher le message de démarrage au chargement',
+        help: 'Chuchote au MJ une courte carte avec les boutons Menu, Aide et Paramètres à chaque démarrage du bac à sable de l’API. Désactivé par défaut.',
+        options: { on: 'Activé', off: 'Désactivé' },
       },
       deckName: {
         label: "Nom de l'aide de jeu du panneau",
@@ -6281,6 +6472,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'Langue',
         colNative: 'Nom dans la langue',
         colCode: 'Code',
+        switch: 'Le MJ peut cliquer sur un code pour passer à cette langue.',
       },
       credits: {
         heading: 'Crédits',
@@ -6291,6 +6483,13 @@ const ActionDeckMod = (() => {
 
   // German (Deutsch).
   var localeDe = {
+    welcome: {
+      body: 'ActionDeck {version} ist installiert. Wähle einen Spielstein und drücke Deck erstellen, um seinem Charakter ein Deck mit Aktionstasten zu geben, oder öffne das Menü.',
+    },
+    ready: {
+      body: 'ActionDeck {version} ist bereit.',
+      hint: 'Um eine solche Karte bei jedem Start der API-Sandbox zu sehen, schalte „{setting}“ in den Einstellungen ein.',
+    },
     titles: {
       ready: 'ActionDeck ist bereit',
       deck: 'Deck: {character}',
@@ -6342,6 +6541,8 @@ const ActionDeckMod = (() => {
       packLoadNew: 'Weiteres Pack laden',
       templates: 'Zeilenvorlagen',
       newRow: 'Neue Bogenzeile aus einem Master',
+      menu: 'Menü',
+      hideReady: 'Beim Laden ausblenden',
     },
     menu: {
       selected: 'Ausgewählte Token',
@@ -6472,6 +6673,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'Namen von Masterzeilen beginnen mit',
         help: 'Zeilenvorlagen: Eine Zeile dieses Charakters wird als Master aufgeführt, wenn ihr Name hiermit beginnt. Leer lassen, um jede Zeile aufzuführen.',
+      },
+      showReadyMessage: {
+        label: 'Bereit-Meldung beim Laden zeigen',
+        help: 'Flüstert der SL bei jedem Start der API-Sandbox eine kurze Karte mit den Tasten Menü, Hilfe und Einstellungen. Standardmäßig aus.',
+        options: { on: 'Ein', off: 'Aus' },
       },
       deckName: {
         label: 'Name des Deck-Handouts',
@@ -6819,6 +7025,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'Sprache',
         colNative: 'Eigener Name',
         colCode: 'Code',
+        switch: 'Die SL kann auf einen Code klicken, um zu dieser Sprache zu wechseln.',
       },
       credits: {
         heading: 'Mitwirkende',
@@ -6829,6 +7036,13 @@ const ActionDeckMod = (() => {
 
   // Greek
   var localeEl = {
+    welcome: {
+      body: 'Το ActionDeck {version} εγκαταστάθηκε. Διάλεξε ένα πιόνι και πάτησε Δημιουργία ταμπλό για να δώσεις στον χαρακτήρα του ένα ταμπλό με κουμπιά ενεργειών, ή άνοιξε το μενού.',
+    },
+    ready: {
+      body: 'Το ActionDeck {version} είναι έτοιμο.',
+      hint: 'Για να βλέπεις μια τέτοια κάρτα κάθε φορά που ξεκινά το sandbox του API, ενεργοποίησε το «{setting}» στις ρυθμίσεις.',
+    },
     titles: {
       ready: 'Το ActionDeck είναι έτοιμο',
       deck: 'Ταμπλό: {character}',
@@ -6880,6 +7094,8 @@ const ActionDeckMod = (() => {
       packLoadNew: 'Φόρτωση άλλου πακέτου',
       templates: 'Πρότυπα γραμμών',
       newRow: 'Νέα γραμμή φύλλου από πρωτότυπο',
+      menu: 'Μενού',
+      hideReady: 'Απόκρυψη κατά τη φόρτωση',
     },
     menu: {
       selected: 'Επιλεγμένα token',
@@ -7011,6 +7227,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'Τα ονόματα των πρωτοτύπων αρχίζουν με',
         help: 'Πρότυπα γραμμών: μια γραμμή αυτού του χαρακτήρα εμφανίζεται ως πρωτότυπο όταν το όνομά της αρχίζει με αυτό. Αφήστε το κενό για να εμφανίζονται όλες οι γραμμές.',
+      },
+      showReadyMessage: {
+        label: 'Εμφάνιση μηνύματος ετοιμότητας κατά τη φόρτωση',
+        help: 'Ψιθυρίζει στον GM μια μικρή κάρτα με τα κουμπιά Μενού, Βοήθεια και Ρυθμίσεις κάθε φορά που ξεκινά το sandbox του API. Απενεργοποιημένο από προεπιλογή.',
+        options: { on: 'Ναι', off: 'Όχι' },
       },
       deckName: {
         label: 'Όνομα φυλλαδίου ταμπλό',
@@ -7358,6 +7579,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'Γλώσσα',
         colNative: 'Όνομα στη γλώσσα',
         colCode: 'Κωδικός',
+        switch: 'Ο GM μπορεί να πατήσει έναν κωδικό για να αλλάξει σε εκείνη τη γλώσσα.',
       },
       credits: {
         heading: 'Συντελεστές',
@@ -7368,6 +7590,13 @@ const ActionDeckMod = (() => {
 
   // Hebrew
   var localeHe = {
+    welcome: {
+      body: 'ActionDeck {version} הותקן. בחרו אסימון ולחצו יצירת לוח כדי לתת לדמות שלו לוח של כפתורי פעולה, או פתחו את התפריט.',
+    },
+    ready: {
+      body: 'ActionDeck {version} מוכן.',
+      hint: 'כדי לראות כרטיס כזה בכל פעם שארגז החול של ה-API מתחיל, הפעילו את "{setting}" בהגדרות.',
+    },
     titles: {
       ready: 'ActionDeck מוכן',
       deck: 'לוח: {character}',
@@ -7419,6 +7648,8 @@ const ActionDeckMod = (() => {
       packLoadNew: 'טעינת חבילה אחרת',
       templates: 'תבניות שורה',
       newRow: 'שורת גיליון חדשה משורת אב',
+      menu: 'תפריט',
+      hideReady: 'הסתרה בטעינה',
     },
     menu: {
       selected: 'אסימונים נבחרים',
@@ -7544,6 +7775,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'התחילית של שמות שורות האב',
         help: 'תבניות שורה: שורה של הדמות הזאת מופיעה ברשימה כשורת אב כששמה מתחיל בטקסט הזה. השאירו ריק כדי להציג את כל השורות.',
+      },
+      showReadyMessage: {
+        label: 'הצגת הודעת מוכנות בטעינה',
+        help: 'לוחש לשה״ם כרטיס קצר עם הכפתורים תפריט, עזרה והגדרות בכל פעם שארגז החול של ה-API מתחיל. כבוי כברירת מחדל.',
+        options: { on: 'פועל', off: 'כבוי' },
       },
       deckName: {
         label: 'שם דף המידע של הלוח',
@@ -7870,6 +8106,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'שפה',
         colNative: 'השם בשפה עצמה',
         colCode: 'קוד',
+        switch: 'השה״ם יכול ללחוץ על קוד כדי לעבור לשפה הזו.',
       },
       credits: {
         heading: 'קרדיטים',
@@ -7880,6 +8117,13 @@ const ActionDeckMod = (() => {
 
   // Hungarian (Magyar).
   var localeHu = {
+    welcome: {
+      body: 'Az ActionDeck {version} telepítve. Jelölj ki egy tokent, és nyomd meg a Pakli létrehozása gombot, hogy a karaktere kapjon egy akciógombokból álló paklit, vagy nyisd meg a menüt.',
+    },
+    ready: {
+      body: 'Az ActionDeck {version} készen áll.',
+      hint: 'Ha az API sandbox minden indulásakor szeretnél ilyen kártyát látni, kapcsold be a(z) „{setting}” beállítást.',
+    },
     titles: {
       ready: 'Az ActionDeck készen áll',
       deck: 'Pakli: {character}',
@@ -7931,6 +8175,8 @@ const ActionDeckMod = (() => {
       packLoadNew: 'Másik csomag betöltése',
       templates: 'Sorsablonok',
       newRow: 'Új sor a lapon mestersorból',
+      menu: 'Menü',
+      hideReady: 'Elrejtés betöltéskor',
     },
     menu: {
       selected: 'Kijelölt tokenek',
@@ -8061,6 +8307,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'A mestersorok nevének eleje',
         help: 'Sorsablonok: a karakter egy sora akkor szerepel mestersorként, ha a neve ezzel kezdődik. Hagyd üresen, ha minden sort listázni szeretnél.',
+      },
+      showReadyMessage: {
+        label: 'Készenléti üzenet betöltéskor',
+        help: 'Az API sandbox minden indulásakor egy rövid kártyát suttog a KM-nek Menü, Súgó és Beállítások gombokkal. Alapból ki van kapcsolva.',
+        options: { on: 'Be', off: 'Ki' },
       },
       deckName: {
         label: 'A pakli handoutjának neve',
@@ -8402,6 +8653,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'Nyelv',
         colNative: 'Saját név',
         colCode: 'Kód',
+        switch: 'A KM egy kódra kattintva arra a nyelvre válthat.',
       },
       credits: {
         heading: 'Köszönet',
@@ -8412,6 +8664,13 @@ const ActionDeckMod = (() => {
 
   // Italiano (Italian).
   var localeIt = {
+    welcome: {
+      body: 'ActionDeck {version} è installato. Seleziona una pedina e premi Crea pannello per dare al suo personaggio un pannello di pulsanti azione, oppure apri il menu.',
+    },
+    ready: {
+      body: 'ActionDeck {version} è pronto.',
+      hint: 'Per vedere una scheda come questa a ogni avvio della sandbox dell’API, attiva «{setting}» nelle impostazioni.',
+    },
     titles: {
       ready: 'ActionDeck è pronto',
       deck: 'Pannello: {character}',
@@ -8463,6 +8722,8 @@ const ActionDeckMod = (() => {
       packLoadNew: 'Carica un altro pacchetto',
       templates: 'Modelli di riga',
       newRow: 'Nuova riga di scheda da un master',
+      menu: 'Menu',
+      hideReady: 'Nascondi al caricamento',
     },
     menu: {
       selected: 'Token selezionati',
@@ -8593,6 +8854,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'I nomi delle righe master iniziano con',
         help: 'Modelli di riga: una riga di quel personaggio è elencata come master quando il suo nome inizia così. Lascia vuoto per elencare tutte le righe.',
+      },
+      showReadyMessage: {
+        label: 'Mostra il messaggio di pronto al caricamento',
+        help: 'Sussurra al GM una breve scheda con i pulsanti Menu, Aiuto e Impostazioni a ogni avvio della sandbox dell’API. Disattivato per impostazione predefinita.',
+        options: { on: 'Attivo', off: 'Disattivo' },
       },
       deckName: {
         label: "Nome dell'handout del pannello",
@@ -8937,6 +9203,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'Lingua',
         colNative: 'Nome nella lingua',
         colCode: 'Codice',
+        switch: 'Il GM può fare clic su un codice per passare a quella lingua.',
       },
       credits: {
         heading: 'Crediti',
@@ -8947,6 +9214,13 @@ const ActionDeckMod = (() => {
 
   // Japanese
   var localeJa = {
+    welcome: {
+      body: 'ActionDeck {version} をインストールしました。トークンを選択して「デッキを作成」を押すと、そのキャラクターにアクションボタンのデッキができます。メニューを開くこともできます。',
+    },
+    ready: {
+      body: 'ActionDeck {version} の準備ができました。',
+      hint: 'API サンドボックスが起動するたびにこのようなカードを表示するには、設定で「{setting}」をオンにしてください。',
+    },
     titles: {
       ready: 'ActionDeck の準備ができました',
       deck: 'デッキ：{character}',
@@ -8998,6 +9272,8 @@ const ActionDeckMod = (() => {
       packLoadNew: '別のパックを読み込む',
       templates: '行テンプレート',
       newRow: 'マスターからシートに新しい行',
+      menu: 'メニュー',
+      hideReady: '起動時に隠す',
     },
     menu: {
       selected: '選択中のトークン',
@@ -9128,6 +9404,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'マスター行の名前の先頭',
         help: '行テンプレート：そのキャラクターの行は、名前がこの文字列で始まるとマスターとして一覧に出ます。空にするとすべての行を一覧に出します。',
+      },
+      showReadyMessage: {
+        label: '起動時に準備完了メッセージを表示',
+        help: 'API サンドボックスが起動するたびに、メニュー・ヘルプ・設定ボタン付きの短いカードを GM にささやきます。既定ではオフです。',
+        options: { on: 'オン', off: 'オフ' },
       },
       deckName: {
         label: 'デッキのハンドアウト名',
@@ -9462,6 +9743,7 @@ const ActionDeckMod = (() => {
         colLanguage: '言語',
         colNative: '現地語名',
         colCode: 'コード',
+        switch: 'GM はコードをクリックしてその言語に切り替えられます。',
       },
       credits: {
         heading: 'クレジット',
@@ -9472,6 +9754,13 @@ const ActionDeckMod = (() => {
 
   // Korean
   var localeKo = {
+    welcome: {
+      body: 'ActionDeck {version}이(가) 설치되었습니다. 토큰을 선택하고 덱 만들기를 눌러 그 캐릭터에게 액션 버튼 덱을 주거나, 메뉴를 여세요.',
+    },
+    ready: {
+      body: 'ActionDeck {version} 준비 완료.',
+      hint: 'API 샌드박스가 시작될 때마다 이런 카드를 보려면 설정에서 "{setting}"을(를) 켜세요.',
+    },
     titles: {
       ready: 'ActionDeck 준비 완료',
       deck: '덱: {character}',
@@ -9523,6 +9812,8 @@ const ActionDeckMod = (() => {
       packLoadNew: '다른 팩 불러오기',
       templates: '행 템플릿',
       newRow: '마스터로 시트에 새 행 만들기',
+      menu: '메뉴',
+      hideReady: '시작 시 숨기기',
     },
     menu: {
       selected: '선택한 토큰',
@@ -9653,6 +9944,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: '마스터 행 이름의 시작 문구',
         help: '행 템플릿: 그 캐릭터의 행 중 이름이 이 문구로 시작하는 행이 마스터로 표시됩니다. 비워 두면 모든 행을 표시합니다.',
+      },
+      showReadyMessage: {
+        label: '시작 시 준비 메시지 표시',
+        help: 'API 샌드박스가 시작될 때마다 메뉴·도움말·설정 버튼이 있는 짧은 카드를 GM에게 귓속말로 보냅니다. 기본값은 꺼짐입니다.',
+        options: { on: '켜짐', off: '꺼짐' },
       },
       deckName: {
         label: '덱 핸드아웃 이름',
@@ -9983,6 +10279,7 @@ const ActionDeckMod = (() => {
         colLanguage: '언어',
         colNative: '자국어 이름',
         colCode: '코드',
+        switch: 'GM은 코드를 눌러 그 언어로 바꿀 수 있습니다.',
       },
       credits: {
         heading: '제작',
@@ -9993,6 +10290,13 @@ const ActionDeckMod = (() => {
 
   // Polski (Polish).
   var localePl = {
+    welcome: {
+      body: 'ActionDeck {version} jest zainstalowany. Zaznacz żeton i naciśnij Utwórz panel, aby dać jego postaci panel przycisków akcji, albo otwórz menu.',
+    },
+    ready: {
+      body: 'ActionDeck {version} jest gotowy.',
+      hint: 'Aby widzieć taką kartę przy każdym starcie piaskownicy API, włącz „{setting}” w ustawieniach.',
+    },
     titles: {
       ready: 'ActionDeck jest gotowy',
       deck: 'Panel: {character}',
@@ -10044,6 +10348,8 @@ const ActionDeckMod = (() => {
       packLoadNew: 'Wczytaj inny pakiet',
       templates: 'Szablony wierszy',
       newRow: 'Nowy wiersz arkusza ze wzorca',
+      menu: 'Menu',
+      hideReady: 'Ukryj przy starcie',
     },
     menu: {
       selected: 'Zaznaczone żetony',
@@ -10174,6 +10480,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'Nazwy wierszy wzorcowych zaczynają się od',
         help: 'Szablony wierszy: wiersz tej postaci jest wypisywany jako wzorzec, gdy jego nazwa zaczyna się od tego tekstu. Zostaw puste, aby wypisać każdy wiersz.',
+      },
+      showReadyMessage: {
+        label: 'Pokazuj komunikat o gotowości przy starcie',
+        help: 'Przy każdym starcie piaskownicy API szepcze MG krótką kartę z przyciskami Menu, Pomoc i Ustawienia. Domyślnie wyłączone.',
+        options: { on: 'Włączone', off: 'Wyłączone' },
       },
       deckName: {
         label: 'Nazwa handoutu panelu',
@@ -10511,6 +10822,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'Język',
         colNative: 'Nazwa własna',
         colCode: 'Kod',
+        switch: 'MG może kliknąć kod, aby przełączyć się na ten język.',
       },
       credits: {
         heading: 'Autorzy',
@@ -10521,6 +10833,13 @@ const ActionDeckMod = (() => {
 
   // Português de Portugal (European Portuguese).
   var localePtPT = {
+    welcome: {
+      body: 'O ActionDeck {version} está instalado. Seleciona um token e carrega em Criar painel para dar à sua personagem um painel de botões de ação, ou abre o menu.',
+    },
+    ready: {
+      body: 'O ActionDeck {version} está pronto.',
+      hint: 'Para veres um cartão como este sempre que o sandbox da API arranca, ativa «{setting}» nas definições.',
+    },
     titles: {
       ready: 'O ActionDeck está pronto',
       deck: 'Painel: {character}',
@@ -10572,6 +10891,8 @@ const ActionDeckMod = (() => {
       packLoadNew: 'Carregar outro pacote',
       templates: 'Modelos de linha',
       newRow: 'Nova linha na ficha a partir de uma matriz',
+      menu: 'Menu',
+      hideReady: 'Ocultar ao carregar',
     },
     menu: {
       selected: 'Tokens selecionados',
@@ -10702,6 +11023,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'Os nomes das linhas matriz começam por',
         help: 'Modelos de linha: uma linha dessa personagem é listada como matriz quando o seu nome começa por isto. Deixa vazio para listar todas as linhas.',
+      },
+      showReadyMessage: {
+        label: 'Mostrar a mensagem de pronto ao carregar',
+        help: 'Sussurra ao Mestre um cartão curto com os botões Menu, Ajuda e Definições sempre que o sandbox da API arranca. Desativado por predefinição.',
+        options: { on: 'Ativado', off: 'Desativado' },
       },
       deckName: {
         label: 'Nome do handout do painel',
@@ -11040,6 +11366,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'Idioma',
         colNative: 'Nome próprio',
         colCode: 'Código',
+        switch: 'O Mestre pode clicar num código para mudar para essa língua.',
       },
       credits: {
         heading: 'Créditos',
@@ -11050,6 +11377,13 @@ const ActionDeckMod = (() => {
 
   // Português do Brasil (Brazilian Portuguese).
   var localePtBR = {
+    welcome: {
+      body: 'O ActionDeck {version} está instalado. Selecione um token e aperte Criar painel para dar ao personagem dele um painel de botões de ação, ou abra o menu.',
+    },
+    ready: {
+      body: 'O ActionDeck {version} está pronto.',
+      hint: 'Para ver um cartão como este sempre que o sandbox da API iniciar, ative "{setting}" nas configurações.',
+    },
     titles: {
       ready: 'O ActionDeck está pronto',
       deck: 'Painel: {character}',
@@ -11101,6 +11435,8 @@ const ActionDeckMod = (() => {
       packLoadNew: 'Carregar outro pacote',
       templates: 'Modelos de linha',
       newRow: 'Nova linha na ficha a partir de uma matriz',
+      menu: 'Menu',
+      hideReady: 'Ocultar ao carregar',
     },
     menu: {
       selected: 'Tokens selecionados',
@@ -11231,6 +11567,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'Os nomes das linhas matriz começam com',
         help: 'Modelos de linha: uma linha desse personagem é listada como matriz quando o nome dela começa com isto. Deixe vazio para listar todas as linhas.',
+      },
+      showReadyMessage: {
+        label: 'Mostrar a mensagem de pronto ao carregar',
+        help: 'Sussurra ao Mestre um cartão curto com os botões Menu, Ajuda e Configurações sempre que o sandbox da API inicia. Desativado por padrão.',
+        options: { on: 'Ativado', off: 'Desativado' },
       },
       deckName: {
         label: 'Nome do handout do painel',
@@ -11569,6 +11910,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'Idioma',
         colNative: 'Nome próprio',
         colCode: 'Código',
+        switch: 'O Mestre pode clicar em um código para mudar para esse idioma.',
       },
       credits: {
         heading: 'Créditos',
@@ -11579,6 +11921,13 @@ const ActionDeckMod = (() => {
 
   // Russian
   var localeRu = {
+    welcome: {
+      body: 'ActionDeck {version} установлен. Выберите фишку и нажмите «Создать пульт», чтобы дать её персонажу пульт с кнопками действий, или откройте меню.',
+    },
+    ready: {
+      body: 'ActionDeck {version} готов к работе.',
+      hint: 'Чтобы видеть такую карточку при каждом запуске песочницы API, включите «{setting}» в настройках.',
+    },
     titles: {
       ready: 'ActionDeck готов к работе',
       deck: 'Пульт: {character}',
@@ -11630,6 +11979,8 @@ const ActionDeckMod = (() => {
       packLoadNew: 'Загрузить другой пакет',
       templates: 'Шаблоны строк',
       newRow: 'Новая строка листа по образцу',
+      menu: 'Меню',
+      hideReady: 'Скрыть при запуске',
     },
     menu: {
       selected: 'Выбранные токены',
@@ -11760,6 +12111,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'Названия строк-образцов начинаются с',
         help: 'Шаблоны строк: строка этого персонажа попадает в список образцов, если её название начинается с этого текста. Оставьте пустым, чтобы показывать все строки.',
+      },
+      showReadyMessage: {
+        label: 'Показывать сообщение о готовности при запуске',
+        help: 'При каждом запуске песочницы API шепчет Мастеру короткую карточку с кнопками «Меню», «Справка» и «Настройки». По умолчанию выключено.',
+        options: { on: 'Вкл.', off: 'Выкл.' },
       },
       deckName: {
         label: 'Название материала пульта',
@@ -12098,6 +12454,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'Язык',
         colNative: 'Самоназвание',
         colCode: 'Код',
+        switch: 'Мастер может нажать на код, чтобы переключиться на этот язык.',
       },
       credits: {
         heading: 'Авторы',
@@ -12108,6 +12465,13 @@ const ActionDeckMod = (() => {
 
   // Español (Spanish).
   var localeEs = {
+    welcome: {
+      body: 'ActionDeck {version} está instalado. Selecciona una ficha y pulsa Crear panel para dar a su personaje un panel de botones de acción, o abre el menú.',
+    },
+    ready: {
+      body: 'ActionDeck {version} está listo.',
+      hint: 'Para ver una tarjeta como esta cada vez que se inicie el sandbox de la API, activa «{setting}» en los ajustes.',
+    },
     titles: {
       ready: 'ActionDeck está listo',
       deck: 'Panel: {character}',
@@ -12159,6 +12523,8 @@ const ActionDeckMod = (() => {
       packLoadNew: 'Cargar otro paquete',
       templates: 'Plantillas de fila',
       newRow: 'Nueva fila de hoja desde una maestra',
+      menu: 'Menú',
+      hideReady: 'Ocultar al cargar',
     },
     menu: {
       selected: 'Fichas seleccionadas',
@@ -12289,6 +12655,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'Los nombres de las filas maestras empiezan por',
         help: 'Plantillas de fila: una fila de ese personaje aparece como maestra cuando su nombre empieza por esto. Déjalo vacío para listar todas las filas.',
+      },
+      showReadyMessage: {
+        label: 'Mostrar el mensaje de listo al cargar',
+        help: 'Susurra al DJ una tarjeta breve con los botones Menú, Ayuda y Ajustes cada vez que se inicia el sandbox de la API. Desactivado por defecto.',
+        options: { on: 'Activado', off: 'Desactivado' },
       },
       deckName: {
         label: 'Nombre del documento del panel',
@@ -12628,6 +12999,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'Idioma',
         colNative: 'Nombre propio',
         colCode: 'Código',
+        switch: 'El DJ puede pulsar un código para cambiar a ese idioma.',
       },
       credits: {
         heading: 'Créditos',
@@ -12638,6 +13010,13 @@ const ActionDeckMod = (() => {
 
   // Swedish (Svenska).
   var localeSv = {
+    welcome: {
+      body: 'ActionDeck {version} är installerat. Markera en token och tryck på Skapa deck för att ge dess rollperson ett deck med handlingsknappar, eller öppna menyn.',
+    },
+    ready: {
+      body: 'ActionDeck {version} är redo.',
+      hint: 'Slå på ”{setting}” i inställningarna för att se ett sådant kort varje gång API-sandlådan startar.',
+    },
     titles: {
       ready: 'ActionDeck är redo',
       deck: 'Deck: {character}',
@@ -12689,6 +13068,8 @@ const ActionDeckMod = (() => {
       packLoadNew: 'Läs in ett annat paket',
       templates: 'Radmallar',
       newRow: 'Ny formulärrad från en förlaga',
+      menu: 'Meny',
+      hideReady: 'Dölj vid start',
     },
     menu: {
       selected: 'Markerade tokens',
@@ -12819,6 +13200,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'Förlagsradernas namn börjar med',
         help: 'Radmallar: en rad hos den rollpersonen listas som förlaga när dess namn börjar med detta. Lämna tomt för att lista alla rader.',
+      },
+      showReadyMessage: {
+        label: 'Visa redo-meddelandet vid start',
+        help: 'Viskar ett kort kort med knapparna Meny, Hjälp och Inställningar till SL varje gång API-sandlådan startar. Av som standard.',
+        options: { on: 'På', off: 'Av' },
       },
       deckName: {
         label: 'Namn på deckets handout',
@@ -13155,6 +13541,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'Språk',
         colNative: 'Eget namn',
         colCode: 'Kod',
+        switch: 'SL kan klicka på en kod för att byta till det språket.',
       },
       credits: {
         heading: 'Tack till',
@@ -13165,6 +13552,13 @@ const ActionDeckMod = (() => {
 
   // Türkçe (Turkish).
   var localeTr = {
+    welcome: {
+      body: 'ActionDeck {version} kuruldu. Bir pul seçip Panel oluştur’a basarak karakterine eylem düğmelerinden oluşan bir panel verin ya da menüyü açın.',
+    },
+    ready: {
+      body: 'ActionDeck {version} hazır.',
+      hint: 'API sanal alanı her başladığında böyle bir kart görmek için ayarlarda "{setting}" seçeneğini açın.',
+    },
     titles: {
       ready: 'ActionDeck hazır',
       deck: 'Panel: {character}',
@@ -13216,6 +13610,8 @@ const ActionDeckMod = (() => {
       packLoadNew: 'Başka paket yükle',
       templates: 'Satır şablonları',
       newRow: 'Ana satırdan yeni kâğıt satırı',
+      menu: 'Menü',
+      hideReady: 'Yüklemede gizle',
     },
     menu: {
       selected: 'Seçili tokenlar',
@@ -13346,6 +13742,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'Ana satır adlarının başlangıcı',
         help: 'Satır şablonları: o karakterdeki bir satır, adı bununla başlıyorsa ana satır olarak listelenir. Her satırı listelemek için boş bırakın.',
+      },
+      showReadyMessage: {
+        label: 'Yüklemede hazır mesajını göster',
+        help: 'API sanal alanı her başladığında GM’e Menü, Yardım ve Ayarlar düğmeleri olan kısa bir kart fısıldar. Varsayılan olarak kapalı.',
+        options: { on: 'Açık', off: 'Kapalı' },
       },
       deckName: {
         label: 'Panel el notunun adı',
@@ -13679,6 +14080,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'Dil',
         colNative: 'Kendi adı',
         colCode: 'Kod',
+        switch: 'GM bir koda tıklayarak o dile geçebilir.',
       },
       credits: {
         heading: 'Emeği geçenler',
@@ -13689,6 +14091,13 @@ const ActionDeckMod = (() => {
 
   // Ukrainian
   var localeUk = {
+    welcome: {
+      body: 'ActionDeck {version} встановлено. Виберіть фішку й натисніть «Створити пульт», щоб дати її персонажу пульт із кнопками дій, або відкрийте меню.',
+    },
+    ready: {
+      body: 'ActionDeck {version} готовий до роботи.',
+      hint: 'Щоб бачити таку картку під час кожного запуску пісочниці API, увімкніть «{setting}» у налаштуваннях.',
+    },
     titles: {
       ready: 'ActionDeck готовий до роботи',
       deck: 'Пульт: {character}',
@@ -13740,6 +14149,8 @@ const ActionDeckMod = (() => {
       packLoadNew: 'Завантажити інший пакет',
       templates: 'Шаблони рядків',
       newRow: 'Новий рядок аркуша зі зразка',
+      menu: 'Меню',
+      hideReady: 'Сховати під час запуску',
     },
     menu: {
       selected: 'Вибрані токени',
@@ -13870,6 +14281,11 @@ const ActionDeckMod = (() => {
       masterPrefix: {
         label: 'Початок назв рядків-зразків',
         help: 'Шаблони рядків: рядок цього персонажа потрапляє до списку зразків, якщо його назва починається з цього тексту. Залиште порожнім, щоб показувати всі рядки.',
+      },
+      showReadyMessage: {
+        label: 'Показувати повідомлення про готовність під час запуску',
+        help: 'Під час кожного запуску пісочниці API шепоче Майстрові коротку картку з кнопками «Меню», «Довідка» і «Налаштування». Типово вимкнено.',
+        options: { on: 'Увімк.', off: 'Вимк.' },
       },
       deckName: {
         label: 'Назва матеріалу пульта',
@@ -14203,6 +14619,7 @@ const ActionDeckMod = (() => {
         colLanguage: 'Мова',
         colNative: 'Власна назва',
         colCode: 'Код',
+        switch: 'Майстер може натиснути на код, щоб перейти на цю мову.',
       },
       credits: {
         heading: 'Автори',
@@ -14633,6 +15050,9 @@ const ActionDeckMod = (() => {
       converted: {},
       // Decks of command buttons that belong to no character, by ID.
       shared: {},
+      // installed: the welcome card was shown. useroptions: the One-Click
+      // options last applied, so a later change in chat is not undone at start.
+      notices: { installed: false, useroptions: {} },
     };
   }
 
@@ -14783,6 +15203,9 @@ const ActionDeckMod = (() => {
     clean.shared = migrateShared(raw.shared);
     clean.converted = recordOf(raw.converted);
     clean.macros = listOf(raw.macros).filter((m) => isRecord(m) && toText(m.id));
+    // State that already exists comes from an earlier install, so the welcome
+    // card is not shown again.
+    clean.notices = { installed: true, useroptions: recordOf(recordOf(raw.notices).useroptions) };
     return clean;
   }
 
@@ -14843,12 +15266,70 @@ const ActionDeckMod = (() => {
       const locale = normalizeLocale(text);
       return locale ? { ok: true, value: locale } : { ok: false };
     }
+    if (BOOLEAN_SETTINGS.includes(key)) {
+      const flag = readFlag(value);
+      return flag === null ? { ok: false } : { ok: true, value: flag };
+    }
     if (Object.hasOwn(TEXT_SETTINGS, key)) {
       return TEXT_SETTINGS[key](text) ? { ok: true, value: text } : { ok: false };
     }
     const choices = SETTING_CHOICES[key];
     const found = choices?.find((c) => c.toLowerCase() === text.toLowerCase());
     return found ? { ok: true, value: found } : { ok: false };
+  }
+
+  /**
+   * Reads an on/off value typed in chat or sent by a One-Click option.
+   *
+   * @param {*} value The value.
+   * @returns {boolean|null} The value, or null when it is not on or off.
+   */
+  function readFlag(value) {
+    if (typeof value === 'boolean') {
+      return value;
+    }
+    const text = toText(value).toLowerCase();
+    if (['on', 'true', 'yes', '1'].includes(text)) {
+      return true;
+    }
+    return ['off', 'false', 'no', '0'].includes(text) ? false : null;
+  }
+
+  /**
+   * Turns a One-Click option into a setting value. Roll20 sends an unticked
+   * checkbox as an empty string, which means off.
+   *
+   * @param {string} key Setting name.
+   * @param {*} raw Option value.
+   * @returns {*} Value for setSetting.
+   */
+  function useroptionValue(key, raw) {
+    return BOOLEAN_SETTINGS.includes(key) && toText(raw) === '' ? false : raw;
+  }
+
+  /**
+   * Applies One-Click install options that changed since they were last
+   * applied, so a GM's later chat changes are not overwritten at every start.
+   *
+   * @returns {void}
+   */
+  function applyGlobalConfig() {
+    if (typeof globalconfig === 'undefined' || !isRecord(globalconfig)) {
+      return;
+    }
+    const options = globalconfig[STATE_KEY.toLowerCase()] || globalconfig[STATE_KEY];
+    if (!isRecord(options)) {
+      return;
+    }
+    const s = getState();
+    const applied = { ...s.notices.useroptions };
+    for (const key of USEROPTION_KEYS.filter((k) => k in options)) {
+      if (applied[key] !== options[key]) {
+        setSetting(key, useroptionValue(key, options[key]));
+        applied[key] = options[key];
+      }
+    }
+    s.notices.useroptions = applied;
   }
 
   // Settings that hold free text, and what makes the text acceptable.
@@ -16426,6 +16907,22 @@ const ActionDeckMod = (() => {
     return true;
   }
 
+  /**
+   * Gives pack handouts made by an older version the journal icon.
+   *
+   * @returns {void}
+   */
+  function ensurePackIcons() {
+    if (!HANDOUT_ICON) {
+      return;
+    }
+    for (const handout of findObjs({ _type: 'handout' })) {
+      if (String(handout.get('name') || '').startsWith(HANDOUT_PACK_PREFIX)) {
+        ensureIcon(handout, HANDOUT_ICON, HANDOUT_ICON_PATH);
+      }
+    }
+  }
+
   // The deck model: what each entry is called, whether its row still exists,
   // and the buttons it has. The handout, the chat view and macros are all made
   // from the same buttons, so they always send the same commands.
@@ -17118,7 +17615,7 @@ const ActionDeckMod = (() => {
     buttons: `padding:4px 6px;border-bottom:1px solid ${COLOR_BORDER};text-align:right;white-space:nowrap;`,
     value: `color:${COLOR_HEADER_TEXT};font-weight:bold;font-size:1.1em;margin:0 8px;`,
     btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:3px 10px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:1px 2px;font-weight:bold;`,
-    btnDark: `background:${COLOR_BUTTON2_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON2_BORDER};padding:2px 8px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:1px 2px;`,
+    btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:2px 8px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:1px 2px;`,
     empty: `color:${COLOR_MUTED};text-align:center;margin:14px 0;`,
     footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:14px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
   };
@@ -17986,11 +18483,17 @@ const ActionDeckMod = (() => {
           packs[settings.pack]?.name || t('settings.pack.auto', lang),
           `${COMMAND} set pack ?{${label}|${options}}`
         );
-      } else if (SETTING_CHOICES[key]) {
+      } else if (SETTING_CHOICES[key] || BOOLEAN_SETTINGS.includes(key)) {
+        const flag = BOOLEAN_SETTINGS.includes(key);
+        const choices = flag ? ['on', 'off'] : SETTING_CHOICES[key];
+        let current = settings[key];
+        if (flag) {
+          current = settings[key] ? 'on' : 'off';
+        }
         const optionText = (c) => t(`settings.${key}.options.${c}`, lang);
-        const options = SETTING_CHOICES[key].map((c) => `${optionText(c)},${c}`).join('|');
+        const options = choices.map((c) => `${optionText(c)},${c}`).join('|');
         control = buildSecondaryButton(
-          t(`settings.${key}.options.${settings[key]}`, lang),
+          optionText(current),
           `${COMMAND} set ${key} ?{${label}|${options}}`
         );
       } else {
@@ -18102,7 +18605,24 @@ const ActionDeckMod = (() => {
     code: 'font-family:monospace;color:#d9c2ff;',
     link: `color:${COLOR_ACCENT};`,
     footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:16px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
+    btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};border:1px solid ${COLOR_BUTTON_BG};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
+    btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
   };
+
+  /**
+   * Builds the code cell of a row of the Languages table: a button with the
+   * flag and code that switches to the language. The language in use has the
+   * primary look.
+   *
+   * @param {object} locale Locale metadata.
+   * @param {string} current Locale code in use.
+   * @returns {string} HTML anchor.
+   */
+  function buildLocaleButton(locale, current) {
+    const style = locale.code === current ? STYLE.btn : STYLE.btnDark;
+    const command = `${COMMAND} set language ${locale.code}`;
+    return `<a href="${escapeHtml(command)}" style="${style}white-space:nowrap;">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
+  }
 
   /**
    * Builds a table.
@@ -18158,9 +18678,9 @@ const ActionDeckMod = (() => {
       escapeHtml(t(`settings.${key}.help`, lang)),
     ]);
     const locales = LOCALE_DEFINITIONS.map((locale) => [
+      buildLocaleButton(locale, lang),
       escapeHtml(locale.name),
       escapeHtml(locale.nativeName || locale.name),
-      `${buildLocaleFlag(locale)}${code(locale.code)}`,
     ]);
     const { maintainer } = AUTHOR_LINKS;
 
@@ -18185,7 +18705,7 @@ const ActionDeckMod = (() => {
     )}
     ${section('commands', `${p('commands.intro')}${table([t('handout.commands.colCommand', lang), t('handout.commands.colDesc', lang)], commands)}`)}
     ${section('settings', `${p('settings.intro')}${table([t('handout.settings.colKey', lang), t('handout.settings.colDesc', lang)], settings)}`)}
-    ${section('languages', `${p('languages.body')}${table([t('handout.languages.colLanguage', lang), t('handout.languages.colNative', lang), t('handout.languages.colCode', lang)], locales)}`)}
+    ${section('languages', `<p style="${STYLE.p}">${h('languages.body')} ${h('languages.switch')}</p>${table([t('handout.languages.colCode', lang), t('handout.languages.colLanguage', lang), t('handout.languages.colNative', lang)], locales)}`)}
     ${section(
       'credits',
       `<p style="${STYLE.p}">${h('credits.maintainer')} <a href="${escapeHtml(maintainer.profile)}" style="${STYLE.link}">${escapeHtml(maintainer.name)}</a> • <a href="${escapeHtml(maintainer.github)}" style="${STYLE.link}">GitHub</a></p>`
@@ -18702,7 +19222,7 @@ const ActionDeckMod = (() => {
       result: escapeForChat(rule.labels?.[step] || String(step)),
     });
     if (getSettings().outcomes === 'public') {
-      sendChat(SCRIPT_NAME, `<div>${text}</div>`);
+      sendChat(SCRIPT_NAME, buildLine(text));
     } else {
       whisper(null, SCRIPT_NAME, `<div>${text}</div>`);
       if (!playerIsGM(item.playerId)) {
@@ -21982,6 +22502,83 @@ const ActionDeckMod = (() => {
     command.run({ msg, sub, words, flags, isGm, parsed });
   }
 
+  // The welcome card (first install) and the ready card (each sandbox start,
+  // when the GM turns on "Show the ready message at load"). House pattern for
+  // MidNiteShadow7's Mods: off by default; Menu, Help, Settings and Hide at
+  // load buttons.
+
+  /**
+   * Returns a button that opens the Help handout, or runs `help` when the
+   * handout is missing.
+   *
+   * @param {string} lang Locale code.
+   * @returns {string} HTML anchor.
+   */
+  function helpButton(lang) {
+    const handout = findObjs({ _type: 'handout', name: HANDOUT_HELP_NAME })[0];
+    const target = handout ? `${HANDOUT_URL}${handout.id}` : `${COMMAND} help`;
+    return buildSecondaryButton(t('buttons.help', lang), target);
+  }
+
+  /**
+   * Builds the ready card's body.
+   *
+   * @param {string} lang Locale code.
+   * @returns {string[]} HTML parts.
+   */
+  function buildReadyBody(lang) {
+    return [
+      `<div>${t('ready.body', lang, { version: SCRIPT_VERSION })}</div>`,
+      buildButtonGrid([
+        buildButton(t('buttons.menu', lang), COMMAND),
+        helpButton(lang),
+        buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} settings`),
+        buildSecondaryButton(t('buttons.hideReady', lang), `${COMMAND} set showReadyMessage off`),
+      ]),
+    ];
+  }
+
+  /**
+   * Builds the welcome card's body (first install only).
+   *
+   * @param {string} lang Locale code.
+   * @returns {string[]} HTML parts.
+   */
+  function buildWelcomeBody(lang) {
+    return [
+      `<div>${t('welcome.body', lang, { version: SCRIPT_VERSION })}</div>`,
+      buildButtonGrid([
+        buildButton(t('buttons.menu', lang), COMMAND),
+        buildButton(t('buttons.createDeck', lang), `${COMMAND} create`),
+        helpButton(lang),
+        buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} settings`),
+      ]),
+      buildNote(t('ready.hint', lang, { setting: t('settings.showReadyMessage.label', lang) })),
+    ];
+  }
+
+  /**
+   * Whispers the GM the welcome card on first install, or the ready card when
+   * the setting is on. Called once from the ready handler, after the handouts
+   * are made, so the Help button can open the Help handout.
+   *
+   * @returns {'welcome'|'ready'|''} Which card was sent.
+   */
+  function sendStartMessage() {
+    const s = getState();
+    const lang = getLang();
+    if (!s.notices.installed) {
+      s.notices.installed = true;
+      whisper(null, t('titles.ready', lang), buildWelcomeBody(lang));
+      return 'welcome';
+    }
+    if (getSettings().showReadyMessage) {
+      whisper(null, t('titles.ready', lang), buildReadyBody(lang));
+      return 'ready';
+    }
+    return '';
+  }
+
   // ActionDeck: start-up, event wiring and the public ActionDeck object.
 
   let started = false;
@@ -22109,7 +22706,8 @@ const ActionDeckMod = (() => {
       return;
     }
     started = true;
-    const { fresh } = initialiseState();
+    initialiseState();
+    applyGlobalConfig();
     on('chat:message', guarded('chat:message', handleChat));
     on('chat:message', guarded('outcome', watchForOutcome));
     on('change:attribute', guarded('change:attribute', handleAttribute));
@@ -22147,18 +22745,12 @@ const ActionDeckMod = (() => {
       }
     }
     installHandouts();
+    ensurePackIcons();
     Object.keys(getState().decks).forEach(guarded('draw', drawDeck));
     Object.keys(getState().shared).forEach(guarded('draw', drawShared));
 
     log(`-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] <=-`);
-    if (fresh) {
-      const lang = getLang();
-      whisper(
-        null,
-        t('titles.ready', lang),
-        `<div>${t('messages.readyHint', lang, { command: COMMAND })}</div>`
-      );
-    }
+    guarded('ready message', sendStartMessage)();
   }
 
   on('ready', start);
