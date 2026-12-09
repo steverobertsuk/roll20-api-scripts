@@ -8,17 +8,21 @@
 | `TEMPLATE_FORMAT.md`          | The row template format: masters, placeholders, options, tracking, re-apply.                    |
 | `src/index.js`                | Start-up, event wiring, the public `RowForge` object.                                           |
 | `src/constants.js`            | Names, the format's attribute names, settings and their defaults, colours.                      |
-| `src/state.js`                | `state.RowForge`: the settings only.                                                            |
+| `src/state.js`                | `state.RowForge`: the settings, and whether the welcome card and One-Click options were seen.   |
 | `src/commands.js`             | `!rowforge` and its sub-commands.                                                               |
 | `src/menu.js`                 | Chat menus: main menu, a master's page, rows made, settings, help. Builds the Create buttons.   |
 | `src/forge.js`                | Making a row, re-applying, attaching, adopting; master options and tracking records.            |
 | `src/template.js`             | Placeholders: finding, replacing, and swapping references for placeholders. No Roll20 calls.    |
 | `src/sheet.js`                | Attributes, repeating rows, row IDs, name fields.                                               |
 | `src/journals.js`             | The Help handout.                                                                               |
-| `src/chat.js`                 | Chat cards, buttons and whispers.                                                               |
+| `src/chat.js`                 | Chat cards, one-line messages, small print, buttons and whispers, in the house colours.         |
+| `src/ready.js`                | The welcome card (first install) and the ready card (at load, when the setting is on).          |
 | `src/i18n.js`, `src/locales/` | Translations. `locale/en-US.js` is the source and, for now, the only language.                  |
 | `src/utils.js`                | Small helpers: escaping, the hash, field patterns.                                              |
 | `tests/roll20-stub.mjs`       | A stand-in Roll20 sandbox.                                                                      |
 | `tests/helpers.mjs`           | The test game: a template character with masters and a target with bombs.                       |
-| `tests/rowforge.test.mjs`     | The tests.                                                                                      |
+| `tests/rowforge.test.mjs`     | Making, re-applying, adopting and attaching rows; menus; settings.                              |
+| `tests/calc.test.mjs`         | `%%calc:…%%`, `%%attr:…%%` and calculations kept in a master's options.                         |
+| `tests/units.test.mjs`        | The parsers, the hash and names such as `constructor`, without a sandbox.                       |
+| `tests/house.test.mjs`        | The house look: welcome and ready cards, the setting, One-Click option, light and dark themes.  |
 | `scripts/`                    | Build and version tools.                                                                        |

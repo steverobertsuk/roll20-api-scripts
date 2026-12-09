@@ -189,13 +189,16 @@ Only the GM can use RowForge. Other Mods can send its commands.
 
 ## Settings
 
-| Setting        | What it does                                                                                            | Starts as                                                                  |
-| -------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `template`     | The character whose sheet holds your master rows.                                                       | (not set)                                                                  |
-| `masterPrefix` | Rows on the template character are listed as masters when their name starts with this. Empty lists all. | `Master`                                                                   |
-| `nameFields`   | The fields that can hold a row's name, most likely first.                                               | `name, weapon, spellname, itemname, atkname, title, label, *_name, *_item` |
-| `skipFields`   | Fields that are never copied.                                                                           | (empty)                                                                    |
-| `onceFields`   | Fields written when a row is made and never by a re-apply.                                              | (empty)                                                                    |
+| Setting            | What it does                                                                                                | Starts as                                                                  |
+| ------------------ | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `template`         | The character whose sheet holds your master rows.                                                           | (not set)                                                                  |
+| `masterPrefix`     | Rows on the template character are listed as masters when their name starts with this. Empty lists all.     | `Master`                                                                   |
+| `nameFields`       | The fields that can hold a row's name, most likely first.                                                   | `name, weapon, spellname, itemname, atkname, title, label, *_name, *_item` |
+| `skipFields`       | Fields that are never copied.                                                                               | (empty)                                                                    |
+| `onceFields`       | Fields written when a row is made and never by a re-apply.                                                  | (empty)                                                                    |
+| `showReadyMessage` | Whisper the GM a card with Menu, Help and Settings buttons each time the API sandbox starts. `on` or `off`. | `off`                                                                      |
+
+When RowForge is first installed it whispers the GM a welcome card with **Menu**, **Use selected as template**, **Help** and **Settings** buttons. After that the API sandbox starts quietly, unless **Show the ready message at load** is on: then the GM gets a short ready card with **Menu**, **Help**, **Settings** and **Hide at load**. The setting is also a checkbox in Roll20's One-Click install options.
 
 ## For other Mods
 

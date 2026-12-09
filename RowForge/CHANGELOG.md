@@ -1,8 +1,14 @@
 # Changelog
 
-## 1.0.0 (not released)
+All notable changes to this project will be documented in this file.
 
-First version.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - 2026-12-09
+
+First version, not yet released: rows made from master rows kept on a template character's sheet, re-applied when a master changes, with the house look shared by MidNiteShadow7's Mods.
+
+### Added
 
 - A master row, typed into any repeating section of a template character's sheet, is copied to another character as a new row with one button.
 - Field text is read from and written to the sheet directly and never passes through chat, so Roll20 codes arrive unchanged.
@@ -15,3 +21,5 @@ First version.
 - `attach` links an existing row to a master; `forget` unlinks one; `delete` removes a row RowForge made.
 - Chat menu, settings, a Help handout with a worked example, and a public `RowForge` object for other Mods.
 - The row template format is written down in `TEMPLATE_FORMAT.md` for other Mods to follow.
+- A welcome card on first install, and a ready card at each sandbox start when `showReadyMessage` is on (off by default; also a One-Click checkbox).
+- Chat cards in the house look shared by MidNiteShadow7's Mods: dark slate cards with RowForge's orange accent, set to read the same in Roll20's light and dark themes.
