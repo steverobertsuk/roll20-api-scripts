@@ -5,7 +5,7 @@
  * Name: Condition Tracker
  * Script: ConditionTracker.js
  * Version: 1.4.0
- * Built: 2026-12-09T12:51:29.579Z
+ * Built: 2026-12-09T13:08:09.859Z
  */
 const ConditionTrackerMod = (() => {
   'use strict';
@@ -256,7 +256,7 @@ const ConditionTrackerMod = (() => {
 
   const SCRIPT_NAME = 'Condition Tracker';
   const SCRIPT_VERSION = '1.4.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T12:51:29.579Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T13:08:09.859Z';
 
   const COLOR_BG_SOFT_BLACK = '#0A0A12';
   const COLOR_TEXT_ARCANE_SILVER = '#E6DFFF';
@@ -612,9 +612,9 @@ const ConditionTrackerMod = (() => {
         anyAttackerBtn: 'Enige aanvaller',
         grantedByTitle: 'Wie gun dit?',
         grantedByDesc:
-          'Kies die skepsel wat dit toestaan ​​of afdwing, soos die helper. Bron-beurt duur volg hierdie wese.',
+          'Kies die skepsel wat dit toestaan of afdwing, soos die helper. Bron-beurt duur volg hierdie wese.',
         grantedByOptionalTitle: 'Toegeken deur (opsioneel)',
-        grantedByOptionalDesc: 'Kies die skepsel wat dit toegestaan ​​of opgelê het, of Geen.',
+        grantedByOptionalDesc: 'Kies die skepsel wat dit toegestaan of opgelê het, of Geen.',
         againstWhomTitle: 'Teen wie?',
         againstWhomDesc: 'Kies die wese wat aangeval word.',
         sameAsGranterBtn: 'Dieselfde wese (bv. Dodge)',
@@ -4773,8 +4773,8 @@ const ConditionTrackerMod = (() => {
         customPrompt: 'Antal runder',
         untilRemovedDisplay: 'Indtil fjernet',
         turnsRemaining: '{n} sporing(er) af turslut tilbage',
-        untilTurnStart: 'Indtil starten af ​​{name}s næste tur',
-        untilTurnStartUnknown: 'Indtil starten af ​​kildens næste tur',
+        untilTurnStart: 'Indtil starten af {name}s næste tur',
+        untilTurnStartUnknown: 'Indtil starten af kildens næste tur',
       },
       btn: {
         openWizard: 'Åbn guide',
@@ -4952,7 +4952,7 @@ const ConditionTrackerMod = (() => {
         savedPromotedMasked:
           'Effekt tilføjet til Turn Tracker som maskeret — spillere se: {publicLabel}.',
         savedPromotedGm:
-          'Effekten er kun for GM - ingen Turn Tracker-række vil blive oprettet. Påmindelsessystemet vil vise det, når dette token når toppen af ​​turrækkefølgen.',
+          'Effekten er kun for GM - ingen Turn Tracker-række vil blive oprettet. Påmindelsessystemet vil vise det, når dette token når toppen af turrækkefølgen.',
         savedSnoozed: 'Påmindelsen udsat: {scope}.',
         savedSnoozeCleared: 'Snooze ryddet.',
         hiddenEffectsReminder: 'Skjulte effekter er aktive på {name}.',
@@ -5274,7 +5274,7 @@ const ConditionTrackerMod = (() => {
             ['masked', 'En vag offentlig etiket vises til spillere; alle detaljer er kun for GM.'],
             [
               'gm',
-              'Ingen Turn Tracker række. Alle detaljer gemmes i tilstanden og hviskes til GM, når det berørte token når toppen af ​​initiativet.',
+              'Ingen Turn Tracker række. Alle detaljer gemmes i tilstanden og hviskes til GM, når det berørte token når toppen af initiativet.',
             ],
           ],
         },
@@ -5306,7 +5306,7 @@ const ConditionTrackerMod = (() => {
         },
         reminders: {
           heading: 'GM påmindelser',
-          body: 'Når en token med gm eller maskerede gemte effekter når toppen af ​​Turn Tracker, modtager GM en hvisken, der viser de skjulte effekter med handlingsknapper. Duplikerede påmindelser inden for samme tur undertrykkes. Brug Snooze-knapperne til at undertrykke påmindelser for en tur, et antal runder eller for resten af ​​den aktuelle kamp.',
+          body: 'Når en token med gm eller maskerede gemte effekter når toppen af Turn Tracker, modtager GM en hvisken, der viser de skjulte effekter med handlingsknapper. Duplikerede påmindelser inden for samme tur undertrykkes. Brug Snooze-knapperne til at undertrykke påmindelser for en tur, et antal runder eller for resten af den aktuelle kamp.',
         },
       },
       actorClassification: {
@@ -6008,7 +6008,7 @@ const ConditionTrackerMod = (() => {
         macroMissingLastAction:
           'Er is geen recente toepassingsactie gevonden. Pas eerst een voorwaarde toe.',
         macroInvalidName: 'Macronaam mag niet leeg zijn.',
-        macroMissingRequiredData: 'Er ontbreken vereiste gegevens om een ​​macro te maken.',
+        macroMissingRequiredData: 'Er ontbreken vereiste gegevens om een macro te maken.',
         advantageOnlyOption:
           '--attacker, --once en --reason zijn alleen geldig voor Voordeel en Nadeel.',
         attackerInvalid: '--attacker accepteert alleen de waarde any.',
@@ -7832,11 +7832,9 @@ const ConditionTrackerMod = (() => {
         advantageAny: 'Hyökkäyksillä {target} ei ole enää etua{reason}.',
         advantageNext: 'Seuraavalla hyökkäyksellä {target} ei ole enää etua{reason}.',
         disadvantageAny: 'Hyökkäyksillä {target} ei ole enää haittaa{reason}.',
-        disadvantageNext:
-          'Seuraavalla hyökkäyksellä {target} vastaan ​​ei ole enää haittaa{reason}.',
-        advantageUsed: 'Seuraavan hyökkäyksen etu {target} vastaan ​​on käytetty{reason}.',
-        disadvantageUsed:
-          'Seuraavassa hyökkäyksessä {target} vastaan ​​on käytetty haittaa{reason}.',
+        disadvantageNext: 'Seuraavalla hyökkäyksellä {target} vastaan ei ole enää haittaa{reason}.',
+        advantageUsed: 'Seuraavan hyökkäyksen etu {target} vastaan on käytetty{reason}.',
+        disadvantageUsed: 'Seuraavassa hyökkäyksessä {target} vastaan on käytetty haittaa{reason}.',
         advantageUsedBy: '{source} on tehnyt hyökkäyksen edulla {target}{subject} vastaan.',
         disadvantageUsedBy: '{source} on tehnyt hyökkäyksen miinuksella {target}{subject}.',
         noBy: '{target} ei enää ole {past}.',
@@ -7875,7 +7873,7 @@ const ConditionTrackerMod = (() => {
         grantedByOptionalTitle: 'Myöntäjä (valinnainen)',
         grantedByOptionalDesc: 'Valitse olento, joka myönsi tai määräsi sen, tai Ei mitään.',
         againstWhomTitle: 'Ketä vastaan?',
-        againstWhomDesc: 'Valitse olento, jota vastaan ​​hyökätään.',
+        againstWhomDesc: 'Valitse olento, jota vastaan hyökätään.',
         sameAsGranterBtn: 'Sama olento (esim. Dodge)',
         usageTitle: 'Kuinka monta hyökkäystä?',
         usageDesc:
@@ -8268,7 +8266,7 @@ const ConditionTrackerMod = (() => {
           ],
           [
             '!condition-tracker --preset help',
-            'Aputoiminto: valitse auttaja (esimerkiksi tuttu) ja sitten olento, jota vastaan ​​hyökätään. Seuraavalla hyökkäyksellä sitä vastaan ​​on etu, kunnes se käytetään tai kunnes auttajan seuraava vuoro alkaa. Lisää --source tunnuksella tai tunnisteella, jotta voit valita apuohjelman etukäteen.',
+            'Aputoiminto: valitse auttaja (esimerkiksi tuttu) ja sitten olento, jota vastaan hyökätään. Seuraavalla hyökkäyksellä sitä vastaan on etu, kunnes se käytetään tai kunnes auttajan seuraava vuoro alkaa. Lisää --source tunnuksella tai tunnisteella, jotta voit valita apuohjelman etukäteen.',
           ],
           [
             '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
@@ -8420,7 +8418,7 @@ const ConditionTrackerMod = (() => {
       savedEffects: {
         heading: 'Tallennetut tehosteet',
         intro:
-          'Tallennettujen tehosteiden avulla voit tallentaa pitkäaikaisia ​​olosuhteita Turn Trackerin ulkopuolelle – kirouksia, sairauksia, myrkkyjä, piilotettuja debuffeja ja muita ei-taisteluolosuhteita. Ne pysyvät käsikirjoitustilassa ja ne voidaan valinnaisesti kopioida Turn Trackeriin taistelun alkaessa.',
+          'Tallennettujen tehosteiden avulla voit tallentaa pitkäaikaisia olosuhteita Turn Trackerin ulkopuolelle – kirouksia, sairauksia, myrkkyjä, piilotettuja debuffeja ja muita ei-taisteluolosuhteita. Ne pysyvät käsikirjoitustilassa ja ne voidaan valinnaisesti kopioida Turn Trackeriin taistelun alkaessa.',
         visibility: {
           heading: 'Näkyvyystilat',
           rows: [
@@ -19116,7 +19114,7 @@ const ConditionTrackerMod = (() => {
           [
             'marker-pick',
             '&lt;Condition&gt;',
-            'Abra um seletor de marcadores visuais para a condição especificada. Apresenta todos os marcadores de token de campanha como botões de ícone clicáveis ​​— clique num botão para definir esse marcador para a condição.',
+            'Abra um seletor de marcadores visuais para a condição especificada. Apresenta todos os marcadores de token de campanha como botões de ícone clicáveis — clique num botão para definir esse marcador para a condição.',
           ],
           [
             'marker-clear',
@@ -20170,7 +20168,7 @@ const ConditionTrackerMod = (() => {
           [
             'marker-pick',
             '&lt;Condition&gt;',
-            'Abra um seletor de marcador visual para a condição especificada. Exibe todos os marcadores de token de campanha como botões de ícone clicáveis ​​— clique em um botão para definir esse marcador para a condição.',
+            'Abra um seletor de marcador visual para a condição especificada. Exibe todos os marcadores de token de campanha como botões de ícone clicáveis — clique em um botão para definir esse marcador para a condição.',
           ],
           [
             'marker-clear',
@@ -20650,7 +20648,7 @@ const ConditionTrackerMod = (() => {
         invalidGameSystem:
           'Неверная игровая система. Используйте --config игровую систему &lt;id&gt;. Поддерживаемые системы:',
         gameSystemSet:
-          'Игровая система установлена ​​на {system}. Маркеры были сброшены к системным значениям по умолчанию.',
+          'Игровая система установлена на {system}. Маркеры были сброшены к системным значениям по умолчанию.',
         invalidCondition: 'Состояние должно быть одним из предопределённых состояний или Другое.',
         subjectOnlyCustom:
           '--subject допустим только для Заклинания, Умения, Преимущества, Помехи и Другого.',
@@ -24044,7 +24042,7 @@ const ConditionTrackerMod = (() => {
       examples: {
         heading: 'Ortak Koşullar İçin Makro Örnekler',
         intro:
-          'Bunlar, bir belirteç eylemine veya sohbet makrosuna yapıştırabileceğiniz ve ardından gerektiği gibi genişletebileceğiniz başlangıç ​​makrolarıdır. Ad eşleştirme büyük/küçük harfe duyarlı değildir; tam adlar tercih edilir, ardından benzersiz kısmi eşleşmeler tercih edilir.',
+          'Bunlar, bir belirteç eylemine veya sohbet makrosuna yapıştırabileceğiniz ve ardından gerektiği gibi genişletebileceğiniz başlangıç makrolarıdır. Ad eşleştirme büyük/küçük harfe duyarlı değildir; tam adlar tercih edilir, ardından benzersiz kısmi eşleşmeler tercih edilir.',
         colMacro: 'Makro',
         colEvent: 'Ortak Etkinlik',
         rows: [

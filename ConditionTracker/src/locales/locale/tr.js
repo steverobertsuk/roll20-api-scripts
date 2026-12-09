@@ -628,7 +628,7 @@ const TRANSLATION = {
     examples: {
       heading: 'Ortak Koşullar İçin Makro Örnekler',
       intro:
-        'Bunlar, bir belirteç eylemine veya sohbet makrosuna yapıştırabileceğiniz ve ardından gerektiği gibi genişletebileceğiniz başlangıç ​​makrolarıdır. Ad eşleştirme büyük/küçük harfe duyarlı değildir; tam adlar tercih edilir, ardından benzersiz kısmi eşleşmeler tercih edilir.',
+        'Bunlar, bir belirteç eylemine veya sohbet makrosuna yapıştırabileceğiniz ve ardından gerektiği gibi genişletebileceğiniz başlangıç makrolarıdır. Ad eşleştirme büyük/küçük harfe duyarlı değildir; tam adlar tercih edilir, ardından benzersiz kısmi eşleşmeler tercih edilir.',
       colMacro: 'Makro',
       colEvent: 'Ortak Etkinlik',
       rows: [

@@ -992,7 +992,7 @@ const TRANSLATION = {
         [
           'marker-pick',
           '&lt;Condition&gt;',
-          'Abra um seletor de marcador visual para a condição especificada. Exibe todos os marcadores de token de campanha como botões de ícone clicáveis ​​— clique em um botão para definir esse marcador para a condição.',
+          'Abra um seletor de marcador visual para a condição especificada. Exibe todos os marcadores de token de campanha como botões de ícone clicáveis — clique em um botão para definir esse marcador para a condição.',
         ],
         [
           'marker-clear',

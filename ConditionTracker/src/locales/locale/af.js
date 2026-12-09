@@ -259,9 +259,9 @@ const TRANSLATION = {
       anyAttackerBtn: 'Enige aanvaller',
       grantedByTitle: 'Wie gun dit?',
       grantedByDesc:
-        'Kies die skepsel wat dit toestaan ​​of afdwing, soos die helper. Bron-beurt duur volg hierdie wese.',
+        'Kies die skepsel wat dit toestaan of afdwing, soos die helper. Bron-beurt duur volg hierdie wese.',
       grantedByOptionalTitle: 'Toegeken deur (opsioneel)',
-      grantedByOptionalDesc: 'Kies die skepsel wat dit toegestaan ​​of opgelê het, of Geen.',
+      grantedByOptionalDesc: 'Kies die skepsel wat dit toegestaan of opgelê het, of Geen.',
       againstWhomTitle: 'Teen wie?',
       againstWhomDesc: 'Kies die wese wat aangeval word.',
       sameAsGranterBtn: 'Dieselfde wese (bv. Dodge)',

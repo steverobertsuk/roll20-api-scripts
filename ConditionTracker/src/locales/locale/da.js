@@ -315,8 +315,8 @@ const TRANSLATION = {
       customPrompt: 'Antal runder',
       untilRemovedDisplay: 'Indtil fjernet',
       turnsRemaining: '{n} sporing(er) af turslut tilbage',
-      untilTurnStart: 'Indtil starten af ​​{name}s næste tur',
-      untilTurnStartUnknown: 'Indtil starten af ​​kildens næste tur',
+      untilTurnStart: 'Indtil starten af {name}s næste tur',
+      untilTurnStartUnknown: 'Indtil starten af kildens næste tur',
     },
     btn: {
       openWizard: 'Åbn guide',
@@ -491,7 +491,7 @@ const TRANSLATION = {
       savedPromotedMasked:
         'Effekt tilføjet til Turn Tracker som maskeret — spillere se: {publicLabel}.',
       savedPromotedGm:
-        'Effekten er kun for GM - ingen Turn Tracker-række vil blive oprettet. Påmindelsessystemet vil vise det, når dette token når toppen af ​​turrækkefølgen.',
+        'Effekten er kun for GM - ingen Turn Tracker-række vil blive oprettet. Påmindelsessystemet vil vise det, når dette token når toppen af turrækkefølgen.',
       savedSnoozed: 'Påmindelsen udsat: {scope}.',
       savedSnoozeCleared: 'Snooze ryddet.',
       hiddenEffectsReminder: 'Skjulte effekter er aktive på {name}.',
@@ -809,7 +809,7 @@ const TRANSLATION = {
           ['masked', 'En vag offentlig etiket vises til spillere; alle detaljer er kun for GM.'],
           [
             'gm',
-            'Ingen Turn Tracker række. Alle detaljer gemmes i tilstanden og hviskes til GM, når det berørte token når toppen af ​​initiativet.',
+            'Ingen Turn Tracker række. Alle detaljer gemmes i tilstanden og hviskes til GM, når det berørte token når toppen af initiativet.',
           ],
         ],
       },
@@ -841,7 +841,7 @@ const TRANSLATION = {
       },
       reminders: {
         heading: 'GM påmindelser',
-        body: 'Når en token med gm eller maskerede gemte effekter når toppen af ​​Turn Tracker, modtager GM en hvisken, der viser de skjulte effekter med handlingsknapper. Duplikerede påmindelser inden for samme tur undertrykkes. Brug Snooze-knapperne til at undertrykke påmindelser for en tur, et antal runder eller for resten af ​​den aktuelle kamp.',
+        body: 'Når en token med gm eller maskerede gemte effekter når toppen af Turn Tracker, modtager GM en hvisken, der viser de skjulte effekter med handlingsknapper. Duplikerede påmindelser inden for samme tur undertrykkes. Brug Snooze-knapperne til at undertrykke påmindelser for en tur, et antal runder eller for resten af den aktuelle kamp.',
       },
     },
     actorClassification: {

@@ -223,9 +223,9 @@ const TRANSLATION = {
       advantageAny: 'Hyökkäyksillä {target} ei ole enää etua{reason}.',
       advantageNext: 'Seuraavalla hyökkäyksellä {target} ei ole enää etua{reason}.',
       disadvantageAny: 'Hyökkäyksillä {target} ei ole enää haittaa{reason}.',
-      disadvantageNext: 'Seuraavalla hyökkäyksellä {target} vastaan ​​ei ole enää haittaa{reason}.',
-      advantageUsed: 'Seuraavan hyökkäyksen etu {target} vastaan ​​on käytetty{reason}.',
-      disadvantageUsed: 'Seuraavassa hyökkäyksessä {target} vastaan ​​on käytetty haittaa{reason}.',
+      disadvantageNext: 'Seuraavalla hyökkäyksellä {target} vastaan ei ole enää haittaa{reason}.',
+      advantageUsed: 'Seuraavan hyökkäyksen etu {target} vastaan on käytetty{reason}.',
+      disadvantageUsed: 'Seuraavassa hyökkäyksessä {target} vastaan on käytetty haittaa{reason}.',
       advantageUsedBy: '{source} on tehnyt hyökkäyksen edulla {target}{subject} vastaan.',
       disadvantageUsedBy: '{source} on tehnyt hyökkäyksen miinuksella {target}{subject}.',
       noBy: '{target} ei enää ole {past}.',
@@ -264,7 +264,7 @@ const TRANSLATION = {
       grantedByOptionalTitle: 'Myöntäjä (valinnainen)',
       grantedByOptionalDesc: 'Valitse olento, joka myönsi tai määräsi sen, tai Ei mitään.',
       againstWhomTitle: 'Ketä vastaan?',
-      againstWhomDesc: 'Valitse olento, jota vastaan ​​hyökätään.',
+      againstWhomDesc: 'Valitse olento, jota vastaan hyökätään.',
       sameAsGranterBtn: 'Sama olento (esim. Dodge)',
       usageTitle: 'Kuinka monta hyökkäystä?',
       usageDesc:
@@ -655,7 +655,7 @@ const TRANSLATION = {
         ],
         [
           '!condition-tracker --preset help',
-          'Aputoiminto: valitse auttaja (esimerkiksi tuttu) ja sitten olento, jota vastaan ​​hyökätään. Seuraavalla hyökkäyksellä sitä vastaan ​​on etu, kunnes se käytetään tai kunnes auttajan seuraava vuoro alkaa. Lisää --source tunnuksella tai tunnisteella, jotta voit valita apuohjelman etukäteen.',
+          'Aputoiminto: valitse auttaja (esimerkiksi tuttu) ja sitten olento, jota vastaan hyökätään. Seuraavalla hyökkäyksellä sitä vastaan on etu, kunnes se käytetään tai kunnes auttajan seuraava vuoro alkaa. Lisää --source tunnuksella tai tunnisteella, jotta voit valita apuohjelman etukäteen.',
         ],
         [
           '!condition-tracker --source Wizard --target Ogre --condition Advantage --attacker any --reason Faerie Fire --duration 10 rounds',
@@ -804,7 +804,7 @@ const TRANSLATION = {
     savedEffects: {
       heading: 'Tallennetut tehosteet',
       intro:
-        'Tallennettujen tehosteiden avulla voit tallentaa pitkäaikaisia ​​olosuhteita Turn Trackerin ulkopuolelle – kirouksia, sairauksia, myrkkyjä, piilotettuja debuffeja ja muita ei-taisteluolosuhteita. Ne pysyvät käsikirjoitustilassa ja ne voidaan valinnaisesti kopioida Turn Trackeriin taistelun alkaessa.',
+        'Tallennettujen tehosteiden avulla voit tallentaa pitkäaikaisia olosuhteita Turn Trackerin ulkopuolelle – kirouksia, sairauksia, myrkkyjä, piilotettuja debuffeja ja muita ei-taisteluolosuhteita. Ne pysyvät käsikirjoitustilassa ja ne voidaan valinnaisesti kopioida Turn Trackeriin taistelun alkaessa.',
       visibility: {
         heading: 'Näkyvyystilat',
         rows: [

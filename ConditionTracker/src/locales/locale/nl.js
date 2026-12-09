@@ -510,7 +510,7 @@ const TRANSLATION = {
       macroMissingLastAction:
         'Er is geen recente toepassingsactie gevonden. Pas eerst een voorwaarde toe.',
       macroInvalidName: 'Macronaam mag niet leeg zijn.',
-      macroMissingRequiredData: 'Er ontbreken vereiste gegevens om een ​​macro te maken.',
+      macroMissingRequiredData: 'Er ontbreken vereiste gegevens om een macro te maken.',
       advantageOnlyOption:
         '--attacker, --once en --reason zijn alleen geldig voor Voordeel en Nadeel.',
       attackerInvalid: '--attacker accepteert alleen de waarde any.',
