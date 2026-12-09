@@ -5,7 +5,7 @@
  * Name: Condition Tracker
  * Script: ConditionTracker.js
  * Version: 1.4.0
- * Built: 2026-12-09T17:38:30.766Z
+ * Built: 2026-12-09T19:35:46.216Z
  */
 const ConditionTrackerMod = (() => {
   'use strict';
@@ -256,7 +256,7 @@ const ConditionTrackerMod = (() => {
 
   const SCRIPT_NAME = 'Condition Tracker';
   const SCRIPT_VERSION = '1.4.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T17:38:30.766Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T19:35:46.216Z';
 
   // House colours shared by MidNiteShadow7's Mods (see GMEyesOnly): the same
   // dark slate card, header, border and text everywhere; only the accent and
@@ -30520,6 +30520,9 @@ const ConditionTrackerMod = (() => {
 
     const trackerState = state[STATE_KEY];
     trackerState.version = SCRIPT_VERSION;
+    // A game that already ran an older version has its settings stored: it is
+    // an upgrade, so it gets no welcome message.
+    const upgrading = isRecord(trackerState.config) && !isRecord(trackerState.notices);
 
     if (!isRecord(trackerState.config)) {
       trackerState.config = createDefaultConfig();
@@ -30540,7 +30543,7 @@ const ConditionTrackerMod = (() => {
     }
 
     if (!isRecord(trackerState.notices)) {
-      trackerState.notices = {};
+      trackerState.notices = upgrading ? { installed: true } : {};
     }
 
     if (!isRecord(trackerState.actorOverrides)) {

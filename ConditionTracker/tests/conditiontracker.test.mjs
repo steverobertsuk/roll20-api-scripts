@@ -265,3 +265,12 @@ test('every button in a chat card is a fixed-size cell, and the buttons of a row
   assert.equal(widths.length, 24);
   assert.equal(new Set(widths).size, 1);
 });
+
+test('a game upgraded from an older version gets no welcome message', async () => {
+  const old = {
+    ConditionTracker: { version: '1.3.0', config: { language: 'en-US' }, active: [], runtime: {} },
+  };
+  const g = await game({ state: old });
+  assert.doesNotMatch(g.allChat(), /Thanks for installing/);
+  assert.equal(g.ctState().notices.installed, true);
+});

@@ -78,6 +78,9 @@ export function ensureState() {
 
   const trackerState = state[STATE_KEY];
   trackerState.version = SCRIPT_VERSION;
+  // A game that already ran an older version has its settings stored: it is
+  // an upgrade, so it gets no welcome message.
+  const upgrading = isRecord(trackerState.config) && !isRecord(trackerState.notices);
 
   if (!isRecord(trackerState.config)) {
     trackerState.config = createDefaultConfig();
@@ -98,7 +101,7 @@ export function ensureState() {
   }
 
   if (!isRecord(trackerState.notices)) {
-    trackerState.notices = {};
+    trackerState.notices = upgrading ? { installed: true } : {};
   }
 
   if (!isRecord(trackerState.actorOverrides)) {

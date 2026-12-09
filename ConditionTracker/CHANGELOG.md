@@ -11,7 +11,7 @@ Condition Tracker gets the house look shared by MidNiteShadow7's Mods, an option
 ### Added
 
 - **Move defeated NPCs to the map layer by themselves.** With the new `moveDefeatedNpcsToMap` setting on, an NPC that drops to 0 HP has its conditions ended, leaves the Turn Tracker and moves to the map layer without the GM being asked. The GM gets a whisper saying so, with a button to turn the setting off. PCs are never moved. The setting is off by default, so the GM is still asked first.
-- A welcome message once after installing, with Menu, Open Wizard, Help and Settings buttons.
+- A welcome message once after installing, with Menu, Open Wizard, Help and Settings buttons. A game upgraded from an older version does not get it.
 - A ready message at each start, with Menu, Help and Settings buttons, behind the new `showReadyMessage` setting (off by default).
 - Both new settings are One-Click options too.
 - Each code in the Help handout's Available Translations table is a button that switches the Mod to that language.
