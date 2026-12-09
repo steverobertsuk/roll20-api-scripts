@@ -5,7 +5,7 @@
  * Name: Condition Tracker
  * Script: ConditionTracker.js
  * Version: 1.4.0
- * Built: 2026-12-09T11:59:31.425Z
+ * Built: 2026-12-09T12:51:29.579Z
  */
 const ConditionTrackerMod = (() => {
   'use strict';
@@ -256,7 +256,7 @@ const ConditionTrackerMod = (() => {
 
   const SCRIPT_NAME = 'Condition Tracker';
   const SCRIPT_VERSION = '1.4.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T11:59:31.425Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T12:51:29.579Z';
 
   const COLOR_BG_SOFT_BLACK = '#0A0A12';
   const COLOR_TEXT_ARCANE_SILVER = '#E6DFFF';
@@ -29954,7 +29954,8 @@ const ConditionTrackerMod = (() => {
       existing.version === SCRIPT_VERSION &&
       isRecord(existing.config) &&
       Array.isArray(existing.active) &&
-      isRecord(existing.runtime)
+      isRecord(existing.runtime) &&
+      isRecord(existing.notices)
     ) {
       return existing;
     }
@@ -29982,6 +29983,10 @@ const ConditionTrackerMod = (() => {
 
     if (!isRecord(trackerState.savedEffects)) {
       trackerState.savedEffects = {};
+    }
+
+    if (!isRecord(trackerState.notices)) {
+      trackerState.notices = {};
     }
 
     if (!isRecord(trackerState.actorOverrides)) {
@@ -30056,8 +30061,22 @@ const ConditionTrackerMod = (() => {
     return trackerState.config;
   }
 
+  // One-Click options that map straight onto a boolean setting.
+  const BOOLEAN_USEROPTIONS = [
+    'useMarkers',
+    'useIcons',
+    'subjectPromptBypass',
+    'suppressPublicChat',
+    'enablePostApplyMacroButtons',
+  ];
+
   /**
    * Imports Roll20 One-Click useroptions into persisted config when available.
+   *
+   * Only options whose value changed since they were last applied are used, so
+   * a GM's later changes in chat (settings and markers) are not overwritten on
+   * every restart. The values last applied are kept in
+   * state.ConditionTracker.notices.useroptions.
    *
    * Supports both the common direct branch format and branches that nest values
    * under a useroptions object.
@@ -30070,50 +30089,46 @@ const ConditionTrackerMod = (() => {
       return getConfig();
     }
 
+    const notices = ensureState().notices;
+    const applied = isRecord(notices.useroptions) ? notices.useroptions : {};
+    const changed = (key) => Object.hasOwn(options, key) && options[key] !== applied[key];
     const config = getConfig();
-    const nextConfig = { ...config };
+    const nextConfig = { ...config, markers: { ...config.markers } };
 
-    if (VALID_GAME_SYSTEMS.has(options.gameSystem)) {
-      const profile = getSystemProfile(options.gameSystem);
+    if (changed('gameSystem') && VALID_GAME_SYSTEMS.has(options.gameSystem)) {
       nextConfig.gameSystem = options.gameSystem;
-      nextConfig.markers = { ...profile.DEFAULT_MARKERS };
+      nextConfig.markers = {
+        ...getSystemProfile(options.gameSystem).DEFAULT_MARKERS,
+      };
     }
 
-    nextConfig.useMarkers = parseBooleanOption(options.useMarkers, config.useMarkers);
-    nextConfig.useIcons = parseBooleanOption(options.useIcons, config.useIcons);
-    nextConfig.subjectPromptBypass = parseBooleanOption(
-      options.subjectPromptBypass,
-      config.subjectPromptBypass
-    );
-    nextConfig.suppressPublicChat = parseBooleanOption(
-      options.suppressPublicChat,
-      config.suppressPublicChat
-    );
-    nextConfig.enablePostApplyMacroButtons = parseBooleanOption(
-      options.enablePostApplyMacroButtons,
-      config.enablePostApplyMacroButtons
-    );
+    for (const key of BOOLEAN_USEROPTIONS) {
+      if (changed(key)) {
+        nextConfig[key] = parseBooleanOption(options[key], config[key]);
+      }
+    }
 
-    if (VALID_HEALTH_BARS.includes(options.healthBar)) {
+    if (changed('healthBar') && VALID_HEALTH_BARS.includes(options.healthBar)) {
       nextConfig.healthBar = options.healthBar;
     }
 
-    const language = normalizeLocale(options.language);
+    const language = changed('language') ? normalizeLocale(options.language) : '';
     if (language) {
       nextConfig.language = language;
     }
 
     const profile = getSystemProfile(nextConfig.gameSystem);
-    const nextMarkers = { ...nextConfig.markers };
-    Object.keys(profile.DEFAULT_MARKERS).forEach((condition) => {
-      const markerValue = getMarkerOption(options, condition);
-      nextMarkers[condition] = parseMarkerOption(
-        markerValue,
-        nextMarkers[condition] || profile.DEFAULT_MARKERS[condition]
-      );
-    });
-    nextConfig.markers = nextMarkers;
+    for (const condition of Object.keys(profile.DEFAULT_MARKERS)) {
+      const key = getMarkerOptionKey(options, condition);
+      if (key && changed(key)) {
+        nextConfig.markers[condition] = parseMarkerOption(
+          options[key],
+          nextConfig.markers[condition] || profile.DEFAULT_MARKERS[condition]
+        );
+      }
+    }
 
+    notices.useroptions = { ...applied, ...options };
     return setConfig(nextConfig);
   }
 
@@ -30168,28 +30183,17 @@ const ConditionTrackerMod = (() => {
   }
 
   /**
-   * Reads marker overrides from One-Click option keys.
+   * Finds the One-Click option key that holds a marker override.
    *
    * Supports several key formats for compatibility with prior local builds.
    *
    * @param {object} options One-Click options object.
    * @param {string} condition Condition/effect name.
-   * @returns {*} Raw option value.
+   * @returns {string} The key present in options, or an empty string.
    */
-  function getMarkerOption(options, condition) {
-    if (!isRecord(options)) {
-      return undefined;
-    }
-
+  function getMarkerOptionKey(options, condition) {
     const keyVariants = [`marker${condition}`, `marker.${condition}`, `markers.${condition}`];
-
-    for (const key of keyVariants) {
-      if (Object.hasOwn(options, key)) {
-        return options[key];
-      }
-    }
-
-    return undefined;
+    return keyVariants.find((key) => Object.hasOwn(options, key)) || '';
   }
 
   /**

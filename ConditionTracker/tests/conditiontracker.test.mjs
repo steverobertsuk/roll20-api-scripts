@@ -136,3 +136,23 @@ test('--config reset restores the defaults', async () => {
   await g.command(`${C} --config reset`);
   assert.equal(g.ctState().config.suppressPublicChat, false);
 });
+
+test('a restart keeps settings and markers changed in chat; changed One-Click options still apply', async () => {
+  const useroptions = { useMarkers: 'true', suppressPublicChat: 'true', markerGrappled: 'grab' };
+  const g = await game({ useroptions });
+  assert.equal(g.ctState().config.suppressPublicChat, true);
+  await g.command(`${C} --config suppressPublicChat false`);
+  await g.command(`${C} --config marker Grappled=sleepy`);
+
+  const again = await game({ state: g.sandbox.state, useroptions });
+  assert.equal(again.ctState().config.suppressPublicChat, false, 'chat change kept');
+  assert.equal(again.ctState().config.markers.Grappled, 'sleepy', 'chat marker kept');
+
+  // The GM unticks the box in the Mod settings: Roll20 sends an empty value.
+  const unticked = await game({
+    state: again.sandbox.state,
+    useroptions: { ...useroptions, useMarkers: '' },
+  });
+  assert.equal(unticked.ctState().config.useMarkers, false);
+  assert.equal(unticked.ctState().config.markers.Grappled, 'sleepy');
+});

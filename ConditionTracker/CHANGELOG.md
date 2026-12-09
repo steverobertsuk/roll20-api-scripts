@@ -10,6 +10,7 @@ Condition Tracker gets the house look shared by MidNiteShadow7's Mods, an option
 
 ### Fixed
 
+- Settings and markers changed in chat no longer go back to the Mod's One-Click settings each time the sandbox restarts. A One-Click setting is now used only when it has changed since it was last used. Before, every restart put back every One-Click value, and a game system set there also reset every custom marker.
 - The Quick Start and For Mod Authors tables in the Help handout now show their column headings. The headings were translated into every language but never added to the tables.
 - Each row of those tables is now closed properly, so the HTML is valid.
 - The Help handout's tables in the other 23 languages were out of step with English. Settings sat beside the wrong descriptions, some commands were repeated or missing, and some command words were translated into ones the Mod does not accept (for example `--Speisekarte` for `--menu`). Each row now matches its English row.
