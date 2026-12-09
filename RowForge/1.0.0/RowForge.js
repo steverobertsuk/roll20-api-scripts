@@ -5,7 +5,7 @@
  * Name: RowForge
  * Script: RowForge.js
  * Version: 1.0.0
- * Built: 2026-12-09T16:13:42.586Z
+ * Built: 2026-12-09T19:06:11.452Z
  */
 const RowForgeMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const RowForgeMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'RowForge';
   const SCRIPT_VERSION = '1.0.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T16:13:42.586Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T19:06:11.452Z';
 
   const STATE_KEY = SCRIPT_NAME;
   const SCHEMA_VERSION = 1;
@@ -392,26 +392,35 @@ const RowForgeMod = (() => {
 
   // Aligned buttons (house rule, 2026-12-09, as Blood and Honor): every button in
   // a grid or a column of rows has the same width and height and lines up with
-  // its neighbours. The button is drawn by its table cell, so all cells of a row
-  // share one height; widths are fixed, so labels wrap instead of widening a
-  // button; and the height is set from the longest label, so a wrapped label
-  // does not leave the other buttons shorter.
+  // its neighbours. Each button is a one-cell table with a set height, inside a
+  // cell of a fixed width: labels wrap instead of widening a button, the height
+  // is set from the longest label so a wrapped label does not leave the other
+  // buttons shorter, and a row made taller by its label does not stretch the
+  // button.
 
-  // Usable width of a chat card's body, and a character's width at the buttons'
-  // font size, used to guess how many lines a label needs.
+  // Usable width of a chat card's body; the usual character width at the
+  // buttons' font size (lower-case letters and digits, measured in Roll20,
+  // rounded up); and the border and padding around a button's text. Used to
+  // guess how many lines a label needs.
   const CHAT_BODY_PX = 250;
-  const CHAR_PX = 6.5;
+  const CHAR_PX = 7.2;
+  const BUTTON_TEXT_INSET_PX = 12;
   const BUTTON_LINE_EM = 1.35;
   const BUTTON_CELL_PAD_EM = 0.45;
 
   // The width of every button beside a label (Change, Create, Details,
   // Re-apply, Forget, Delete), so they form straight columns.
-  const ROW_BUTTON_PX = 62;
+  // 66px fits Re-apply on one line by the measured-font guess (at 64px its
+  // 52px sum of character widths comes out a hair over the 52px of room).
+  const ROW_BUTTON_PX = 66;
 
   // Rows and grids use the same spacing, so their buttons share a right-hand edge.
+  // border:none on every table and cell: Roll20's handout styles draw a frame
+  // round them otherwise.
   const BUTTON_TABLE_STYLE =
-    'width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0';
-  const ROW_BUTTON_TABLE_STYLE = 'width:100%;border-collapse:collapse;table-layout:fixed;margin:0';
+    'width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0;border:none';
+  const INNER_TABLE_STYLE =
+    'width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;margin:0;border:none';
 
   /**
    * Describes a primary button for buildButtonGrid and buildButtonRows.
@@ -437,6 +446,61 @@ const RowForgeMod = (() => {
   }
 
   /**
+   * Guesses a character's width in pixels in a chat button (Roll20's Proxima
+   * Nova at 12.3 px, measured in the browser; rounded up a little).
+   *
+   * @param {string} c One character.
+   * @returns {number} Width in pixels.
+   */
+  function charWidth(c) {
+    if (/[⺀-鿿가-힯豈-﫿＀-￯]/.test(c)) {
+      return 12.5;
+    }
+    if (/[ijlI.,:;'!|]/.test(c)) {
+      return 3;
+    }
+    if (/[\sftr()[\]\-1]/.test(c)) {
+      return 4.2;
+    }
+    if (/[mwMWOQ%≤✕@]/.test(c)) {
+      return 10.5;
+    }
+    if (/[A-Z]/.test(c)) {
+      return 8.8;
+    }
+    return CHAR_PX;
+  }
+
+  /**
+   * Guesses how many lines a label takes in a button whose text area is
+   * `room` pixels wide, wrapping between words as the browser does (and inside
+   * a word that is longer than a line).
+   *
+   * @param {string} text Label.
+   * @param {number} room Text width in pixels.
+   * @returns {number} Lines, at least 1.
+   */
+  function textLines(text, room) {
+    const space = charWidth(' ');
+    let lines = 1;
+    let used = 0;
+    for (const word of text.split(/\s+/).filter(Boolean)) {
+      const width = Array.from(word).reduce((sum, c) => sum + charWidth(c), 0);
+      const needed = used ? used + space + width : width;
+      if (needed <= room) {
+        used = needed;
+      } else if (width <= room) {
+        lines += used ? 1 : 0;
+        used = width;
+      } else {
+        lines += (used ? 1 : 0) + Math.ceil(width / room) - 1;
+        used = width % room;
+      }
+    }
+    return lines;
+  }
+
+  /**
    * Guesses how many lines the longest label needs in a button of a given width.
    *
    * @param {Array<object|null|undefined|string>} buttons Buttons; empty items are skipped.
@@ -444,9 +508,11 @@ const RowForgeMod = (() => {
    * @returns {number} Lines, at least 1.
    */
   function buttonLines(buttons, widthPx) {
-    const perLine = Math.max(3, Math.floor((widthPx - 10) / CHAR_PX));
-    const lengths = buttons.filter(Boolean).map((b) => b.label.length + (b.prefixHtml ? 2 : 0));
-    return Math.max(1, ...lengths.map((n) => Math.ceil(n / perLine)));
+    const room = Math.max(20, widthPx - BUTTON_TEXT_INSET_PX);
+    const lines = buttons
+      .filter(Boolean)
+      .map((b) => textLines(b.label, b.prefixHtml ? room - 14 : room));
+    return Math.max(1, ...lines);
   }
 
   /**
@@ -466,10 +532,7 @@ const RowForgeMod = (() => {
       'text-align:center',
       'vertical-align:middle',
       `height:${height}em`,
-      width ? `width:${width}` : '',
-    ]
-      .filter(Boolean)
-      .join(';');
+    ].join(';');
     const anchor = [
       `color:${b.primary ? COLOR_BUTTON_TEXT : COLOR_TEXT}`,
       'background:transparent',
@@ -483,7 +546,22 @@ const RowForgeMod = (() => {
       'overflow-wrap:anywhere',
     ].join(';');
     const span = colspan > 1 ? ` colspan="${colspan}"` : '';
-    return `<td${span} style="${cell}"><a href="${escapeHtml(b.command)}" style="${anchor}">${b.prefixHtml}${escapeHtml(b.label)}</a></td>`;
+    const outer = [
+      'padding:0',
+      'border:none',
+      'vertical-align:middle',
+      width ? `width:${width}` : '',
+    ]
+      .filter(Boolean)
+      .join(';');
+    // The button is a one-cell table of its own, so a row made taller by a
+    // wrapped label or small print does not stretch it.
+    return [
+      `<td${span} style="${outer}">`,
+      `<table style="${INNER_TABLE_STYLE}"><tr>`,
+      `<td style="${cell}"><a href="${escapeHtml(b.command)}" style="${anchor}">${b.prefixHtml}${escapeHtml(b.label)}</a></td>`,
+      '</tr></table></td>',
+    ].join('');
   }
 
   /**
@@ -512,7 +590,7 @@ const RowForgeMod = (() => {
       }
       const cells = row.map((b) => buttonCell(b, { lines, width }));
       while (cells.length < columns) {
-        cells.push(`<td style="width:${width}"></td>`);
+        cells.push(`<td style="width:${width};border:none"></td>`);
       }
       rows.push(`<tr>${cells.join('')}</tr>`);
     }
@@ -559,17 +637,14 @@ const RowForgeMod = (() => {
     const body = rows.map((row) => {
       const note = row.noteHtml ? `<div style="${NOTE_STYLE}">${row.noteHtml}</div>` : '';
       const cells = [
-        `<td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;padding-right:4px">${escapeForChat(row.label)}${note}</td>`,
+        `<td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;padding-right:4px;border:none">${escapeForChat(row.label)}${note}</td>`,
       ];
-      // Each button sits in a table of its own, centred in the row, so a label
-      // that wraps or has small print under it does not stretch the button.
       for (let i = 0; i < columns; i++) {
         const b = (row.buttons || [])[i];
-        const inner = b
-          ? `<table style="${ROW_BUTTON_TABLE_STYLE}"><tr>${buttonCell(b, { lines })}</tr></table>`
-          : '';
         cells.push(
-          `<td style="width:${ROW_BUTTON_PX}px;padding:0;vertical-align:middle">${inner}</td>`
+          b
+            ? buttonCell(b, { lines, width: `${ROW_BUTTON_PX}px` })
+            : `<td style="width:${ROW_BUTTON_PX}px;padding:0;border:none"></td>`
         );
       }
       return `<tr>${cells.join('')}</tr>`;
@@ -607,9 +682,9 @@ const RowForgeMod = (() => {
    */
   function buildRow(label, valueHtml) {
     return [
-      '<table style="width:100%;border-collapse:collapse;margin:1px 0"><tr>',
-      `<td style="color:${COLOR_MUTED};width:50%;font-size:0.9em;vertical-align:middle">${escapeForChat(label)}</td>`,
-      `<td style="text-align:right;width:50%;vertical-align:middle">${valueHtml}</td>`,
+      '<table style="width:100%;border-collapse:collapse;margin:1px 0;border:none"><tr>',
+      `<td style="color:${COLOR_MUTED};width:50%;font-size:0.9em;vertical-align:middle;border:none">${escapeForChat(label)}</td>`,
+      `<td style="text-align:right;width:50%;vertical-align:middle;border:none">${valueHtml}</td>`,
       '</tr></table>',
     ].join('');
   }
