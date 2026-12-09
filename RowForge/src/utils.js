@@ -75,7 +75,7 @@ export function escapeForChat(text) {
  * @returns {string} Safe label.
  */
 export function escapeQueryLabel(text) {
-  return String(text).replaceAll(/[|,{}&()]/g, (c) => `&#${c.charCodeAt(0)};`);
+  return String(text).replaceAll(/[|,{}&()]/g, (c) => `&#${c.codePointAt(0)};`);
 }
 
 /**
@@ -115,6 +115,8 @@ export function hashKey(text) {
   const s = String(text ?? '');
   let h = 5381;
   for (let i = 0; i < s.length; i += 1) {
+    // UTF-16 code units, as TEMPLATE_FORMAT.md section 8 fixes it: codePointAt
+    // would hash text with emoji differently from the other Mods that use the format.
     h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
   }
   return `q${h.toString(36)}`;
@@ -144,7 +146,7 @@ export function globMatcher(patterns) {
       new RegExp(
         `^${pattern
           .split('*')
-          .map((part) => part.replaceAll(/[.+?^${}()|[\]\\]/g, '\\$&'))
+          .map((part) => part.replaceAll(/[.+?^${}()|[\]\\]/g, String.raw`\$&`))
           .join('.*')}$`,
         'i'
       )
@@ -162,7 +164,20 @@ export function parseRecord(text) {
   try {
     const value = JSON.parse(String(text ?? ''));
     return isRecord(value) ? value : null;
-  } catch (e) {
+  } catch {
+    // Text that is not JSON is simply not a record.
     return null;
   }
+}
+
+/**
+ * Reads a record's own value for a key typed by a user, so that names such
+ * as "constructor" never reach the object's built-in properties.
+ *
+ * @param {object|null|undefined} record The record.
+ * @param {string} key The key.
+ * @returns {*} The value, or undefined when the record has no such key of its own.
+ */
+export function ownValue(record, key) {
+  return record && Object.hasOwn(record, key) ? record[key] : undefined;
 }
