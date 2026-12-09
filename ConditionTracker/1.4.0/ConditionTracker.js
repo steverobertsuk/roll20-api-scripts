@@ -5,7 +5,7 @@
  * Name: Condition Tracker
  * Script: ConditionTracker.js
  * Version: 1.4.0
- * Built: 2026-12-09T20:36:32.382Z
+ * Built: 2026-12-09T21:05:47.978Z
  */
 const ConditionTrackerMod = (() => {
   'use strict';
@@ -256,7 +256,7 @@ const ConditionTrackerMod = (() => {
 
   const SCRIPT_NAME = 'Condition Tracker';
   const SCRIPT_VERSION = '1.4.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T20:36:32.382Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T21:05:47.978Z';
 
   // House colours shared by MidNiteShadow7's Mods (see GMEyesOnly): the same
   // dark slate card, header, border and text everywhere; only the accent and
@@ -31671,8 +31671,7 @@ const ConditionTrackerMod = (() => {
         return buttonCell(b, layout);
       }
       const width = layout ? `width:${layout.width};` : '';
-      // Long unbroken words (setting names, codes) wrap instead of pushing the table off the card.
-      return `<td style="${width}${cellBorder}padding:2px 4px;vertical-align:middle;overflow-wrap:anywhere;${directionStyle}">${getTrustedHtml(cell)}</td>`;
+      return `<td style="${width}${cellBorder}padding:2px 4px;vertical-align:middle;${directionStyle}">${getTrustedHtml(cell)}</td>`;
     };
     const bodyRows = rows
       .map(
@@ -31680,9 +31679,12 @@ const ConditionTrackerMod = (() => {
       )
       .join('');
 
+    // A fixed layout keeps the table inside the card: Roll20 strips overflow-wrap
+    // from chat styles, but its own break-word then wraps long setting names and
+    // codes within each column, where an automatic layout would widen the table.
     const tableStyle = layouts.some(Boolean)
       ? `${BUTTON_TABLE_STYLE};${directionStyle}`
-      : `width:100%;border-collapse:collapse;${directionStyle}`;
+      : `width:100%;border-collapse:collapse;table-layout:fixed;${directionStyle}`;
     return rawHtml(
       `<table style="${tableStyle}"><thead><tr>${headerCells}</tr></thead><tbody>${bodyRows}</tbody></table>`
     );
