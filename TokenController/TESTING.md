@@ -35,7 +35,8 @@ For the upgrade test, install TokenController **4.0.1** in the Legacy game first
 ## Setup
 
 - [ ] Install `TokenController.js` and save. The API console shows `-=> TokenController v5.1.0 … (Jumpgate) <=-` (or `(Legacy)`).
-- [ ] The GM receives the "TokenController is ready." whisper.
+- [ ] On first install the GM receives the welcome card (Menu, Examples, Help, Settings). Later starts send nothing unless **Show the ready message at load** is on; then the ready card appears, and its **Hide at load** button turns the setting off.
+- [ ] Every card shows the Mod icon in its header and reads well in Roll20's light and dark themes.
 - [ ] The Journal has **TokenController - Help** and **TokenController - Command Deck**, neither visible to players.
 - [ ] Every button in the Command Deck works.
 - [ ] A player typing `!tokencontroller` or `!tc` is told only the GM can use it.
@@ -137,4 +138,9 @@ For the upgrade test, install TokenController **4.0.1** in the Legacy game first
 ## Languages and Hexploration
 
 - [ ] `set language fr` (or another) translates menus and rebuilds the handouts.
+- [ ] In the Help handout's Languages table, each language code is a button that switches to that language; the current one is highlighted.
 - [ ] With Hexploration v2 installed, a patrolling player token reveals hexes as it moves.
+
+## Live results
+
+**5.1.0, 2026-12-09, Jumpgate (sandbox v1.5), light and dark themes:** welcome card on first install, nothing on the next start, the new setting listed as Off and switched on, the ready card on restart, its Help button opening the Help handout, the fr and en-US language buttons switching the language and rebuilding the handout, Hide at load turning the setting off, and no card afterwards. The menu, welcome and ready cards all show the icon. Not checked live: the One-Click checkbox (unit-tested only).
