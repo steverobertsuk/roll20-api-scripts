@@ -5,7 +5,7 @@
  * Name: TaskAutomation
  * Script: TaskAutomation.js
  * Version: 1.1.0
- * Built: 2026-12-09T03:44:42.991Z
+ * Built: 2026-12-09T03:44:59.764Z
  */
 const TaskAutomationMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const TaskAutomationMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TaskAutomation';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T03:44:42.991Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T03:44:59.764Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -3425,6 +3425,9 @@ const TaskAutomationMod = (() => {
 
   const CHAT_CONTENT_STYLE = 'padding:5px 8px;line-height:1.5';
 
+  // The Mod's icon at the left of a card or handout title (house style).
+  const ICON_STYLE = 'vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px';
+
   const BUTTON_STYLE = [
     `background:${COLOR_BUTTON_BG}`,
     `color:${COLOR_BUTTON_TEXT}`,
@@ -3515,6 +3518,16 @@ const TaskAutomationMod = (() => {
   }
 
   /**
+   * Builds the Mod's icon for a card or handout title.
+   *
+   * @param {number} size Width and height in pixels.
+   * @returns {string} HTML image.
+   */
+  function buildIcon(size) {
+    return `<img src="${HANDOUT_ICON}" alt="" width="${size}" height="${size}" style="width:${size}px;height:${size}px;${ICON_STYLE}">`;
+  }
+
+  /**
    * Builds a styled chat card.
    *
    * @param {string} title Header text (escaped).
@@ -3524,7 +3537,7 @@ const TaskAutomationMod = (() => {
   function buildCard(title, body) {
     return [
       `<div style="${CHAT_CARD_STYLE}">`,
-      `<div style="${CHAT_HEADER_STYLE}">${escapeHtml(title)}</div>`,
+      `<div style="${CHAT_HEADER_STYLE}">${buildIcon(18)}${escapeHtml(title)}</div>`,
       `<div style="${CHAT_CONTENT_STYLE}">${body}</div>`,
       '</div>',
     ].join('');
@@ -13664,7 +13677,7 @@ const TaskAutomationMod = (() => {
     const body = (sections[view] || renderOverview)(page, lang, at);
     return [
       `<div style="${S.outer}">`,
-      `<div style="${S.header}"><h1 style="${S.h1}">${escapeHtml(SCRIPT_NAME)}</h1>`,
+      `<div style="${S.header}"><h1 style="${S.h1}">${buildIcon(28)}${escapeHtml(SCRIPT_NAME)}</h1>`,
       `<p style="${S.sub}">${escapeHtml(t('dashboard.generated', lang, { at: formatUtc(at), version: SCRIPT_VERSION }))}</p></div>`,
       `<p style="${S.muted}">${escapeHtml(t('dashboard.generatedNote', lang))}</p>`,
       `<div style="margin:4px 0">${status} ${controls}</div>`,
@@ -14278,7 +14291,7 @@ const TaskAutomationMod = (() => {
     ]);
     return [
       `<div style="${S.outer}">`,
-      `<div style="${S.header}"><h1 style="${S.h1}">${escapeHtml(t('dashboard.playerTitle', lang))}</h1>`,
+      `<div style="${S.header}"><h1 style="${S.h1}">${buildIcon(28)}${escapeHtml(t('dashboard.playerTitle', lang))}</h1>`,
       `<p style="${S.sub}">${escapeHtml(t('dashboard.generated', lang, { at: formatUtc(now()), version: SCRIPT_VERSION }))}</p></div>`,
       rows.length
         ? table$1([t('dashboard.cols.task', lang), t('dashboard.cols.description', lang), ''], rows)
@@ -19277,7 +19290,7 @@ const TaskAutomationMod = (() => {
     const maintainer = AUTHOR_LINKS.maintainer;
     return [
       `<div style="${STYLE.outer}${getDirectionStyle(lang)}">`,
-      `<div style="${STYLE.header}"><h1 style="${STYLE.h1}">${escapeHtml(SCRIPT_NAME)}</h1><p style="${STYLE.subtitle}">${h('subtitle', { version: SCRIPT_VERSION })}</p></div>`,
+      `<div style="${STYLE.header}"><h1 style="${STYLE.h1}">${buildIcon(32)}${escapeHtml(SCRIPT_NAME)}</h1><p style="${STYLE.subtitle}">${h('subtitle', { version: SCRIPT_VERSION })}</p></div>`,
       `<p style="${STYLE.p}">${h('intro')}</p>`,
       section('quickStart', list(tRaw('handout.quickStart.items', lang), true)),
       section('concepts', list(tRaw('handout.concepts.items', lang))),

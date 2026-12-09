@@ -17,6 +17,7 @@ import {
   COLOR_WARNING_BG,
   COLOR_WARNING_BORDER,
   COLOR_WARNING_TEXT,
+  HANDOUT_ICON,
   SCRIPT_NAME,
 } from './constants.js';
 import { chat, getObject } from './host.js';
@@ -48,6 +49,9 @@ const CHAT_HEADER_STYLE = [
 ].join(';');
 
 const CHAT_CONTENT_STYLE = 'padding:5px 8px;line-height:1.5';
+
+// The Mod's icon at the left of a card or handout title (house style).
+const ICON_STYLE = 'vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px';
 
 const BUTTON_STYLE = [
   `background:${COLOR_BUTTON_BG}`,
@@ -168,6 +172,16 @@ export function whisperError(playerId, message, hint) {
 }
 
 /**
+ * Builds the Mod's icon for a card or handout title.
+ *
+ * @param {number} size Width and height in pixels.
+ * @returns {string} HTML image.
+ */
+export function buildIcon(size) {
+  return `<img src="${HANDOUT_ICON}" alt="" width="${size}" height="${size}" style="width:${size}px;height:${size}px;${ICON_STYLE}">`;
+}
+
+/**
  * Builds a styled chat card.
  *
  * @param {string} title Header text (escaped).
@@ -177,7 +191,7 @@ export function whisperError(playerId, message, hint) {
 export function buildCard(title, body) {
   return [
     `<div style="${CHAT_CARD_STYLE}">`,
-    `<div style="${CHAT_HEADER_STYLE}">${escapeHtml(title)}</div>`,
+    `<div style="${CHAT_HEADER_STYLE}">${buildIcon(18)}${escapeHtml(title)}</div>`,
     `<div style="${CHAT_CONTENT_STYLE}">${body}</div>`,
     '</div>',
   ].join('');
