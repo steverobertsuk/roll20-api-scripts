@@ -1505,12 +1505,13 @@ test('every button in a card lines up: one width and one height per grid or colu
   // The settings card's value buttons are one width and one height across all its sections.
   const settings = cards.findLast((c) => c.includes('>Blood and Honor - Einstellungen</div>'));
   assert.ok(settings);
-  const valueCells = [...settings.matchAll(/<td style="([^"]*width:\d+px[^"]*)"><a /g)].map(
-    (m) => m[1]
-  );
+  // A button is a one-cell table of a set height inside a fixed-width cell.
+  const valueCells = [
+    ...settings.matchAll(/<td style="[^"]*width:(\d+px)"><table[^>]*><tr><td style="([^"]*)"><a /g),
+  ];
   assert.ok(valueCells.length >= 17, String(valueCells.length));
-  assert.equal(new Set(valueCells.map((s) => /width:(\d+px)/.exec(s)[1])).size, 1);
-  assert.equal(new Set(valueCells.map((s) => /height:([\d.]+em)/.exec(s)[1])).size, 1);
+  assert.equal(new Set(valueCells.map(([, width]) => width)).size, 1);
+  assert.equal(new Set(valueCells.map(([, , s]) => /height:([\d.]+em)/.exec(s)[1])).size, 1);
   // The Command Deck's groups are grids, and the language buttons share one width.
   const deck = handoutNotes(api, 'Command Deck');
   assert.doesNotMatch(deck, /display:inline-block/);

@@ -67,12 +67,11 @@ export const COMMAND_LIST = [
   ['help', 'help'],
 ];
 
-// Button columns of the menu (On/Off value, then one button), the levels card
-// (percent, amount, remove) and the images card (Replace, Default, Off), in
-// pixels. Within a card every button column has the same width.
-const MENU_VALUE_PX = 56;
+// Button columns of the levels card (percent, amount, remove) and the images
+// card (Replace, Default, Off), in pixels. Within a card every button column
+// has the same width.
 const LEVEL_BUTTON_PX = [62, 62, 62];
-const IMAGE_BUTTON_PX = [56, 56, 56];
+const IMAGE_BUTTON_PX = [62, 62, 62];
 
 // The settings card's sections and what is in each.
 export const SETTING_SECTIONS = [
@@ -241,21 +240,16 @@ export function showMenu(playerId) {
   const b2 = (key, cmd) => button(t(`buttons.${key}`, lang), `${COMMAND} ${cmd}`);
   const pageCommand = pageOn ? 'page off' : 'page on';
   whisper(playerId, t('titles.menu', lang), [
-    buildButtonRows(
-      [
-        {
-          label: t('menu.blood', lang),
-          value: onOff(settings.enabled, lang),
-          buttons: [b2(settings.enabled ? 'turnOff' : 'turnOn', settings.enabled ? 'off' : 'on')],
-        },
-        {
-          labelHtml: escapeHtml(t('menu.page', lang, { page: pageName(pageId, lang) })),
-          value: onOff(pageOn, lang),
-          buttons: [b2(pageOn ? 'turnOff' : 'turnOn', pageCommand)],
-        },
-      ],
-      { valuePx: MENU_VALUE_PX }
-    ),
+    buildButtonRows([
+      {
+        labelHtml: `${escapeHtml(t('menu.blood', lang))} · ${onOff(settings.enabled, lang)}`,
+        buttons: [b2(settings.enabled ? 'turnOff' : 'turnOn', settings.enabled ? 'off' : 'on')],
+      },
+      {
+        labelHtml: `${escapeHtml(t('menu.page', lang, { page: pageName(pageId, lang) }))} · ${onOff(pageOn, lang)}`,
+        buttons: [b2(pageOn ? 'turnOff' : 'turnOn', pageCommand)],
+      },
+    ]),
     buildRow(t('menu.count', lang), `<strong>${countBlood(pageId)}</strong> / ${settings.pageCap}`),
     buildSectionLabel(t('sections.clear', lang)),
     buildButtonGrid([
@@ -637,8 +631,17 @@ export function showImages(playerId) {
   const parts = [
     note(t('notes.images', lang)),
     buildButtonRows(
-      IMAGE_SLOTS.map((slot) => imageSlotRow(slot, images[slot], lang)),
-      { widths: IMAGE_BUTTON_PX }
+      IMAGE_SLOTS.map((slot) => imageSlotRow(slot, images[slot], lang)).map((row) =>
+        // No replaced image: no Default column, so no gap.
+        IMAGE_SLOTS.some((slot) => images[slot])
+          ? row
+          : { ...row, buttons: row.buttons.filter((_, i) => i !== 1) }
+      ),
+      {
+        widths: IMAGE_SLOTS.some((slot) => images[slot])
+          ? IMAGE_BUTTON_PX
+          : IMAGE_BUTTON_PX.slice(1),
+      }
     ),
   ];
   for (const kind of ['spatter', 'pool']) {

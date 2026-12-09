@@ -5,7 +5,7 @@
  * Name: Blood and Honor
  * Script: BloodAndHonor.js
  * Version: 1.1.0
- * Built: 2026-12-09T15:15:17.199Z
+ * Built: 2026-12-09T16:59:38.892Z
  */
 const BloodandHonorMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const BloodandHonorMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'Blood and Honor';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T15:15:17.199Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T16:59:38.892Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -660,15 +660,19 @@ const BloodandHonorMod = (() => {
 
   // Aligned buttons (house rule, 2026-12-09): every button in a grid or a
   // column of rows has the same width and height and lines up with its
-  // neighbours. The button is drawn by its table cell, so all cells of a row
-  // share one height; widths are fixed, so labels wrap instead of widening a
-  // button; and the height is set from the longest label, so a wrapped label
-  // does not leave the other buttons shorter.
+  // neighbours. Each button is a one-cell table with a set height, inside a
+  // cell of a fixed width: labels wrap instead of widening a button, the
+  // height is set from the longest label so a wrapped label does not leave the
+  // other buttons shorter, and a row made taller by its label does not stretch
+  // the button.
 
-  // Usable width of a chat card's body, and a character's width at the
-  // buttons' font size, used to guess how many lines a label needs.
+  // Usable width of a chat card's body; the usual character width at the
+  // buttons' font size (lower-case letters and digits, measured in Roll20,
+  // rounded up); and the border and padding around a button's text. Used to
+  // guess how many lines a label needs.
   const CHAT_BODY_PX = 250;
-  const CHAR_PX = 6.5;
+  const CHAR_PX = 7.2;
+  const BUTTON_TEXT_INSET_PX = 12;
   const BUTTON_LINE_EM = 1.35;
   const BUTTON_CELL_PAD_EM = 0.45;
 
@@ -679,6 +683,8 @@ const BloodandHonorMod = (() => {
   const BUTTON_TABLE_STYLE =
     'width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0';
   const GRID_TABLE_STYLE = BUTTON_TABLE_STYLE;
+  const INNER_TABLE_STYLE =
+    'width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;margin:0';
 
   /**
    * Describes a button for buildButtonGrid and buildButtonRows.
@@ -698,6 +704,61 @@ const BloodandHonorMod = (() => {
   }
 
   /**
+   * Guesses a character's width in pixels in a chat button (Roll20's Proxima
+   * Nova at 12.3 px, measured in the browser; rounded up a little).
+   *
+   * @param {string} c One character.
+   * @returns {number} Width in pixels.
+   */
+  function charWidth(c) {
+    if (/[⺀-鿿가-힯豈-﫿＀-￯]/.test(c)) {
+      return 12.5;
+    }
+    if (/[ijlI.,:;'!|]/.test(c)) {
+      return 3;
+    }
+    if (/[\sftr()[\]\-1]/.test(c)) {
+      return 4.2;
+    }
+    if (/[mwMWOQ%≤✕@]/.test(c)) {
+      return 10.5;
+    }
+    if (/[A-Z]/.test(c)) {
+      return 8.8;
+    }
+    return CHAR_PX;
+  }
+
+  /**
+   * Guesses how many lines a label takes in a button whose text area is
+   * `room` pixels wide, wrapping between words as the browser does (and inside
+   * a word that is longer than a line).
+   *
+   * @param {string} text Label.
+   * @param {number} room Text width in pixels.
+   * @returns {number} Lines, at least 1.
+   */
+  function textLines(text, room) {
+    const space = charWidth(' ');
+    let lines = 1;
+    let used = 0;
+    for (const word of text.split(/\s+/).filter(Boolean)) {
+      const width = Array.from(word).reduce((sum, c) => sum + charWidth(c), 0);
+      const needed = used ? used + space + width : width;
+      if (needed <= room) {
+        used = needed;
+      } else if (width <= room) {
+        lines += used ? 1 : 0;
+        used = width;
+      } else {
+        lines += (used ? 1 : 0) + Math.ceil(width / room) - 1;
+        used = width % room;
+      }
+    }
+    return lines;
+  }
+
+  /**
    * Guesses how many lines the longest label needs in a button of a given width.
    *
    * @param {Array<object|null|undefined>} buttons Buttons from button(); empty items are skipped.
@@ -705,9 +766,11 @@ const BloodandHonorMod = (() => {
    * @returns {number} Lines, at least 1.
    */
   function buttonLines(buttons, widthPx) {
-    const perLine = Math.max(3, Math.floor((widthPx - 10) / CHAR_PX));
-    const lengths = buttons.filter(Boolean).map((b) => b.label.length + (b.prefixHtml ? 2 : 0));
-    return Math.max(1, ...lengths.map((n) => Math.ceil(n / perLine)));
+    const room = Math.max(20, widthPx - BUTTON_TEXT_INSET_PX);
+    const lines = buttons
+      .filter(Boolean)
+      .map((b) => textLines(b.label, b.prefixHtml ? room - 14 : room));
+    return Math.max(1, ...lines);
   }
 
   /**
@@ -727,10 +790,7 @@ const BloodandHonorMod = (() => {
       'text-align:center',
       'vertical-align:middle',
       `height:${height}em`,
-      width ? `width:${width}` : '',
-    ]
-      .filter(Boolean)
-      .join(';');
+    ].join(';');
     const anchor = [
       `color:${b.primary ? COLOR_BUTTON_TEXT : COLOR_TEXT}`,
       'background:transparent',
@@ -744,7 +804,17 @@ const BloodandHonorMod = (() => {
       'overflow-wrap:anywhere',
     ].join(';');
     const span = colspan > 1 ? ` colspan="${colspan}"` : '';
-    return `<td${span} style="${cell}"><a href="${escapeHtml(b.command)}" style="${anchor}">${b.prefixHtml}${escapeHtml(b.label)}</a></td>`;
+    const outer = ['padding:0', 'vertical-align:middle', width ? `width:${width}` : '']
+      .filter(Boolean)
+      .join(';');
+    // The button is a one-cell table of its own, so a row made taller by a
+    // wrapped label does not stretch it.
+    return [
+      `<td${span} style="${outer}">`,
+      `<table style="${INNER_TABLE_STYLE}"><tr>`,
+      `<td style="${cell}"><a href="${escapeHtml(b.command)}" style="${anchor}">${b.prefixHtml}${escapeHtml(b.label)}</a></td>`,
+      '</tr></table></td>',
+    ].join('');
   }
 
   /**
@@ -14854,12 +14924,11 @@ const BloodandHonorMod = (() => {
     ['help', 'help'],
   ];
 
-  // Button columns of the menu (On/Off value, then one button), the levels card
-  // (percent, amount, remove) and the images card (Replace, Default, Off), in
-  // pixels. Within a card every button column has the same width.
-  const MENU_VALUE_PX = 56;
+  // Button columns of the levels card (percent, amount, remove) and the images
+  // card (Replace, Default, Off), in pixels. Within a card every button column
+  // has the same width.
   const LEVEL_BUTTON_PX = [62, 62, 62];
-  const IMAGE_BUTTON_PX = [56, 56, 56];
+  const IMAGE_BUTTON_PX = [62, 62, 62];
 
   // The settings card's sections and what is in each.
   const SETTING_SECTIONS = [
@@ -15029,21 +15098,16 @@ const BloodandHonorMod = (() => {
     const b2 = (key, cmd) => button(t(`buttons.${key}`, lang), `${COMMAND} ${cmd}`);
     const pageCommand = pageOn ? 'page off' : 'page on';
     whisper(playerId, t('titles.menu', lang), [
-      buildButtonRows(
-        [
-          {
-            label: t('menu.blood', lang),
-            value: onOff(settings.enabled, lang),
-            buttons: [b2(settings.enabled ? 'turnOff' : 'turnOn', settings.enabled ? 'off' : 'on')],
-          },
-          {
-            labelHtml: escapeHtml(t('menu.page', lang, { page: pageName(pageId, lang) })),
-            value: onOff(pageOn, lang),
-            buttons: [b2(pageOn ? 'turnOff' : 'turnOn', pageCommand)],
-          },
-        ],
-        { valuePx: MENU_VALUE_PX }
-      ),
+      buildButtonRows([
+        {
+          labelHtml: `${escapeHtml(t('menu.blood', lang))} · ${onOff(settings.enabled, lang)}`,
+          buttons: [b2(settings.enabled ? 'turnOff' : 'turnOn', settings.enabled ? 'off' : 'on')],
+        },
+        {
+          labelHtml: `${escapeHtml(t('menu.page', lang, { page: pageName(pageId, lang) }))} · ${onOff(pageOn, lang)}`,
+          buttons: [b2(pageOn ? 'turnOff' : 'turnOn', pageCommand)],
+        },
+      ]),
       buildRow(
         t('menu.count', lang),
         `<strong>${countBlood(pageId)}</strong> / ${settings.pageCap}`
@@ -15436,8 +15500,17 @@ const BloodandHonorMod = (() => {
     const parts = [
       note(t('notes.images', lang)),
       buildButtonRows(
-        IMAGE_SLOTS.map((slot) => imageSlotRow(slot, images[slot], lang)),
-        { widths: IMAGE_BUTTON_PX }
+        IMAGE_SLOTS.map((slot) => imageSlotRow(slot, images[slot], lang)).map((row) =>
+          // No replaced image: no Default column, so no gap.
+          IMAGE_SLOTS.some((slot) => images[slot])
+            ? row
+            : { ...row, buttons: row.buttons.filter((_, i) => i !== 1) }
+        ),
+        {
+          widths: IMAGE_SLOTS.some((slot) => images[slot])
+            ? IMAGE_BUTTON_PX
+            : IMAGE_BUTTON_PX.slice(1),
+        }
       ),
     ];
     for (const kind of ['spatter', 'pool']) {
