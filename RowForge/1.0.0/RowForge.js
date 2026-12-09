@@ -5,7 +5,7 @@
  * Name: RowForge
  * Script: RowForge.js
  * Version: 1.0.0
- * Built: 2026-12-09T12:10:09.351Z
+ * Built: 2026-12-09T12:47:48.080Z
  */
 const RowForgeMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const RowForgeMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'RowForge';
   const SCRIPT_VERSION = '1.0.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T12:10:09.351Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T12:47:48.080Z';
 
   const STATE_KEY = SCRIPT_NAME;
   const SCHEMA_VERSION = 1;
@@ -26,6 +26,8 @@ const RowForgeMod = (() => {
   const API_PLAYER_ID = 'API';
 
   const HANDOUT_HELP_NAME = `${SCRIPT_NAME} - Help`;
+  // A chat link to this opens a handout in the journal.
+  const HANDOUT_URL = 'http://journal.roll20.net/handout/';
 
   const AUTHOR_LINKS = {
     maintainer: {
@@ -65,20 +67,31 @@ const RowForgeMod = (() => {
     // Fields written when a row is made and never by a re-apply: what the sheet
     // goes on to calculate for itself. A master can have its own list.
     onceFields: '',
+    // Whisper the GM a ready card with Menu, Help and Settings buttons each time
+    // the API sandbox starts (house pattern: off by default).
+    showReadyMessage: false,
   };
 
-  const COLOR_HEADER_BG = '#1f1a17';
-  const COLOR_HEADER_TEXT = '#fff4e6';
-  const COLOR_CARD_BG_TOP = '#3a2c24';
-  const COLOR_CARD_BG_BOTTOM = '#1c1613';
-  const COLOR_BORDER = '#7a4a2a';
-  const COLOR_TEXT = '#f3e9df';
-  const COLOR_MUTED = '#c4ad9a';
+  // Settings that are on or off.
+  const BOOLEAN_SETTINGS = Object.freeze(['showReadyMessage']);
+
+  // Settings that One-Click install options (script.json useroptions) can set.
+  const USEROPTION_KEYS = Object.freeze(['showReadyMessage']);
+
+  // House colours shared by MidNiteShadow7's Mods: the dark slate card, border
+  // and text, with RowForge's own forge orange as the accent and primary button.
+  const COLOR_HEADER_BG = '#1e2733';
+  const COLOR_HEADER_TEXT = '#eef3f8';
+  const COLOR_CARD_BG_TOP = '#33414f';
+  const COLOR_CARD_BG_BOTTOM = '#19212b';
+  const COLOR_BORDER = '#4f6276';
+  const COLOR_TEXT = '#e7edf3';
+  const COLOR_MUTED = '#a7b5c3';
   const COLOR_ACCENT = '#ff8a3d';
   const COLOR_BUTTON_BG = '#c2410c';
   const COLOR_BUTTON_TEXT = '#ffffff';
-  const COLOR_BUTTON2_BG = '#3b2a20';
-  const COLOR_BUTTON2_BORDER = '#8a5a3a';
+  const COLOR_BUTTON_ALT_BG = '#26303c';
+  const COLOR_BUTTON_ALT_BORDER = '#5d7186';
   const COLOR_ERROR_BG = '#fee2e2';
   const COLOR_ERROR_BORDER = '#991b1b';
   const COLOR_ERROR_TEXT = '#991b1b';
@@ -279,6 +292,9 @@ const RowForgeMod = (() => {
 
   const CHAT_CONTENT_STYLE = 'padding:5px 8px;line-height:1.5';
 
+  // Small print under an item or at the foot of a card.
+  const NOTE_STYLE = `color:${COLOR_MUTED};font-size:0.85em;line-height:1.35;margin:2px 0`;
+
   // How a button sits in a line of text, and how it fills a cell of a button grid.
   const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
   const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
@@ -296,9 +312,9 @@ const RowForgeMod = (() => {
   ].join(';');
 
   const BUTTON_SECONDARY_STYLE = [
-    `background:${COLOR_BUTTON2_BG}`,
+    `background:${COLOR_BUTTON_ALT_BG}`,
     `color:${COLOR_TEXT}`,
-    `border:1px solid ${COLOR_BUTTON2_BORDER}`,
+    `border:1px solid ${COLOR_BUTTON_ALT_BORDER}`,
     'padding:2px 7px',
     'border-radius:3px',
     'text-decoration:none',
@@ -317,7 +333,7 @@ const RowForgeMod = (() => {
     'margin:8px 0 3px 0',
   ].join(';');
 
-  const DIVIDER_STYLE = `border:none;border-top:1px solid ${COLOR_BORDER};margin:4px 0`;
+  const DIVIDER_STYLE = `border:none;border-top:1px solid ${COLOR_BORDER};margin:6px 0 4px 0`;
 
   /**
    * Returns the whisper target for a player, falling back to all GMs.
@@ -382,12 +398,24 @@ const RowForgeMod = (() => {
    * @returns {string} HTML string.
    */
   function buildCard(title, body) {
+    const icon = '';
     return [
       `<div style="${CHAT_CARD_STYLE}">`,
-      `<div style="${CHAT_HEADER_STYLE}">${escapeHtml(title)}</div>`,
+      `<div style="${CHAT_HEADER_STYLE}">${icon}${escapeHtml(title)}</div>`,
       `<div style="${CHAT_CONTENT_STYLE}">${body}</div>`,
       '</div>',
     ].join('');
+  }
+
+  /**
+   * Builds a line of small print. The text is escaped for chat, so sheet text
+   * in it cannot run as Roll20 codes.
+   *
+   * @param {string} text Text (escaped).
+   * @returns {string} HTML string.
+   */
+  function buildNote(text) {
+    return `<div style="${NOTE_STYLE}">${escapeForChat(text)}</div>`;
   }
 
   /**
@@ -811,6 +839,13 @@ const RowForgeMod = (() => {
 
   // English. The source for every other language.
   var localeEnUS = {
+    welcome: {
+      body: '<b>RowForge {version}</b> is installed. It copies master rows from a template character to other characters as new rows. Start by choosing the template character: select its token and press the button below.',
+    },
+    ready: {
+      body: '<b>RowForge {version}</b> is ready.',
+      hint: 'To see a card like this each time the API starts, turn on "{setting}" in Settings.',
+    },
     titles: {
       ready: 'RowForge is ready',
       master: 'Master: {name}',
@@ -859,6 +894,8 @@ const RowForgeMod = (() => {
       undo: 'Undo: delete this row',
       reapplyNow: 'Re-apply now',
       overwrite: 'Overwrite hand-made changes too',
+      useSelectedShort: 'Use selected as template',
+      hideReady: 'Hide at load',
     },
     prompts: {
       pick: 'Which {section} row',
@@ -867,8 +904,6 @@ const RowForgeMod = (() => {
       yes: 'Yes',
     },
     messages: {
-      readyHint:
-        'Type <b>{command}</b> for the menu. The Help handout in the journal explains masters and placeholders.',
       noTemplate:
         'No template character is chosen yet. That is the character whose sheet holds your master rows. Select its token and press the button, or set its name in Settings.',
       noMasters:
@@ -993,6 +1028,11 @@ const RowForgeMod = (() => {
       onceFields: {
         label: 'Fields written once',
         help: 'Fields written when a row is made and never by a re-apply: numbers the sheet goes on to work out for itself, such as a total attack bonus. * stands for any run of characters. Type none for an empty list.',
+      },
+      showReadyMessage: {
+        label: 'Show the ready message at load',
+        help: 'Whisper the GM a card with Menu, Help and Settings buttons each time the API sandbox starts.',
+        options: { on: 'On', off: 'Off' },
       },
     },
     handout: {
@@ -1306,6 +1346,9 @@ const RowForgeMod = (() => {
       schemaVersion: SCHEMA_VERSION,
       version: SCRIPT_VERSION,
       settings: { ...DEFAULT_SETTINGS },
+      // installed: the welcome card was shown. useroptions: the One-Click
+      // options last applied, so a later change in chat is not undone at start.
+      notices: { installed: false, useroptions: {} },
     };
   }
 
@@ -1317,10 +1360,14 @@ const RowForgeMod = (() => {
    * @returns {{ok: boolean, value?: string}} Result with the cleaned value.
    */
   function checkSetting(key, value) {
-    if (!(key in DEFAULT_SETTINGS)) {
+    if (!Object.hasOwn(DEFAULT_SETTINGS, key)) {
       return { ok: false };
     }
     const text = toText(value);
+    if (BOOLEAN_SETTINGS.includes(key)) {
+      const flag = readFlag(value);
+      return flag === null ? { ok: false } : { ok: true, value: flag };
+    }
     if (key === 'language') {
       const locale = normalizeLocale(text);
       return locale ? { ok: true, value: locale } : { ok: false };
@@ -1344,6 +1391,26 @@ const RowForgeMod = (() => {
   }
 
   /**
+   * Reads an on/off value typed in chat or sent by a One-Click option.
+   *
+   * @param {*} value The value.
+   * @returns {boolean|null} The value, or null when it is not on or off.
+   */
+  function readFlag(value) {
+    if (typeof value === 'boolean') {
+      return value;
+    }
+    const text = toText(value).toLowerCase();
+    if (['on', 'true', 'yes', '1'].includes(text)) {
+      return true;
+    }
+    if (['off', 'false', 'no', '0'].includes(text)) {
+      return false;
+    }
+    return null;
+  }
+
+  /**
    * Brings stored state up to date, keeping what is valid.
    *
    * @param {*} raw Stored state.
@@ -1354,7 +1421,7 @@ const RowForgeMod = (() => {
     if (isRecord(raw) && isRecord(raw.settings)) {
       for (const key of Object.keys(DEFAULT_SETTINGS)) {
         // A setting added by a newer version is not in older state: it keeps its default.
-        if (!(key in raw.settings)) {
+        if (!Object.hasOwn(raw.settings, key)) {
           continue;
         }
         const checked = checkSetting(key, raw.settings[key]);
@@ -1363,18 +1430,62 @@ const RowForgeMod = (() => {
         }
       }
     }
+    if (isRecord(raw)) {
+      // State that already exists comes from an earlier install, so the welcome
+      // card is not shown again.
+      const notices = isRecord(raw.notices) ? raw.notices : {};
+      clean.notices = {
+        installed: true,
+        useroptions: isRecord(notices.useroptions) ? { ...notices.useroptions } : {},
+      };
+    }
     return clean;
   }
 
   /**
    * Loads state at start-up.
    *
-   * @returns {{fresh: boolean}} Whether this is the first run.
+   * @returns {void}
    */
   function initialiseState() {
-    const fresh = !isRecord(state[STATE_KEY]);
     state[STATE_KEY] = migrateState(state[STATE_KEY]);
-    return { fresh };
+  }
+
+  /**
+   * Reads a One-Click option. Roll20 sends an unticked checkbox as an empty
+   * string, which means off.
+   *
+   * @param {string} key Setting name.
+   * @param {*} raw Value from globalconfig.
+   * @returns {*} The value to set.
+   */
+  function useroptionValue(key, raw) {
+    return BOOLEAN_SETTINGS.includes(key) && toText(raw) === '' ? false : raw;
+  }
+
+  /**
+   * Applies One-Click install options that changed since they were last
+   * applied, so a GM's later chat changes are not overwritten at every start.
+   *
+   * @returns {void}
+   */
+  function applyGlobalConfig() {
+    if (typeof globalconfig === 'undefined' || !isRecord(globalconfig)) {
+      return;
+    }
+    const options = globalconfig[STATE_KEY.toLowerCase()] || globalconfig[STATE_KEY];
+    if (!isRecord(options)) {
+      return;
+    }
+    const s = getState();
+    const applied = { ...s.notices.useroptions };
+    for (const key of USEROPTION_KEYS.filter((k) => Object.hasOwn(options, k))) {
+      if (applied[key] !== options[key]) {
+        setSetting(key, useroptionValue(key, options[key]));
+        applied[key] = options[key];
+      }
+    }
+    s.notices.useroptions = applied;
   }
 
   /**
@@ -3013,9 +3124,7 @@ const RowForgeMod = (() => {
     for (const master of masters) {
       if (master.section !== section) {
         section = master.section;
-        parts.push(
-          `<div style="font-size:0.85em;margin-top:4px">${escapeForChat(t('labels.section', lang, { section }))}</div>`
-        );
+        parts.push(buildNote(t('labels.section', lang, { section })));
       }
       const { command, blocked } = createCommand(master, target);
       const details = buildSecondaryButton(
@@ -3148,13 +3257,13 @@ const RowForgeMod = (() => {
             ([field, text]) =>
               `<div style="font-size:0.9em"><b>${escapeForChat(field)}</b>: ${escapeForChat(truncate(text, 120))}</div>`
           )
-        : [`<div style="font-size:0.85em">${escapeForChat(t('messages.calcNone', lang))}</div>`]),
+        : [buildNote(t('messages.calcNone', lang))]),
       buildSectionLabel(t('labels.once', lang)),
       `<div style="font-size:0.9em">${list(onceFields(master))}</div>`,
-      `<div style="font-size:0.85em">${escapeForChat(t(master.options.once ? 'messages.listOwn' : 'messages.onceDefault', lang))}</div>`,
+      buildNote(t(master.options.once ? 'messages.listOwn' : 'messages.onceDefault', lang)),
       buildSectionLabel(t('labels.skipped', lang)),
       `<div style="font-size:0.9em">${list(skipped)}</div>`,
-      `<div style="font-size:0.85em">${escapeForChat(t(master.options.skip ? 'messages.listOwn' : 'messages.skipDefault', lang))}</div>`,
+      buildNote(t(master.options.skip ? 'messages.listOwn' : 'messages.skipDefault', lang)),
       buildDivider(),
       buildButtonGrid([
         buildSecondaryButton(t('buttons.rows', lang), `${COMMAND} rows --master ${ref}`),
@@ -3237,9 +3346,7 @@ const RowForgeMod = (() => {
     for (const [title, items] of groupByMaster(rows)) {
       body.push(buildSectionLabel(title));
       if (!masterOf(items[0].tracking)) {
-        body.push(
-          `<div style="font-size:0.85em">${escapeForChat(t('messages.masterGone', lang))}</div>`
-        );
+        body.push(buildNote(t('messages.masterGone', lang)));
       }
       const room = Math.max(0, LIST_LIMIT - shown);
       for (const item of items.slice(0, room)) {
@@ -3263,6 +3370,40 @@ const RowForgeMod = (() => {
   }
 
   /**
+   * Writes a setting's value for a person to read.
+   *
+   * @param {string} key Setting name.
+   * @param {*} value Its value.
+   * @param {string} lang Language.
+   * @returns {string} Text.
+   */
+  function settingText(key, value, lang) {
+    if (BOOLEAN_SETTINGS.includes(key)) {
+      return t(`settings.${key}.options.${value ? 'on' : 'off'}`, lang);
+    }
+    return toText(value) || '—';
+  }
+
+  /**
+   * Builds the command a setting's Change button sends, with a Roll20 prompt
+   * for the new value: On or Off for a setting that is on or off, otherwise a
+   * text box holding the value now.
+   *
+   * @param {string} key Setting name.
+   * @param {*} value Its value now.
+   * @param {string} label Its label.
+   * @param {string} lang Language.
+   * @returns {string} Chat command.
+   */
+  function settingCommand(key, value, label, lang) {
+    if (BOOLEAN_SETTINGS.includes(key)) {
+      const option = (c) => `${t(`settings.${key}.options.${c}`, lang)},${c}`;
+      return `${COMMAND} set ${key} ?{${queryText(label)}|${option('on')}|${option('off')}}`;
+    }
+    return `${COMMAND} set ${key} ?{${queryText(label)}|${queryText(value)}}`;
+  }
+
+  /**
    * Shows the settings.
    *
    * @param {string} playerId Who asked.
@@ -3272,22 +3413,18 @@ const RowForgeMod = (() => {
     const lang = getLang();
     const settings = getSettings();
     const body = [];
-    for (const key of Object.keys(DEFAULT_SETTINGS)) {
-      if (key === 'language') {
-        continue;
-      }
+    for (const key of Object.keys(DEFAULT_SETTINGS).filter((k) => k !== 'language')) {
       const label = t(`settings.${key}.label`, lang);
-      const help = escapeForChat(t(`settings.${key}.help`, lang));
       body.push(
         buildRow(
-          `${label}: ${settings[key] || '—'}`,
+          `${label}: ${settingText(key, settings[key], lang)}`,
           buildSecondaryButton(
             t('buttons.change', lang),
-            `${COMMAND} set ${key} ?{${queryText(label)}|${queryText(settings[key])}}`
+            settingCommand(key, settings[key], label, lang)
           ),
           true
         ),
-        `<div style="font-size:0.85em;margin-bottom:4px">${help}</div>`
+        buildNote(t(`settings.${key}.help`, lang))
       );
     }
     body.push(
@@ -3410,7 +3547,7 @@ const RowForgeMod = (() => {
       .map((key) => [
         code(key),
         escapeHtml(t(`settings.${key}.help`, lang)),
-        code(DEFAULT_SETTINGS[key] || '—'),
+        code(settingText(key, DEFAULT_SETTINGS[key], lang)),
       ]);
     const { maintainer } = AUTHOR_LINKS;
     const example = raw('example') || {};
@@ -3653,9 +3790,7 @@ const RowForgeMod = (() => {
       };
       const body = [`<div>${t('messages.created', lang, vars)}</div>`];
       if (result.unknown.length) {
-        body.push(
-          `<div style="font-size:0.85em">${escapeForChat(t('messages.unknown', lang))} ${escapeForChat(result.unknown.join(', '))}</div>`
-        );
+        body.push(buildNote(`${t('messages.unknown', lang)} ${result.unknown.join(', ')}`));
       }
       body.push(
         buildButtonGrid([
@@ -3778,7 +3913,7 @@ const RowForgeMod = (() => {
           `${COMMAND} reapply ${again} --force${tail}`
         )
       );
-      lines.push(`<div style="font-size:0.85em">${t('messages.keptHint', lang)}</div>`);
+      lines.push(buildNote(t('messages.keptHint', lang)));
     }
     whisper(msg.playerid, t(preview ? 'titles.preview' : 'titles.reapply', lang), [
       ...lines,
@@ -4050,7 +4185,7 @@ const RowForgeMod = (() => {
       SCRIPT_NAME,
       `<div>${t('messages.settingSaved', lang, {
         setting: escapeForChat(t(`settings.${key}.label`, lang)),
-        value: escapeForChat(getSettings()[key] || '—'),
+        value: escapeForChat(settingText(key, getSettings()[key], lang)),
       })}</div>`
     );
     if (key === 'language') {
@@ -4130,6 +4265,84 @@ const RowForgeMod = (() => {
     }
   }
 
+  // The welcome card (first install) and the ready card (each sandbox start,
+  // when the GM turns on "Show the ready message at load"). House pattern for
+  // MidNiteShadow7's Mods: off by default; Menu, Help, Settings and Hide at
+  // load buttons.
+
+  /**
+   * Returns a button that opens the Help handout, or runs `help` when the
+   * handout is missing.
+   *
+   * @param {string} lang Locale code.
+   * @returns {string} HTML anchor.
+   */
+  function helpButton(lang) {
+    const handout = findObjs({ _type: 'handout', name: HANDOUT_HELP_NAME })[0];
+    const target = handout ? `${HANDOUT_URL}${handout.id}` : `${COMMAND} help`;
+    return buildSecondaryButton(t('buttons.help', lang), target);
+  }
+
+  /**
+   * Builds the ready card's body.
+   *
+   * @param {string} lang Locale code.
+   * @returns {string[]} HTML parts.
+   */
+  function buildReadyBody(lang) {
+    return [
+      `<div>${t('ready.body', lang, { version: SCRIPT_VERSION })}</div>`,
+      buildButtonGrid([
+        buildButton(t('buttons.menu', lang), COMMAND),
+        helpButton(lang),
+        buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} settings`),
+        buildSecondaryButton(t('buttons.hideReady', lang), `${COMMAND} set showReadyMessage off`),
+      ]),
+    ];
+  }
+
+  /**
+   * Builds the welcome card's body (first install only). Its first step is
+   * choosing the template character.
+   *
+   * @param {string} lang Locale code.
+   * @returns {string[]} HTML parts.
+   */
+  function buildWelcomeBody(lang) {
+    return [
+      `<div>${t('welcome.body', lang, { version: SCRIPT_VERSION })}</div>`,
+      buildButtonGrid([
+        buildButton(t('buttons.menu', lang), COMMAND),
+        buildButton(t('buttons.useSelectedShort', lang), `${COMMAND} set template selected`),
+        helpButton(lang),
+        buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} settings`),
+      ]),
+      buildNote(t('ready.hint', lang, { setting: t('settings.showReadyMessage.label', lang) })),
+    ];
+  }
+
+  /**
+   * Whispers the GM the welcome card on first install, or the ready card when
+   * the setting is on. Called once from the ready handler, after the Help
+   * handout is made, so the Help button can open it.
+   *
+   * @returns {'welcome'|'ready'|''} Which card was sent.
+   */
+  function sendStartMessage() {
+    const s = getState();
+    const lang = getLang();
+    if (!s.notices.installed) {
+      s.notices.installed = true;
+      whisper(null, t('titles.ready', lang), buildWelcomeBody(lang));
+      return 'welcome';
+    }
+    if (getSettings().showReadyMessage) {
+      whisper(null, t('titles.ready', lang), buildReadyBody(lang));
+      return 'ready';
+    }
+    return '';
+  }
+
   // RowForge: start-up, event wiring and the public RowForge object.
 
   let started = false;
@@ -4171,7 +4384,8 @@ const RowForgeMod = (() => {
       return;
     }
     started = true;
-    const { fresh } = initialiseState();
+    initialiseState();
+    applyGlobalConfig();
     on('chat:message', guarded('chat:message', handleChat));
     on('change:attribute', guarded('change:attribute', handleAttribute));
     on('add:attribute', guarded('add:attribute', handleAttribute));
@@ -4179,14 +4393,7 @@ const RowForgeMod = (() => {
     guarded('handouts', installHandouts)();
 
     log(`-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] <=-`);
-    if (fresh) {
-      const lang = getLang();
-      whisper(
-        null,
-        t('titles.ready', lang),
-        `<div>${t('messages.readyHint', lang, { command: COMMAND })}</div>`
-      );
-    }
+    guarded('ready message', sendStartMessage)();
   }
 
   on('ready', start);
