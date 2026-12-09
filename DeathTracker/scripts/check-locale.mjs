@@ -18,7 +18,7 @@ const load = async (code) =>
 const tokens = (s) =>
   [...String(s).matchAll(/\{\w+\}|--[a-z-]+|!deathtracker|!dead|!dt\b|!aura/g)]
     .map((m) => m[0])
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
 
 const en = await load('en-US');
 const codes = process.argv.slice(2).length
