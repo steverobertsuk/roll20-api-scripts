@@ -56,48 +56,73 @@ import { escapeForChat, toText } from './utils.js';
  * @returns {{command: string, words: string[], flags: Record<string, string>, answers: Record<string, string>, ask: Record<string, string>, pick: Record<string, string>, calc: Record<string, string>, badCalc: boolean}} Parts.
  */
 export function parseCommand(content) {
-  const [head, ...rest] = String(content ?? '').split(/\s+--/);
+  // Split at "--" after a space; each value is trimmed, so extra spaces do not matter.
+  const [head, ...rest] = String(content ?? '').split(/\s--/);
   const words = head.trim().split(/\s+/);
-  const command = (words.shift() || '').toLowerCase();
-  const flags = {};
-  const answers = {};
-  const ask = {};
-  const pick = {};
-  const calc = {};
-  let badCalc = false;
+  const parsed = {
+    command: (words.shift() || '').toLowerCase(),
+    words,
+    flags: {},
+    answers: {},
+    ask: {},
+    pick: {},
+    calc: {},
+    badCalc: false,
+  };
   for (const part of rest) {
     const space = part.search(/\s/);
     const name = (space < 0 ? part : part.slice(0, space)).toLowerCase();
     const value = space < 0 ? '' : part.slice(space + 1).trim();
-    if (name === 'q') {
-      const bar = value.indexOf('|');
-      if (bar > 0) {
-        answers[value.slice(0, bar)] = value.slice(bar + 1);
-      }
-    } else if (name === 'a' || name === 'p') {
-      const bar = value.indexOf('|');
-      if (bar > 0) {
-        const key = value.slice(0, bar).trim();
-        if (name === 'a') {
-          ask[key] = value.slice(bar + 1);
-        } else {
-          pick[key.toLowerCase()] = value.slice(bar + 1).trim();
-        }
-      }
-    } else if (name === 'calc') {
-      const bar = value.indexOf('|');
-      const field = (bar < 0 ? value : value.slice(0, bar)).trim();
-      if (bar > 0 && /^[\w-]+$/.test(field)) {
-        calc[field] = value.slice(bar + 1).trim();
-      } else {
-        badCalc = true;
-      }
+    if (Object.hasOwn(FLAG_READERS, name)) {
+      FLAG_READERS[name](parsed, value);
     } else if (name) {
-      flags[name] = value;
+      parsed.flags[name] = value;
     }
   }
-  return { command, words, flags, answers, ask, pick, calc, badCalc };
+  return parsed;
 }
+
+/**
+ * Splits a flag value at its first bar.
+ *
+ * @param {string} value Flag value.
+ * @returns {[string, string]|null} The text before and after the bar, or null when no text comes before one.
+ */
+function splitAtBar(value) {
+  const bar = value.indexOf('|');
+  return bar > 0 ? [value.slice(0, bar), value.slice(bar + 1)] : null;
+}
+
+// Flags that may be given many times, each gathered into its own record.
+const FLAG_READERS = {
+  q: (parsed, value) => {
+    const parts = splitAtBar(value);
+    if (parts) {
+      parsed.answers[parts[0]] = parts[1];
+    }
+  },
+  a: (parsed, value) => {
+    const parts = splitAtBar(value);
+    if (parts) {
+      parsed.ask[parts[0].trim()] = parts[1];
+    }
+  },
+  p: (parsed, value) => {
+    const parts = splitAtBar(value);
+    if (parts) {
+      parsed.pick[parts[0].trim().toLowerCase()] = parts[1].trim();
+    }
+  },
+  calc: (parsed, value) => {
+    const parts = splitAtBar(value);
+    const field = parts?.[0].trim();
+    if (parts && /^[\w-]+$/.test(field)) {
+      parsed.calc[field] = parts[1].trim();
+    } else {
+      parsed.badCalc = true;
+    }
+  },
+};
 
 /**
  * Finds the character a command names, and checks the sender may see it.
@@ -158,6 +183,47 @@ function handleCreate(msg, words) {
   }
 }
 
+// The wizard's lists, by the word after `add <character>`.
+const ADD_LISTS = {
+  rows: (msg, character, a) => showRows(msg, character, a),
+  items: (msg, character) => showItems(msg, character),
+  checks: (msg, character, a) => showChecks(msg, character, a),
+};
+
+// The kinds of button `add <character> <kind>` makes. Each returns the new entry or null.
+const ADD_KINDS = {
+  row: (id, a, b) => addRowEntry(id, a, b),
+  check: (id, a) => addCheckEntry(id, a),
+  resource: (id, a) => {
+    const def = packFor(id).resources[a];
+    return def
+      ? addResourceEntry(id, {
+          attr: a,
+          label: def.label,
+          min: def.min ?? 0,
+          max: def.maxFromSheet ? null : (def.max ?? null),
+        })
+      : null;
+  },
+  item: (id, a) => {
+    const item = listItems(id).find((i) => i.rowId === a);
+    return item
+      ? addResourceEntry(id, { attr: item.attr, label: item.name, group: 'Items' })
+      : null;
+  },
+  attr: (id, a, b, flags) =>
+    toText(flags.attr)
+      ? addResourceEntry(id, {
+          attr: toText(flags.attr),
+          label: toText(flags.label) || toText(flags.attr),
+        })
+      : null,
+  command: (id, a, b, flags) =>
+    toText(flags.cmd)
+      ? addCommandEntry(id, toText(flags.label) || toText(flags.cmd), toText(flags.cmd))
+      : null,
+};
+
 /**
  * Handles `add <character> ...`: the wizard's steps.
  *
@@ -171,47 +237,15 @@ function handleAdd(msg, character, words, flags) {
   const lang = getLang();
   const id = character.id;
   const [what, a, b] = words;
-  const pack = packFor(id);
-  let entry = null;
   if (!what) {
     showAddMenu(msg, character);
     return;
   }
-  if (what === 'rows') {
-    showRows(msg, character, a);
+  if (Object.hasOwn(ADD_LISTS, what)) {
+    ADD_LISTS[what](msg, character, a);
     return;
   }
-  if (what === 'items') {
-    showItems(msg, character);
-    return;
-  }
-  if (what === 'checks') {
-    showChecks(msg, character, a);
-    return;
-  }
-  if (what === 'row') {
-    entry = addRowEntry(id, a, b);
-  } else if (what === 'check') {
-    entry = addCheckEntry(id, a);
-  } else if (what === 'resource' && pack.resources[a]) {
-    const def = pack.resources[a];
-    entry = addResourceEntry(id, {
-      attr: a,
-      label: def.label,
-      min: def.min ?? 0,
-      max: def.maxFromSheet ? null : (def.max ?? null),
-    });
-  } else if (what === 'item') {
-    const item = listItems(id).find((i) => i.rowId === a);
-    entry = item && addResourceEntry(id, { attr: item.attr, label: item.name, group: 'Items' });
-  } else if (what === 'attr' && toText(flags.attr)) {
-    entry = addResourceEntry(id, {
-      attr: toText(flags.attr),
-      label: toText(flags.label) || toText(flags.attr),
-    });
-  } else if (what === 'command' && toText(flags.cmd)) {
-    entry = addCommandEntry(id, toText(flags.label) || toText(flags.cmd), toText(flags.cmd));
-  }
+  const entry = Object.hasOwn(ADD_KINDS, what) ? ADD_KINDS[what](id, a, b, flags) : null;
   if (!entry) {
     whisperError(msg.playerid, t('errors.cannotAdd', lang));
     return;
@@ -225,9 +259,139 @@ function handleAdd(msg, character, words, flags) {
   if (what === 'row') {
     showRows(msg, character, a);
   } else if (what === 'check') {
-    showChecks(msg, character, pack.checks[a]?.group || 'Checks');
+    showChecks(msg, character, packFor(id).checks[a]?.group || 'Checks');
   }
 }
+
+/**
+ * @typedef {object} EntryContext
+ * @property {object} msg Chat message.
+ * @property {string} sub Sub-command.
+ * @property {object} character Roll20 character.
+ * @property {string} id The character's ID.
+ * @property {object} deck The deck.
+ * @property {object} entry The entry.
+ * @property {string} arg The word after the entry ID.
+ * @property {Record<string, string>} flags Flags.
+ * @property {string} lang Language.
+ */
+
+/**
+ * Handles `ammo`: shows the items, or sets where the ammunition comes from.
+ *
+ * @param {EntryContext} ctx The command.
+ * @returns {boolean} True when the deck is redrawn and the entry shown again.
+ */
+function setAmmo({ msg, character, id, entry, arg }) {
+  if (!arg) {
+    showItems(msg, character, entry.id);
+    return false;
+  }
+  const own = arg === 'own' && ownQuantityAttr(id, entry);
+  if (own) {
+    // The row counts itself down, as a bomb does.
+    entry.ammoAttr = own;
+    entry.ammoLabel = entryLabel(id, entry);
+    return true;
+  }
+  const item = listItems(id).find((i) => i.rowId === arg);
+  entry.ammoAttr = item ? item.attr : '';
+  entry.ammoLabel = item ? item.name : '';
+  return true;
+}
+
+/**
+ * Handles `convert` and `revert`: rewrites the sheet row, or puts it back.
+ *
+ * @param {EntryContext} ctx The command.
+ * @returns {boolean} True when the deck is redrawn and the entry shown again.
+ */
+function convertEntry({ msg, sub, id, entry, arg, lang }) {
+  if (!playerIsGM(msg.playerid) || entry.kind !== ENTRY_KIND.ROW) {
+    whisperError(msg.playerid, t('errors.gmOnly', lang));
+    return false;
+  }
+  const done = sub === 'convert' ? convertRow(id, entry, arg) : revertRow(id, entry);
+  if (!done) {
+    whisperError(msg.playerid, t('errors.cannotConvert', lang));
+    return false;
+  }
+  whisper(
+    msg.playerid,
+    SCRIPT_NAME,
+    t(sub === 'convert' ? 'messages.converted' : 'messages.reverted', lang, {
+      name: escapeForChat(entryLabel(id, entry)),
+    })
+  );
+  return true;
+}
+
+/**
+ * Handles `move`: moves past the next button of the same section, so the move always shows.
+ *
+ * @param {EntryContext} ctx The command.
+ * @returns {boolean} Always true.
+ */
+function moveEntry({ deck, entry, arg }) {
+  const from = deck.entries.indexOf(entry);
+  const step = arg === 'up' ? -1 : 1;
+  let to = from + step;
+  while (deck.entries[to] && deck.entries[to].group !== entry.group) {
+    to += step;
+  }
+  if (deck.entries[to]) {
+    deck.entries.splice(from, 1);
+    deck.entries.splice(to, 0, entry);
+  }
+  return true;
+}
+
+// The commands that change one entry. Each returns true when the deck is
+// redrawn and the entry shown again afterwards.
+const ENTRY_ACTIONS = {
+  entry: ({ msg, character, entry }) => {
+    showEntry(msg, character, entry);
+    return false;
+  },
+  remove: ({ msg, character, id, entry }) => {
+    // The button's macros are kept while it can still be put back with Undo.
+    for (const gone of removeEntry(id, entry)) {
+      removeMacrosFor(gone.charId, gone.entry.id);
+    }
+    drawDeck(id);
+    showDeckMenu(msg, character);
+    return false;
+  },
+  ammo: setAmmo,
+  convert: convertEntry,
+  revert: convertEntry,
+  mode: ({ entry, arg }) => {
+    if (entry.kind === ENTRY_KIND.ROW || entry.kind === ENTRY_KIND.CHECK) {
+      entry.mode = arg === ENTRY_MODE.SHEET ? ENTRY_MODE.SHEET : ENTRY_MODE.CARD;
+    }
+    return true;
+  },
+  target: ({ entry, arg }) => {
+    if (entry.kind === ENTRY_KIND.ROW) {
+      entry.target = arg === 'on';
+    }
+    return true;
+  },
+  likesection: ({ msg, id, entry, lang }) => {
+    const changed = applyToSection(id, entry);
+    whisper(msg.playerid, SCRIPT_NAME, t('messages.sectionSet', lang, { count: changed }));
+    return true;
+  },
+  rename: ({ entry, flags }) => {
+    entry.label = toText(flags.label);
+    return true;
+  },
+  group: ({ entry, flags }) => {
+    entry.group = toText(flags.label);
+    return true;
+  },
+  move: moveEntry,
+};
 
 /**
  * Handles the commands that change one entry.
@@ -248,77 +412,316 @@ function handleEntry(msg, sub, character, words, flags) {
     whisperError(msg.playerid, t('errors.noEntry', lang), t('errors.noEntryHint', lang));
     return;
   }
-  const arg = toText(words[1]);
-  if (sub === 'entry') {
-    showEntry(msg, character, entry);
-    return;
-  }
-  if (sub === 'remove') {
-    // The button's macros are kept while it can still be put back with Undo.
-    for (const gone of removeEntry(id, entry)) {
-      removeMacrosFor(gone.charId, gone.entry.id);
-    }
+  const ctx = { msg, sub, character, id, deck, entry, arg: toText(words[1]), flags, lang };
+  if (ENTRY_ACTIONS[sub](ctx)) {
     drawDeck(id);
-    showDeckMenu(msg, character);
+    showEntry(msg, character, entry);
+  }
+}
+
+/**
+ * Whispers that a command is for the GM only.
+ *
+ * @param {object} msg Chat message.
+ * @returns {void}
+ */
+function gmOnly(msg) {
+  whisperError(msg.playerid, t('errors.gmOnly', getLang()));
+}
+
+/**
+ * Redraws every deck.
+ *
+ * @returns {void}
+ */
+function redrawDecks() {
+  Object.keys(getState().decks).forEach(drawDeck);
+}
+
+/**
+ * Handles `set <key> <value>`, then shows the settings.
+ *
+ * @param {object} msg Chat message.
+ * @param {string[]} words Words after the sub-command.
+ * @returns {void}
+ */
+function handleSet(msg, words) {
+  const [key, ...rest] = words;
+  const value = rest.join(' ');
+  const unknownPack = key === 'pack' && value !== 'auto' && !allPacks()[value];
+  if (unknownPack || !setSetting(key, value)) {
+    whisperError(msg.playerid, t('errors.badSetting', getLang()));
     return;
   }
-  if (sub === 'ammo') {
-    if (!arg) {
-      showItems(msg, character, entry.id);
-      return;
-    }
-    const item = listItems(id).find((i) => i.rowId === arg);
-    if (arg === 'own' && ownQuantityAttr(id, entry)) {
-      // The row counts itself down, as a bomb does.
-      entry.ammoAttr = ownQuantityAttr(id, entry);
-      entry.ammoLabel = entryLabel(id, entry);
+  if (key === 'language') {
+    installHandouts();
+  }
+  redrawDecks();
+  Object.keys(getState().shared).forEach(drawShared);
+  showSettings(msg.playerid);
+}
+
+/**
+ * Handles `rebuild [character|all]`.
+ *
+ * @param {object} msg Chat message.
+ * @param {string[]} words Words after the sub-command.
+ * @returns {void}
+ */
+function handleRebuild(msg, words) {
+  const all = !words[0] || words[0].toLowerCase() === 'all';
+  const ids = all ? Object.keys(getState().decks) : [findCharacter(words.join(' '))?.id];
+  const drawn = ids.filter((id) => {
+    const character = id && getObj('character', id);
+    return character && controls(msg.playerid, character) && drawDeck(id);
+  });
+  whisper(msg.playerid, SCRIPT_NAME, t('messages.rebuilt', getLang(), { count: drawn.length }));
+}
+
+/**
+ * Handles `pack export|load|remove <id>`, or lists the packs.
+ *
+ * @param {object} msg Chat message.
+ * @param {string[]} words Words after the sub-command.
+ * @returns {void}
+ */
+function handlePack(msg, words) {
+  const lang = getLang();
+  const [action, id] = words;
+  if (action === 'export') {
+    const handout = exportPack(id);
+    if (handout) {
+      whisper(
+        msg.playerid,
+        SCRIPT_NAME,
+        t('messages.packExported', lang, { name: escapeForChat(handout.get('name')) })
+      );
     } else {
-      entry.ammoAttr = item ? item.attr : '';
-      entry.ammoLabel = item ? item.name : '';
+      whisperError(msg.playerid, t('errors.noPack', lang));
     }
-  } else if (sub === 'convert' || sub === 'revert') {
-    if (!playerIsGM(msg.playerid) || entry.kind !== ENTRY_KIND.ROW) {
-      whisperError(msg.playerid, t('errors.gmOnly', lang));
-      return;
+    return;
+  }
+  if (action === 'load') {
+    importPack(toText(id), (result) => {
+      if (result.pack) {
+        redrawDecks();
+        whisper(
+          msg.playerid,
+          SCRIPT_NAME,
+          t('messages.packLoaded', lang, { name: escapeForChat(result.pack.name) })
+        );
+      } else {
+        whisperError(
+          msg.playerid,
+          t('errors.badPack', lang, { problem: result.error }),
+          t('errors.badPackHint', lang)
+        );
+      }
+    });
+    return;
+  }
+  if (action === 'remove' && removePack(id)) {
+    redrawDecks();
+  }
+  showPacks(msg.playerid);
+}
+
+/**
+ * Handles `macro <character> <entry> <button> [action]` and `macro remove <id>`.
+ *
+ * @param {object} msg Chat message.
+ * @param {string[]} words Words after the sub-command.
+ * @param {boolean} isGm The sender is the GM.
+ * @returns {void}
+ */
+function handleMacro(msg, words, isGm) {
+  if (words[0] === 'remove') {
+    if (isGm && removeMacro(words[1])) {
+      showMacros(msg.playerid);
     }
-    const done = sub === 'convert' ? convertRow(id, entry, arg) : revertRow(id, entry);
-    if (!done) {
-      whisperError(msg.playerid, t('errors.cannotConvert', lang));
-      return;
-    }
-    whisper(
-      msg.playerid,
-      SCRIPT_NAME,
-      t(sub === 'convert' ? 'messages.converted' : 'messages.reverted', lang, {
-        name: escapeForChat(entryLabel(id, entry)),
-      })
-    );
-  } else if (sub === 'mode' && (entry.kind === ENTRY_KIND.ROW || entry.kind === ENTRY_KIND.CHECK)) {
-    entry.mode = arg === ENTRY_MODE.SHEET ? ENTRY_MODE.SHEET : ENTRY_MODE.CARD;
-  } else if (sub === 'target' && entry.kind === ENTRY_KIND.ROW) {
-    entry.target = arg === 'on';
-  } else if (sub === 'likesection') {
-    const changed = applyToSection(id, entry);
-    whisper(msg.playerid, SCRIPT_NAME, t('messages.sectionSet', lang, { count: changed }));
-  } else if (sub === 'rename') {
-    entry.label = toText(flags.label);
-  } else if (sub === 'group') {
-    entry.group = toText(flags.label);
-  } else if (sub === 'move') {
-    // Moves past the next button of the same section, so the move always shows.
-    const from = deck.entries.indexOf(entry);
-    const step = arg === 'up' ? -1 : 1;
-    let to = from + step;
-    while (deck.entries[to] && deck.entries[to].group !== entry.group) {
-      to += step;
-    }
-    if (deck.entries[to]) {
-      deck.entries.splice(from, 1);
-      deck.entries.splice(to, 0, entry);
+    return;
+  }
+  const character = characterFor(msg, words[0]);
+  if (character) {
+    createMacro(msg, character.id, words[1], words[2] === 'action' ? 'action' : 'macro');
+  }
+}
+
+/**
+ * @typedef {object} ChatCommand
+ * @property {object} msg Chat message.
+ * @property {string} sub Sub-command.
+ * @property {string[]} words Words after the sub-command.
+ * @property {Record<string, string>} flags Flags.
+ * @property {boolean} isGm The sender is the GM, or another Mod.
+ * @property {object} parsed Everything parseCommand read.
+ */
+
+// Sub-commands that do not name a character first. `gm` marks the GM-only ones.
+const COMMANDS = {
+  menu: { run: ({ msg }) => showMenu(msg) },
+  help: { run: ({ msg }) => showHelp(msg.playerid) },
+  settings: { gm: true, run: ({ msg }) => showSettings(msg.playerid) },
+  set: { gm: true, run: ({ msg, words }) => handleSet(msg, words) },
+  create: { run: ({ msg, words }) => handleCreate(msg, words) },
+  rebuild: { run: ({ msg, words }) => handleRebuild(msg, words) },
+  pack: { gm: true, run: ({ msg, words }) => handlePack(msg, words) },
+  shared: { gm: true, run: ({ msg, words, flags }) => handleShared(msg, words, flags) },
+  templates: { gm: true, run: templateCommand },
+  template: { gm: true, run: templateCommand },
+  macros: { gm: true, run: ({ msg }) => showMacros(msg.playerid) },
+  macro: { run: ({ msg, words, isGm }) => handleMacro(msg, words, isGm) },
+  use: {
+    run: ({ msg, words, flags, parsed }) =>
+      useEntry(msg, words[0], words[1], toText(flags.v), parsed.answers, toText(flags.t)),
+  },
+  adjust: { run: ({ msg, words }) => adjustEntry(msg, words[0], words[1], words[2]) },
+};
+
+/**
+ * Hands `template` and `templates` to the row template commands.
+ *
+ * @param {ChatCommand} cmd The command.
+ * @returns {void}
+ */
+function templateCommand({ msg, sub, words, flags, parsed }) {
+  const { ask, pick, calc, badCalc } = parsed;
+  handleTemplates(msg, sub, { words, flags, ask, pick, calc, badCalc });
+}
+
+/**
+ * Handles `scan <character> [section]`.
+ *
+ * @param {object} msg Chat message.
+ * @param {object} character Roll20 character.
+ * @param {string[]} words Words after the character.
+ * @returns {void}
+ */
+function handleScan(msg, character, words) {
+  getDeck(character.id, true);
+  const added = scanSheet(character.id, toText(words[0]) || undefined);
+  drawDeck(character.id);
+  whisper(msg.playerid, SCRIPT_NAME, t('messages.scanned', getLang(), { count: added }));
+  showDeckMenu(msg, character);
+}
+
+/**
+ * Handles `delete <character> yes`.
+ *
+ * @param {object} msg Chat message.
+ * @param {object} character Roll20 character.
+ * @param {string[]} words Words after the character.
+ * @returns {void}
+ */
+function handleDelete(msg, character, words) {
+  if (words[0] !== 'yes') {
+    return;
+  }
+  removeMacrosFor(character.id);
+  removeDeckHandout(character.id);
+  dropDeck(character.id);
+  whisper(
+    msg.playerid,
+    SCRIPT_NAME,
+    t('messages.deleted', getLang(), { character: escapeForChat(character.get('name')) })
+  );
+}
+
+/**
+ * Handles `copy <character> --to <other>`.
+ *
+ * @param {object} msg Chat message.
+ * @param {object} character Roll20 character.
+ * @param {Record<string, string>} flags Flags.
+ * @returns {void}
+ */
+function handleCopy(msg, character, flags) {
+  const lang = getLang();
+  const to = findCharacter(toText(flags.to));
+  if (!to || !canEdit(msg.playerid, to) || !getDeck(character.id)) {
+    whisperError(msg.playerid, t('errors.noCharacter', lang), t('errors.noCharacterHint', lang));
+    return;
+  }
+  const result = copyDeck(character.id, to.id);
+  drawDeck(to.id);
+  whisper(
+    msg.playerid,
+    SCRIPT_NAME,
+    t(result.missing.length ? 'messages.copiedSome' : 'messages.copied', lang, {
+      count: result.copied,
+      character: escapeForChat(to.get('name')),
+      missing: escapeForChat(result.missing.join(', ')),
+    })
+  );
+  showDeckMenu(msg, to);
+}
+
+/**
+ * Handles `undo <character>`: puts back the last button removed.
+ *
+ * @param {object} msg Chat message.
+ * @param {object} character Roll20 character.
+ * @returns {void}
+ */
+function handleUndo(msg, character) {
+  if (undoRemove(character.id)) {
+    drawDeck(character.id);
+  }
+  showDeckMenu(msg, character);
+}
+
+// Sub-commands that name a character first.
+const CHARACTER_COMMANDS = {
+  deck: (msg, character) => showDeckMenu(msg, character),
+  show: (msg, character) => showDeckInChat(msg, character),
+  scan: (msg, character, words) => handleScan(msg, character, words),
+  add: (msg, character, words, flags) => {
+    getDeck(character.id, true);
+    handleAdd(msg, character, words, flags);
+  },
+  delete: (msg, character, words) => handleDelete(msg, character, words),
+  copy: (msg, character, words, flags) => handleCopy(msg, character, flags),
+  undo: (msg, character) => handleUndo(msg, character),
+};
+
+/**
+ * Finds how many of the first words name a character: the longest run that
+ * names one, so a character can be named with spaces.
+ *
+ * @param {string[]} words Words after the sub-command.
+ * @returns {number} How many words the name takes (at least one).
+ */
+function nameLength(words) {
+  for (let n = words.length; n > 1; n -= 1) {
+    if (findCharacter(words.slice(0, n).join(' '))) {
+      return n;
     }
   }
-  drawDeck(id);
-  showEntry(msg, character, entry);
+  return 1;
+}
+
+/**
+ * Runs a sub-command that names a character first.
+ *
+ * @param {object} msg Chat message.
+ * @param {string} sub Sub-command.
+ * @param {string[]} words Words after the sub-command.
+ * @param {Record<string, string>} flags Flags.
+ * @returns {void}
+ */
+function runCharacterCommand(msg, sub, words, flags) {
+  const editing = !['deck', 'show'].includes(sub);
+  const character = characterFor(msg, words.splice(0, nameLength(words)).join(' '), editing);
+  if (!character) {
+    return;
+  }
+  if (Object.hasOwn(CHARACTER_COMMANDS, sub)) {
+    CHARACTER_COMMANDS[sub](msg, character, words, flags);
+  } else if (Object.hasOwn(ENTRY_ACTIONS, sub)) {
+    handleEntry(msg, sub, character, words, flags);
+  } else {
+    whisperError(msg.playerid, t('errors.unknown', getLang(), { command: COMMAND }));
+  }
 }
 
 /**
@@ -331,239 +734,22 @@ export function handleChat(msg) {
   if (msg.type !== 'api') {
     return;
   }
-  const { command, words, flags, answers, ask, pick, calc, badCalc } = parseCommand(msg.content);
-  if (command !== COMMAND) {
+  const parsed = parseCommand(msg.content);
+  if (parsed.command !== COMMAND) {
     return;
   }
+  const { words, flags } = parsed;
   // Commands sent by other Mods have no player, so they run as the GM would.
-  const fromMod = msg.playerid === API_PLAYER_ID;
-  const lang = getLang();
-  const isGm = fromMod || playerIsGM(msg.playerid);
+  const isGm = msg.playerid === API_PLAYER_ID || playerIsGM(msg.playerid);
   const sub = (words.shift() || 'menu').toLowerCase();
-
-  switch (sub) {
-    case 'menu':
-      showMenu(msg);
-      return;
-    case 'help':
-      showHelp(msg.playerid);
-      return;
-    case 'settings':
-    case 'set': {
-      if (!isGm) {
-        whisperError(msg.playerid, t('errors.gmOnly', lang));
-        return;
-      }
-      if (sub === 'set') {
-        const [key, ...value] = words;
-        const unknownPack =
-          key === 'pack' && value.join(' ') !== 'auto' && !allPacks()[value.join(' ')];
-        if (unknownPack || !setSetting(key, value.join(' '))) {
-          whisperError(msg.playerid, t('errors.badSetting', lang));
-          return;
-        }
-        if (key === 'language') {
-          installHandouts();
-        }
-        Object.keys(getState().decks).forEach(drawDeck);
-        Object.keys(getState().shared).forEach(drawShared);
-      }
-      showSettings(msg.playerid);
-      return;
-    }
-    case 'create':
-      handleCreate(msg, words);
-      return;
-    case 'rebuild': {
-      const all = !words[0] || words[0].toLowerCase() === 'all';
-      const ids = all ? Object.keys(getState().decks) : [findCharacter(words.join(' '))?.id];
-      const drawn = ids.filter((id) => {
-        const character = id && getObj('character', id);
-        return character && controls(msg.playerid, character) && drawDeck(id);
-      });
-      whisper(msg.playerid, SCRIPT_NAME, t('messages.rebuilt', lang, { count: drawn.length }));
-      return;
-    }
-    case 'pack': {
-      if (!isGm) {
-        whisperError(msg.playerid, t('errors.gmOnly', lang));
-        return;
-      }
-      const [action, id] = words;
-      if (action === 'export') {
-        const handout = exportPack(id);
-        if (handout) {
-          whisper(
-            msg.playerid,
-            SCRIPT_NAME,
-            t('messages.packExported', lang, { name: escapeForChat(handout.get('name')) })
-          );
-        } else {
-          whisperError(msg.playerid, t('errors.noPack', lang));
-        }
-      } else if (action === 'load') {
-        importPack(toText(id), (result) => {
-          if (result.pack) {
-            Object.keys(getState().decks).forEach(drawDeck);
-            whisper(
-              msg.playerid,
-              SCRIPT_NAME,
-              t('messages.packLoaded', lang, { name: escapeForChat(result.pack.name) })
-            );
-          } else {
-            whisperError(
-              msg.playerid,
-              t('errors.badPack', lang, { problem: result.error }),
-              t('errors.badPackHint', lang)
-            );
-          }
-        });
-      } else if (action === 'remove') {
-        if (removePack(id)) {
-          Object.keys(getState().decks).forEach(drawDeck);
-        }
-        showPacks(msg.playerid);
-      } else {
-        showPacks(msg.playerid);
-      }
-      return;
-    }
-    case 'shared':
-      if (isGm) {
-        handleShared(msg, words, flags);
-      } else {
-        whisperError(msg.playerid, t('errors.gmOnly', lang));
-      }
-      return;
-    case 'templates':
-    case 'template':
-      if (isGm) {
-        handleTemplates(msg, sub, { words, flags, ask, pick, calc, badCalc });
-      } else {
-        whisperError(msg.playerid, t('errors.gmOnly', lang));
-      }
-      return;
-    case 'macros':
-      if (isGm) {
-        showMacros(msg.playerid);
-      } else {
-        whisperError(msg.playerid, t('errors.gmOnly', lang));
-      }
-      return;
-    case 'macro': {
-      if (words[0] === 'remove') {
-        if (isGm && removeMacro(words[1])) {
-          showMacros(msg.playerid);
-        }
-        return;
-      }
-      const character = characterFor(msg, words[0]);
-      if (character) {
-        createMacro(msg, character.id, words[1], words[2] === 'action' ? 'action' : 'macro');
-      }
-      return;
-    }
-    case 'use':
-      useEntry(msg, words[0], words[1], toText(flags.v), answers, toText(flags.t));
-      return;
-    case 'adjust':
-      adjustEntry(msg, words[0], words[1], words[2]);
-      return;
-    default:
-      break;
-  }
-
-  // Everything else names a character first.
-  const editing = !['deck', 'show'].includes(sub);
-  // A character can be named with spaces: take the longest run of words that names one.
-  let nameWords = 1;
-  for (let n = words.length; n > 1; n -= 1) {
-    if (findCharacter(words.slice(0, n).join(' '))) {
-      nameWords = n;
-      break;
-    }
-  }
-  const character = characterFor(msg, words.splice(0, nameWords).join(' '), editing);
-  if (!character) {
+  if (!Object.hasOwn(COMMANDS, sub)) {
+    runCharacterCommand(msg, sub, words, flags);
     return;
   }
-  switch (sub) {
-    case 'deck':
-      showDeckMenu(msg, character);
-      return;
-    case 'show':
-      showDeckInChat(msg, character);
-      return;
-    case 'scan': {
-      getDeck(character.id, true);
-      const added = scanSheet(character.id, toText(words[0]) || undefined);
-      drawDeck(character.id);
-      whisper(msg.playerid, SCRIPT_NAME, t('messages.scanned', lang, { count: added }));
-      showDeckMenu(msg, character);
-      return;
-    }
-    case 'add':
-      getDeck(character.id, true);
-      handleAdd(msg, character, words, flags);
-      return;
-    case 'delete':
-      if (words[0] === 'yes') {
-        removeMacrosFor(character.id);
-        removeDeckHandout(character.id);
-        dropDeck(character.id);
-        whisper(
-          msg.playerid,
-          SCRIPT_NAME,
-          t('messages.deleted', lang, { character: escapeForChat(character.get('name')) })
-        );
-      }
-      return;
-    case 'copy': {
-      const to = findCharacter(toText(flags.to));
-      if (!to || !canEdit(msg.playerid, to) || !getDeck(character.id)) {
-        whisperError(
-          msg.playerid,
-          t('errors.noCharacter', lang),
-          t('errors.noCharacterHint', lang)
-        );
-        return;
-      }
-      const result = copyDeck(character.id, to.id);
-      drawDeck(to.id);
-      whisper(
-        msg.playerid,
-        SCRIPT_NAME,
-        t(result.missing.length ? 'messages.copiedSome' : 'messages.copied', lang, {
-          count: result.copied,
-          character: escapeForChat(to.get('name')),
-          missing: escapeForChat(result.missing.join(', ')),
-        })
-      );
-      showDeckMenu(msg, to);
-      return;
-    }
-    case 'undo': {
-      const entry = undoRemove(character.id);
-      if (entry) {
-        drawDeck(character.id);
-      }
-      showDeckMenu(msg, character);
-      return;
-    }
-    case 'entry':
-    case 'remove':
-    case 'convert':
-    case 'revert':
-    case 'target':
-    case 'likesection':
-    case 'ammo':
-    case 'mode':
-    case 'rename':
-    case 'group':
-    case 'move':
-      handleEntry(msg, sub, character, words, flags);
-      return;
-    default:
-      whisperError(msg.playerid, t('errors.unknown', lang, { command: COMMAND }));
+  const command = COMMANDS[sub];
+  if (command.gm && !isGm) {
+    gmOnly(msg);
+    return;
   }
+  command.run({ msg, sub, words, flags, isGm, parsed });
 }
