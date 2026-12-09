@@ -5,7 +5,7 @@
  * Name: ActionDeck
  * Script: ActionDeck.js
  * Version: 1.0.0
- * Built: 2026-12-08T17:57:45.377Z
+ * Built: 2026-12-09T05:59:39.075Z
  */
 const ActionDeckMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const ActionDeckMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'ActionDeck';
   const SCRIPT_VERSION = '1.0.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-08T17:57:45.377Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T05:59:39.075Z';
 
   const STATE_KEY = 'ActionDeck';
   const SCHEMA_VERSION = 1;
@@ -233,7 +233,7 @@ const ActionDeckMod = (() => {
    * @returns {string} Safe label.
    */
   function escapeQueryLabel(text) {
-    return String(text).replaceAll(/[|,{}&()]/g, (c) => `&#${c.charCodeAt(0)};`);
+    return String(text).replaceAll(/[|,{}&()]/g, (c) => `&#${c.codePointAt(0)};`);
   }
 
   /**
@@ -247,7 +247,7 @@ const ActionDeckMod = (() => {
       return Number.isFinite(raw) ? raw : null;
     }
     const text = toText(raw);
-    if (text === '' || !/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(text)) {
+    if (text === '' || !/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/i.test(text)) {
       return null;
     }
     return Number(text);
@@ -303,7 +303,7 @@ const ActionDeckMod = (() => {
   function hashKey(text) {
     let h = 5381;
     for (let i = 0; i < text.length; i += 1) {
-      h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
+      h = ((h << 5) + h + text.codePointAt(i)) >>> 0;
     }
     return `q${h.toString(36)}`;
   }
@@ -332,12 +332,24 @@ const ActionDeckMod = (() => {
         new RegExp(
           `^${pattern
             .split('*')
-            .map((part) => part.replaceAll(/[.+?^${}()|[\]\\]/g, '\\$&'))
+            .map((part) => part.replaceAll(/[.+?^${}()|[\]\\]/g, String.raw`\$&`))
             .join('.*')}$`,
           'i'
         )
     );
     return (name) => tests.some((re) => re.test(name));
+  }
+
+  /**
+   * Reads a record's own value for a key typed by a user, so that names such
+   * as "constructor" never reach the object's built-in properties.
+   *
+   * @param {object|null|undefined} record The record.
+   * @param {string} key The key.
+   * @returns {*} The value, or undefined when the record has no such key of its own.
+   */
+  function ownValue(record, key) {
+    return record && Object.hasOwn(record, key) ? record[key] : undefined;
   }
 
   /**
@@ -350,7 +362,8 @@ const ActionDeckMod = (() => {
     try {
       const value = JSON.parse(String(text ?? ''));
       return isRecord(value) ? value : null;
-    } catch (e) {
+    } catch {
+      // Text that is not JSON is simply not a record.
       return null;
     }
   }
@@ -742,7 +755,8 @@ const ActionDeckMod = (() => {
         result = sum();
       }
       return pos === src.length && Number.isFinite(result) ? result : null;
-    } catch (e) {
+    } catch {
+      // A parse error means the text is not plain arithmetic: leave it to Roll20.
       return null;
     }
   }
@@ -977,7 +991,7 @@ const ActionDeckMod = (() => {
     const seen = new Map();
     for (const attr of attrIndex(charId).list) {
       const m = ROW_ATTR.exec(String(attr.get('name') || ''));
-      if (m && m[1].toLowerCase() === wanted && !seen.has(m[2].toLowerCase())) {
+      if (m?.[1].toLowerCase() === wanted && !seen.has(m[2].toLowerCase())) {
         seen.set(m[2].toLowerCase(), m[2]);
       }
     }
@@ -1016,7 +1030,7 @@ const ActionDeckMod = (() => {
    * @param {string} field Field name.
    * @returns {string|undefined} Value.
    */
-  function rowField(charId, section, rowId, field) {
+  function rowField$1(charId, section, rowId, field) {
     const obj = getAttrObj(charId, rowAttrName(section, rowId, field));
     return obj ? String(obj.get('current') ?? '') : undefined;
   }
@@ -1347,6 +1361,54 @@ const ActionDeckMod = (() => {
   }
 
   /**
+   * Splits a reference into the character, the name and which value.
+   *
+   * @param {string} inner Text between the braces.
+   * @param {ResolveContext} ctx Context.
+   * @returns {{charId: string, sameCharacter: boolean, name: string, which: 'current'|'max'}|null} The parts, or null when the character cannot be read.
+   */
+  function splitReference(inner, ctx) {
+    const parts = inner.split('|').map((p) => p.trim());
+    let which = 'current';
+    if (parts.length > 1 && parts.at(-1).toLowerCase() === 'max') {
+      which = 'max';
+      parts.pop();
+    }
+    if (parts.length === 1) {
+      return { charId: ctx.charId, sameCharacter: true, name: parts[0], which };
+    }
+    const who = parts.shift();
+    // Selected and targeted tokens cannot be read from a Mod's message.
+    const character = /^(selected|target)$/i.test(who) ? null : findCharacter(who);
+    if (!character) {
+      return null;
+    }
+    return {
+      charId: character.id,
+      sameCharacter: character.id === ctx.charId,
+      name: parts.join('|'),
+      which,
+    };
+  }
+
+  /**
+   * Reads a name as a field of the row being resolved: the stored value, or the
+   * starting value of a field the row has not stored yet.
+   *
+   * @param {string} name Field name.
+   * @param {'current'|'max'} which Which value.
+   * @param {ResolveContext} ctx Context.
+   * @returns {string|undefined} Value, or undefined when the row has no such field.
+   */
+  function rowField(name, which, ctx) {
+    const inRow = getAttr(ctx.charId, rowAttrName(ctx.section, ctx.rowId, name), which);
+    if (inRow !== undefined) {
+      return ctx.onRowField ? ctx.onRowField(name, inRow) : inRow;
+    }
+    return which === 'current' ? ctx.defaults?.[ctx.section]?.[name.toLowerCase()] : undefined;
+  }
+
+  /**
    * Looks up one @{...} reference.
    *
    * @param {string} inner Text between the braces.
@@ -1354,28 +1416,12 @@ const ActionDeckMod = (() => {
    * @returns {string} Value, or an empty string when there is none.
    */
   function lookup(inner, ctx) {
-    const parts = inner.split('|').map((p) => p.trim());
-    let which = 'current';
-    if (parts.length > 1 && parts.at(-1).toLowerCase() === 'max') {
-      which = 'max';
-      parts.pop();
+    const ref = splitReference(inner, ctx);
+    if (!ref) {
+      return '';
     }
-    let charId = ctx.charId;
-    let sameCharacter = true;
-    if (parts.length > 1) {
-      const who = parts.shift();
-      // Selected and targeted tokens cannot be read from a Mod's message.
-      if (/^(selected|target)$/i.test(who)) {
-        return '';
-      }
-      const character = findCharacter(who);
-      if (!character) {
-        return '';
-      }
-      sameCharacter = character.id === ctx.charId;
-      charId = character.id;
-    }
-    let name = parts.join('|');
+    const { charId, which } = ref;
+    let name = ref.name;
     const lower = name.toLowerCase();
     if (lower === 'character_name') {
       return getObj('character', charId)?.get('name') || '';
@@ -1390,15 +1436,10 @@ const ActionDeckMod = (() => {
         return '';
       }
       name = rowAttrName(indexed[1], id, indexed[3]);
-    } else if (sameCharacter && ctx.rowId && !lower.startsWith('repeating_')) {
-      const inRow = getAttr(charId, rowAttrName(ctx.section, ctx.rowId, name), which);
+    } else if (ref.sameCharacter && ctx.rowId && !lower.startsWith('repeating_')) {
+      const inRow = rowField(name, which, ctx);
       if (inRow !== undefined) {
-        return ctx.onRowField ? ctx.onRowField(name, inRow) : inRow;
-      }
-      // A field the row has not stored yet still has its starting value.
-      const starting = which === 'current' ? ctx.defaults?.[ctx.section]?.[lower] : undefined;
-      if (starting !== undefined) {
-        return starting;
+        return inRow;
       }
     }
     const value = getAttr(charId, name, which);
@@ -14595,6 +14636,35 @@ const ActionDeckMod = (() => {
     };
   }
 
+  const entryMode = (raw) => (raw.mode === ENTRY_MODE.SHEET ? ENTRY_MODE.SHEET : ENTRY_MODE.CARD);
+
+  // The fields each kind of entry keeps, or null when a stored entry lacks what it needs.
+  const ENTRY_FIELDS = {
+    [ENTRY_KIND.ROW]: (raw) =>
+      toText(raw.section) && toText(raw.rowId)
+        ? {
+            section: toText(raw.section),
+            rowId: toText(raw.rowId),
+            rowName: toText(raw.rowName),
+            mode: entryMode(raw),
+            ammoAttr: toText(raw.ammoAttr),
+            ammoLabel: toText(raw.ammoLabel),
+            target: raw.target === true,
+          }
+        : null,
+    [ENTRY_KIND.CHECK]: (raw) =>
+      toText(raw.key) ? { key: toText(raw.key), mode: entryMode(raw) } : null,
+    [ENTRY_KIND.RESOURCE]: (raw) =>
+      toText(raw.attr)
+        ? {
+            attr: toText(raw.attr),
+            min: Number.isFinite(raw.min) ? raw.min : null,
+            max: Number.isFinite(raw.max) ? raw.max : null,
+          }
+        : null,
+    [ENTRY_KIND.COMMAND]: (raw) => (toText(raw.command) ? { command: toText(raw.command) } : null),
+  };
+
   /**
    * Cleans one stored entry.
    *
@@ -14605,49 +14675,94 @@ const ActionDeckMod = (() => {
     if (!isRecord(raw) || !Object.values(ENTRY_KIND).includes(raw.kind)) {
       return null;
     }
-    const entry = {
+    const fields = ENTRY_FIELDS[raw.kind](raw);
+    if (!fields) {
+      return null;
+    }
+    return {
       id: toText(raw.id) || shortId(),
       kind: raw.kind,
       group: toText(raw.group),
       label: toText(raw.label),
+      ...fields,
     };
-    if (raw.kind === ENTRY_KIND.ROW) {
-      if (!toText(raw.section) || !toText(raw.rowId)) {
-        return null;
+  }
+
+  const listOf = (value) => (Array.isArray(value) ? value : []);
+  const recordOf = (value) => (isRecord(value) ? value : {});
+
+  /**
+   * Keeps the stored settings that are still valid. A setting added by a newer
+   * version is not in older state: it keeps its default.
+   *
+   * @param {object} settings Settings to fill in.
+   * @param {*} raw Stored settings.
+   * @returns {void}
+   */
+  function migrateSettings(settings, raw) {
+    for (const key of Object.keys(DEFAULT_SETTINGS).filter((k) => k in recordOf(raw))) {
+      const checked = checkSetting(key, raw[key]);
+      if (checked.ok) {
+        settings[key] = checked.value;
       }
-      Object.assign(entry, {
-        section: toText(raw.section),
-        rowId: toText(raw.rowId),
-        rowName: toText(raw.rowName),
-        mode: raw.mode === ENTRY_MODE.SHEET ? ENTRY_MODE.SHEET : ENTRY_MODE.CARD,
-        ammoAttr: toText(raw.ammoAttr),
-        ammoLabel: toText(raw.ammoLabel),
-        target: raw.target === true,
-      });
-    } else if (raw.kind === ENTRY_KIND.CHECK) {
-      if (!toText(raw.key)) {
-        return null;
-      }
-      Object.assign(entry, {
-        key: toText(raw.key),
-        mode: raw.mode === ENTRY_MODE.SHEET ? ENTRY_MODE.SHEET : ENTRY_MODE.CARD,
-      });
-    } else if (raw.kind === ENTRY_KIND.RESOURCE) {
-      if (!toText(raw.attr)) {
-        return null;
-      }
-      Object.assign(entry, {
-        attr: toText(raw.attr),
-        min: Number.isFinite(raw.min) ? raw.min : null,
-        max: Number.isFinite(raw.max) ? raw.max : null,
-      });
-    } else {
-      if (!toText(raw.command)) {
-        return null;
-      }
-      entry.command = toText(raw.command);
     }
-    return entry;
+  }
+
+  /**
+   * Cleans the stored character decks.
+   *
+   * @param {*} raw Stored decks.
+   * @returns {object} Decks by character ID.
+   */
+  function migrateDecks(raw) {
+    const decks = {};
+    for (const [charId, deck] of Object.entries(recordOf(raw)).filter(([, d]) => isRecord(d))) {
+      decks[charId] = {
+        handoutId: toText(deck.handoutId),
+        entries: listOf(deck.entries).map(cleanEntry).filter(Boolean),
+      };
+    }
+    return decks;
+  }
+
+  /**
+   * Cleans the stored shared decks.
+   *
+   * @param {*} raw Stored shared decks.
+   * @returns {object} Shared decks by ID.
+   */
+  function migrateShared(raw) {
+    const shared = {};
+    for (const [id, deck] of Object.entries(recordOf(raw))) {
+      if (isRecord(deck) && toText(deck.name)) {
+        shared[id] = {
+          name: toText(deck.name),
+          handoutId: toText(deck.handoutId),
+          audience: deck.audience === 'all' ? 'all' : 'gm',
+          entries: listOf(deck.entries).filter(
+            (e) => isRecord(e) && toText(e.id) && toText(e.command)
+          ),
+        };
+      }
+    }
+    return shared;
+  }
+
+  /**
+   * Cleans the stored list of removed buttons.
+   *
+   * @param {*} raw Stored list.
+   * @returns {object[]} Removed buttons, newest last.
+   */
+  function migrateRecycle(raw) {
+    return listOf(raw)
+      .filter(isRecord)
+      .map((r) => ({
+        charId: toText(r.charId),
+        index: Number(r.index) || 0,
+        entry: cleanEntry(r.entry),
+      }))
+      .filter((r) => r.charId && r.entry);
   }
 
   /**
@@ -14661,62 +14776,13 @@ const ActionDeckMod = (() => {
     if (!isRecord(raw)) {
       return clean;
     }
-    if (isRecord(raw.settings)) {
-      for (const key of Object.keys(DEFAULT_SETTINGS)) {
-        // A setting added by a newer version is not in older state: it keeps its default.
-        if (!(key in raw.settings)) {
-          continue;
-        }
-        const checked = checkSetting(key, raw.settings[key]);
-        if (checked.ok) {
-          clean.settings[key] = checked.value;
-        }
-      }
-    }
-    if (isRecord(raw.decks)) {
-      for (const [charId, deck] of Object.entries(raw.decks)) {
-        if (isRecord(deck)) {
-          clean.decks[charId] = {
-            handoutId: toText(deck.handoutId),
-            entries: (Array.isArray(deck.entries) ? deck.entries : [])
-              .map(cleanEntry)
-              .filter(Boolean),
-          };
-        }
-      }
-    }
-    if (Array.isArray(raw.recycle)) {
-      clean.recycle = raw.recycle
-        .map((r) =>
-          isRecord(r)
-            ? { charId: toText(r.charId), index: Number(r.index) || 0, entry: cleanEntry(r.entry) }
-            : null
-        )
-        .filter((r) => r && r.charId && r.entry);
-    }
-    if (isRecord(raw.packs)) {
-      clean.packs = raw.packs;
-    }
-    if (isRecord(raw.shared)) {
-      for (const [id, deck] of Object.entries(raw.shared)) {
-        if (isRecord(deck) && toText(deck.name)) {
-          clean.shared[id] = {
-            name: toText(deck.name),
-            handoutId: toText(deck.handoutId),
-            audience: deck.audience === 'all' ? 'all' : 'gm',
-            entries: (Array.isArray(deck.entries) ? deck.entries : []).filter(
-              (e) => isRecord(e) && toText(e.id) && toText(e.command)
-            ),
-          };
-        }
-      }
-    }
-    if (isRecord(raw.converted)) {
-      clean.converted = raw.converted;
-    }
-    if (Array.isArray(raw.macros)) {
-      clean.macros = raw.macros.filter((m) => isRecord(m) && toText(m.id));
-    }
+    migrateSettings(clean.settings, raw.settings);
+    clean.decks = migrateDecks(raw.decks);
+    clean.recycle = migrateRecycle(raw.recycle);
+    clean.packs = recordOf(raw.packs);
+    clean.shared = migrateShared(raw.shared);
+    clean.converted = recordOf(raw.converted);
+    clean.macros = listOf(raw.macros).filter((m) => isRecord(m) && toText(m.id));
     return clean;
   }
 
@@ -14769,7 +14835,7 @@ const ActionDeckMod = (() => {
    * @returns {{ok: boolean, value?: *}} Result with the cleaned value.
    */
   function checkSetting(key, value) {
-    if (!(key in DEFAULT_SETTINGS)) {
+    if (!Object.hasOwn(DEFAULT_SETTINGS, key)) {
       return { ok: false };
     }
     const text = toText(value);
@@ -14777,29 +14843,24 @@ const ActionDeckMod = (() => {
       const locale = normalizeLocale(text);
       return locale ? { ok: true, value: locale } : { ok: false };
     }
-    if (key === 'deckName') {
-      return text.includes('{character}') && text.length <= 80
-        ? { ok: true, value: text }
-        : { ok: false };
-    }
-    if (key === 'deckFolder') {
-      return text.length <= 40 && !/[|,{}]/.test(text) ? { ok: true, value: text } : { ok: false };
-    }
-    if (key === 'templateCharacter') {
-      // Shown inside a prompt, so it cannot hold the characters that end one.
-      return text.length <= 100 && !/[|{}]/.test(text) ? { ok: true, value: text } : { ok: false };
-    }
-    if (key === 'masterPrefix') {
-      return text.length <= 40 && !/[|,{}]/.test(text) ? { ok: true, value: text } : { ok: false };
-    }
-    if (key === 'pack') {
-      // Checked against the packs that exist when it is used (packs.js).
-      return /^[\w-]{1,40}$/.test(text) ? { ok: true, value: text } : { ok: false };
+    if (Object.hasOwn(TEXT_SETTINGS, key)) {
+      return TEXT_SETTINGS[key](text) ? { ok: true, value: text } : { ok: false };
     }
     const choices = SETTING_CHOICES[key];
     const found = choices?.find((c) => c.toLowerCase() === text.toLowerCase());
     return found ? { ok: true, value: found } : { ok: false };
   }
+
+  // Settings that hold free text, and what makes the text acceptable.
+  const TEXT_SETTINGS = {
+    deckName: (text) => text.includes('{character}') && text.length <= 80,
+    deckFolder: (text) => text.length <= 40 && !/[|,{}]/.test(text),
+    // Shown inside a prompt, so it cannot hold the characters that end one.
+    templateCharacter: (text) => text.length <= 100 && !/[|{}]/.test(text),
+    masterPrefix: (text) => text.length <= 40 && !/[|,{}]/.test(text),
+    // Checked against the packs that exist when it is used (packs.js).
+    pack: (text) => /^[\w-]{1,40}$/.test(text),
+  };
 
   /**
    * Changes a setting.
@@ -16187,13 +16248,36 @@ const ActionDeckMod = (() => {
   function packFor(charId) {
     const packs = allPacks();
     const chosen = getSettings().pack;
-    if (chosen !== 'auto' && packs[chosen]) {
+    if (chosen !== 'auto' && ownValue(packs, chosen)) {
       return packs[chosen];
     }
-    const found = Object.values(packs).find(
-      (pack) => pack.detect.length > 0 && pack.detect.some((name) => hasAttr(charId, name))
+    const found = Object.values(packs).find((pack) =>
+      pack.detect.some((name) => hasAttr(charId, name))
     );
     return found || packs.generic;
+  }
+
+  /**
+   * Checks the sections of a pack read from a handout.
+   *
+   * @param {*} raw The pack's sections.
+   * @returns {{sections?: object, error?: string}} The sections, or which one is wrong.
+   */
+  function checkSections(raw) {
+    const sections = {};
+    for (const [key, def] of Object.entries(isRecord(raw) ? raw : {})) {
+      if (!isRecord(def) || !toText(def.nameField) || !Array.isArray(def.buttons)) {
+        return { error: `sections.${key}` };
+      }
+      const buttons = def.buttons.filter(
+        (b) => isRecord(b) && toText(b.id) && toText(b.label) && toText(b.roll)
+      );
+      if (buttons.length !== def.buttons.length || !buttons.some((b) => b.id === 'main')) {
+        return { error: `sections.${key}.buttons` };
+      }
+      sections[key] = { ...def, label: toText(def.label) || key, buttons };
+    }
+    return { sections };
   }
 
   /**
@@ -16210,18 +16294,9 @@ const ActionDeckMod = (() => {
     if (!/^[\w-]{1,40}$/.test(id) || id === 'auto') {
       return { error: 'id' };
     }
-    const sections = {};
-    for (const [key, def] of Object.entries(isRecord(raw.sections) ? raw.sections : {})) {
-      if (!isRecord(def) || !toText(def.nameField) || !Array.isArray(def.buttons)) {
-        return { error: `sections.${key}` };
-      }
-      const buttons = def.buttons.filter(
-        (b) => isRecord(b) && toText(b.id) && toText(b.label) && toText(b.roll)
-      );
-      if (buttons.length !== def.buttons.length || !buttons.some((b) => b.id === 'main')) {
-        return { error: `sections.${key}.buttons` };
-      }
-      sections[key] = { ...def, label: toText(def.label) || key, buttons };
+    const { sections, error } = checkSections(raw.sections);
+    if (error) {
+      return { error };
     }
     const record = (value) => (isRecord(value) ? value : {});
     return {
@@ -16246,21 +16321,39 @@ const ActionDeckMod = (() => {
   }
 
   /**
+   * Drops every tag: each "<" up to the next ">". A "<" with no ">" after it is kept.
+   *
+   * @param {string} text HTML.
+   * @returns {string} Text without tags.
+   */
+  function stripTags(text) {
+    let out = '';
+    let at = 0;
+    for (;;) {
+      const open = text.indexOf('<', at);
+      const close = open < 0 ? -1 : text.indexOf('>', open);
+      if (close < 0) {
+        return out + text.slice(at);
+      }
+      out += text.slice(at, open);
+      at = close + 1;
+    }
+  }
+
+  /**
    * Turns a handout's notes back into the text typed into them.
    *
    * @param {string} html Handout notes.
    * @returns {string} Plain text.
    */
   function notesToText(html) {
-    return String(html ?? '')
-      .replace(/<br\s*\/?>|<\/p>|<\/div>/gi, '\n')
-      .replace(/<[^>]*>/g, '')
-      .replace(/&nbsp;/g, ' ')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&quot;/g, '"')
-      .replace(/&#0?39;/g, "'")
-      .replace(/&amp;/g, '&');
+    return stripTags(String(html ?? '').replaceAll(/<br ?\/?>|<\/p>|<\/div>/gi, '\n'))
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll(/&#0?39;/g, "'")
+      .replaceAll('&amp;', '&');
   }
 
   /**
@@ -16270,7 +16363,7 @@ const ActionDeckMod = (() => {
    * @returns {object|null} The handout, or null when there is no such pack.
    */
   function exportPack(id) {
-    const pack = allPacks()[id];
+    const pack = ownValue(allPacks(), id);
     if (!pack) {
       return null;
     }
@@ -16379,8 +16472,8 @@ const ActionDeckMod = (() => {
    * @returns {string} Name, or an empty string.
    */
   function rowName(charId, pack, section, rowId) {
-    const field = pack.sections[section]?.nameField;
-    return field ? stripInjection(rowField(charId, section, rowId, field) ?? '') : '';
+    const field = ownValue(pack.sections, section)?.nameField;
+    return field ? stripInjection(rowField$1(charId, section, rowId, field) ?? '') : '';
   }
 
   /**
@@ -16448,7 +16541,7 @@ const ActionDeckMod = (() => {
       return check ? [{ id: 'main', label: 'Roll', roll: entry.key, sheet: !!check.sheet }] : [];
     }
     const set = (field) => {
-      const value = toText(rowField(charId, entry.section, entry.rowId, field));
+      const value = toText(rowField$1(charId, entry.section, entry.rowId, field));
       return value !== '' && value !== '0';
     };
     return (pack.sections[entry.section]?.buttons || []).filter((b) => !b.when || set(b.when));
@@ -16558,7 +16651,7 @@ const ActionDeckMod = (() => {
    */
   function addRowEntry(charId, section, rowId) {
     const pack = packFor(charId);
-    const def = pack.sections[section];
+    const def = ownValue(pack.sections, section);
     if (!def || !rowExists(charId, section, rowId)) {
       return null;
     }
@@ -16704,9 +16797,9 @@ const ActionDeckMod = (() => {
     }
     return rowIds(charId, items.section).map((rowId) => ({
       rowId,
-      name: toText(rowField(charId, items.section, rowId, items.nameField)) || '?',
+      name: toText(rowField$1(charId, items.section, rowId, items.nameField)) || '?',
       attr: rowAttrName(items.section, rowId, items.quantityField),
-      quantity: toText(rowField(charId, items.section, rowId, items.quantityField)),
+      quantity: toText(rowField$1(charId, items.section, rowId, items.quantityField)),
     }));
   }
 
@@ -16831,45 +16924,8 @@ const ActionDeckMod = (() => {
       return { copied, missing };
     }
     getDeck(toId, true);
-    const pack = packFor(toId);
-    const same = (a, b) => toText(a).toLowerCase() === toText(b).toLowerCase();
-    const itemAttr = (label) => listItems(toId).find((i) => same(i.name, label))?.attr || '';
     for (const entry of source.entries) {
-      let made = null;
-      if (entry.kind === ENTRY_KIND.ROW) {
-        const name = entryRowName(fromId, entry);
-        const rowId = rowIds(toId, entry.section).find((id) =>
-          same(rowName(toId, pack, entry.section, id), name)
-        );
-        made = rowId ? addRowEntry(toId, entry.section, rowId) : null;
-        if (made) {
-          made.mode = entry.mode;
-          made.target = entry.target;
-          if (entry.ammoAttr && entry.ammoAttr === ownQuantityAttr(fromId, entry)) {
-            made.ammoAttr = ownQuantityAttr(toId, made);
-            made.ammoLabel = entryLabel(toId, made);
-          } else if (entry.ammoAttr) {
-            made.ammoAttr = itemAttr(entry.ammoLabel);
-            made.ammoLabel = made.ammoAttr ? entry.ammoLabel : '';
-          }
-        }
-      } else if (entry.kind === ENTRY_KIND.CHECK) {
-        made = addCheckEntry(toId, entry.key);
-      } else if (entry.kind === ENTRY_KIND.RESOURCE) {
-        // A counted item is found by name; any other counter has the same attribute.
-        const attr = parseRowAttr(entry.attr) ? itemAttr(entry.label) : entry.attr;
-        made = attr
-          ? addResourceEntry(toId, {
-              attr,
-              label: entry.label,
-              min: entry.min,
-              max: entry.max,
-              group: entry.group,
-            })
-          : null;
-      } else {
-        made = addCommandEntry(toId, entry.label, entry.command, entry.group);
-      }
+      const made = COPY_ENTRY[entry.kind](fromId, toId, entry);
       if (made) {
         made.group = entry.group;
         if (entry.label && entry.kind !== ENTRY_KIND.ROW) {
@@ -16882,6 +16938,73 @@ const ActionDeckMod = (() => {
     }
     return { copied, missing };
   }
+
+  const sameName = (a, b) => toText(a).toLowerCase() === toText(b).toLowerCase();
+
+  /**
+   * Finds the attribute of a counted item on a character by the item's name.
+   *
+   * @param {string} charId Character ID.
+   * @param {string} label Item name.
+   * @returns {string} Attribute name, or empty when the character has no such item.
+   */
+  function itemAttrByName(charId, label) {
+    return listItems(charId).find((i) => sameName(i.name, label))?.attr || '';
+  }
+
+  /**
+   * Copies a row button to the row of the same name on another character.
+   *
+   * @param {string} fromId Character the button belongs to.
+   * @param {string} toId Character to copy it to.
+   * @param {object} entry Row entry.
+   * @returns {object|null} The new entry, or null when the other sheet has no such row.
+   */
+  function copyRowEntry(fromId, toId, entry) {
+    const pack = packFor(toId);
+    const name = entryRowName(fromId, entry);
+    const rowId = rowIds(toId, entry.section).find((id) =>
+      sameName(rowName(toId, pack, entry.section, id), name)
+    );
+    const made = rowId ? addRowEntry(toId, entry.section, rowId) : null;
+    if (!made) {
+      return null;
+    }
+    made.mode = entry.mode;
+    made.target = entry.target;
+    if (!entry.ammoAttr) {
+      return made;
+    }
+    if (entry.ammoAttr === ownQuantityAttr(fromId, entry)) {
+      made.ammoAttr = ownQuantityAttr(toId, made);
+      made.ammoLabel = entryLabel(toId, made);
+    } else {
+      made.ammoAttr = itemAttrByName(toId, entry.ammoLabel);
+      made.ammoLabel = made.ammoAttr ? entry.ammoLabel : '';
+    }
+    return made;
+  }
+
+  // How each kind of button is copied to another character; null when it cannot be.
+  const COPY_ENTRY = {
+    [ENTRY_KIND.ROW]: copyRowEntry,
+    [ENTRY_KIND.CHECK]: (fromId, toId, entry) => addCheckEntry(toId, entry.key),
+    [ENTRY_KIND.RESOURCE]: (fromId, toId, entry) => {
+      // A counted item is found by name; any other counter has the same attribute.
+      const attr = parseRowAttr(entry.attr) ? itemAttrByName(toId, entry.label) : entry.attr;
+      return attr
+        ? addResourceEntry(toId, {
+            attr,
+            label: entry.label,
+            min: entry.min,
+            max: entry.max,
+            group: entry.group,
+          })
+        : null;
+    },
+    [ENTRY_KIND.COMMAND]: (fromId, toId, entry) =>
+      addCommandEntry(toId, entry.label, entry.command, entry.group),
+  };
 
   /**
    * Returns the sheet's own name for a row entry, whatever the entry was renamed to.
@@ -16939,11 +17062,13 @@ const ActionDeckMod = (() => {
     const character = getObj('character', charId);
     const before = {};
     for (const [field, text] of Object.entries(recipe.fields || {})) {
-      const old = rowField(charId, entry.section, entry.rowId, field);
+      const old = rowField$1(charId, entry.section, entry.rowId, field);
       before[field] = old ?? null;
       const value = text
         .replace(/<<old:([\w-]+)>>/g, (_, name) =>
-          name === field ? (old ?? '') : (rowField(charId, entry.section, entry.rowId, name) ?? '')
+          name === field
+            ? (old ?? '')
+            : (rowField$1(charId, entry.section, entry.rowId, name) ?? '')
         )
         .replaceAll('<<row>>', entry.rowId)
         .replaceAll('<<section>>', entry.section)
@@ -17034,8 +17159,9 @@ const ActionDeckMod = (() => {
         const name = entryLabel(charId, entry);
         for (const button of entryButtons(charId, entry)) {
           const suffix = button.id === 'main' ? '' : ` (${button.label})`;
+          const prefix = group ? `${group} - ` : '';
           options.push({
-            label: `${group ? `${group} - ` : ''}${name}${suffix}`,
+            label: `${prefix}${name}${suffix}`,
             ref: `${entry.id}:${button.id}`,
           });
         }
@@ -17334,22 +17460,8 @@ const ActionDeckMod = (() => {
   function showMenu(msg) {
     const lang = getLang();
     const tr = (key, vars) => t(key, lang, vars);
-    const parts = [];
     const selected = selectedCharacters(msg).filter((c) => controls(msg.playerid, c));
-    if (selected.length > 0) {
-      parts.push(buildSectionLabel(tr('menu.selected')));
-      for (const character of selected) {
-        const deck = getDeck(character.id);
-        const name = character.get('name');
-        const action = deck
-          ? buildButton(tr('buttons.manage'), `${COMMAND} deck ${character.id}`)
-          : canEdit(msg.playerid, character)
-            ? buildButton(tr('buttons.createDeck'), `${COMMAND} create ${character.id}`)
-            : '';
-        parts.push(buildRow(name, action));
-      }
-      parts.push(buildDivider());
-    }
+    const parts = selected.length > 0 ? selectedRows(msg, selected, tr) : [];
     const decks = Object.keys(getState().decks)
       .map((id) => getObj('character', id))
       .filter((c) => c && controls(msg.playerid, c))
@@ -17368,33 +17480,73 @@ const ActionDeckMod = (() => {
         )
       );
     }
-    parts.push(buildDivider());
-    const tools = [buildSecondaryButton(tr('buttons.help'), `${COMMAND} help`)];
-    if (playerIsGM(msg.playerid)) {
-      tools.unshift(
-        buildSecondaryButton(tr('buttons.settings'), `${COMMAND} settings`),
-        buildSecondaryButton(tr('buttons.rebuildAll'), `${COMMAND} rebuild all`),
-        buildSecondaryButton(tr('buttons.macros'), `${COMMAND} macros`),
-        buildSecondaryButton(tr('buttons.packs'), `${COMMAND} pack list`),
-        buildSecondaryButton(tr('buttons.shared'), `${COMMAND} shared`),
-        buildSecondaryButton(tr('buttons.templates'), `${COMMAND} templates`)
-      );
-    }
-    parts.push(buildButtonGrid(tools));
-    const folder = playerIsGM(msg.playerid) ? folderReport() : null;
-    if (folder && folder.outside.length > 0) {
-      parts.push(buildDivider());
-      parts.push(
-        `<div style="font-size:0.9em">${tr(
-          folder.exists ? 'menu.folderOutside' : 'menu.folderMissing',
-          {
-            folder: escapeForChat(folder.folder),
-            decks: escapeForChat(folder.outside.join(', ')),
-          }
-        )}</div>`
-      );
-    }
+    parts.push(buildDivider(), buildButtonGrid(menuTools(msg, tr)), ...folderNotice(msg, tr));
     whisper(msg.playerid, `${SCRIPT_NAME} v${SCRIPT_VERSION}`, parts);
+  }
+
+  /**
+   * The main menu's rows for the selected tokens: Manage, or Create a deck.
+   *
+   * @param {object} msg Chat message.
+   * @param {object[]} selected Characters of the selected tokens.
+   * @param {Function} tr Translator.
+   * @returns {string[]} Parts.
+   */
+  function selectedRows(msg, selected, tr) {
+    const parts = [buildSectionLabel(tr('menu.selected'))];
+    for (const character of selected) {
+      let action = '';
+      if (getDeck(character.id)) {
+        action = buildButton(tr('buttons.manage'), `${COMMAND} deck ${character.id}`);
+      } else if (canEdit(msg.playerid, character)) {
+        action = buildButton(tr('buttons.createDeck'), `${COMMAND} create ${character.id}`);
+      }
+      parts.push(buildRow(character.get('name'), action));
+    }
+    parts.push(buildDivider());
+    return parts;
+  }
+
+  /**
+   * The main menu's tool buttons: Help, and the GM's tools.
+   *
+   * @param {object} msg Chat message.
+   * @param {Function} tr Translator.
+   * @returns {string[]} Buttons.
+   */
+  function menuTools(msg, tr) {
+    const help = buildSecondaryButton(tr('buttons.help'), `${COMMAND} help`);
+    if (!playerIsGM(msg.playerid)) {
+      return [help];
+    }
+    return [
+      buildSecondaryButton(tr('buttons.settings'), `${COMMAND} settings`),
+      buildSecondaryButton(tr('buttons.rebuildAll'), `${COMMAND} rebuild all`),
+      buildSecondaryButton(tr('buttons.macros'), `${COMMAND} macros`),
+      buildSecondaryButton(tr('buttons.packs'), `${COMMAND} pack list`),
+      buildSecondaryButton(tr('buttons.shared'), `${COMMAND} shared`),
+      buildSecondaryButton(tr('buttons.templates'), `${COMMAND} templates`),
+      help,
+    ];
+  }
+
+  /**
+   * The GM's reminder about decks outside the journal folder, if any.
+   *
+   * @param {object} msg Chat message.
+   * @param {Function} tr Translator.
+   * @returns {string[]} Parts: none, or a divider and the reminder.
+   */
+  function folderNotice(msg, tr) {
+    const folder = playerIsGM(msg.playerid) ? folderReport() : null;
+    if (!folder || folder.outside.length === 0) {
+      return [];
+    }
+    const text = tr(folder.exists ? 'menu.folderOutside' : 'menu.folderMissing', {
+      folder: escapeForChat(folder.folder),
+      decks: escapeForChat(folder.outside.join(', ')),
+    });
+    return [buildDivider(), `<div style="font-size:0.9em">${text}</div>`];
   }
 
   /**
@@ -17508,8 +17660,8 @@ const ActionDeckMod = (() => {
     parts.push(buildButtonGrid(sections) || `<div>${tr('wizard.noSections')}</div>`);
     const groups = [...new Set(Object.values(pack.checks || {}).map((c) => c.group || 'Checks'))];
     if (groups.length > 0) {
-      parts.push(buildSectionLabel(tr('wizard.checks')));
       parts.push(
+        buildSectionLabel(tr('wizard.checks')),
         buildButtonGrid(
           groups.map((g) => buildButton(g, `${COMMAND} add ${id} checks ${g.replaceAll(' ', '_')}`))
         )
@@ -17528,22 +17680,20 @@ const ActionDeckMod = (() => {
         `${COMMAND} add ${id} attr --attr ?{${tr('prompts.attrName')}} --label ?{${tr('prompts.label')}}`
       )
     );
-    parts.push(buildButtonGrid(counters));
-    parts.push(buildSectionLabel(tr('wizard.commands')));
+    const commandButton = buildSecondaryButton(
+      tr('buttons.commandButton'),
+      `${COMMAND} add ${id} command --label ?{${tr('prompts.label')}} --cmd ?{${tr('prompts.command')}}`
+    );
     parts.push(
-      `<div>${buildSecondaryButton(
-        tr('buttons.commandButton'),
-        `${COMMAND} add ${id} command --label ?{${tr('prompts.label')}} --cmd ?{${tr('prompts.command')}}`
-      )}</div>`
+      buildButtonGrid(counters),
+      buildSectionLabel(tr('wizard.commands')),
+      `<div>${commandButton}</div>`
     );
     if (playerIsGM(msg.playerid)) {
-      parts.push(buildSectionLabel(tr('wizard.templates')));
-      parts.push(
-        `<div>${buildSecondaryButton(tr('buttons.newRow'), `${COMMAND} templates ${id}`)}</div>`
-      );
+      const newRow = buildSecondaryButton(tr('buttons.newRow'), `${COMMAND} templates ${id}`);
+      parts.push(buildSectionLabel(tr('wizard.templates')), `<div>${newRow}</div>`);
     }
-    parts.push(buildDivider());
-    parts.push(buildSecondaryButton(tr('buttons.back'), `${COMMAND} deck ${id}`));
+    parts.push(buildDivider(), buildSecondaryButton(tr('buttons.back'), `${COMMAND} deck ${id}`));
     whisper(msg.playerid, tr('titles.add', { character: character.get('name') }), parts);
   }
 
@@ -17559,7 +17709,7 @@ const ActionDeckMod = (() => {
     const lang = getLang();
     const id = character.id;
     const pack = packFor(id);
-    const def = pack.sections[section];
+    const def = ownValue(pack.sections, section);
     const deck = getDeck(id);
     const parts = [];
     for (const rowId of def ? rowIds(id, section) : []) {
@@ -17583,8 +17733,8 @@ const ActionDeckMod = (() => {
     if (rows === 0) {
       parts.push(`<div>${t('wizard.noRows', lang)}</div>`);
     }
-    parts.push(buildDivider());
     parts.push(
+      buildDivider(),
       buildButtonGrid([
         rows > 1
           ? buildSecondaryButton(t('buttons.addAll', lang), `${COMMAND} scan ${id} ${section}`)
@@ -17623,8 +17773,10 @@ const ActionDeckMod = (() => {
         )
       );
     }
-    parts.push(buildDivider());
-    parts.push(buildSecondaryButton(t('buttons.back', lang), `${COMMAND} add ${id}`));
+    parts.push(
+      buildDivider(),
+      buildSecondaryButton(t('buttons.back', lang), `${COMMAND} add ${id}`)
+    );
     whisper(msg.playerid, wanted, parts);
   }
 
@@ -17672,6 +17824,94 @@ const ActionDeckMod = (() => {
   }
 
   /**
+   * The edit card's rows for a button that rolls: card or sheet roll, and ammunition.
+   *
+   * @param {string} id Character ID.
+   * @param {object} entry Row or check entry.
+   * @param {string} ref "<character id> <entry id>".
+   * @param {Function} tr Translator.
+   * @returns {string[]} Rows.
+   */
+  function rollControls(id, entry, ref, tr) {
+    const sheet = entry.mode === ENTRY_MODE.SHEET;
+    const rows = [
+      buildRow(
+        tr('entry.mode'),
+        buildSecondaryButton(
+          tr(sheet ? 'entry.modeSheet' : 'entry.modeCard'),
+          `${COMMAND} mode ${ref} ${sheet ? 'card' : 'sheet'}`
+        )
+      ),
+    ];
+    const section = packFor(id).sections[entry.section];
+    if (section?.ammo || section?.quantityField) {
+      rows.push(
+        buildRow(
+          tr('entry.ammo'),
+          buildSecondaryButton(
+            entry.ammoAttr ? entry.ammoLabel : tr('entry.ammoNone'),
+            `${COMMAND} ammo ${ref}`
+          )
+        )
+      );
+    }
+    return rows;
+  }
+
+  /**
+   * The edit card's rows for a sheet row: targets, the whole section, and the
+   * GM's row recipes.
+   *
+   * @param {object} msg Chat message.
+   * @param {string} id Character ID.
+   * @param {object} entry Row entry.
+   * @param {string} ref "<character id> <entry id>".
+   * @param {Function} tr Translator.
+   * @returns {string[]} Rows.
+   */
+  function rowControls(msg, id, entry, ref, tr) {
+    const rows = [];
+    if (packFor(id).sections[entry.section]?.targets && packFor(id).outcome) {
+      rows.push(
+        buildRow(
+          tr('entry.target'),
+          buildSecondaryButton(
+            tr(entry.target ? 'entry.targetOn' : 'entry.targetOff'),
+            `${COMMAND} target ${ref} ${entry.target ? 'off' : 'on'}`
+          )
+        )
+      );
+    }
+    rows.push(
+      buildRow(
+        tr('entry.likeSection'),
+        buildSecondaryButton(tr('buttons.likeSection'), `${COMMAND} likesection ${ref}`)
+      )
+    );
+    if (!playerIsGM(msg.playerid)) {
+      return rows;
+    }
+    if (isConverted(id, entry)) {
+      rows.push(
+        buildRow(
+          tr('entry.converted'),
+          buildSecondaryButton(tr('buttons.revert'), `${COMMAND} revert ${ref}`)
+        )
+      );
+      return rows;
+    }
+    for (const recipe of recipesFor(id, entry)) {
+      rows.push(
+        buildRow(
+          recipe.label,
+          buildSecondaryButton(tr('buttons.convert'), `${COMMAND} convert ${ref} ${recipe.id}`)
+        )
+      );
+    }
+    return rows;
+  }
+
+  /**
    * Shows the edit card for one entry.
    *
    * @param {object} msg Chat message.
@@ -17684,76 +17924,18 @@ const ActionDeckMod = (() => {
     const tr = (key, vars) => t(key, lang, vars);
     const id = character.id;
     const ref = `${id} ${entry.id}`;
-    const parts = [];
-    parts.push(buildRow(tr('entry.kind'), tr(`entry.kinds.${entry.kind}`)));
-    parts.push(buildRow(tr('entry.group'), escapeForChat(entry.group || '-')));
+    const parts = [
+      buildRow(tr('entry.kind'), tr(`entry.kinds.${entry.kind}`)),
+      buildRow(tr('entry.group'), escapeForChat(entry.group || '-')),
+    ];
     if (entry.kind === ENTRY_KIND.ROW || entry.kind === ENTRY_KIND.CHECK) {
-      const sheet = entry.mode === ENTRY_MODE.SHEET;
-      parts.push(
-        buildRow(
-          tr('entry.mode'),
-          buildSecondaryButton(
-            tr(sheet ? 'entry.modeSheet' : 'entry.modeCard'),
-            `${COMMAND} mode ${ref} ${sheet ? 'card' : 'sheet'}`
-          )
-        )
-      );
-      const section = packFor(id).sections[entry.section];
-      if (section?.ammo || section?.quantityField) {
-        parts.push(
-          buildRow(
-            tr('entry.ammo'),
-            buildSecondaryButton(
-              entry.ammoAttr ? entry.ammoLabel : tr('entry.ammoNone'),
-              `${COMMAND} ammo ${ref}`
-            )
-          )
-        );
-      }
-      if (entry.kind === ENTRY_KIND.ROW && section?.targets && packFor(id).outcome) {
-        parts.push(
-          buildRow(
-            tr('entry.target'),
-            buildSecondaryButton(
-              tr(entry.target ? 'entry.targetOn' : 'entry.targetOff'),
-              `${COMMAND} target ${ref} ${entry.target ? 'off' : 'on'}`
-            )
-          )
-        );
-      }
-      if (entry.kind === ENTRY_KIND.ROW) {
-        parts.push(
-          buildRow(
-            tr('entry.likeSection'),
-            buildSecondaryButton(tr('buttons.likeSection'), `${COMMAND} likesection ${ref}`)
-          )
-        );
-      }
-      if (entry.kind === ENTRY_KIND.ROW && playerIsGM(msg.playerid)) {
-        if (isConverted(id, entry)) {
-          parts.push(
-            buildRow(
-              tr('entry.converted'),
-              buildSecondaryButton(tr('buttons.revert'), `${COMMAND} revert ${ref}`)
-            )
-          );
-        } else {
-          for (const recipe of recipesFor(id, entry)) {
-            parts.push(
-              buildRow(
-                recipe.label,
-                buildSecondaryButton(
-                  tr('buttons.convert'),
-                  `${COMMAND} convert ${ref} ${recipe.id}`
-                )
-              )
-            );
-          }
-        }
-      }
+      parts.push(...rollControls(id, entry, ref, tr));
     }
-    parts.push(buildDivider());
+    if (entry.kind === ENTRY_KIND.ROW) {
+      parts.push(...rowControls(msg, id, entry, ref, tr));
+    }
     parts.push(
+      buildDivider(),
       buildButtonGrid([
         buildSecondaryButton(
           tr('buttons.rename'),
@@ -17805,9 +17987,8 @@ const ActionDeckMod = (() => {
           `${COMMAND} set pack ?{${label}|${options}}`
         );
       } else if (SETTING_CHOICES[key]) {
-        const options = SETTING_CHOICES[key]
-          .map((c) => `${t(`settings.${key}.options.${c}`, lang)},${c}`)
-          .join('|');
+        const optionText = (c) => t(`settings.${key}.options.${c}`, lang);
+        const options = SETTING_CHOICES[key].map((c) => `${optionText(c)},${c}`).join('|');
         control = buildSecondaryButton(
           t(`settings.${key}.options.${settings[key]}`, lang),
           `${COMMAND} set ${key} ?{${label}|${options}}`
@@ -17878,9 +18059,8 @@ const ActionDeckMod = (() => {
     const loaded = getState().packs;
     const parts = [`<div>${t('packs.intro', lang)}</div>`, buildDivider()];
     for (const pack of Object.values(allPacks())) {
-      const tag = loaded[pack.id]
-        ? ` (${t(BUILT_IN_PACKS[pack.id] ? 'packs.replaced' : 'packs.loaded', lang)})`
-        : '';
+      const tagKey = BUILT_IN_PACKS[pack.id] ? 'packs.replaced' : 'packs.loaded';
+      const tag = loaded[pack.id] ? ` (${t(tagKey, lang)})` : '';
       const buttons = [
         buildSecondaryButton(t('buttons.packExport', lang), `${COMMAND} pack export ${pack.id}`),
         buildSecondaryButton(t('buttons.packLoad', lang), `${COMMAND} pack load ${pack.id}`),
@@ -17890,11 +18070,13 @@ const ActionDeckMod = (() => {
           buildSecondaryButton(t('buttons.remove', lang), `${COMMAND} pack remove ${pack.id}`)
         );
       }
-      parts.push(`<div><strong>${escapeForChat(pack.name)}</strong>${tag}</div>`);
-      parts.push(buildButtonGrid(buttons, buttons.length));
+      parts.push(
+        `<div><strong>${escapeForChat(pack.name)}</strong>${tag}</div>`,
+        buildButtonGrid(buttons, buttons.length)
+      );
     }
-    parts.push(buildDivider());
     parts.push(
+      buildDivider(),
       buildSecondaryButton(
         t('buttons.packLoadNew', lang),
         `${COMMAND} pack load ?{${t('prompts.packId', lang)}}`
@@ -17931,9 +18113,8 @@ const ActionDeckMod = (() => {
    */
   function table(headings, rows) {
     const head = headings.map((h) => `<th style="${STYLE.th}">${escapeHtml(h)}</th>`).join('');
-    const body = rows
-      .map((cells) => `<tr>${cells.map((c) => `<td style="${STYLE.td}">${c}</td>`).join('')}</tr>`)
-      .join('');
+    const cell = (c) => `<td style="${STYLE.td}">${c}</td>`;
+    const body = rows.map((cells) => `<tr>${cells.map(cell).join('')}</tr>`).join('');
     return `<table style="${STYLE.table}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   }
 
@@ -17964,7 +18145,10 @@ const ActionDeckMod = (() => {
     const raw = (key) => tRaw(`handout.${key}`, lang);
     const code = (text) => `<span style="${STYLE.code}">${escapeHtml(text)}</span>`;
     const p = (key) => `<p style="${STYLE.p}">${h(key)}</p>`;
-    const section = (key, body) => `<h2 style="${STYLE.h2}">${h(`${key}.heading`)}</h2>${body}`;
+    const section = (key, body) => {
+      const heading = h(`${key}.heading`);
+      return `<h2 style="${STYLE.h2}">${heading}</h2>${body}`;
+    };
     const commands = COMMAND_LIST.map(([cmd, key]) => [
       code(`${COMMAND} ${cmd}`.trim()),
       escapeHtml(t(`help.${key}`, lang)),
@@ -18042,7 +18226,8 @@ const ActionDeckMod = (() => {
       String(text)
         .replace(/[^\p{L}\p{N}#+-]+/gu, '-')
         .replace(/-{2,}/g, '-')
-        .replace(/^-+|-+$/g, '')
+        .replace(/^-/, '')
+        .replace(/-$/, '')
         .slice(0, 60) || 'ActionDeck'
     );
   }
@@ -18061,6 +18246,59 @@ const ActionDeckMod = (() => {
     }
     const roll = button.command.slice(button.command.indexOf('|') + 1);
     return `%{${character.get('name')}|${roll}}`;
+  }
+
+  /**
+   * Updates the macro or token action made before, or makes a new one.
+   *
+   * @param {object} spec What to write.
+   * @param {object} [spec.known] The record of the one made before.
+   * @param {boolean} spec.asAction A token action rather than a macro.
+   * @param {string} spec.playerId Player the macro is for.
+   * @param {string} spec.charId Character the token action is on.
+   * @param {string} spec.name Name.
+   * @param {string} spec.action Macro text.
+   * @returns {object|null} The macro or ability.
+   */
+  function writeMacro({ known, asAction, playerId, charId, name, action }) {
+    const type = asAction ? 'ability' : 'macro';
+    const old = known ? getObj(type, known.id) : null;
+    if (old) {
+      old.set({ name, action });
+      return old;
+    }
+    if (asAction) {
+      return createObj('ability', { _characterid: charId, name, action, istokenaction: true });
+    }
+    return createObj('macro', {
+      _playerid: playerId,
+      name,
+      action,
+      visibleto: playerId,
+      istokenaction: false,
+    });
+  }
+
+  /**
+   * Records a macro or token action in state, so it can be updated or removed later.
+   *
+   * @param {object} spec What was made.
+   * @returns {void}
+   */
+  function rememberMacro({ known, obj, asAction, playerId, charId, ref, name }) {
+    if (known) {
+      known.id = obj.id;
+      known.name = name;
+      return;
+    }
+    getState().macros.push({
+      id: obj.id,
+      kind: asAction ? 'action' : 'macro',
+      playerId,
+      charId,
+      ref,
+      name,
+    });
   }
 
   /**
@@ -18096,45 +18334,28 @@ const ActionDeckMod = (() => {
     const name = macroName(
       asAction ? `${label}${suffix}` : `${character.get('name')}-${label}${suffix}`
     );
-    const macros = getState().macros;
-    const known = macros.find(
+    const macroRef = `${entryId}:${buttonId}`;
+    const known = getState().macros.find(
       (m) =>
         m.charId === charId &&
-        m.ref === `${entryId}:${buttonId}` &&
+        m.ref === macroRef &&
         m.kind === kind &&
         (asAction || m.playerId === msg.playerid)
     );
-    let obj = known ? getObj(asAction ? 'ability' : 'macro', known.id) : null;
-    if (obj) {
-      obj.set({ name, action });
-    } else if (asAction) {
-      obj = createObj('ability', { _characterid: charId, name, action, istokenaction: true });
-    } else {
-      obj = createObj('macro', {
-        _playerid: msg.playerid,
-        name,
-        action,
-        visibleto: msg.playerid,
-        istokenaction: false,
-      });
-    }
+    const obj = writeMacro({ known, asAction, playerId: msg.playerid, charId, name, action });
     if (!obj) {
       whisperError(msg.playerid, t('errors.macroFailed', lang));
       return null;
     }
-    if (known) {
-      known.id = obj.id;
-      known.name = name;
-    } else {
-      macros.push({
-        id: obj.id,
-        kind: asAction ? 'action' : 'macro',
-        playerId: msg.playerid,
-        charId,
-        ref: `${entryId}:${buttonId}`,
-        name,
-      });
-    }
+    rememberMacro({
+      known,
+      obj,
+      asAction,
+      playerId: msg.playerid,
+      charId,
+      ref: macroRef,
+      name,
+    });
     whisper(
       msg.playerid,
       SCRIPT_NAME,
@@ -18193,7 +18414,7 @@ const ActionDeckMod = (() => {
    * @returns {object|null} Deck.
    */
   function getShared(id) {
-    return getState().shared[id] || null;
+    return ownValue(getState().shared, id) || null;
   }
 
   /**
@@ -18323,7 +18544,7 @@ const ActionDeckMod = (() => {
   function handleShared(msg, words, flags) {
     const [action, id, arg] = words;
     const shared = getState().shared;
-    const deck = id ? shared[id] : null;
+    const deck = id ? ownValue(shared, id) : null;
     if (action === 'create' && toText(flags.name)) {
       const key = shortId();
       shared[key] = {
@@ -18340,31 +18561,41 @@ const ActionDeckMod = (() => {
       showShared(msg.playerid);
       return;
     }
-    if (action === 'add' && toText(flags.cmd)) {
-      deck.entries.push({
-        id: shortId(),
-        label: toText(flags.label) || toText(flags.cmd),
-        command: toText(flags.cmd),
-        group: toText(flags.group),
-      });
-    } else if (action === 'remove') {
-      deck.entries = deck.entries.filter((e) => e.id !== arg);
-    } else if (action === 'audience') {
-      deck.audience = arg === 'all' ? 'all' : 'gm';
-    } else if (action === 'delete') {
+    if (action === 'delete') {
       if (arg === 'yes') {
         const handout = deck.handoutId ? getObj('handout', deck.handoutId) : null;
-        if (handout) {
-          handout.remove();
-        }
+        handout?.remove();
         delete shared[id];
         showShared(msg.playerid);
       }
       return;
     }
+    if (Object.hasOwn(SHARED_CHANGES, action)) {
+      SHARED_CHANGES[action](deck, arg, flags);
+    }
     drawShared(id);
     showShared(msg.playerid, id);
   }
+
+  // Changes to one shared deck, by the word after `shared`.
+  const SHARED_CHANGES = {
+    add: (deck, arg, flags) => {
+      if (toText(flags.cmd)) {
+        deck.entries.push({
+          id: shortId(),
+          label: toText(flags.label) || toText(flags.cmd),
+          command: toText(flags.cmd),
+          group: toText(flags.group),
+        });
+      }
+    },
+    remove: (deck, arg) => {
+      deck.entries = deck.entries.filter((e) => e.id !== arg);
+    },
+    audience: (deck, arg) => {
+      deck.audience = arg === 'all' ? 'all' : 'gm';
+    },
+  };
 
   // Targets and outcomes: when a button asks for a target, ActionDeck compares
   // the roll with the target's defence and says how it went, without showing
@@ -18441,7 +18672,7 @@ const ActionDeckMod = (() => {
    */
   function watchForOutcome(msg) {
     const content = String(msg.content || '');
-    const tag = new RegExp(`\\{\\{${TAG_KEY}=(\\w+)\\}\\}`).exec(content)?.[1];
+    const tag = new RegExp(String.raw`\{\{${TAG_KEY}=(\w+)\}\}`).exec(content)?.[1];
     const item = tag && pending.get(tag);
     if (!item) {
       return false;
@@ -18449,9 +18680,9 @@ const ActionDeckMod = (() => {
     pending.delete(tag);
     const rule = packFor(item.charId).outcome;
     const token = getObj('graphic', item.tokenId);
-    const index = new RegExp(`\\{\\{${rule.roll}=\\$\\[\\[(\\d+)\\]\\]`).exec(content)?.[1];
+    const index = new RegExp(String.raw`\{\{${rule.roll}=\$\[\[(\d+)\]\]`).exec(content)?.[1];
     const roll = index === undefined ? null : msg.inlinerolls?.[Number(index)];
-    const targetChar = token && token.get('represents');
+    const targetChar = token?.get('represents');
     const defence = targetChar ? toNumber(getAttr(targetChar, rule.defence)) : null;
     if (!roll || defence === null) {
       return false;
@@ -18592,7 +18823,8 @@ const ActionDeckMod = (() => {
       entry.target && !button.free && targetId
         ? tagFor({ charId, tokenId: targetId, playerId: msg.playerid })
         : '';
-    sendChat(speaker, `${prefix}${card.text}${tag ? ` {{${TAG_KEY}=${tag}}}` : ''}`);
+    const tagText = tag ? ` {{${TAG_KEY}=${tag}}}` : '';
+    sendChat(speaker, `${prefix}${card.text}${tagText}`);
     if (prefix && !playerIsGM(msg.playerid)) {
       whisper(msg.playerid, SCRIPT_NAME, t('messages.sentToGm', lang));
     }
@@ -18687,10 +18919,183 @@ const ActionDeckMod = (() => {
     min: Math.min,
     max: Math.max,
   };
-  const CALC_TOKEN =
-    /\s*(?:(\d+(?:\.\d+)?|\.\d+)|@\{([^}|]+)(?:\|(max))?\}|([a-z_]\w*)|(<=|>=|==|!=|[-+*/(),<>]))/iy;
+  // The kinds of token in a calculation, tried in this order at each position.
+  const CALC_TOKENS = [
+    [/(\d+(?:\.\d+)?|\.\d+)/y, (m) => ({ type: 'num', value: Number(m[1]) })],
+    [
+      /@\{([^}|]+)(?:\|(max))?\}/iy,
+      (m) => ({ type: 'ref', name: m[1].trim(), which: m[2] ? 'max' : 'current' }),
+    ],
+    [/([a-z_]\w*)/iy, (m) => ({ type: 'id', value: m[1] })],
+    [/(<=|>=|==|!=|[-+*/(),<>])/y, (m) => ({ type: 'op', value: m[1] })],
+  ];
+  const CALC_SPACE = /\s+/y;
+  // Comparisons give 1 or 0.
+  const CALC_OPERATORS = {
+    '+': (a, b) => a + b,
+    '-': (a, b) => a - b,
+    '*': (a, b) => a * b,
+    '/': (a, b) => {
+      if (b === 0) {
+        throw new Error('cannot divide by zero');
+      }
+      return a / b;
+    },
+    '<': (a, b) => Number(a < b),
+    '>': (a, b) => Number(a > b),
+    '<=': (a, b) => Number(a <= b),
+    '>=': (a, b) => Number(a >= b),
+    '==': (a, b) => Number(a === b),
+    '!=': (a, b) => Number(a !== b),
+  };
   // How many times a value that is itself one reference is followed.
   const CALC_FOLLOW = 5;
+  // A plain number, as text.
+  const PLAIN_NUMBER = /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+
+  /**
+   * Reads the token that starts at a position.
+   *
+   * @param {string} source The calculation.
+   * @param {number} at Where the token starts.
+   * @returns {{token: object, end: number}|null} The token and where it ends, or null.
+   */
+  function readCalcToken(source, at) {
+    for (const [re, make] of CALC_TOKENS) {
+      re.lastIndex = at;
+      const m = re.exec(source);
+      if (m) {
+        return { token: make(m), end: re.lastIndex };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Splits a calculation into tokens.
+   *
+   * @param {string} source The calculation.
+   * @returns {object[]|null} The tokens, or null when some text is not a token.
+   */
+  function tokenizeCalc(source) {
+    const tokens = [];
+    let at = 0;
+    while (at < source.length) {
+      CALC_SPACE.lastIndex = at;
+      if (CALC_SPACE.exec(source)) {
+        at = CALC_SPACE.lastIndex;
+        continue;
+      }
+      const read = readCalcToken(source, at);
+      if (!read) {
+        return null;
+      }
+      tokens.push(read.token);
+      at = read.end;
+    }
+    return tokens;
+  }
+
+  /**
+   * A recursive-descent reader over calculation tokens.
+   */
+  class CalcParser {
+    /**
+     * @param {object[]} tokens The tokens.
+     */
+    constructor(tokens) {
+      this.tokens = tokens;
+      this.pos = 0;
+    }
+
+    fail() {
+      throw new Error('syntax');
+    }
+
+    take(value) {
+      const token = this.tokens[this.pos];
+      if (token?.type === 'op' && token.value === value) {
+        this.pos += 1;
+        return true;
+      }
+      return false;
+    }
+
+    expect(value) {
+      if (!this.take(value)) {
+        this.fail();
+      }
+    }
+
+    binary(next, ops) {
+      let left = next();
+      while (this.tokens[this.pos]?.type === 'op' && ops.includes(this.tokens[this.pos].value)) {
+        const op = this.tokens[this.pos].value;
+        this.pos += 1;
+        left = { op, left, right: next() };
+      }
+      return left;
+    }
+
+    comparison() {
+      return this.binary(() => this.sum(), ['<', '>', '<=', '>=', '==', '!=']);
+    }
+
+    sum() {
+      return this.binary(() => this.product(), ['+', '-']);
+    }
+
+    product() {
+      return this.binary(() => this.primary(), ['*', '/']);
+    }
+
+    // A name is a function only when a bracket follows; otherwise it is a reference.
+    nameOrCall(name) {
+      const fn = name.toLowerCase();
+      if (!Object.hasOwn(CALC_FUNCTIONS, fn) || !this.take('(')) {
+        return { ref: name, which: 'current' };
+      }
+      const args = [];
+      do {
+        args.push(this.comparison());
+      } while (this.take(','));
+      this.expect(')');
+      return { fn, args };
+    }
+
+    primary() {
+      const token = this.tokens[this.pos];
+      if (!token) {
+        return this.fail();
+      }
+      this.pos += 1;
+      switch (token.type) {
+        case 'num':
+          return { num: token.value };
+        case 'ref':
+          return { ref: token.name, which: token.which };
+        case 'id':
+          return this.nameOrCall(token.value);
+        default:
+          return this.operator(token.value);
+      }
+    }
+
+    operator(value) {
+      if (value === '(') {
+        const inner = this.comparison();
+        this.expect(')');
+        return inner;
+      }
+      if (value === '-') {
+        return { op: '*', left: { num: -1 }, right: this.primary() };
+      }
+      if (value === '+') {
+        return this.primary();
+      }
+      return this.fail();
+    }
+  }
 
   /**
    * Reads a calculation into a tree. Numbers, + - * /, brackets, comparisons
@@ -18702,93 +19107,16 @@ const ActionDeckMod = (() => {
    * @returns {object|null} The tree, or null when the text is not a calculation.
    */
   function parseCalc(text) {
-    const tokens = [];
-    CALC_TOKEN.lastIndex = 0;
-    let at = 0;
-    const source = String(text ?? '');
-    while (at < source.length) {
-      if (/^\s*$/.test(source.slice(at))) {
-        break;
-      }
-      CALC_TOKEN.lastIndex = at;
-      const m = CALC_TOKEN.exec(source);
-      if (!m) {
-        return null;
-      }
-      at = CALC_TOKEN.lastIndex;
-      if (m[1] !== undefined) {
-        tokens.push({ type: 'num', value: Number(m[1]) });
-      } else if (m[2] !== undefined) {
-        tokens.push({ type: 'ref', name: m[2].trim(), which: m[3] ? 'max' : 'current' });
-      } else if (m[4] !== undefined) {
-        tokens.push({ type: 'id', value: m[4] });
-      } else {
-        tokens.push({ type: 'op', value: m[5] });
-      }
+    const tokens = tokenizeCalc(String(text ?? ''));
+    if (!tokens) {
+      return null;
     }
-    let pos = 0;
-    const peek = (value) => tokens[pos]?.type === 'op' && tokens[pos].value === value;
-    const take = (value) => (peek(value) ? ((pos += 1), true) : false);
-    const fail = () => {
-      throw new Error('syntax');
-    };
-    let additive;
-    const primary = () => {
-      const token = tokens[pos];
-      if (!token) {
-        fail();
-      }
-      pos += 1;
-      if (token.type === 'num') {
-        return { num: token.value };
-      }
-      if (token.type === 'ref') {
-        return { ref: token.name, which: token.which };
-      }
-      if (token.type === 'id') {
-        const fn = token.value.toLowerCase();
-        // A name is a function only when a bracket follows; otherwise it is a reference.
-        if (!Object.hasOwn(CALC_FUNCTIONS, fn) || !take('(')) {
-          return { ref: token.value, which: 'current' };
-        }
-        const args = [];
-        do {
-          args.push(additive());
-        } while (take(','));
-        if (!take(')')) {
-          fail();
-        }
-        return { fn, args };
-      }
-      if (token.value === '(') {
-        const inner = additive();
-        if (!take(')')) {
-          fail();
-        }
-        return inner;
-      }
-      if (token.value === '-' || token.value === '+') {
-        const operand = primary();
-        return token.value === '-' ? { op: '*', left: { num: -1 }, right: operand } : operand;
-      }
-      return fail();
-    };
-    const binary = (next, ops) => () => {
-      let left = next();
-      while (tokens[pos]?.type === 'op' && ops.includes(tokens[pos].value)) {
-        const op = tokens[pos].value;
-        pos += 1;
-        left = { op, left, right: next() };
-      }
-      return left;
-    };
-    const multiplicative = binary(primary, ['*', '/']);
-    const sum = binary(multiplicative, ['+', '-']);
-    additive = binary(sum, ['<', '>', '<=', '>=', '==', '!=']);
+    const parser = new CalcParser(tokens);
     try {
-      const tree = additive();
-      return pos === tokens.length ? tree : null;
-    } catch (e) {
+      const tree = parser.comparison();
+      return parser.pos === tokens.length ? tree : null;
+    } catch {
+      // A parse error means the calculation is not valid: the caller reports it.
       return null;
     }
   }
@@ -18809,7 +19137,7 @@ const ActionDeckMod = (() => {
       if (text === '') {
         return 0;
       }
-      if (/^[-+]?(\d+\.?\d*|\.\d+)$/.test(text)) {
+      if (PLAIN_NUMBER.test(text)) {
         return Number(text);
       }
       const again = /^@\{([^}|]+)(?:\|(max))?\}$/.exec(text);
@@ -18838,33 +19166,10 @@ const ActionDeckMod = (() => {
     if ('fn' in tree) {
       return CALC_FUNCTIONS[tree.fn](...tree.args.map((arg) => evaluateCalc(arg, lookup)));
     }
-    const a = evaluateCalc(tree.left, lookup);
-    const b = evaluateCalc(tree.right, lookup);
-    switch (tree.op) {
-      case '+':
-        return a + b;
-      case '-':
-        return a - b;
-      case '*':
-        return a * b;
-      case '/':
-        if (b === 0) {
-          throw new Error('cannot divide by zero');
-        }
-        return a / b;
-      case '<':
-        return a < b ? 1 : 0;
-      case '>':
-        return a > b ? 1 : 0;
-      case '<=':
-        return a <= b ? 1 : 0;
-      case '>=':
-        return a >= b ? 1 : 0;
-      case '==':
-        return a === b ? 1 : 0;
-      default:
-        return a !== b ? 1 : 0;
-    }
+    return CALC_OPERATORS[tree.op](
+      evaluateCalc(tree.left, lookup),
+      evaluateCalc(tree.right, lookup)
+    );
   }
 
   /**
@@ -18889,40 +19194,80 @@ const ActionDeckMod = (() => {
     if (SIMPLE.has(kind)) {
       return body === undefined ? { kind } : null;
     }
-    if (body === undefined) {
+    if (body === undefined || !Object.hasOwn(PLACEHOLDER_READERS, kind)) {
       return null;
     }
-    if (kind === 'calc') {
-      const tree = parseCalc(body);
-      return tree ? { kind, tree } : null;
-    }
-    if (kind === 'field') {
-      const name = body.trim();
-      return /^[\w-]+$/.test(name) ? { kind, name } : null;
-    }
-    if (kind === 'attr') {
-      const m = /^([^|{}]+?)\s*(?:\|\s*(max)\s*)?$/i.exec(body.trim());
-      return m ? { kind, attr: m[1].trim(), which: m[2] ? 'max' : 'current' } : null;
-    }
+    return PLACEHOLDER_READERS[kind](body);
+  }
+
+  /**
+   * Splits a placeholder body at its bars, checking the part before the first.
+   *
+   * @param {string} body The text after the colon.
+   * @returns {{first: string, rest: string[]}|null} The parts, or null when the first is not a label.
+   */
+  function labelParts(body) {
     const [head, ...rest] = body.split('|');
     const first = head.trim();
-    if (!first || BAD_LABEL.test(first)) {
+    return !first || BAD_LABEL.test(first) ? null : { first, rest };
+  }
+
+  /**
+   * Reads the body of %%attr:name%% or %%attr:name|max%%.
+   *
+   * @param {string} body The text after the colon.
+   * @returns {Placeholder|null} The placeholder.
+   */
+  function readAttrPlaceholder(body) {
+    const parts = body.trim().split('|');
+    const attr = parts[0].trim();
+    if (!attr || /[{}]/.test(attr) || parts.length > 2) {
       return null;
     }
-    if (kind === 'ask') {
-      return { kind, label: first, options: rest };
+    if (parts.length === 2 && parts[1].trim().toLowerCase() !== 'max') {
+      return null;
     }
-    if (kind === 'pick') {
-      const field = (rest[0] || '').trim();
-      if (rest.length > 1 || !/^[^_#\s]+(#\w+)?$/.test(first) || (rest.length === 1 && !field)) {
-        return null;
-      }
-      const [section, tag] = first.split('#');
-      const key = tag ? `${section.toLowerCase()}#${tag}` : section.toLowerCase();
-      return { kind, key, section, field };
-    }
-    return null;
+    return { kind: 'attr', attr, which: parts.length === 2 ? 'max' : 'current' };
   }
+
+  /**
+   * Reads the body of %%pick:section%%, %%pick:section#tag%% or %%pick:section|field%%.
+   *
+   * @param {string} body The text after the colon.
+   * @returns {Placeholder|null} The placeholder.
+   */
+  function readPickPlaceholder(body) {
+    const parts = labelParts(body);
+    if (!parts) {
+      return null;
+    }
+    const { first, rest } = parts;
+    const field = (rest[0] || '').trim();
+    if (rest.length > 1 || !/^[^_#\s]+(#\w+)?$/.test(first) || (rest.length === 1 && !field)) {
+      return null;
+    }
+    const [section, tag] = first.split('#');
+    const key = tag ? `${section.toLowerCase()}#${tag}` : section.toLowerCase();
+    return { kind: 'pick', key, section, field };
+  }
+
+  // Readers for placeholders that need a body, by kind.
+  const PLACEHOLDER_READERS = {
+    calc: (body) => {
+      const tree = parseCalc(body);
+      return tree ? { kind: 'calc', tree } : null;
+    },
+    field: (body) => {
+      const name = body.trim();
+      return /^[\w-]+$/.test(name) ? { kind: 'field', name } : null;
+    },
+    attr: readAttrPlaceholder,
+    ask: (body) => {
+      const parts = labelParts(body);
+      return parts ? { kind: 'ask', label: parts.first, options: parts.rest } : null;
+    },
+    pick: readPickPlaceholder,
+  };
 
   /**
    * Lists what a set of values asks for.
@@ -18983,49 +19328,52 @@ const ActionDeckMod = (() => {
       if (!found) {
         return whole;
       }
-      if (found.kind === 'ask') {
-        if (ctx.ask && Object.hasOwn(ctx.ask, found.label)) {
-          return String(ctx.ask[found.label]);
-        }
-        missing?.add(`ask:${found.label}`);
-        return whole;
-      }
-      if (found.kind === 'pick') {
-        const rowId = ctx.pick?.[found.key];
-        if (!rowId) {
-          missing?.add(`pick:${found.key}`);
-          return whole;
-        }
-        if (!found.field) {
-          return rowId;
-        }
-        return ctx.readField?.(found.section, rowId, found.field) ?? '';
-      }
-      if (found.kind === 'attr') {
-        return ctx.readAttr?.(found.attr, found.which) ?? '';
-      }
-      if (found.kind === 'field') {
-        try {
-          return ctx.field?.(found.name) ?? '';
-        } catch (e) {
-          problems?.add(e.message);
-          return whole;
-        }
-      }
-      if (found.kind === 'calc') {
-        try {
-          return calcText(evaluateCalc(found.tree, ctx.lookup || (() => undefined)));
-        } catch (e) {
-          problems?.add(e.message);
-          return whole;
-        }
-      }
-      if (found.kind === 'characterid') {
-        return ctx.characterId ?? '';
-      }
-      return ctx[found.kind] ?? '';
+      const render = PLACEHOLDER_RENDERERS[found.kind];
+      return render ? render(found, ctx, whole, missing, problems) : (ctx[found.kind] ?? '');
     });
   }
+
+  /**
+   * Wraps a renderer that can fail: the reason is gathered and the placeholder left.
+   *
+   * @param {(found: Placeholder, ctx: RenderContext) => string} fn The renderer.
+   * @returns {Function} The wrapped renderer.
+   */
+  function reporting(fn) {
+    return (found, ctx, whole, missing, problems) => {
+      try {
+        return fn(found, ctx);
+      } catch (e) {
+        problems?.add(e.message);
+        return whole;
+      }
+    };
+  }
+
+  // How each placeholder kind is filled in; the plain kinds read ctx[kind].
+  const PLACEHOLDER_RENDERERS = {
+    ask: (found, ctx, whole, missing) => {
+      if (ctx.ask && Object.hasOwn(ctx.ask, found.label)) {
+        return String(ctx.ask[found.label]);
+      }
+      missing?.add(`ask:${found.label}`);
+      return whole;
+    },
+    pick: (found, ctx, whole, missing) => {
+      const rowId = ctx.pick?.[found.key];
+      if (!rowId) {
+        missing?.add(`pick:${found.key}`);
+        return whole;
+      }
+      return found.field ? (ctx.readField?.(found.section, rowId, found.field) ?? '') : rowId;
+    },
+    attr: (found, ctx) => ctx.readAttr?.(found.attr, found.which) ?? '',
+    field: reporting((found, ctx) => ctx.field?.(found.name) ?? ''),
+    calc: reporting((found, ctx) =>
+      calcText(evaluateCalc(found.tree, ctx.lookup || (() => undefined)))
+    ),
+    characterid: (found, ctx) => ctx.characterId ?? '',
+  };
 
   /**
    * Escapes text for use inside a regular expression.
@@ -19034,7 +19382,7 @@ const ActionDeckMod = (() => {
    * @returns {string} Escaped text.
    */
   function escapeRegExp(text) {
-    return text.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
   }
 
   /**
@@ -19399,7 +19747,7 @@ const ActionDeckMod = (() => {
     for (const section of sections) {
       for (const row of listRows(character.id, section)) {
         const name = templateRowName(character.id, row);
-        if (name && name.toLowerCase().startsWith(prefix)) {
+        if (name?.toLowerCase().startsWith(prefix)) {
           masters.push(toMaster(character, row));
         }
       }
@@ -19806,6 +20154,36 @@ const ActionDeckMod = (() => {
   }
 
   /**
+   * Decides whether one value of a field is re-applied: the same text is left,
+   * a value changed by hand is kept unless forced, anything else is written.
+   *
+   * @param {{applied: Record<string, string>, written: string[], kept: string[], same: number}} plan What is done so far; updated here.
+   * @param {Record<string, string>} values Values to write to the field; updated here.
+   * @param {{row: Row, field: string, which: 'current'|'max', value: string, force: boolean}} spec The value.
+   * @returns {void}
+   */
+  function planValue(plan, values, { row, field, which, value, force }) {
+    const key = which === 'max' ? `${field}|max` : field;
+    const now = fieldValue(row, field, which);
+    if (which === 'max' && value === '' && !now) {
+      return;
+    }
+    if (now === value) {
+      plan.same += 1;
+      plan.applied[key] = hashKey(value);
+      return;
+    }
+    const untouched = !now || (plan.applied[key] && plan.applied[key] === hashKey(now));
+    if (force || untouched) {
+      values[which] = value;
+      plan.written.push(key);
+      plan.applied[key] = hashKey(value);
+      return;
+    }
+    plan.kept.push(key);
+  }
+
+  /**
    * Pushes a master's current text to a row made from it. Fields changed by
    * hand since they were last written are left alone unless forced.
    *
@@ -19835,41 +20213,23 @@ const ActionDeckMod = (() => {
     if (problems.length) {
       return { ok: false, error: 'badCalc', problems, name: ctx.name };
     }
-    const applied = isRecord(tracking.applied) ? { ...tracking.applied } : {};
-    const written = [];
-    const kept = [];
-    let same = 0;
+    const plan = {
+      applied: isRecord(tracking.applied) ? { ...tracking.applied } : {},
+      written: [],
+      kept: [],
+      same: 0,
+    };
     const once = onceTest(master);
-    for (const { field, current, max } of fields) {
-      // Written when the row was made; the sheet's own sums own it now.
-      if (once(field)) {
-        continue;
-      }
+    // Fields written once when the row was made belong to the sheet's own sums now.
+    for (const { field, current, max } of fields.filter((f) => !once(f.field))) {
       const values = {};
-      for (const [which, value] of [
-        ['current', current],
-        ['max', max],
-      ]) {
-        const key = which === 'max' ? `${field}|max` : field;
-        const now = fieldValue(row, field, which);
-        if (which === 'max' && value === '' && !now) {
-          continue;
-        }
-        if (now === value) {
-          same += 1;
-          applied[key] = hashKey(value);
-        } else if (force || !now || (applied[key] && applied[key] === hashKey(now))) {
-          values[which] = value;
-          written.push(key);
-          applied[key] = hashKey(value);
-        } else {
-          kept.push(key);
-        }
-      }
+      planValue(plan, values, { row, field, which: 'current', value: current, force });
+      planValue(plan, values, { row, field, which: 'max', value: max, force });
       if (!preview && Object.keys(values).length) {
         writeRowField(character.id, row, field, values);
       }
     }
+    const { applied, written, kept, same } = plan;
     if (!preview) {
       const record = { ...tracking, applied, by: `${SCRIPT_NAME} ${SCRIPT_VERSION}` };
       record.master = trackingRecord(master, {}, {}).master;
@@ -19991,7 +20351,7 @@ const ActionDeckMod = (() => {
    * @returns {string} Safe text.
    */
   function queryText(text) {
-    return String(text).replaceAll(/[{}:]/g, (c) => `&#${c.charCodeAt(0)};`);
+    return String(text).replaceAll(/[{}:]/g, (c) => `&#${c.codePointAt(0)};`);
   }
 
   /**
@@ -20135,6 +20495,94 @@ const ActionDeckMod = (() => {
   }
 
   /**
+   * The row templates menu when no template character is set: how to set one.
+   *
+   * @returns {string[]} Parts.
+   */
+  function noHolderBody() {
+    return [
+      `<div>${escapeForChat(tr('noCharacter'))}</div>`,
+      buildButtonGrid(
+        [
+          buildButton(tr('useSelected'), `${COMMAND} template character selected`),
+          buildSecondaryButton(
+            tr('nameIt'),
+            `${COMMAND} template character ?{${tr('promptCharacter')}}`
+          ),
+        ],
+        1
+      ),
+    ];
+  }
+
+  /**
+   * The Details button of a master.
+   *
+   * @param {import('./templates.js').Master} master The master.
+   * @returns {string} Button.
+   */
+  function detailsButton(master) {
+    return buildSecondaryButton(
+      tr('details'),
+      `${COMMAND} template master --master ${refOf(master.character, master.row)}`
+    );
+  }
+
+  /**
+   * One master's row in the Create list for a target character.
+   *
+   * @param {import('./templates.js').Master} master The master.
+   * @param {object} target Target character.
+   * @returns {string} Row.
+   */
+  function createRowLine(master, target) {
+    const { command, blocked } = createCommand(master, target);
+    let action;
+    if (blocked) {
+      const why = escapeForChat(tr('noRowsToPick', { section: blocked }));
+      action = `<span style="font-size:0.85em">${why}</span>`;
+    } else {
+      action = buildButton(tr('create'), command);
+    }
+    return buildRow(
+      `${master.name} (${master.section})`,
+      `${action} ${detailsButton(master)}`,
+      true
+    );
+  }
+
+  /**
+   * The row templates menu when a template character is set: its masters, and
+   * a Create button for each target character.
+   *
+   * @param {object} character The template character.
+   * @param {import('./templates.js').Master[]} masters Its masters.
+   * @param {object[]} targets Target characters.
+   * @returns {string[]} Parts.
+   */
+  function mastersBody(character, masters, targets) {
+    const body = [buildRow(tr('holder'), escapeForChat(character.get('name')))];
+    if (masters.length === 0) {
+      const vars = { character: character.get('name'), prefix: getSettings().masterPrefix };
+      body.push(`<div>${escapeForChat(tr('noMasters', vars))}</div>`);
+    } else if (targets.length === 0) {
+      body.push(`<div>${escapeForChat(tr('selectTarget'))}</div>`);
+    }
+    if (targets.length === 0) {
+      for (const master of masters) {
+        body.push(buildRow(`${master.name} (${master.section})`, detailsButton(master), true));
+      }
+    }
+    for (const target of targets) {
+      body.push(
+        buildSectionLabel(tr('createOn', { character: target.get('name') })),
+        ...masters.map((master) => createRowLine(master, target))
+      );
+    }
+    return body;
+  }
+
+  /**
    * Shows the row templates menu: the masters, with a Create button for each
    * target character.
    *
@@ -20144,56 +20592,7 @@ const ActionDeckMod = (() => {
    */
   function showTemplates(playerId, targets) {
     const { character, masters } = listMasters();
-    const body = [];
-    if (!character) {
-      body.push(
-        `<div>${escapeForChat(tr('noCharacter'))}</div>`,
-        buildButtonGrid(
-          [
-            buildButton(tr('useSelected'), `${COMMAND} template character selected`),
-            buildSecondaryButton(
-              tr('nameIt'),
-              `${COMMAND} template character ?{${tr('promptCharacter')}}`
-            ),
-          ],
-          1
-        )
-      );
-    } else {
-      body.push(buildRow(tr('holder'), escapeForChat(character.get('name'))));
-      if (masters.length === 0) {
-        body.push(
-          `<div>${escapeForChat(tr('noMasters', { character: character.get('name'), prefix: getSettings().masterPrefix }))}</div>`
-        );
-      } else if (targets.length === 0) {
-        body.push(`<div>${escapeForChat(tr('selectTarget'))}</div>`);
-      }
-      const details = (master) =>
-        buildSecondaryButton(
-          tr('details'),
-          `${COMMAND} template master --master ${refOf(master.character, master.row)}`
-        );
-      if (targets.length === 0) {
-        for (const master of masters) {
-          body.push(buildRow(`${master.name} (${master.section})`, details(master), true));
-        }
-      }
-      for (const target of targets) {
-        body.push(buildSectionLabel(tr('createOn', { character: target.get('name') })));
-        for (const master of masters) {
-          const { command, blocked } = createCommand(master, target);
-          body.push(
-            buildRow(
-              `${master.name} (${master.section})`,
-              blocked
-                ? `<span style="font-size:0.85em">${escapeForChat(tr('noRowsToPick', { section: blocked }))}</span> ${details(master)}`
-                : `${buildButton(tr('create'), command)} ${details(master)}`,
-              true
-            )
-          );
-        }
-      }
-    }
+    const body = character ? mastersBody(character, masters, targets) : noHolderBody();
     body.push(
       buildDivider(),
       buildButtonGrid([
@@ -20278,6 +20677,50 @@ const ActionDeckMod = (() => {
   }
 
   /**
+   * Groups rows made from masters by the master they came from.
+   *
+   * @param {object[]} rows Rows with their tracking.
+   * @returns {Map<string, object[]>} Rows by a title naming the master.
+   */
+  function groupByMaster(rows) {
+    const groups = new Map();
+    for (const item of rows) {
+      const from = item.tracking.master;
+      const key = `${from.name} (${from.character} · ${from.section})`;
+      if (!groups.has(key)) {
+        groups.set(key, []);
+      }
+      groups.get(key).push(item);
+    }
+    return groups;
+  }
+
+  /**
+   * One row made from a master, with its Re-apply and Delete buttons.
+   *
+   * @param {{character: object, row: object, tracking: object}} item The row.
+   * @returns {string} Row.
+   */
+  function trackedRowLine({ character, row, tracking }) {
+    const ref = refOf(character, row);
+    const buttons = [
+      buildSecondaryButton(tr('reapply'), `${COMMAND} template reapply --row ${ref}`),
+    ];
+    // Rows only linked to a master are never deleted.
+    if (!tracking.attached) {
+      const confirm = `?{${tr('promptDelete')}|${tr('no')},no|${tr('yes')},yes}`;
+      buttons.push(
+        buildSecondaryButton(
+          tr('delete'),
+          `${COMMAND} template delete --row ${ref} --confirm ${confirm}`
+        )
+      );
+    }
+    const name = templateRowName(character.id, row) || row.id;
+    return buildRow(`${character.get('name')}: ${name}`, buttons.join(''), true);
+  }
+
+  /**
    * Shows the rows made from masters, with their buttons.
    *
    * @param {string} playerId Who asked.
@@ -20290,46 +20733,16 @@ const ActionDeckMod = (() => {
     if (rows.length === 0) {
       body.push(`<div>${escapeForChat(tr('noRows'))}</div>`);
     }
-    const groups = new Map();
-    for (const item of rows) {
-      const from = item.tracking.master;
-      const key = `${from.name} (${from.character} · ${from.section})`;
-      if (!groups.has(key)) {
-        groups.set(key, []);
-      }
-      groups.get(key).push(item);
-    }
     let shown = 0;
-    for (const [title, items] of groups) {
+    for (const [title, items] of groupByMaster(rows)) {
       body.push(buildSectionLabel(title));
       if (!masterOf(items[0].tracking)) {
         body.push(`<div style="font-size:0.85em">${escapeForChat(tr('errors.masterGone'))}</div>`);
       }
-      for (const { character, row, tracking } of items) {
-        if (shown >= TEMPLATE_LIST_LIMIT) {
-          continue;
-        }
-        shown += 1;
-        const ref = refOf(character, row);
-        const buttons = [
-          buildSecondaryButton(tr('reapply'), `${COMMAND} template reapply --row ${ref}`),
-        ];
-        if (!tracking.attached) {
-          buttons.push(
-            buildSecondaryButton(
-              tr('delete'),
-              `${COMMAND} template delete --row ${ref} --confirm ?{${tr('promptDelete')}|${tr('no')},no|${tr('yes')},yes}`
-            )
-          );
-        }
-        body.push(
-          buildRow(
-            `${character.get('name')}: ${templateRowName(character.id, row) || row.id}`,
-            buttons.join(''),
-            true
-          )
-        );
-      }
+      const room = Math.max(0, TEMPLATE_LIST_LIMIT - shown);
+      const listed = items.slice(0, room);
+      shown += listed.length;
+      body.push(...listed.map(trackedRowLine));
     }
     if (rows.length > shown) {
       body.push(`<div>${escapeForChat(tr('more', { count: rows.length - shown }))}</div>`);
@@ -20365,6 +20778,39 @@ const ActionDeckMod = (() => {
   }
 
   /**
+   * The report on a row made from a master, adding its deck button when asked.
+   *
+   * @param {import('./templates.js').Master} master The master.
+   * @param {object} target The character the row was made on.
+   * @param {object} result What createRow gave.
+   * @param {boolean} toDeck Add a deck button for the row.
+   * @returns {string[]} Parts.
+   */
+  function createdBody(master, target, result, toDeck) {
+    const vars = {
+      name: escapeForChat(result.name),
+      character: escapeForChat(target.get('name')),
+      master: escapeForChat(master.name),
+      count: result.written,
+    };
+    const body = [`<div>${tr('created', vars)}</div>`];
+    if (toDeck) {
+      const entry = canJoinDeck(target.id, master.section)
+        ? addRowEntry(target.id, master.section, result.rowId)
+        : null;
+      if (entry) {
+        drawDeck(target.id);
+      }
+      body.push(`<div>${tr(entry ? 'deckAdded' : 'deckNotAdded', vars)}</div>`);
+    }
+    if (result.unknown.length) {
+      const unknown = escapeForChat(result.unknown.join(', '));
+      body.push(`<div style="font-size:0.85em">${escapeForChat(tr('unknown'))} ${unknown}</div>`);
+    }
+    return body;
+  }
+
+  /**
    * Handles `template create`: makes a row from a master on each target, and a
    * deck button for it when asked.
    *
@@ -20394,27 +20840,7 @@ const ActionDeckMod = (() => {
         explain(msg, result, { character: target.get('name') });
         continue;
       }
-      const vars = {
-        name: escapeForChat(result.name),
-        character: escapeForChat(target.get('name')),
-        master: escapeForChat(master.name),
-        count: result.written,
-      };
-      const body = [`<div>${tr('created', vars)}</div>`];
-      if ('deck' in flags && wantsDeck) {
-        const entry = canJoinDeck(target.id, master.section)
-          ? addRowEntry(target.id, master.section, result.rowId)
-          : null;
-        if (entry) {
-          drawDeck(target.id);
-        }
-        body.push(`<div>${tr(entry ? 'deckAdded' : 'deckNotAdded', vars)}</div>`);
-      }
-      if (result.unknown.length) {
-        body.push(
-          `<div style="font-size:0.85em">${escapeForChat(tr('unknown'))} ${escapeForChat(result.unknown.join(', '))}</div>`
-        );
-      }
+      const body = createdBody(master, target, result, 'deck' in flags && wantsDeck);
       body.push(
         buildButtonGrid([
           buildSecondaryButton(
@@ -20429,6 +20855,82 @@ const ActionDeckMod = (() => {
   }
 
   /**
+   * Finds the rows `template reapply` is for: one row, a master's rows, or all.
+   *
+   * @param {object} msg Chat message.
+   * @param {Record<string, string>} flags Flags.
+   * @returns {{rows: object[], again: string}|null} The rows and the flags that name them again, or null (already explained).
+   */
+  function reapplyRows(msg, flags) {
+    if (toText(flags.row)) {
+      const found = rowFor(msg, flags.row);
+      return found ? { rows: [found], again: `--row ${refOf(found.character, found.row)}` } : null;
+    }
+    if (toText(flags.master)) {
+      const master = masterFor(msg, flags.master);
+      return master
+        ? { rows: trackedRows(master), again: `--master ${refOf(master.character, master.row)}` }
+        : null;
+    }
+    if ('all' in flags) {
+      return { rows: trackedRows(), again: '--all' };
+    }
+    explain(msg, { error: 'reapplyWhat' });
+    return null;
+  }
+
+  /**
+   * Says what re-applying did to one row (or would do, in a preview).
+   *
+   * @param {object} result What reapplyRow gave.
+   * @param {boolean} preview Only a preview.
+   * @returns {string} HTML lines.
+   */
+  function reapplyReport(result, preview) {
+    if (!result.ok) {
+      const reason = tr(`errors.${result.error}`, {
+        missing: describeMissing(result.missing || []),
+        problems: (result.problems || []).join('; '),
+      });
+      return escapeForChat(reason);
+    }
+    const parts = [];
+    if (result.written.length) {
+      const what = tr(preview ? 'wouldChange' : 'changed', { count: result.written.length });
+      parts.push(`${escapeForChat(what)}: ${escapeForChat(result.written.join(', '))}`);
+    }
+    if (result.kept.length) {
+      const what = tr('kept', { count: result.kept.length });
+      parts.push(`${escapeForChat(what)}: ${escapeForChat(result.kept.join(', '))}`);
+    }
+    return parts.length ? parts.join('<br>') : escapeForChat(tr('upToDate'));
+  }
+
+  /**
+   * The buttons under a re-apply report: Re-apply now after a preview that
+   * would change something, and Overwrite when hand-made changes were kept.
+   *
+   * @param {{again: string, preview: boolean, anyWritten: boolean, anyKept: boolean}} report What the report found.
+   * @returns {string[]} Buttons.
+   */
+  function reapplyButtons({ again, preview, anyWritten, anyKept }) {
+    const buttons = [];
+    if (preview && anyWritten) {
+      buttons.push(buildButton(tr('reapplyNow'), `${COMMAND} template reapply ${again}`));
+    }
+    if (anyKept) {
+      const previewFlag = preview ? ' --preview' : '';
+      buttons.push(
+        buildSecondaryButton(
+          tr('overwrite'),
+          `${COMMAND} template reapply ${again} --force${previewFlag}`
+        )
+      );
+    }
+    return buttons;
+  }
+
+  /**
    * Handles `template reapply`: pushes masters to the rows made from them.
    *
    * @param {object} msg Chat message.
@@ -20439,29 +20941,11 @@ const ActionDeckMod = (() => {
     const { flags } = parsed;
     const preview = 'preview' in flags;
     const force = 'force' in flags;
-    let rows;
-    let again = '';
-    if (toText(flags.row)) {
-      const found = rowFor(msg, flags.row);
-      if (!found) {
-        return;
-      }
-      rows = [found];
-      again = `--row ${refOf(found.character, found.row)}`;
-    } else if (toText(flags.master)) {
-      const master = masterFor(msg, flags.master);
-      if (!master) {
-        return;
-      }
-      rows = trackedRows(master);
-      again = `--master ${refOf(master.character, master.row)}`;
-    } else if ('all' in flags) {
-      rows = trackedRows();
-      again = '--all';
-    } else {
-      explain(msg, { error: 'reapplyWhat' });
+    const chosen = reapplyRows(msg, flags);
+    if (!chosen) {
       return;
     }
+    const { rows, again } = chosen;
     const title = tr(preview ? 'previewTitle' : 'reapplyTitle');
     if (rows.length === 0) {
       whisper(msg.playerid, title, `<div>${escapeForChat(tr('noRows'))}</div>`);
@@ -20473,33 +20957,17 @@ const ActionDeckMod = (() => {
     let anyWritten = false;
     for (const { character, row } of rows) {
       const result = reapplyRow(character, row, { preview, force });
-      const label = `<b>${escapeForChat(character.get('name'))}: ${escapeForChat(result.name || templateRowName(character.id, row) || row.id)}</b>`;
+      const name = result.name || templateRowName(character.id, row) || row.id;
+      const label = `<b>${escapeForChat(character.get('name'))}: ${escapeForChat(name)}</b>`;
+      lines.push(`<div style="margin:3px 0">${label}<br>${reapplyReport(result, preview)}</div>`);
       if (!result.ok) {
-        const reason = tr(`errors.${result.error}`, {
-          missing: describeMissing(result.missing || []),
-          problems: (result.problems || []).join('; '),
-        });
-        lines.push(`<div style="margin:3px 0">${label}<br>${escapeForChat(reason)}</div>`);
         continue;
       }
       anyKept = anyKept || result.kept.length > 0;
       anyWritten = anyWritten || result.written.length > 0;
-      const parts = [];
       if (result.written.length) {
         touched.add(character.id);
-        parts.push(
-          `${escapeForChat(tr(preview ? 'wouldChange' : 'changed', { count: result.written.length }))}: ${escapeForChat(result.written.join(', '))}`
-        );
       }
-      if (result.kept.length) {
-        parts.push(
-          `${escapeForChat(tr('kept', { count: result.kept.length }))}: ${escapeForChat(result.kept.join(', '))}`
-        );
-      }
-      if (parts.length === 0) {
-        parts.push(escapeForChat(tr('upToDate')));
-      }
-      lines.push(`<div style="margin:3px 0">${label}<br>${parts.join('<br>')}</div>`);
     }
     if (!preview) {
       // Changes made by a Mod raise no events, so the decks are redrawn here.
@@ -20507,19 +20975,10 @@ const ActionDeckMod = (() => {
         drawDeck(charId);
       }
     }
-    const buttons = [];
-    if (preview && anyWritten) {
-      buttons.push(buildButton(tr('reapplyNow'), `${COMMAND} template reapply ${again}`));
-    }
     if (anyKept) {
-      buttons.push(
-        buildSecondaryButton(
-          tr('overwrite'),
-          `${COMMAND} template reapply ${again} --force${preview ? ' --preview' : ''}`
-        )
-      );
       lines.push(`<div style="font-size:0.85em">${escapeForChat(tr('keptHint'))}</div>`);
     }
+    const buttons = reapplyButtons({ again, preview, anyWritten, anyKept });
     whisper(msg.playerid, title, [...lines, buildButtonGrid(buttons)]);
   }
 
@@ -20541,6 +21000,56 @@ const ActionDeckMod = (() => {
   }
 
   /**
+   * Reads a master's field list option: "default" (or nothing) goes back to the
+   * usual list, "none" empties it, anything else is a list of field names.
+   *
+   * @param {string} value Flag value.
+   * @returns {string[]|null|undefined} The list, null for the usual one, or undefined when a name is not valid.
+   */
+  function fieldListOption(value) {
+    const text = toText(value).toLowerCase();
+    if (text === 'default' || text === '') {
+      return null;
+    }
+    if (text === 'none') {
+      return [];
+    }
+    const items = splitList(value);
+    return items.every((item) => /^[\w*-]+$/.test(item)) ? items : undefined;
+  }
+
+  /**
+   * Works out a master's new calculations: copied from another master, set one
+   * at a time (an empty text removes one), or left alone.
+   *
+   * @param {object} msg Chat message.
+   * @param {import('./templates.js').Master} master The master.
+   * @param {object} parsed Parsed command.
+   * @returns {Record<string, string>|null|undefined} The new calculations, null for no change, or undefined when the other master was not found (already explained).
+   */
+  function calcOption(msg, master, parsed) {
+    let calc = null;
+    if (toText(parsed.flags['calc-from'])) {
+      const from = masterFor(msg, parsed.flags['calc-from']);
+      if (!from) {
+        return undefined;
+      }
+      calc = { ...from.options.calc };
+    }
+    for (const [field, text] of Object.entries(parsed.calc || {})) {
+      calc = calc || { ...master.options.calc };
+      const known = Object.keys(calc).find((k) => k.toLowerCase() === field.toLowerCase());
+      if (known) {
+        delete calc[known];
+      }
+      if (text) {
+        calc[field] = text;
+      }
+    }
+    return calc;
+  }
+
+  /**
    * Handles `template master`: shows a master, or changes its options.
    *
    * @param {object} msg Chat message.
@@ -20557,48 +21066,21 @@ const ActionDeckMod = (() => {
     if (toText(flags.name)) {
       changes.name = namePattern(toText(flags.name));
     }
-    // The two field lists: "default" goes back to the usual list, "none" empties it.
-    for (const key of ['skip', 'once']) {
-      if (!(key in flags)) {
-        continue;
+    for (const key of ['skip', 'once'].filter((k) => k in flags)) {
+      const list = fieldListOption(flags[key]);
+      if (list === undefined) {
+        explain(msg, { error: 'badSkip' });
+        return;
       }
-      const text = toText(flags[key]).toLowerCase();
-      if (text === 'default' || text === '') {
-        changes[key] = null;
-      } else if (text === 'none') {
-        changes[key] = [];
-      } else {
-        const items = splitList(flags[key]);
-        if (!items.every((item) => /^[\w*-]+$/.test(item))) {
-          explain(msg, { error: 'badSkip' });
-          return;
-        }
-        changes[key] = items;
-      }
+      changes[key] = list;
     }
-    // Fields the master works out: copied from another master, set one at a
-    // time (an empty text removes one), or moved out of the row's own fields.
     if (parsed.badCalc) {
       explain(msg, { error: 'badCalcOption' });
       return;
     }
-    let calc = null;
-    if (toText(flags['calc-from'])) {
-      const from = masterFor(msg, flags['calc-from']);
-      if (!from) {
-        return;
-      }
-      calc = { ...from.options.calc };
-    }
-    for (const [field, text] of Object.entries(parsed.calc || {})) {
-      calc = calc || { ...master.options.calc };
-      const known = Object.keys(calc).find((k) => k.toLowerCase() === field.toLowerCase());
-      if (known) {
-        delete calc[known];
-      }
-      if (text) {
-        calc[field] = text;
-      }
+    const calc = calcOption(msg, master, parsed);
+    if (calc === undefined) {
+      return;
     }
     if (calc) {
       changes.calc = calc;
@@ -20654,7 +21136,8 @@ const ActionDeckMod = (() => {
       `<div>${escapeForChat(tr('adoptLinked', { list: linked || '—' }))}</div>`,
     ];
     if (report.left.length) {
-      body.push(`<div>${escapeForChat(`${tr('adoptLeft')} ${report.left.join(', ')}`)}</div>`);
+      const left = `${tr('adoptLeft')} ${report.left.join(', ')}`;
+      body.push(`<div>${escapeForChat(left)}</div>`);
     }
     body.push(
       buildButtonGrid(
@@ -20677,7 +21160,7 @@ const ActionDeckMod = (() => {
    * @param {object} parsed Parsed command.
    * @returns {void}
    */
-  function handleDelete(msg, parsed) {
+  function handleDelete$1(msg, parsed) {
     const found = rowFor(msg, parsed.flags.row);
     if (!found) {
       return;
@@ -20779,7 +21262,7 @@ const ActionDeckMod = (() => {
         handleAdopt(msg, parsed);
         return;
       case 'delete':
-        handleDelete(msg, parsed);
+        handleDelete$1(msg, parsed);
         return;
       default:
         explain(msg, { error: 'unknown' });
@@ -20800,48 +21283,73 @@ const ActionDeckMod = (() => {
    * @returns {{command: string, words: string[], flags: Record<string, string>, answers: Record<string, string>, ask: Record<string, string>, pick: Record<string, string>, calc: Record<string, string>, badCalc: boolean}} Parts.
    */
   function parseCommand(content) {
-    const [head, ...rest] = String(content ?? '').split(/\s+--/);
+    // Split at "--" after a space; each value is trimmed, so extra spaces do not matter.
+    const [head, ...rest] = String(content ?? '').split(/\s--/);
     const words = head.trim().split(/\s+/);
-    const command = (words.shift() || '').toLowerCase();
-    const flags = {};
-    const answers = {};
-    const ask = {};
-    const pick = {};
-    const calc = {};
-    let badCalc = false;
+    const parsed = {
+      command: (words.shift() || '').toLowerCase(),
+      words,
+      flags: {},
+      answers: {},
+      ask: {},
+      pick: {},
+      calc: {},
+      badCalc: false,
+    };
     for (const part of rest) {
       const space = part.search(/\s/);
       const name = (space < 0 ? part : part.slice(0, space)).toLowerCase();
       const value = space < 0 ? '' : part.slice(space + 1).trim();
-      if (name === 'q') {
-        const bar = value.indexOf('|');
-        if (bar > 0) {
-          answers[value.slice(0, bar)] = value.slice(bar + 1);
-        }
-      } else if (name === 'a' || name === 'p') {
-        const bar = value.indexOf('|');
-        if (bar > 0) {
-          const key = value.slice(0, bar).trim();
-          if (name === 'a') {
-            ask[key] = value.slice(bar + 1);
-          } else {
-            pick[key.toLowerCase()] = value.slice(bar + 1).trim();
-          }
-        }
-      } else if (name === 'calc') {
-        const bar = value.indexOf('|');
-        const field = (bar < 0 ? value : value.slice(0, bar)).trim();
-        if (bar > 0 && /^[\w-]+$/.test(field)) {
-          calc[field] = value.slice(bar + 1).trim();
-        } else {
-          badCalc = true;
-        }
+      if (Object.hasOwn(FLAG_READERS, name)) {
+        FLAG_READERS[name](parsed, value);
       } else if (name) {
-        flags[name] = value;
+        parsed.flags[name] = value;
       }
     }
-    return { command, words, flags, answers, ask, pick, calc, badCalc };
+    return parsed;
   }
+
+  /**
+   * Splits a flag value at its first bar.
+   *
+   * @param {string} value Flag value.
+   * @returns {[string, string]|null} The text before and after the bar, or null when no text comes before one.
+   */
+  function splitAtBar(value) {
+    const bar = value.indexOf('|');
+    return bar > 0 ? [value.slice(0, bar), value.slice(bar + 1)] : null;
+  }
+
+  // Flags that may be given many times, each gathered into its own record.
+  const FLAG_READERS = {
+    q: (parsed, value) => {
+      const parts = splitAtBar(value);
+      if (parts) {
+        parsed.answers[parts[0]] = parts[1];
+      }
+    },
+    a: (parsed, value) => {
+      const parts = splitAtBar(value);
+      if (parts) {
+        parsed.ask[parts[0].trim()] = parts[1];
+      }
+    },
+    p: (parsed, value) => {
+      const parts = splitAtBar(value);
+      if (parts) {
+        parsed.pick[parts[0].trim().toLowerCase()] = parts[1].trim();
+      }
+    },
+    calc: (parsed, value) => {
+      const parts = splitAtBar(value);
+      const field = parts?.[0].trim();
+      if (parts && /^[\w-]+$/.test(field)) {
+        parsed.calc[field] = parts[1].trim();
+      } else {
+        parsed.badCalc = true;
+      }
+    },
+  };
 
   /**
    * Finds the character a command names, and checks the sender may see it.
@@ -20903,6 +21411,47 @@ const ActionDeckMod = (() => {
     }
   }
 
+  // The wizard's lists, by the word after `add <character>`.
+  const ADD_LISTS = {
+    rows: (msg, character, a) => showRows$1(msg, character, a),
+    items: (msg, character) => showItems(msg, character),
+    checks: (msg, character, a) => showChecks(msg, character, a),
+  };
+
+  // The kinds of button `add <character> <kind>` makes. Each returns the new entry or null.
+  const ADD_KINDS = {
+    row: (id, a, b) => addRowEntry(id, a, b),
+    check: (id, a) => addCheckEntry(id, a),
+    resource: (id, a) => {
+      const def = ownValue(packFor(id).resources, a);
+      return def
+        ? addResourceEntry(id, {
+            attr: a,
+            label: def.label,
+            min: def.min ?? 0,
+            max: def.maxFromSheet ? null : (def.max ?? null),
+          })
+        : null;
+    },
+    item: (id, a) => {
+      const item = listItems(id).find((i) => i.rowId === a);
+      return item
+        ? addResourceEntry(id, { attr: item.attr, label: item.name, group: 'Items' })
+        : null;
+    },
+    attr: (id, a, b, flags) =>
+      toText(flags.attr)
+        ? addResourceEntry(id, {
+            attr: toText(flags.attr),
+            label: toText(flags.label) || toText(flags.attr),
+          })
+        : null,
+    command: (id, a, b, flags) =>
+      toText(flags.cmd)
+        ? addCommandEntry(id, toText(flags.label) || toText(flags.cmd), toText(flags.cmd))
+        : null,
+  };
+
   /**
    * Handles `add <character> ...`: the wizard's steps.
    *
@@ -20916,47 +21465,15 @@ const ActionDeckMod = (() => {
     const lang = getLang();
     const id = character.id;
     const [what, a, b] = words;
-    const pack = packFor(id);
-    let entry = null;
     if (!what) {
       showAddMenu(msg, character);
       return;
     }
-    if (what === 'rows') {
-      showRows$1(msg, character, a);
+    if (Object.hasOwn(ADD_LISTS, what)) {
+      ADD_LISTS[what](msg, character, a);
       return;
     }
-    if (what === 'items') {
-      showItems(msg, character);
-      return;
-    }
-    if (what === 'checks') {
-      showChecks(msg, character, a);
-      return;
-    }
-    if (what === 'row') {
-      entry = addRowEntry(id, a, b);
-    } else if (what === 'check') {
-      entry = addCheckEntry(id, a);
-    } else if (what === 'resource' && pack.resources[a]) {
-      const def = pack.resources[a];
-      entry = addResourceEntry(id, {
-        attr: a,
-        label: def.label,
-        min: def.min ?? 0,
-        max: def.maxFromSheet ? null : (def.max ?? null),
-      });
-    } else if (what === 'item') {
-      const item = listItems(id).find((i) => i.rowId === a);
-      entry = item && addResourceEntry(id, { attr: item.attr, label: item.name, group: 'Items' });
-    } else if (what === 'attr' && toText(flags.attr)) {
-      entry = addResourceEntry(id, {
-        attr: toText(flags.attr),
-        label: toText(flags.label) || toText(flags.attr),
-      });
-    } else if (what === 'command' && toText(flags.cmd)) {
-      entry = addCommandEntry(id, toText(flags.label) || toText(flags.cmd), toText(flags.cmd));
-    }
+    const entry = Object.hasOwn(ADD_KINDS, what) ? ADD_KINDS[what](id, a, b, flags) : null;
     if (!entry) {
       whisperError(msg.playerid, t('errors.cannotAdd', lang));
       return;
@@ -20970,9 +21487,139 @@ const ActionDeckMod = (() => {
     if (what === 'row') {
       showRows$1(msg, character, a);
     } else if (what === 'check') {
-      showChecks(msg, character, pack.checks[a]?.group || 'Checks');
+      showChecks(msg, character, ownValue(packFor(id).checks, a)?.group || 'Checks');
     }
   }
+
+  /**
+   * @typedef {object} EntryContext
+   * @property {object} msg Chat message.
+   * @property {string} sub Sub-command.
+   * @property {object} character Roll20 character.
+   * @property {string} id The character's ID.
+   * @property {object} deck The deck.
+   * @property {object} entry The entry.
+   * @property {string} arg The word after the entry ID.
+   * @property {Record<string, string>} flags Flags.
+   * @property {string} lang Language.
+   */
+
+  /**
+   * Handles `ammo`: shows the items, or sets where the ammunition comes from.
+   *
+   * @param {EntryContext} ctx The command.
+   * @returns {boolean} True when the deck is redrawn and the entry shown again.
+   */
+  function setAmmo({ msg, character, id, entry, arg }) {
+    if (!arg) {
+      showItems(msg, character, entry.id);
+      return false;
+    }
+    const own = arg === 'own' && ownQuantityAttr(id, entry);
+    if (own) {
+      // The row counts itself down, as a bomb does.
+      entry.ammoAttr = own;
+      entry.ammoLabel = entryLabel(id, entry);
+      return true;
+    }
+    const item = listItems(id).find((i) => i.rowId === arg);
+    entry.ammoAttr = item ? item.attr : '';
+    entry.ammoLabel = item ? item.name : '';
+    return true;
+  }
+
+  /**
+   * Handles `convert` and `revert`: rewrites the sheet row, or puts it back.
+   *
+   * @param {EntryContext} ctx The command.
+   * @returns {boolean} True when the deck is redrawn and the entry shown again.
+   */
+  function convertEntry({ msg, sub, id, entry, arg, lang }) {
+    if (!playerIsGM(msg.playerid) || entry.kind !== ENTRY_KIND.ROW) {
+      whisperError(msg.playerid, t('errors.gmOnly', lang));
+      return false;
+    }
+    const done = sub === 'convert' ? convertRow(id, entry, arg) : revertRow(id, entry);
+    if (!done) {
+      whisperError(msg.playerid, t('errors.cannotConvert', lang));
+      return false;
+    }
+    whisper(
+      msg.playerid,
+      SCRIPT_NAME,
+      t(sub === 'convert' ? 'messages.converted' : 'messages.reverted', lang, {
+        name: escapeForChat(entryLabel(id, entry)),
+      })
+    );
+    return true;
+  }
+
+  /**
+   * Handles `move`: moves past the next button of the same section, so the move always shows.
+   *
+   * @param {EntryContext} ctx The command.
+   * @returns {boolean} Always true.
+   */
+  function moveEntry({ deck, entry, arg }) {
+    const from = deck.entries.indexOf(entry);
+    const step = arg === 'up' ? -1 : 1;
+    let to = from + step;
+    while (deck.entries[to] && deck.entries[to].group !== entry.group) {
+      to += step;
+    }
+    if (deck.entries[to]) {
+      deck.entries.splice(from, 1);
+      deck.entries.splice(to, 0, entry);
+    }
+    return true;
+  }
+
+  // The commands that change one entry. Each returns true when the deck is
+  // redrawn and the entry shown again afterwards.
+  const ENTRY_ACTIONS = {
+    entry: ({ msg, character, entry }) => {
+      showEntry(msg, character, entry);
+      return false;
+    },
+    remove: ({ msg, character, id, entry }) => {
+      // The button's macros are kept while it can still be put back with Undo.
+      for (const gone of removeEntry(id, entry)) {
+        removeMacrosFor(gone.charId, gone.entry.id);
+      }
+      drawDeck(id);
+      showDeckMenu(msg, character);
+      return false;
+    },
+    ammo: setAmmo,
+    convert: convertEntry,
+    revert: convertEntry,
+    mode: ({ entry, arg }) => {
+      if (entry.kind === ENTRY_KIND.ROW || entry.kind === ENTRY_KIND.CHECK) {
+        entry.mode = arg === ENTRY_MODE.SHEET ? ENTRY_MODE.SHEET : ENTRY_MODE.CARD;
+      }
+      return true;
+    },
+    target: ({ entry, arg }) => {
+      if (entry.kind === ENTRY_KIND.ROW) {
+        entry.target = arg === 'on';
+      }
+      return true;
+    },
+    likesection: ({ msg, id, entry, lang }) => {
+      const changed = applyToSection(id, entry);
+      whisper(msg.playerid, SCRIPT_NAME, t('messages.sectionSet', lang, { count: changed }));
+      return true;
+    },
+    rename: ({ entry, flags }) => {
+      entry.label = toText(flags.label);
+      return true;
+    },
+    group: ({ entry, flags }) => {
+      entry.group = toText(flags.label);
+      return true;
+    },
+    move: moveEntry,
+  };
 
   /**
    * Handles the commands that change one entry.
@@ -20993,80 +21640,316 @@ const ActionDeckMod = (() => {
       whisperError(msg.playerid, t('errors.noEntry', lang), t('errors.noEntryHint', lang));
       return;
     }
-    const arg = toText(words[1]);
-    if (sub === 'entry') {
-      showEntry(msg, character, entry);
-      return;
-    }
-    if (sub === 'remove') {
-      // The button's macros are kept while it can still be put back with Undo.
-      for (const gone of removeEntry(id, entry)) {
-        removeMacrosFor(gone.charId, gone.entry.id);
-      }
+    const ctx = { msg, sub, character, id, deck, entry, arg: toText(words[1]), flags, lang };
+    if (ENTRY_ACTIONS[sub](ctx)) {
       drawDeck(id);
-      showDeckMenu(msg, character);
+      showEntry(msg, character, entry);
+    }
+  }
+
+  /**
+   * Whispers that a command is for the GM only.
+   *
+   * @param {object} msg Chat message.
+   * @returns {void}
+   */
+  function gmOnly(msg) {
+    whisperError(msg.playerid, t('errors.gmOnly', getLang()));
+  }
+
+  /**
+   * Redraws every deck.
+   *
+   * @returns {void}
+   */
+  function redrawDecks() {
+    Object.keys(getState().decks).forEach(drawDeck);
+  }
+
+  /**
+   * Handles `set <key> <value>`, then shows the settings.
+   *
+   * @param {object} msg Chat message.
+   * @param {string[]} words Words after the sub-command.
+   * @returns {void}
+   */
+  function handleSet(msg, words) {
+    const [key, ...rest] = words;
+    const value = rest.join(' ');
+    const unknownPack = key === 'pack' && value !== 'auto' && !ownValue(allPacks(), value);
+    if (unknownPack || !setSetting(key, value)) {
+      whisperError(msg.playerid, t('errors.badSetting', getLang()));
       return;
     }
-    if (sub === 'ammo') {
-      if (!arg) {
-        showItems(msg, character, entry.id);
-        return;
-      }
-      const item = listItems(id).find((i) => i.rowId === arg);
-      if (arg === 'own' && ownQuantityAttr(id, entry)) {
-        // The row counts itself down, as a bomb does.
-        entry.ammoAttr = ownQuantityAttr(id, entry);
-        entry.ammoLabel = entryLabel(id, entry);
+    if (key === 'language') {
+      installHandouts();
+    }
+    redrawDecks();
+    Object.keys(getState().shared).forEach(drawShared);
+    showSettings(msg.playerid);
+  }
+
+  /**
+   * Handles `rebuild [character|all]`.
+   *
+   * @param {object} msg Chat message.
+   * @param {string[]} words Words after the sub-command.
+   * @returns {void}
+   */
+  function handleRebuild(msg, words) {
+    const all = !words[0] || words[0].toLowerCase() === 'all';
+    const ids = all ? Object.keys(getState().decks) : [findCharacter(words.join(' '))?.id];
+    const drawn = ids.filter((id) => {
+      const character = id && getObj('character', id);
+      return character && controls(msg.playerid, character) && drawDeck(id);
+    });
+    whisper(msg.playerid, SCRIPT_NAME, t('messages.rebuilt', getLang(), { count: drawn.length }));
+  }
+
+  /**
+   * Handles `pack export|load|remove <id>`, or lists the packs.
+   *
+   * @param {object} msg Chat message.
+   * @param {string[]} words Words after the sub-command.
+   * @returns {void}
+   */
+  function handlePack(msg, words) {
+    const lang = getLang();
+    const [action, id] = words;
+    if (action === 'export') {
+      const handout = exportPack(id);
+      if (handout) {
+        whisper(
+          msg.playerid,
+          SCRIPT_NAME,
+          t('messages.packExported', lang, { name: escapeForChat(handout.get('name')) })
+        );
       } else {
-        entry.ammoAttr = item ? item.attr : '';
-        entry.ammoLabel = item ? item.name : '';
+        whisperError(msg.playerid, t('errors.noPack', lang));
       }
-    } else if (sub === 'convert' || sub === 'revert') {
-      if (!playerIsGM(msg.playerid) || entry.kind !== ENTRY_KIND.ROW) {
-        whisperError(msg.playerid, t('errors.gmOnly', lang));
-        return;
+      return;
+    }
+    if (action === 'load') {
+      importPack(toText(id), (result) => {
+        if (result.pack) {
+          redrawDecks();
+          whisper(
+            msg.playerid,
+            SCRIPT_NAME,
+            t('messages.packLoaded', lang, { name: escapeForChat(result.pack.name) })
+          );
+        } else {
+          whisperError(
+            msg.playerid,
+            t('errors.badPack', lang, { problem: result.error }),
+            t('errors.badPackHint', lang)
+          );
+        }
+      });
+      return;
+    }
+    if (action === 'remove' && removePack(id)) {
+      redrawDecks();
+    }
+    showPacks(msg.playerid);
+  }
+
+  /**
+   * Handles `macro <character> <entry> <button> [action]` and `macro remove <id>`.
+   *
+   * @param {object} msg Chat message.
+   * @param {string[]} words Words after the sub-command.
+   * @param {boolean} isGm The sender is the GM.
+   * @returns {void}
+   */
+  function handleMacro(msg, words, isGm) {
+    if (words[0] === 'remove') {
+      if (isGm && removeMacro(words[1])) {
+        showMacros(msg.playerid);
       }
-      const done = sub === 'convert' ? convertRow(id, entry, arg) : revertRow(id, entry);
-      if (!done) {
-        whisperError(msg.playerid, t('errors.cannotConvert', lang));
-        return;
-      }
-      whisper(
-        msg.playerid,
-        SCRIPT_NAME,
-        t(sub === 'convert' ? 'messages.converted' : 'messages.reverted', lang, {
-          name: escapeForChat(entryLabel(id, entry)),
-        })
-      );
-    } else if (
-      sub === 'mode' &&
-      (entry.kind === ENTRY_KIND.ROW || entry.kind === ENTRY_KIND.CHECK)
-    ) {
-      entry.mode = arg === ENTRY_MODE.SHEET ? ENTRY_MODE.SHEET : ENTRY_MODE.CARD;
-    } else if (sub === 'target' && entry.kind === ENTRY_KIND.ROW) {
-      entry.target = arg === 'on';
-    } else if (sub === 'likesection') {
-      const changed = applyToSection(id, entry);
-      whisper(msg.playerid, SCRIPT_NAME, t('messages.sectionSet', lang, { count: changed }));
-    } else if (sub === 'rename') {
-      entry.label = toText(flags.label);
-    } else if (sub === 'group') {
-      entry.group = toText(flags.label);
-    } else if (sub === 'move') {
-      // Moves past the next button of the same section, so the move always shows.
-      const from = deck.entries.indexOf(entry);
-      const step = arg === 'up' ? -1 : 1;
-      let to = from + step;
-      while (deck.entries[to] && deck.entries[to].group !== entry.group) {
-        to += step;
-      }
-      if (deck.entries[to]) {
-        deck.entries.splice(from, 1);
-        deck.entries.splice(to, 0, entry);
+      return;
+    }
+    const character = characterFor(msg, words[0]);
+    if (character) {
+      createMacro(msg, character.id, words[1], words[2] === 'action' ? 'action' : 'macro');
+    }
+  }
+
+  /**
+   * @typedef {object} ChatCommand
+   * @property {object} msg Chat message.
+   * @property {string} sub Sub-command.
+   * @property {string[]} words Words after the sub-command.
+   * @property {Record<string, string>} flags Flags.
+   * @property {boolean} isGm The sender is the GM, or another Mod.
+   * @property {object} parsed Everything parseCommand read.
+   */
+
+  // Sub-commands that do not name a character first. `gm` marks the GM-only ones.
+  const COMMANDS = {
+    menu: { run: ({ msg }) => showMenu(msg) },
+    help: { run: ({ msg }) => showHelp(msg.playerid) },
+    settings: { gm: true, run: ({ msg }) => showSettings(msg.playerid) },
+    set: { gm: true, run: ({ msg, words }) => handleSet(msg, words) },
+    create: { run: ({ msg, words }) => handleCreate(msg, words) },
+    rebuild: { run: ({ msg, words }) => handleRebuild(msg, words) },
+    pack: { gm: true, run: ({ msg, words }) => handlePack(msg, words) },
+    shared: { gm: true, run: ({ msg, words, flags }) => handleShared(msg, words, flags) },
+    templates: { gm: true, run: templateCommand },
+    template: { gm: true, run: templateCommand },
+    macros: { gm: true, run: ({ msg }) => showMacros(msg.playerid) },
+    macro: { run: ({ msg, words, isGm }) => handleMacro(msg, words, isGm) },
+    use: {
+      run: ({ msg, words, flags, parsed }) =>
+        useEntry(msg, words[0], words[1], toText(flags.v), parsed.answers, toText(flags.t)),
+    },
+    adjust: { run: ({ msg, words }) => adjustEntry(msg, words[0], words[1], words[2]) },
+  };
+
+  /**
+   * Hands `template` and `templates` to the row template commands.
+   *
+   * @param {ChatCommand} cmd The command.
+   * @returns {void}
+   */
+  function templateCommand({ msg, sub, words, flags, parsed }) {
+    const { ask, pick, calc, badCalc } = parsed;
+    handleTemplates(msg, sub, { words, flags, ask, pick, calc, badCalc });
+  }
+
+  /**
+   * Handles `scan <character> [section]`.
+   *
+   * @param {object} msg Chat message.
+   * @param {object} character Roll20 character.
+   * @param {string[]} words Words after the character.
+   * @returns {void}
+   */
+  function handleScan(msg, character, words) {
+    getDeck(character.id, true);
+    const added = scanSheet(character.id, toText(words[0]) || undefined);
+    drawDeck(character.id);
+    whisper(msg.playerid, SCRIPT_NAME, t('messages.scanned', getLang(), { count: added }));
+    showDeckMenu(msg, character);
+  }
+
+  /**
+   * Handles `delete <character> yes`.
+   *
+   * @param {object} msg Chat message.
+   * @param {object} character Roll20 character.
+   * @param {string[]} words Words after the character.
+   * @returns {void}
+   */
+  function handleDelete(msg, character, words) {
+    if (words[0] !== 'yes') {
+      return;
+    }
+    removeMacrosFor(character.id);
+    removeDeckHandout(character.id);
+    dropDeck(character.id);
+    whisper(
+      msg.playerid,
+      SCRIPT_NAME,
+      t('messages.deleted', getLang(), { character: escapeForChat(character.get('name')) })
+    );
+  }
+
+  /**
+   * Handles `copy <character> --to <other>`.
+   *
+   * @param {object} msg Chat message.
+   * @param {object} character Roll20 character.
+   * @param {Record<string, string>} flags Flags.
+   * @returns {void}
+   */
+  function handleCopy(msg, character, flags) {
+    const lang = getLang();
+    const to = findCharacter(toText(flags.to));
+    if (!to || !canEdit(msg.playerid, to) || !getDeck(character.id)) {
+      whisperError(msg.playerid, t('errors.noCharacter', lang), t('errors.noCharacterHint', lang));
+      return;
+    }
+    const result = copyDeck(character.id, to.id);
+    drawDeck(to.id);
+    whisper(
+      msg.playerid,
+      SCRIPT_NAME,
+      t(result.missing.length ? 'messages.copiedSome' : 'messages.copied', lang, {
+        count: result.copied,
+        character: escapeForChat(to.get('name')),
+        missing: escapeForChat(result.missing.join(', ')),
+      })
+    );
+    showDeckMenu(msg, to);
+  }
+
+  /**
+   * Handles `undo <character>`: puts back the last button removed.
+   *
+   * @param {object} msg Chat message.
+   * @param {object} character Roll20 character.
+   * @returns {void}
+   */
+  function handleUndo(msg, character) {
+    if (undoRemove(character.id)) {
+      drawDeck(character.id);
+    }
+    showDeckMenu(msg, character);
+  }
+
+  // Sub-commands that name a character first.
+  const CHARACTER_COMMANDS = {
+    deck: (msg, character) => showDeckMenu(msg, character),
+    show: (msg, character) => showDeckInChat(msg, character),
+    scan: (msg, character, words) => handleScan(msg, character, words),
+    add: (msg, character, words, flags) => {
+      getDeck(character.id, true);
+      handleAdd(msg, character, words, flags);
+    },
+    delete: (msg, character, words) => handleDelete(msg, character, words),
+    copy: (msg, character, words, flags) => handleCopy(msg, character, flags),
+    undo: (msg, character) => handleUndo(msg, character),
+  };
+
+  /**
+   * Finds how many of the first words name a character: the longest run that
+   * names one, so a character can be named with spaces.
+   *
+   * @param {string[]} words Words after the sub-command.
+   * @returns {number} How many words the name takes (at least one).
+   */
+  function nameLength(words) {
+    for (let n = words.length; n > 1; n -= 1) {
+      if (findCharacter(words.slice(0, n).join(' '))) {
+        return n;
       }
     }
-    drawDeck(id);
-    showEntry(msg, character, entry);
+    return 1;
+  }
+
+  /**
+   * Runs a sub-command that names a character first.
+   *
+   * @param {object} msg Chat message.
+   * @param {string} sub Sub-command.
+   * @param {string[]} words Words after the sub-command.
+   * @param {Record<string, string>} flags Flags.
+   * @returns {void}
+   */
+  function runCharacterCommand(msg, sub, words, flags) {
+    const editing = !['deck', 'show'].includes(sub);
+    const character = characterFor(msg, words.splice(0, nameLength(words)).join(' '), editing);
+    if (!character) {
+      return;
+    }
+    if (Object.hasOwn(CHARACTER_COMMANDS, sub)) {
+      CHARACTER_COMMANDS[sub](msg, character, words, flags);
+    } else if (Object.hasOwn(ENTRY_ACTIONS, sub)) {
+      handleEntry(msg, sub, character, words, flags);
+    } else {
+      whisperError(msg.playerid, t('errors.unknown', getLang(), { command: COMMAND }));
+    }
   }
 
   /**
@@ -21079,239 +21962,24 @@ const ActionDeckMod = (() => {
     if (msg.type !== 'api') {
       return;
     }
-    const { command, words, flags, answers, ask, pick, calc, badCalc } = parseCommand(msg.content);
-    if (command !== COMMAND) {
+    const parsed = parseCommand(msg.content);
+    if (parsed.command !== COMMAND) {
       return;
     }
+    const { words, flags } = parsed;
     // Commands sent by other Mods have no player, so they run as the GM would.
-    const fromMod = msg.playerid === API_PLAYER_ID;
-    const lang = getLang();
-    const isGm = fromMod || playerIsGM(msg.playerid);
+    const isGm = msg.playerid === API_PLAYER_ID || playerIsGM(msg.playerid);
     const sub = (words.shift() || 'menu').toLowerCase();
-
-    switch (sub) {
-      case 'menu':
-        showMenu(msg);
-        return;
-      case 'help':
-        showHelp(msg.playerid);
-        return;
-      case 'settings':
-      case 'set': {
-        if (!isGm) {
-          whisperError(msg.playerid, t('errors.gmOnly', lang));
-          return;
-        }
-        if (sub === 'set') {
-          const [key, ...value] = words;
-          const unknownPack =
-            key === 'pack' && value.join(' ') !== 'auto' && !allPacks()[value.join(' ')];
-          if (unknownPack || !setSetting(key, value.join(' '))) {
-            whisperError(msg.playerid, t('errors.badSetting', lang));
-            return;
-          }
-          if (key === 'language') {
-            installHandouts();
-          }
-          Object.keys(getState().decks).forEach(drawDeck);
-          Object.keys(getState().shared).forEach(drawShared);
-        }
-        showSettings(msg.playerid);
-        return;
-      }
-      case 'create':
-        handleCreate(msg, words);
-        return;
-      case 'rebuild': {
-        const all = !words[0] || words[0].toLowerCase() === 'all';
-        const ids = all ? Object.keys(getState().decks) : [findCharacter(words.join(' '))?.id];
-        const drawn = ids.filter((id) => {
-          const character = id && getObj('character', id);
-          return character && controls(msg.playerid, character) && drawDeck(id);
-        });
-        whisper(msg.playerid, SCRIPT_NAME, t('messages.rebuilt', lang, { count: drawn.length }));
-        return;
-      }
-      case 'pack': {
-        if (!isGm) {
-          whisperError(msg.playerid, t('errors.gmOnly', lang));
-          return;
-        }
-        const [action, id] = words;
-        if (action === 'export') {
-          const handout = exportPack(id);
-          if (handout) {
-            whisper(
-              msg.playerid,
-              SCRIPT_NAME,
-              t('messages.packExported', lang, { name: escapeForChat(handout.get('name')) })
-            );
-          } else {
-            whisperError(msg.playerid, t('errors.noPack', lang));
-          }
-        } else if (action === 'load') {
-          importPack(toText(id), (result) => {
-            if (result.pack) {
-              Object.keys(getState().decks).forEach(drawDeck);
-              whisper(
-                msg.playerid,
-                SCRIPT_NAME,
-                t('messages.packLoaded', lang, { name: escapeForChat(result.pack.name) })
-              );
-            } else {
-              whisperError(
-                msg.playerid,
-                t('errors.badPack', lang, { problem: result.error }),
-                t('errors.badPackHint', lang)
-              );
-            }
-          });
-        } else if (action === 'remove') {
-          if (removePack(id)) {
-            Object.keys(getState().decks).forEach(drawDeck);
-          }
-          showPacks(msg.playerid);
-        } else {
-          showPacks(msg.playerid);
-        }
-        return;
-      }
-      case 'shared':
-        if (isGm) {
-          handleShared(msg, words, flags);
-        } else {
-          whisperError(msg.playerid, t('errors.gmOnly', lang));
-        }
-        return;
-      case 'templates':
-      case 'template':
-        if (isGm) {
-          handleTemplates(msg, sub, { words, flags, ask, pick, calc, badCalc });
-        } else {
-          whisperError(msg.playerid, t('errors.gmOnly', lang));
-        }
-        return;
-      case 'macros':
-        if (isGm) {
-          showMacros(msg.playerid);
-        } else {
-          whisperError(msg.playerid, t('errors.gmOnly', lang));
-        }
-        return;
-      case 'macro': {
-        if (words[0] === 'remove') {
-          if (isGm && removeMacro(words[1])) {
-            showMacros(msg.playerid);
-          }
-          return;
-        }
-        const character = characterFor(msg, words[0]);
-        if (character) {
-          createMacro(msg, character.id, words[1], words[2] === 'action' ? 'action' : 'macro');
-        }
-        return;
-      }
-      case 'use':
-        useEntry(msg, words[0], words[1], toText(flags.v), answers, toText(flags.t));
-        return;
-      case 'adjust':
-        adjustEntry(msg, words[0], words[1], words[2]);
-        return;
-    }
-
-    // Everything else names a character first.
-    const editing = !['deck', 'show'].includes(sub);
-    // A character can be named with spaces: take the longest run of words that names one.
-    let nameWords = 1;
-    for (let n = words.length; n > 1; n -= 1) {
-      if (findCharacter(words.slice(0, n).join(' '))) {
-        nameWords = n;
-        break;
-      }
-    }
-    const character = characterFor(msg, words.splice(0, nameWords).join(' '), editing);
-    if (!character) {
+    if (!Object.hasOwn(COMMANDS, sub)) {
+      runCharacterCommand(msg, sub, words, flags);
       return;
     }
-    switch (sub) {
-      case 'deck':
-        showDeckMenu(msg, character);
-        return;
-      case 'show':
-        showDeckInChat(msg, character);
-        return;
-      case 'scan': {
-        getDeck(character.id, true);
-        const added = scanSheet(character.id, toText(words[0]) || undefined);
-        drawDeck(character.id);
-        whisper(msg.playerid, SCRIPT_NAME, t('messages.scanned', lang, { count: added }));
-        showDeckMenu(msg, character);
-        return;
-      }
-      case 'add':
-        getDeck(character.id, true);
-        handleAdd(msg, character, words, flags);
-        return;
-      case 'delete':
-        if (words[0] === 'yes') {
-          removeMacrosFor(character.id);
-          removeDeckHandout(character.id);
-          dropDeck(character.id);
-          whisper(
-            msg.playerid,
-            SCRIPT_NAME,
-            t('messages.deleted', lang, { character: escapeForChat(character.get('name')) })
-          );
-        }
-        return;
-      case 'copy': {
-        const to = findCharacter(toText(flags.to));
-        if (!to || !canEdit(msg.playerid, to) || !getDeck(character.id)) {
-          whisperError(
-            msg.playerid,
-            t('errors.noCharacter', lang),
-            t('errors.noCharacterHint', lang)
-          );
-          return;
-        }
-        const result = copyDeck(character.id, to.id);
-        drawDeck(to.id);
-        whisper(
-          msg.playerid,
-          SCRIPT_NAME,
-          t(result.missing.length ? 'messages.copiedSome' : 'messages.copied', lang, {
-            count: result.copied,
-            character: escapeForChat(to.get('name')),
-            missing: escapeForChat(result.missing.join(', ')),
-          })
-        );
-        showDeckMenu(msg, to);
-        return;
-      }
-      case 'undo': {
-        const entry = undoRemove(character.id);
-        if (entry) {
-          drawDeck(character.id);
-        }
-        showDeckMenu(msg, character);
-        return;
-      }
-      case 'entry':
-      case 'remove':
-      case 'convert':
-      case 'revert':
-      case 'target':
-      case 'likesection':
-      case 'ammo':
-      case 'mode':
-      case 'rename':
-      case 'group':
-      case 'move':
-        handleEntry(msg, sub, character, words, flags);
-        return;
-      default:
-        whisperError(msg.playerid, t('errors.unknown', lang, { command: COMMAND }));
+    const command = COMMANDS[sub];
+    if (command.gm && !isGm) {
+      gmOnly(msg);
+      return;
     }
+    command.run({ msg, sub, words, flags, isGm, parsed });
   }
 
   // ActionDeck: start-up, event wiring and the public ActionDeck object.
@@ -21354,7 +22022,7 @@ const ActionDeckMod = (() => {
       if (entry.kind !== ENTRY_KIND.ROW) {
         return false;
       }
-      if (entry.ammoAttr && entry.ammoAttr.toLowerCase() === lower) {
+      if (entry.ammoAttr?.toLowerCase() === lower) {
         return true;
       }
       // The row's name, or a field that decides which of its buttons are shown.
@@ -21406,7 +22074,7 @@ const ActionDeckMod = (() => {
     const known = deck.entries.some(
       (e) => e.kind === ENTRY_KIND.ROW && e.rowId.toLowerCase() === row.rowId.toLowerCase()
     );
-    if (!section || row.field !== section.nameField || !drawsFrom || known) {
+    if (row.field !== section?.nameField || !drawsFrom || known) {
       return;
     }
     const lang = getLang();
