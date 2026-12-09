@@ -192,24 +192,35 @@ test('buttons line up: the cell draws each button, one fixed width and one heigh
     const n = api.chat.length;
     await api.command(command);
     const html = since(api, n);
-    // every link sits alone in a cell that draws the button: background, border and a height
-    const cells = [...html.matchAll(/<td( colspan="\d+")? style="([^"]*)"><a [^>]*style="([^"]*)"[^>]*>[^<]*<\/a><\/td>/g)];
+    // every link sits alone in a fixed-width cell holding a one-cell table of a set height that draws the button,
+    // so a row made taller by a long setting name does not stretch it
+    const cells = [
+      ...html.matchAll(
+        /<td( colspan="\d+")? style="([^"]*)"><table style="([^"]*)"><tr><td style="([^"]*)"><a [^>]*style="([^"]*)"[^>]*>[^<]*<\/a><\/td><\/tr><\/table><\/td>/g,
+      ),
+    ];
     const links = [...html.matchAll(/<a /g)].length;
     assert.ok(cells.length > 1, command);
-    assert.equal(cells.length, links, `${command}: every button is drawn by its cell`);
-    const heights = new Set(cells.map((c) => /height:([\d.]+em)/.exec(c[2])?.[1]));
+    assert.equal(cells.length, links, `${command}: every button is drawn by its own table`);
+    const heights = new Set(cells.map((c) => /height:([\d.]+em)/.exec(c[4])?.[1]));
     assert.equal(heights.size, 1, `${command}: one height for every button of the card (${[...heights]})`);
-    for (const [, span, cell, anchor] of cells) {
+    for (const [, span, outer, table, cell, anchor] of cells) {
+      assert.ok(span || /width:/.test(outer), `${command}: a fixed width or a whole row`);
+      // Roll20's handout styles frame every table and cell
+      assert.match(outer, /border:none/, command);
+      assert.match(table, /border:none/, command);
       assert.match(cell, /background:/, command);
       assert.match(cell, /border:1px solid/, command);
-      assert.ok(span || /width:/.test(cell), `${command}: a fixed width or a whole row`);
       assert.match(anchor, /display:block/, command);
       assert.match(anchor, /white-space:normal/, `${command}: long labels wrap`);
+    }
+    for (const [, style] of html.matchAll(/<table style="([^"]*border-spacing:3px[^"]*)"/g)) {
+      assert.match(style, /border:none/, `${command}: button tables have no frame`);
     }
     assert.doesNotMatch(html, /text-overflow|ellipsis|…<\/a>/, `${command}: no label is cut short`);
     if (command === '!smartaoe set') {
       // the settings rows: every value button in one 120 px column
-      assert.equal([...html.matchAll(/width:120px"><a /g)].length, 3);
+      assert.equal([...html.matchAll(/width:120px"><table /g)].length, 3);
     }
   }
 });

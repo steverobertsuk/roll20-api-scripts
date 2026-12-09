@@ -5,7 +5,7 @@
  * Name: SmartAoE
  * Script: SmartAoE.js
  * Version: 1.1.0
- * Built: 2026-12-09T16:39:14.368Z
+ * Built: 2026-12-09T18:14:14.275Z
  */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 const SmartAoEMod = (() => {
@@ -10915,16 +10915,20 @@ const SmartAoEMod = (() => {
     'font-size:0.92em',
   ].join(';');
 
-  // Aligned buttons (house rule, 2026-12-09; Blood and Honor's method, commit 0fb6754b): every button in a grid or a
-  // column of rows has the same width and height and lines up with its neighbours. The table cell draws the button
-  // (so all cells of a row share one height, and Roll20's rewriting of handout links cannot spoil it); widths are
-  // fixed, so labels wrap instead of widening a button and are never cut short; and the height comes from the longest
-  // label, worked out once for the whole card, so a wrapped label does not leave the other buttons shorter.
+  // Aligned buttons (house rule, 2026-12-09; Blood and Honor's method, commits 0fb6754b, 48d4fe63 and 528f21ca): every
+  // button in a grid or a column of rows has the same width and height and lines up with its neighbours. Each button
+  // is a one-cell table of a set height inside a cell of a fixed width: labels wrap instead of widening a button and
+  // are never cut short; the height comes from the longest label, worked out once for the whole card, so a wrapped
+  // label does not leave the other buttons shorter; and a row made taller by its label (a long setting name) does not
+  // stretch the button. The cell draws the button, so Roll20's rewriting of handout links cannot spoil it. Every
+  // button table and cell sets border:none, because Roll20's handout styles frame every table and cell.
 
-  // Usable width of a chat card's body, and a character's width at the buttons' font size, used to guess how many
-  // lines a label needs.
+  // Usable width of a chat card's body; the usual character width at the buttons' font size (lower-case letters and
+  // digits, measured in Roll20, rounded up); and the border and padding around a button's text. Used to guess how
+  // many lines a label needs.
   const CHAT_BODY_PX = 250;
-  const CHAR_PX = 6.5;
+  const CHAR_PX = 7.2;
+  const BUTTON_TEXT_INSET_PX = 12;
   const BUTTON_LINE_EM = 1.35;
   const BUTTON_CELL_PAD_EM = 0.45;
 
@@ -10932,7 +10936,10 @@ const SmartAoEMod = (() => {
   const VALUE_BUTTON_PX = 120;
 
   // Rows and grids use the same spacing, so their buttons share a right-hand edge.
-  const BUTTON_TABLE_STYLE = 'width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0';
+  const BUTTON_TABLE_STYLE =
+    'width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0;border:none';
+  const INNER_TABLE_STYLE =
+    'width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;margin:0;border:none';
 
   /**
    * Describes a button for buildButtonGrid and buildButtonRows.
@@ -10954,6 +10961,61 @@ const SmartAoEMod = (() => {
   }
 
   /**
+   * Guesses a character's width in pixels in a chat button (Roll20's Proxima Nova at 12.3 px, measured in the
+   * browser; rounded up a little).
+   *
+   * @param {string} c One character.
+   * @returns {number} Width in pixels.
+   */
+  function charWidth(c) {
+    //CJK, Hangul, compatibility ideographs and full-width forms
+    if (/[⺀-鿿가-힯豈-﫿＀-￯]/.test(c)) {
+      return 12.5;
+    }
+    if (/[ijlI.,:;'!|]/.test(c)) {
+      return 3;
+    }
+    if (/[\sftr()[\]\-1]/.test(c)) {
+      return 4.2;
+    }
+    if (/[mwMWOQ%≤✕@]/.test(c)) {
+      return 10.5;
+    }
+    if (/[A-Z]/.test(c)) {
+      return 8.8;
+    }
+    return CHAR_PX;
+  }
+
+  /**
+   * Guesses how many lines a label takes in a button whose text area is `room` pixels wide, wrapping between words
+   * as the browser does (and inside a word that is longer than a line).
+   *
+   * @param {string} text Label.
+   * @param {number} room Text width in pixels.
+   * @returns {number} Lines, at least 1.
+   */
+  function textLines(text, room) {
+    const space = charWidth(' ');
+    let lines = 1;
+    let used = 0;
+    for (const word of text.split(/\s+/).filter(Boolean)) {
+      const width = Array.from(word).reduce((sum, c) => sum + charWidth(c), 0);
+      const needed = used ? used + space + width : width;
+      if (needed <= room) {
+        used = needed;
+      } else if (width <= room) {
+        lines += used ? 1 : 0;
+        used = width;
+      } else {
+        lines += (used ? 1 : 0) + Math.ceil(width / room) - 1;
+        used = width % room;
+      }
+    }
+    return lines;
+  }
+
+  /**
    * Guesses how many lines the longest label needs in a button of a given width.
    *
    * @param {Array<object|null|undefined>} buttons Buttons from button(); empty items are skipped.
@@ -10961,9 +11023,9 @@ const SmartAoEMod = (() => {
    * @returns {number} Lines, at least 1.
    */
   function buttonLines(buttons, widthPx) {
-    const perLine = Math.max(3, Math.floor((widthPx - 10) / CHAR_PX));
-    const lengths = buttons.filter(Boolean).map((b) => b.label.length);
-    return Math.max(1, ...lengths.map((n) => Math.ceil(n / perLine)));
+    const room = Math.max(20, widthPx - BUTTON_TEXT_INSET_PX);
+    const lines = buttons.filter(Boolean).map((b) => textLines(b.label, room));
+    return Math.max(1, ...lines);
   }
 
   /**
@@ -10979,25 +11041,20 @@ const SmartAoEMod = (() => {
   }
 
   /**
-   * The height, in lines, for the buttons of label/button rows: the longest value, and the longest label too, because
-   * a label that wraps makes its row taller and would stretch that row's button past the others (seen live).
+   * The height, in lines, for the buttons of label/button rows (their values in the fixed-width column).
    *
    * @param {Array<[string, object]>} rows Label text and a button from button().
    * @returns {number} Lines, at least 1.
    */
   function rowsButtonLines(rows) {
-    const labels = rows.map(([label]) => button(label, ''));
-    return Math.max(
-      buttonLines(
-        rows.map(([, b]) => b),
-        VALUE_BUTTON_PX,
-      ),
-      buttonLines(labels, CHAT_BODY_PX - VALUE_BUTTON_PX),
+    return buttonLines(
+      rows.map(([, b]) => b),
+      VALUE_BUTTON_PX,
     );
   }
 
   /**
-   * Draws one button as a table cell.
+   * Draws one button: a fixed-width cell holding a one-cell table of a set height.
    *
    * @param {object} b Button from button().
    * @param {{lines: number, width?: string, colspan?: number}} layout Height in lines, width and span.
@@ -11013,10 +11070,7 @@ const SmartAoEMod = (() => {
       'text-align:center',
       'vertical-align:middle',
       `height:${height}em`,
-      width ? `width:${width}` : '',
-    ]
-      .filter(Boolean)
-      .join(';');
+    ].join(';');
     const anchor = [
       `color:${b.primary ? COLOR_BUTTON_TEXT : COLOR_TEXT}`,
       'background:transparent',
@@ -11032,7 +11086,16 @@ const SmartAoEMod = (() => {
     const span = colspan > 1 ? ` colspan="${colspan}"` : '';
     const title = b.title ? ` title="${escapeHtml(b.title)}"` : '';
     const href = b.hrefHtml || escapeHtml(b.command);
-    return `<td${span} style="${cell}"><a href="${href}"${title} style="${anchor}">${escapeHtml(b.label)}</a></td>`;
+    const outer = ['padding:0', 'border:none', 'vertical-align:middle', width ? `width:${width}` : '']
+      .filter(Boolean)
+      .join(';');
+    // The button is a one-cell table of its own, so a row made taller by a wrapped label does not stretch it.
+    return [
+      `<td${span} style="${outer}">`,
+      `<table style="${INNER_TABLE_STYLE}"><tr>`,
+      `<td style="${cell}"><a href="${href}"${title} style="${anchor}">${escapeHtml(b.label)}</a></td>`,
+      '</tr></table></td>',
+    ].join('');
   }
 
   // Matches the section headings of the Help and Command Deck handouts.
@@ -11130,7 +11193,7 @@ const SmartAoEMod = (() => {
       }
       const cells = row.map((b) => buttonCell(b, { lines: height, width }));
       while (cells.length < columns) {
-        cells.push(`<td style="width:${width}"></td>`);
+        cells.push(`<td style="width:${width};border:none"></td>`);
       }
       rows.push(`<tr>${cells.join('')}</tr>`);
     }
@@ -11173,7 +11236,7 @@ const SmartAoEMod = (() => {
     const body = rows
       .map(
         ([label, b]) =>
-          `<tr><td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;padding-right:4px">${escapeHtml(label)}</td>` +
+          `<tr><td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;padding-right:4px;border:none">${escapeHtml(label)}</td>` +
           `${buttonCell(b, layout)}</tr>`,
       )
       .join('');
@@ -17925,7 +17988,7 @@ const SmartAoEMod = (() => {
       return [label, control];
     });
     const footer = [buildButton(tr('buttons.menu'), `${COMMAND} menu`), helpButton()];
-    //one height for every button of the card, counting the setting names (a wrapped name makes its row taller)
+    //one height for every button of the card
     const lines = Math.max(rowsButtonLines(rows), cardButtonLines([{ buttons: footer, columns: 2 }]));
     sayCard(whisperString, tr('titles.settings'), [buildButtonRows(rows, lines), buildButtonGrid(footer, 2, lines)]);
   };

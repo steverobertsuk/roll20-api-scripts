@@ -142,7 +142,7 @@ export const sendSettingsMenu = function (msg) {
     return [label, control];
   });
   const footer = [buildButton(tr('buttons.menu'), `${COMMAND} menu`), helpButton()];
-  //one height for every button of the card, counting the setting names (a wrapped name makes its row taller)
+  //one height for every button of the card
   const lines = Math.max(rowsButtonLines(rows), cardButtonLines([{ buttons: footer, columns: 2 }]));
   sayCard(whisperString, tr('titles.settings'), [buildButtonRows(rows, lines), buildButtonGrid(footer, 2, lines)]);
 };
