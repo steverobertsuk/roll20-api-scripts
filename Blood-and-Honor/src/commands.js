@@ -114,6 +114,106 @@ function ruleNames(tokens, lang) {
 }
 
 /**
+ * Builds a failed result.
+ *
+ * @param {string} lang Locale.
+ * @param {string} key Text key.
+ * @param {object} [vars] Values for the text.
+ * @returns {{ok: boolean, text: string}} Result.
+ */
+function failed(lang, key, vars) {
+  return { ok: false, text: t(key, lang, vars) };
+}
+
+/**
+ * Describes a level that was added or changed.
+ *
+ * @param {string} key Text key.
+ * @param {{percent: number, amount: string}} level Level.
+ * @param {string} lang Locale.
+ * @returns {{ok: boolean, text: string}} Result.
+ */
+function levelDone(key, level, lang) {
+  return {
+    ok: true,
+    text: t(key, lang, { percent: level.percent, amount: t(`amounts.${level.amount}`, lang) }),
+  };
+}
+
+/**
+ * Handles `!blood level add [percent] [amount]`.
+ *
+ * @param {string[]} words Words after "level".
+ * @param {string} lang Locale.
+ * @returns {{ok: boolean, text: string}} Result.
+ */
+function addLevel(words, lang) {
+  const s = getState();
+  if (s.levels.length >= MAX_LEVELS) {
+    return failed(lang, 'errors.levelsFull', { max: MAX_LEVELS });
+  }
+  const lowest = s.levels.at(-1);
+  const level = checkLevel(
+    words[1] ?? Math.max(1, Math.floor(lowest.percent / 2)),
+    words[2] ?? 'heavy'
+  );
+  if (!level) {
+    return failed(lang, 'errors.badLevel');
+  }
+  if (s.levels.some((l) => l.percent === level.percent)) {
+    return failed(lang, 'errors.levelExists', { percent: level.percent });
+  }
+  s.levels = cleanLevels([...s.levels, level]);
+  return levelDone('messages.levelAdded', level, lang);
+}
+
+/**
+ * Handles `!blood level remove <n>`.
+ *
+ * @param {string[]} words Words after "level".
+ * @param {string} lang Locale.
+ * @returns {{ok: boolean, text: string}} Result.
+ */
+function removeLevel(words, lang) {
+  const s = getState();
+  const n = toNumber(words[1]);
+  if (!Number.isInteger(n) || n < 1 || n > s.levels.length) {
+    return failed(lang, 'errors.noSuchLevel', { n: toText(words[1]) });
+  }
+  if (s.levels.length === 1) {
+    return failed(lang, 'errors.lastLevel');
+  }
+  s.levels.splice(n - 1, 1);
+  return { ok: true, text: t('messages.levelRemoved', lang, { n }) };
+}
+
+/**
+ * Handles `!blood level <n> <percent> <amount>`.
+ *
+ * @param {string[]} words Words after "level".
+ * @param {string} lang Locale.
+ * @returns {{ok: boolean, text: string}} Result.
+ */
+function setLevel(words, lang) {
+  const s = getState();
+  const sub = toText(words[0]).toLowerCase();
+  const n = toNumber(sub);
+  if (!Number.isInteger(n) || n < 1 || n > s.levels.length) {
+    return failed(lang, 'errors.noSuchLevel', { n: sub });
+  }
+  const level = checkLevel(words[1], words[2]);
+  if (!level) {
+    return failed(lang, 'errors.badLevel');
+  }
+  if (s.levels.some((l, i) => i !== n - 1 && l.percent === level.percent)) {
+    return failed(lang, 'errors.levelExists', { percent: level.percent });
+  }
+  s.levels[n - 1] = level;
+  s.levels = cleanLevels(s.levels);
+  return levelDone('messages.levelSet', level, lang);
+}
+
+/**
  * Handles `!blood level …`.
  *
  * @param {string[]} words Words after "level".
@@ -121,68 +221,18 @@ function ruleNames(tokens, lang) {
  * @returns {{ok: boolean, text: string}} Whether it worked, and what to say.
  */
 function changeLevels(words, lang) {
-  const s = getState();
   const sub = toText(words[0]).toLowerCase();
-  const fail = (key, vars) => ({ ok: false, text: t(key, lang, vars) });
   if (sub === 'reset') {
-    s.levels = defaultLevels();
+    getState().levels = defaultLevels();
     return { ok: true, text: t('messages.levelsReset', lang) };
   }
   if (sub === 'add') {
-    if (s.levels.length >= MAX_LEVELS) {
-      return fail('errors.levelsFull', { max: MAX_LEVELS });
-    }
-    const lowest = s.levels.at(-1);
-    const level = checkLevel(
-      words[1] ?? Math.max(1, Math.floor(lowest.percent / 2)),
-      words[2] ?? 'heavy'
-    );
-    if (!level) {
-      return fail('errors.badLevel');
-    }
-    if (s.levels.some((l) => l.percent === level.percent)) {
-      return fail('errors.levelExists', { percent: level.percent });
-    }
-    s.levels = cleanLevels([...s.levels, level]);
-    return {
-      ok: true,
-      text: t('messages.levelAdded', lang, {
-        percent: level.percent,
-        amount: t(`amounts.${level.amount}`, lang),
-      }),
-    };
+    return addLevel(words, lang);
   }
   if (sub === 'remove') {
-    const n = toNumber(words[1]);
-    if (!Number.isInteger(n) || n < 1 || n > s.levels.length) {
-      return fail('errors.noSuchLevel', { n: toText(words[1]) });
-    }
-    if (s.levels.length === 1) {
-      return fail('errors.lastLevel');
-    }
-    s.levels.splice(n - 1, 1);
-    return { ok: true, text: t('messages.levelRemoved', lang, { n }) };
+    return removeLevel(words, lang);
   }
-  const n = toNumber(sub);
-  if (!Number.isInteger(n) || n < 1 || n > s.levels.length) {
-    return fail('errors.noSuchLevel', { n: sub });
-  }
-  const level = checkLevel(words[1], words[2]);
-  if (!level) {
-    return fail('errors.badLevel');
-  }
-  if (s.levels.some((l, i) => i !== n - 1 && l.percent === level.percent)) {
-    return fail('errors.levelExists', { percent: level.percent });
-  }
-  s.levels[n - 1] = level;
-  s.levels = cleanLevels(s.levels);
-  return {
-    ok: true,
-    text: t('messages.levelSet', lang, {
-      percent: level.percent,
-      amount: t(`amounts.${level.amount}`, lang),
-    }),
-  };
+  return setLevel(words, lang);
 }
 
 /**
@@ -219,6 +269,61 @@ function changeAmounts(words, lang) {
 }
 
 /**
+ * Handles `!blood image set <slot> [address | default | off]`.
+ *
+ * @param {string[]} words Words after "image".
+ * @param {object[]} selected Selected graphics.
+ * @param {string} lang Locale.
+ * @returns {{ok: boolean, text: string}} Result.
+ */
+function setImageSlot(words, selected, lang) {
+  const slot = toText(words[1]).toLowerCase();
+  if (!IMAGE_SLOTS.includes(slot)) {
+    return failed(lang, 'errors.badSlot', { slot: toText(words[1]) });
+  }
+  // No address: take the image of the selected graphic.
+  let value = toText(words[2]);
+  if (!value) {
+    if (selected.length !== 1) {
+      return failed(lang, 'errors.selectOneImage');
+    }
+    value = toText(selected[0].get('imgsrc'));
+  }
+  if (!setImage(slot, value)) {
+    return failed(lang, 'errors.badAddress');
+  }
+  getState().notices.noImages = false;
+  const key = { default: 'imageDefault', off: 'imageOff' }[value.toLowerCase()] || 'imageSet';
+  return { ok: true, text: t(`messages.${key}`, lang, { slot }) };
+}
+
+/**
+ * Handles `!blood image add <spatter | pool> [address]`.
+ *
+ * @param {string} kind 'spatter' or 'pool'.
+ * @param {string[]} words Words after "image".
+ * @param {object[]} selected Selected graphics.
+ * @param {string} lang Locale.
+ * @returns {{ok: boolean, text: string}} Result.
+ */
+function addImages(kind, words, selected, lang) {
+  const addresses = words[2] ? [words[2]] : selected.map((g) => g.get('imgsrc'));
+  if (!addresses.length) {
+    return failed(lang, 'errors.selectImages');
+  }
+  const results = addresses.map((a) => addExtraImage(kind, a));
+  const added = results.filter((r) => r === 'added').length;
+  if (!added) {
+    if (results.includes('bad')) {
+      return failed(lang, 'errors.badAddress');
+    }
+    return failed(lang, results.includes('full') ? 'errors.imagesFull' : 'errors.imageDuplicate');
+  }
+  getState().notices.noImages = false;
+  return { ok: true, text: t('messages.imagesAdded', lang, { count: added }) };
+}
+
+/**
  * Handles `!blood image …`.
  *
  * @param {string[]} words Words after "image".
@@ -228,66 +333,31 @@ function changeAmounts(words, lang) {
  */
 function changeImages(words, selected, lang) {
   const sub = toText(words[0]).toLowerCase();
-  const fail = (key, vars) => ({ ok: false, text: t(key, lang, vars) });
-  const notices = getState().notices;
   if (sub === '' || sub === 'list') {
     return null;
   }
   if (sub === 'reset') {
     resetImages();
-    notices.noImages = false;
+    getState().notices.noImages = false;
     return { ok: true, text: t('messages.imagesReset', lang) };
   }
   if (sub === 'set') {
-    const slot = toText(words[1]).toLowerCase();
-    if (!IMAGE_SLOTS.includes(slot)) {
-      return fail('errors.badSlot', { slot: toText(words[1]) });
-    }
-    // No address: take the image of the selected graphic.
-    let value = toText(words[2]);
-    if (!value) {
-      if (selected.length !== 1) {
-        return fail('errors.selectOneImage');
-      }
-      value = toText(selected[0].get('imgsrc'));
-    }
-    if (!setImage(slot, value)) {
-      return fail('errors.badAddress');
-    }
-    notices.noImages = false;
-    const key = { default: 'imageDefault', off: 'imageOff' }[value.toLowerCase()] || 'imageSet';
-    return { ok: true, text: t(`messages.${key}`, lang, { slot }) };
+    return setImageSlot(words, selected, lang);
+  }
+  if (sub !== 'add' && sub !== 'remove') {
+    return failed(lang, 'errors.unknownCommand', { command: `image ${sub}` });
   }
   const kind = toText(words[1]).toLowerCase();
+  if (kind !== 'spatter' && kind !== 'pool') {
+    return failed(lang, 'errors.badKind');
+  }
   if (sub === 'add') {
-    if (kind !== 'spatter' && kind !== 'pool') {
-      return fail('errors.badKind');
-    }
-    const addresses = words[2] ? [words[2]] : selected.map((g) => g.get('imgsrc'));
-    if (!addresses.length) {
-      return fail('errors.selectImages');
-    }
-    const results = addresses.map((a) => addExtraImage(kind, a));
-    const added = results.filter((r) => r === 'added').length;
-    if (!added) {
-      if (results.includes('bad')) {
-        return fail('errors.badAddress');
-      }
-      return fail(results.includes('full') ? 'errors.imagesFull' : 'errors.imageDuplicate');
-    }
-    notices.noImages = false;
-    return { ok: true, text: t('messages.imagesAdded', lang, { count: added }) };
+    return addImages(kind, words, selected, lang);
   }
-  if (sub === 'remove') {
-    if (kind !== 'spatter' && kind !== 'pool') {
-      return fail('errors.badKind');
-    }
-    if (!removeExtraImage(kind, toNumber(words[2]))) {
-      return fail('errors.noSuchImage', { n: toText(words[2]) });
-    }
-    return { ok: true, text: t('messages.imageRemoved', lang) };
+  if (!removeExtraImage(kind, toNumber(words[2]))) {
+    return failed(lang, 'errors.noSuchImage', { n: toText(words[2]) });
   }
-  return fail('errors.unknownCommand', { command: `image ${sub}` });
+  return { ok: true, text: t('messages.imageRemoved', lang) };
 }
 
 /**
@@ -323,6 +393,385 @@ function changeSetting(rawKey, rawValue) {
 }
 
 /**
+ * @typedef {object} Context
+ * @property {string} playerId Who sent the command.
+ * @property {string|null} replyTo Who gets the reply (null for the GMs).
+ * @property {boolean} fromMod True when another Mod sent the command.
+ * @property {string} lang Locale.
+ * @property {string[]} words Words after the sub-command.
+ * @property {object} flags --flags.
+ * @property {object[]} selected Selected (or --ids) graphics.
+ * @property {object[]} tokens The tokens among them.
+ * @property {string} pageId The page the command is for.
+ * @property {(text: string, title?: string) => void} say Sends a reply.
+ * @property {(text: string) => void} fail Sends an error.
+ * @property {() => boolean} needTokens Says so and returns false when no token is selected.
+ * @property {(result: object, card: Function, title: string) => void} report Shows a result.
+ */
+
+/**
+ * Shows the menu again after a switch, unless another Mod sent the command.
+ *
+ * @param {Context} ctx Context.
+ * @returns {void}
+ */
+function menuAfterSwitch(ctx) {
+  if (!ctx.fromMod) {
+    showMenu(ctx.playerId);
+  }
+}
+
+/**
+ * `!blood on` and `!blood off`.
+ *
+ * @param {Context} ctx Context.
+ * @param {boolean} on True for on.
+ * @returns {void}
+ */
+function switchBlood(ctx, on) {
+  getSettings().enabled = on;
+  menuAfterSwitch(ctx);
+}
+
+/**
+ * `!blood page on | off`.
+ *
+ * @param {Context} ctx Context.
+ * @returns {void}
+ */
+function switchPage(ctx) {
+  const on = parseBoolean(ctx.words[0]);
+  if (on === null) {
+    ctx.fail(t('errors.onOrOff', ctx.lang));
+    return;
+  }
+  if (on) {
+    setPageOn(ctx.pageId);
+  } else {
+    setPageOff(ctx.pageId);
+  }
+  menuAfterSwitch(ctx);
+}
+
+/**
+ * `!blood clear [page | selected | all] [--sweep]`.
+ *
+ * @param {Context} ctx Context.
+ * @returns {void}
+ */
+function clearCommand(ctx) {
+  const scope = toText(ctx.words[0]).toLowerCase() || 'page';
+  const sweep = ctx.flags.sweep === true;
+  let n;
+  if (scope === 'none') {
+    return;
+  } else if (scope === 'page') {
+    n = clearBlood({ pageId: ctx.pageId, sweep });
+  } else if (scope === 'all') {
+    n = clearBlood({ all: true, sweep });
+  } else if (scope === 'selected') {
+    if (!ctx.needTokens()) {
+      return;
+    }
+    n = ctx.tokens.reduce((sum, tok) => sum + clearBlood({ tokenId: tok.id, sweep }), 0);
+  } else {
+    ctx.fail(t('errors.badScope', ctx.lang));
+    return;
+  }
+  ctx.say(t('messages.cleared', ctx.lang, { count: n }));
+}
+
+/**
+ * `!blood spatter [light | moderate | heavy]`.
+ *
+ * @param {Context} ctx Context.
+ * @returns {void}
+ */
+function spatterCommand(ctx) {
+  if (!ctx.needTokens()) {
+    return;
+  }
+  const name = toText(ctx.words[0]).toLowerCase() || 'moderate';
+  if (!AMOUNT_NAMES.includes(name)) {
+    ctx.fail(t('errors.badAmountName', ctx.lang, { name: ctx.words[0] }));
+    return;
+  }
+  const size = getState().amounts[name].size;
+  ctx.tokens.forEach((tok) => spatterAt(tok, { size }));
+}
+
+/**
+ * Runs a blood maker on each selected token.
+ *
+ * @param {Context} ctx Context.
+ * @param {(token: object) => *} make poolAt or trailAlong.
+ * @returns {void}
+ */
+function eachToken(ctx, make) {
+  if (ctx.needTokens()) {
+    ctx.tokens.forEach((tok) => make(tok));
+  }
+}
+
+/**
+ * `!blood set bleed on | off` for the selected tokens.
+ *
+ * @param {Context} ctx Context.
+ * @param {string} names Their names.
+ * @returns {void}
+ */
+function setBleedRule(ctx, names) {
+  const on = parseBoolean(ctx.words[1]);
+  if (on === null) {
+    ctx.fail(t('errors.onOrOff', ctx.lang));
+    return;
+  }
+  ctx.tokens.forEach((tok) => setRule(ruleKey(tok), { bleed: on }));
+  ctx.say(t(on ? 'messages.bleedOn' : 'messages.bleedOff', ctx.lang, { names }));
+}
+
+/**
+ * `!blood set colour <colour | default>` for the selected tokens.
+ *
+ * @param {Context} ctx Context.
+ * @param {string} names Their names.
+ * @returns {void}
+ */
+function setColourRule(ctx, names) {
+  const { lang } = ctx;
+  const raw = toText(ctx.words[1]).toLowerCase();
+  const colour = raw === 'default' ? null : parseColour(raw);
+  if (raw !== 'default' && !colour) {
+    ctx.fail(t('errors.badColour', lang, { colour: toText(ctx.words[1]) }));
+    return;
+  }
+  ctx.tokens.forEach((tok) => setRule(ruleKey(tok), { colour }));
+  ctx.say(
+    colour
+      ? t('messages.colourSet', lang, { names, colour: colourLabel(colour, lang) })
+      : t('messages.colourDefault', lang, { names })
+  );
+}
+
+/**
+ * `!blood set colour | bleed | clear` for the selected tokens.
+ *
+ * @param {Context} ctx Context.
+ * @returns {void}
+ */
+function setCommand(ctx) {
+  const what = toText(ctx.words[0]).toLowerCase();
+  if (!['colour', 'color', 'bleed', 'clear'].includes(what)) {
+    ctx.fail(t('errors.badSet', ctx.lang));
+    return;
+  }
+  if (!ctx.needTokens()) {
+    return;
+  }
+  const names = ruleNames(ctx.tokens, ctx.lang);
+  if (what === 'clear') {
+    ctx.tokens.forEach((tok) => setRule(ruleKey(tok), { bleed: null, colour: null }));
+    ctx.say(t('messages.ruleCleared', ctx.lang, { names }));
+  } else if (what === 'bleed') {
+    setBleedRule(ctx, names);
+  } else {
+    setColourRule(ctx, names);
+  }
+}
+
+/**
+ * `!blood level …`, `!blood amount …`: the card with no words, else a change.
+ *
+ * @param {Context} ctx Context.
+ * @param {Function} card Card to show.
+ * @param {Function} change changeLevels or changeAmounts.
+ * @param {string} title Title key of the reply.
+ * @returns {void}
+ */
+function cardCommand(ctx, card, change, title) {
+  if (!ctx.words.length) {
+    card(ctx.playerId);
+    return;
+  }
+  ctx.report(change(ctx.words, ctx.lang), card, title);
+}
+
+/**
+ * `!blood image …`.
+ *
+ * @param {Context} ctx Context.
+ * @returns {void}
+ */
+function imageCommand(ctx) {
+  const result = changeImages(ctx.words, ctx.selected, ctx.lang);
+  if (!result) {
+    showImages(ctx.playerId);
+    return;
+  }
+  ctx.report(result, showImages, 'titles.images');
+}
+
+// What else to do when one of these settings changes.
+const AFTER_SETTING = {
+  language: () => installHandouts(),
+  pageCap: () => Object.keys(getState().decals).forEach((id) => enforceCap(id)),
+  lifetime: () => sweepLifetime(),
+};
+
+/**
+ * `!blood config [setting value | reset]`.
+ *
+ * @param {Context} ctx Context.
+ * @returns {void}
+ */
+function configCommand(ctx) {
+  const { words, lang } = ctx;
+  const key = toText(words[0]).toLowerCase();
+  if (!key) {
+    showSettings(ctx.playerId);
+    return;
+  }
+  if (key === 'none') {
+    return;
+  }
+  if (key === 'reset') {
+    getState().settings = { ...DEFAULT_SETTINGS, language: getSettings().language };
+    ctx.report({ ok: true, text: t('messages.resetDone', lang) }, showSettings, 'titles.settings');
+    return;
+  }
+  const result = changeSetting(words[0], words.slice(1).join(' '));
+  if (result.ok) {
+    AFTER_SETTING[result.key]?.();
+  }
+  ctx.report(result, showSettings, 'titles.settings');
+}
+
+/**
+ * `!blood journal rebuild`.
+ *
+ * @param {Context} ctx Context.
+ * @returns {void}
+ */
+function journalCommand(ctx) {
+  installHandouts();
+  ctx.say(
+    t('messages.journalRebuilt', ctx.lang, { help: HANDOUT_HELP_NAME, deck: HANDOUT_DECK_NAME })
+  );
+}
+
+// The GM's sub-commands.
+const HANDLERS = {
+  menu: (ctx) => showMenu(ctx.playerId),
+  help: (ctx) => showHelp(ctx.replyTo),
+  status: (ctx) => showStatus(ctx.replyTo),
+  on: (ctx) => switchBlood(ctx, true),
+  off: (ctx) => switchBlood(ctx, false),
+  page: switchPage,
+  clear: clearCommand,
+  undo: (ctx) => {
+    const n = undoLast();
+    ctx.say(t(n ? 'messages.undone' : 'messages.nothingToUndo', ctx.lang, { count: n }));
+  },
+  front: (ctx) => {
+    const n = resurface(ctx.pageId, true);
+    ctx.say(t('messages.front', ctx.lang, { count: n }));
+  },
+  spatter: spatterCommand,
+  pool: (ctx) => eachToken(ctx, (tok) => poolAt(tok)),
+  trail: (ctx) => eachToken(ctx, (tok) => trailAlong(tok)),
+  set: setCommand,
+  level: (ctx) => cardCommand(ctx, showLevels, changeLevels, 'titles.levels'),
+  amount: (ctx) => cardCommand(ctx, showAmounts, changeAmounts, 'titles.amounts'),
+  image: imageCommand,
+  config: configCommand,
+  journal: journalCommand,
+};
+HANDLERS.levels = HANDLERS.level;
+HANDLERS.amounts = HANDLERS.amount;
+HANDLERS.images = HANDLERS.image;
+HANDLERS.settings = HANDLERS.config;
+HANDLERS.handouts = HANDLERS.journal;
+
+/**
+ * Handles a player's command: players may only clear the page they are on,
+ * and only when the GM allows it.
+ *
+ * @param {string} sub Sub-command.
+ * @param {string[]} words Words after it.
+ * @param {string} playerId Player ID.
+ * @param {string} lang Locale.
+ * @returns {void}
+ */
+function handlePlayer(sub, words, playerId, lang) {
+  const scope = toText(words[0]).toLowerCase();
+  if (sub === 'clear' && getSettings().playersClear && (scope === '' || scope === 'page')) {
+    const n = clearBlood({ pageId: pageOf(playerId) });
+    whisper(
+      playerId,
+      t('titles.menu', getLang()),
+      escapeForChat(t('messages.cleared', lang, { count: n }))
+    );
+    return;
+  }
+  whisperError(playerId, t('errors.gmOnly', lang));
+}
+
+/**
+ * Builds the context a GM's command runs in.
+ *
+ * @param {object} msg Roll20 chat message.
+ * @param {string[]} words Words after the sub-command.
+ * @param {object} flags --flags.
+ * @returns {Context} Context.
+ */
+function buildContext(msg, words, flags) {
+  const playerId = msg.playerid;
+  const lang = getLang();
+  const fromMod = playerId === API_PLAYER_ID;
+  // Replies to another Mod go to the GM.
+  const replyTo = fromMod ? null : playerId;
+  const selected = targets(msg, flags);
+  const tokens = selected.filter(isToken);
+  // The title is looked up when the reply is sent, so a change of language
+  // shows in the reply to it.
+  const say = (text, title = 'titles.menu') =>
+    whisper(replyTo, t(title, getLang()), escapeForChat(text));
+  const fail = (text) => whisperError(replyTo, text, t('errors.hint', lang));
+  const needTokens = () => {
+    if (!tokens.length) {
+      fail(t('errors.noTokens', lang));
+      return false;
+    }
+    return true;
+  };
+  // Shows a result: the card again when the button came from one, else a line.
+  const report = (result, card, title) => {
+    if (!result.ok) {
+      fail(result.text);
+    } else if (flags.menu && replyTo) {
+      card(playerId);
+    } else {
+      say(result.text, title);
+    }
+  };
+  return {
+    playerId,
+    replyTo,
+    fromMod,
+    lang,
+    words,
+    flags,
+    selected,
+    tokens,
+    pageId: fromMod ? toText(Campaign().get('playerpageid')) : pageOf(playerId),
+    say,
+    fail,
+    needTokens,
+    report,
+  };
+}
+
+/**
  * Handles a chat message.
  *
  * @param {object} msg Roll20 chat message.
@@ -338,237 +787,15 @@ export function handleChat(msg) {
   }
   const sub = (words.shift() || 'menu').toLowerCase();
   const playerId = msg.playerid;
-  const lang = getLang();
-  const fromMod = playerId === API_PLAYER_ID;
-  const gm = fromMod || playerIsGM(playerId);
-  // Replies to another Mod go to the GM.
-  const replyTo = fromMod ? null : playerId;
-  // The title is looked up when the reply is sent, so a change of language
-  // shows in the reply to it.
-  const say = (text, title = 'titles.menu') =>
-    whisper(replyTo, t(title, getLang()), escapeForChat(text));
-  const fail = (text) => whisperError(replyTo, text, t('errors.hint', lang));
-
-  if (!gm) {
-    // Players may only clear the page they are on, and only when the GM allows it.
-    const scope = toText(words[0]).toLowerCase();
-    if (sub === 'clear' && getSettings().playersClear && (scope === '' || scope === 'page')) {
-      const n = clearBlood({ pageId: pageOf(playerId) });
-      say(t('messages.cleared', lang, { count: n }));
-      return;
-    }
-    whisperError(playerId, t('errors.gmOnly', lang));
+  if (playerId !== API_PLAYER_ID && !playerIsGM(playerId)) {
+    handlePlayer(sub, words, playerId, getLang());
     return;
   }
-
-  const selected = targets(msg, flags);
-  const tokens = selected.filter(isToken);
-  const needTokens = () => {
-    if (!tokens.length) {
-      fail(t('errors.noTokens', lang));
-      return false;
-    }
-    return true;
-  };
-  const pageId = fromMod ? toText(Campaign().get('playerpageid')) : pageOf(playerId);
-  // Shows a result: the card again when the button came from one, else a line.
-  const report = (result, card, title) => {
-    if (!result.ok) {
-      fail(result.text);
-    } else if (flags.menu && replyTo) {
-      card(playerId);
-    } else {
-      say(result.text, title);
-    }
-  };
-
-  switch (sub) {
-    case 'menu':
-      showMenu(playerId);
-      return;
-    case 'help':
-      showHelp(replyTo);
-      return;
-    case 'status':
-      showStatus(replyTo);
-      return;
-    case 'on':
-    case 'off':
-      getSettings().enabled = sub === 'on';
-      if (!fromMod) {
-        showMenu(playerId);
-      }
-      return;
-    case 'page': {
-      const on = parseBoolean(words[0]);
-      if (on === null) {
-        fail(t('errors.onOrOff', lang));
-        return;
-      }
-      if (on) {
-        setPageOn(pageId);
-      } else {
-        setPageOff(pageId);
-      }
-      if (!fromMod) {
-        showMenu(playerId);
-      }
-      return;
-    }
-    case 'clear': {
-      const scope = toText(words[0]).toLowerCase() || 'page';
-      const sweep = flags.sweep === true;
-      let n;
-      if (scope === 'none') {
-        return;
-      } else if (scope === 'page') {
-        n = clearBlood({ pageId, sweep });
-      } else if (scope === 'all') {
-        n = clearBlood({ all: true, sweep });
-      } else if (scope === 'selected') {
-        if (!needTokens()) {
-          return;
-        }
-        n = tokens.reduce((sum, tok) => sum + clearBlood({ tokenId: tok.id, sweep }), 0);
-      } else {
-        fail(t('errors.badScope', lang));
-        return;
-      }
-      say(t('messages.cleared', lang, { count: n }));
-      return;
-    }
-    case 'undo': {
-      const n = undoLast();
-      say(t(n ? 'messages.undone' : 'messages.nothingToUndo', lang, { count: n }));
-      return;
-    }
-    case 'front': {
-      const n = resurface(pageId, true);
-      say(t('messages.front', lang, { count: n }));
-      return;
-    }
-    case 'spatter': {
-      if (!needTokens()) {
-        return;
-      }
-      const name = toText(words[0]).toLowerCase() || 'moderate';
-      if (!AMOUNT_NAMES.includes(name)) {
-        fail(t('errors.badAmountName', lang, { name: words[0] }));
-        return;
-      }
-      const size = getState().amounts[name].size;
-      tokens.forEach((tok) => spatterAt(tok, { size }));
-      return;
-    }
-    case 'pool':
-      if (needTokens()) {
-        tokens.forEach((tok) => poolAt(tok));
-      }
-      return;
-    case 'trail':
-      if (needTokens()) {
-        tokens.forEach((tok) => trailAlong(tok));
-      }
-      return;
-    case 'set': {
-      const what = toText(words[0]).toLowerCase();
-      if (!['colour', 'color', 'bleed', 'clear'].includes(what)) {
-        fail(t('errors.badSet', lang));
-        return;
-      }
-      if (!needTokens()) {
-        return;
-      }
-      const names = ruleNames(tokens, lang);
-      if (what === 'clear') {
-        tokens.forEach((tok) => setRule(ruleKey(tok), { bleed: null, colour: null }));
-        say(t('messages.ruleCleared', lang, { names }));
-        return;
-      }
-      if (what === 'bleed') {
-        const on = parseBoolean(words[1]);
-        if (on === null) {
-          fail(t('errors.onOrOff', lang));
-          return;
-        }
-        tokens.forEach((tok) => setRule(ruleKey(tok), { bleed: on }));
-        say(t(on ? 'messages.bleedOn' : 'messages.bleedOff', lang, { names }));
-        return;
-      }
-      const raw = toText(words[1]).toLowerCase();
-      const colour = raw === 'default' ? null : parseColour(raw);
-      if (raw !== 'default' && !colour) {
-        fail(t('errors.badColour', lang, { colour: toText(words[1]) }));
-        return;
-      }
-      tokens.forEach((tok) => setRule(ruleKey(tok), { colour }));
-      say(
-        colour
-          ? t('messages.colourSet', lang, { names, colour: colourLabel(colour, lang) })
-          : t('messages.colourDefault', lang, { names })
-      );
-      return;
-    }
-    case 'level':
-    case 'levels':
-      if (!words.length) {
-        showLevels(playerId);
-        return;
-      }
-      report(changeLevels(words, lang), showLevels, 'titles.levels');
-      return;
-    case 'amount':
-    case 'amounts':
-      if (!words.length) {
-        showAmounts(playerId);
-        return;
-      }
-      report(changeAmounts(words, lang), showAmounts, 'titles.amounts');
-      return;
-    case 'image':
-    case 'images': {
-      const result = changeImages(words, selected, lang);
-      if (!result) {
-        showImages(playerId);
-        return;
-      }
-      report(result, showImages, 'titles.images');
-      return;
-    }
-    case 'config':
-    case 'settings': {
-      const key = toText(words[0]).toLowerCase();
-      if (!key) {
-        showSettings(playerId);
-        return;
-      }
-      if (key === 'none') {
-        return;
-      }
-      if (key === 'reset') {
-        getState().settings = { ...DEFAULT_SETTINGS, language: getSettings().language };
-        report({ ok: true, text: t('messages.resetDone', lang) }, showSettings, 'titles.settings');
-        return;
-      }
-      const result = changeSetting(words[0], words.slice(1).join(' '));
-      if (result.ok && result.key === 'language') {
-        installHandouts();
-      }
-      if (result.ok && result.key === 'pageCap') {
-        Object.keys(getState().decals).forEach((id) => enforceCap(id));
-      }
-      if (result.ok && result.key === 'lifetime') {
-        sweepLifetime();
-      }
-      report(result, showSettings, 'titles.settings');
-      return;
-    }
-    case 'journal':
-    case 'handouts':
-      installHandouts();
-      say(t('messages.journalRebuilt', lang, { help: HANDOUT_HELP_NAME, deck: HANDOUT_DECK_NAME }));
-      return;
-    default:
-      fail(t('errors.unknownCommand', lang, { command: sub }));
+  const ctx = buildContext(msg, words, flags);
+  const handler = Object.hasOwn(HANDLERS, sub) ? HANDLERS[sub] : null;
+  if (handler) {
+    handler(ctx);
+  } else {
+    ctx.fail(t('errors.unknownCommand', ctx.lang, { command: sub }));
   }
 }
