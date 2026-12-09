@@ -199,46 +199,21 @@ export const buildTableBody = function (saveHeaderRow, saveRows, descRow, cardPa
  * Unless damage is auto-applied, the P/F badge is a button that runs !smartapply with the damage details.
  * Increments the shared row counter for row colours.
  *
- * @param {string} imageURL - Token image URL.
- * @param {string} id - Target token id.
- * @param {string} layer - Token layer; 'gmlayer' makes the ping GM-only and the damage message a GM whisper.
- * @param {string} name - Display name of the target.
- * @param {boolean} success - True if the target passed its save.
- * @param {string} saveInline1 - Inline-roll HTML for the first save roll.
- * @param {string} saveInline2 - Inline-roll HTML for the second save roll (advantage/disadvantage).
- * @param {boolean} roll2x - Whether to show the second save roll.
- * @param {number[]} dam - Damage amounts, joined with '/'.
- * @param {boolean} autoApply - If true, damage was already applied so no !smartapply link is added.
- * @param {string[]} bar - Token bar(s) that damage is applied to.
- * @param {string} markerString - Status markers to apply ('::' separators); 'n/a' if empty.
- * @param {string} RVI - Resist/vulnerable/immune indicator shown as superscript after the name.
- * @param {string} zeroHPmarker - Marker(s) to apply at 0 HP ('::' separators); 'n/a' if empty.
- * @param {boolean} removeAtZero - Whether the token is removed at 0 HP.
- * @param {object} cardParameters - Chat card style settings, including odd/even row colours.
+ * @param {object} target - The target, from processTokenRolls: pic, id, layer ('gmlayer' makes the ping GM-only and
+ *   the damage message a GM whisper), styled_1 and styled_2 (save roll HTML) and roll2x (show the second roll).
+ * @param {object} row - What happened: name (shown), success (passed its save), damage (amounts, joined with '/'),
+ *   marker (status markers to apply, '::' separators) and RVI (resist/vulnerable/immune letters).
+ * @param {object} aoeLink - The AoE: autoApply (no !smartapply link when damage was applied already), damageBar,
+ *   zeroHPmarker, removeAtZero, cardParameters and whisperResults.
  * @param {string} whisperString - Whisper prefix passed to !smartapply.
- * @param {boolean} whisperResults - Whether damage messages should be whispered to the GM.
  * @returns {{layer:string, output:string}} The token layer and the row HTML.
  */
-export const buildSaveRow = function (
-  imageURL,
-  id,
-  layer,
-  name,
-  success,
-  saveInline1,
-  saveInline2,
-  roll2x,
-  dam,
-  autoApply,
-  bar,
-  markerString,
-  RVI,
-  zeroHPmarker,
-  removeAtZero,
-  cardParameters,
-  whisperString,
-  whisperResults,
-) {
+export const buildSaveRow = function (target, row, aoeLink, whisperString) {
+  const { pic: imageURL, id, layer, styled_1: saveInline1, styled_2: saveInline2, roll2x } = target;
+  const { name, success, damage: dam, RVI } = row;
+  const { autoApply, damageBar: bar, removeAtZero, cardParameters, whisperResults } = aoeLink;
+  let markerString = row.marker;
+  let zeroHPmarker = aoeLink.zeroHPmarker;
   let damString = dam.join('/');
   markerString = markerString.replaceAll('::', '%%');
   zeroHPmarker = zeroHPmarker.replaceAll('::', '%%');

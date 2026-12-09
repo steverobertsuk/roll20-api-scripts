@@ -5,7 +5,7 @@
  * Name: SmartAoE
  * Script: SmartAoE.js
  * Version: 1.1.0
- * Built: 2026-12-09T05:48:55.582Z
+ * Built: 2026-12-09T05:52:39.412Z
  */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 const SmartAoEMod = (() => {
@@ -6454,46 +6454,21 @@ const SmartAoEMod = (() => {
    * Unless damage is auto-applied, the P/F badge is a button that runs !smartapply with the damage details.
    * Increments the shared row counter for row colours.
    *
-   * @param {string} imageURL - Token image URL.
-   * @param {string} id - Target token id.
-   * @param {string} layer - Token layer; 'gmlayer' makes the ping GM-only and the damage message a GM whisper.
-   * @param {string} name - Display name of the target.
-   * @param {boolean} success - True if the target passed its save.
-   * @param {string} saveInline1 - Inline-roll HTML for the first save roll.
-   * @param {string} saveInline2 - Inline-roll HTML for the second save roll (advantage/disadvantage).
-   * @param {boolean} roll2x - Whether to show the second save roll.
-   * @param {number[]} dam - Damage amounts, joined with '/'.
-   * @param {boolean} autoApply - If true, damage was already applied so no !smartapply link is added.
-   * @param {string[]} bar - Token bar(s) that damage is applied to.
-   * @param {string} markerString - Status markers to apply ('::' separators); 'n/a' if empty.
-   * @param {string} RVI - Resist/vulnerable/immune indicator shown as superscript after the name.
-   * @param {string} zeroHPmarker - Marker(s) to apply at 0 HP ('::' separators); 'n/a' if empty.
-   * @param {boolean} removeAtZero - Whether the token is removed at 0 HP.
-   * @param {object} cardParameters - Chat card style settings, including odd/even row colours.
+   * @param {object} target - The target, from processTokenRolls: pic, id, layer ('gmlayer' makes the ping GM-only and
+   *   the damage message a GM whisper), styled_1 and styled_2 (save roll HTML) and roll2x (show the second roll).
+   * @param {object} row - What happened: name (shown), success (passed its save), damage (amounts, joined with '/'),
+   *   marker (status markers to apply, '::' separators) and RVI (resist/vulnerable/immune letters).
+   * @param {object} aoeLink - The AoE: autoApply (no !smartapply link when damage was applied already), damageBar,
+   *   zeroHPmarker, removeAtZero, cardParameters and whisperResults.
    * @param {string} whisperString - Whisper prefix passed to !smartapply.
-   * @param {boolean} whisperResults - Whether damage messages should be whispered to the GM.
    * @returns {{layer:string, output:string}} The token layer and the row HTML.
    */
-  const buildSaveRow = function (
-    imageURL,
-    id,
-    layer,
-    name,
-    success,
-    saveInline1,
-    saveInline2,
-    roll2x,
-    dam,
-    autoApply,
-    bar,
-    markerString,
-    RVI,
-    zeroHPmarker,
-    removeAtZero,
-    cardParameters,
-    whisperString,
-    whisperResults,
-  ) {
+  const buildSaveRow = function (target, row, aoeLink, whisperString) {
+    const { pic: imageURL, id, layer, styled_1: saveInline1, styled_2: saveInline2, roll2x } = target;
+    const { name, success, damage: dam, RVI } = row;
+    const { autoApply, damageBar: bar, removeAtZero, cardParameters, whisperResults } = aoeLink;
+    let markerString = row.marker;
+    let zeroHPmarker = aoeLink.zeroHPmarker;
     let damString = dam.join('/');
     markerString = markerString.replaceAll('::', '%%');
     zeroHPmarker = zeroHPmarker.replaceAll('::', '%%');
@@ -6613,6 +6588,112 @@ const SmartAoEMod = (() => {
   // ————— RESULTS OUTPUT —————
   //this was modified from Jakob's group-check api script
 
+  //roll results arrive as arrays (one entry per inline roll in the line). Turn them into numbers before doing maths:
+  //"[5] + 2" used to give "52", and a line with two rolls compared as NaN
+  const lineTotal = (vals) => [vals].flat().reduce((sum, v) => sum + (Number(v) || 0), 0);
+  const firstRoll = (vals) => Number([vals].flat()[0]) || 0;
+
+  /**
+   * The save roll that counts. With advantage (roll2x) the higher of the two counts and the other is greyed out.
+   *
+   * @param {object} o - The target's roll entry (its styled rolls may be greyed out).
+   * @param {string[]} RVI - Letters for the card (gets 'A' with advantage).
+   * @returns {number} The save roll.
+   */
+  const countedSaveRoll = function (o, RVI) {
+    let saveRoll = firstRoll(o.result_1);
+    if (o.roll2x) {
+      RVI.push('A'); //rolling with advantage
+      if (o.result_1[0] >= o.result_2[0]) {
+        o.styled_2 = o.styled_2.replace('color:#000000', 'color:#999999');
+      } else if (o.result_2[0] > o.result_1[0]) {
+        saveRoll = firstRoll(o.result_2);
+        o.styled_1 = o.styled_1.replace('color:#000000', 'color:#999999');
+      }
+    }
+    return saveRoll;
+  };
+
+  /** The target lists checked for a damage type, the letter shown on the card, and the rule that applies. */
+  const RVI_RULES = [
+    ['vulnerabilities', 'V', 'vulnerableRule'],
+    ['resistances', 'R', 'resistanceRule'],
+    ['immunities', 'I', 'immunityRule'],
+  ];
+
+  /**
+   * Applies the target's vulnerability, resistance and immunity (in that order) to one damage type.
+   *
+   * @param {number} damage - The damage rolled.
+   * @param {string} damageType - The damage type (lower case), or '' for none.
+   * @param {object} o - The target's roll entry.
+   * @param {object} aoeLink - The AoE link (its rules).
+   * @param {string[]} RVI - Letters for the card (added to).
+   * @returns {number} The damage after the rules.
+   */
+  const applyRVI = function (damage, damageType, o, aoeLink, RVI) {
+    if (damageType === '') {
+      return damage;
+    }
+    let result = damage;
+    RVI_RULES.forEach(([list, letter, rule]) => {
+      if (o[list].includes(damageType)) {
+        result = applyMathRule(result, aoeLink[rule]);
+        pushUniqueElementToArray(RVI, letter);
+      }
+    });
+    return result;
+  };
+
+  /**
+   * Works out one target's result: its save, the damage of each type after resistances and the save rule, and the
+   * pass or fail marker (applied now with --autoApply, and the damage too). Damage messages are added to the public
+   * or GM list.
+   *
+   * @param {object} o - The target's roll entry.
+   * @param {object[]} damageRolls - The rolled damage.
+   * @param {object} aoeLink - The AoE link.
+   * @param {object} out - publicDamage and gmDamage message lists, and whisperString.
+   * @returns {{row: object, failed: boolean}} The card row and whether the save failed.
+   */
+  const resolveTarget = function (o, damageRolls, aoeLink, out) {
+    const RVI = []; //Resistances, Vulnerabilities, Immunities
+    const saveRoll = countedSaveRoll(o, RVI);
+    const damages = [applyRVI(lineTotal(damageRolls[0].result_1), aoeLink.damageType1.toLowerCase(), o, aoeLink, RVI)];
+    if (damageRolls.length > 1) {
+      damages.push(applyRVI(lineTotal(damageRolls[1].result_1), aoeLink.damageType2.toLowerCase(), o, aoeLink, RVI));
+    }
+
+    const success = saveRoll >= o.DC;
+    const thisDamage = success ? damages.map((d) => applyMathRule(d, aoeLink.damageSaveRule)) : damages;
+    const marker = success ? aoeLink.conditionPass : aoeLink.conditionFail;
+    if (marker && aoeLink.autoApply) {
+      addStatusMarkers(o.id, marker);
+    }
+
+    let name = o.name; //override for ApplyDamage function
+    if (aoeLink.hideNames) {
+      cardCounters.targets += 1;
+      name = `Target_${cardCounters.targets}`;
+    }
+
+    if (aoeLink.autoApply) {
+      const damMsg = applyDamage(o.id, name, aoeLink.damageBar, thisDamage, aoeLink.zeroHPmarker, aoeLink.removeAtZero);
+      if (damMsg !== '') {
+        const toGM = o.layer === 'gmlayer' || aoeLink.whisperResults;
+        (toGM ? out.gmDamage : out.publicDamage).push(damMsg);
+      }
+    }
+
+    const row = buildSaveRow(
+      o,
+      { name, success, damage: thisDamage, marker, RVI: RVI.join(',') },
+      aoeLink,
+      out.whisperString,
+    );
+    return { row, failed: !success };
+  };
+
   /**
    * Takes the rolled saving throws, works out each target's damage (save rule plus resistances, vulnerabilities and
    * immunities) and pass/fail markers, optionally auto-applies damage and markers, applies any caster condition, and
@@ -6624,207 +6705,49 @@ const SmartAoEMod = (() => {
    * @param {object} aoeLink - AoE link from state.
    */
   const processFinalMessages = function (messages, damageRolls, tokenRolls, aoeLink) {
-    let success, publicOutput, gmOutput;
-    //roll results arrive as arrays (one entry per inline roll in the line). Turn them into numbers before doing maths:
-    //"[5] + 2" used to give "52", and a line with two rolls compared as NaN
-    const lineTotal = (vals) => [vals].flat().reduce((sum, v) => sum + (Number(v) || 0), 0);
-    const firstRoll = (vals) => Number([vals].flat()[0]) || 0;
-    //takes all the rolls that were processed thru the Roll20 die roller for all tokens and formats them.
-    //   then, we will format the final chat output
-    const publicDamageMessages = [];
-    const gmDamageMessages = [];
-    let autoApplyMsg = '';
-    let name; //override for ApplyDamage function
-    let whisperString = '';
-    let atLeastOneFailedSave = false;
-
-    if (aoeLink.whisperAll) {
-      whisperString = aoeLink.whisperString || '';
-    }
+    const whisperString = aoeLink.whisperAll ? aoeLink.whisperString || '' : '';
+    const out = { publicDamage: [], gmDamage: [], whisperString };
 
     attachRollResults(messages, tokenRolls);
 
     // Format rows of output
     const outputNew = buildTitle(aoeLink.cardParameters) + buildDamageRows(damageRolls, aoeLink);
-
     const saveHeaderRow = buildSaveHeaderRow(aoeLink.cardParameters);
 
     //Calculate damage and status markers based on individual saving throws
-    const saveRolls = tokenRolls.map((o) => {
-      let tempDam1, tempDam2;
-      const thisDamage = [];
-      let thisMarker = '';
-      let thisSaveRoll;
-      const RVI = []; //Resistances, Vulnerabilities, Immunities
-      let RVI_string = '';
-
-      tempDam1 = lineTotal(damageRolls[0].result_1);
-
-      const damType1 = aoeLink.damageType1.toLowerCase();
-      const damType2 = aoeLink.damageType2.toLowerCase();
-
-      thisSaveRoll = firstRoll(o.result_1);
-      if (o.roll2x) {
-        RVI.push('A'); //rolling with advantage
-        if (o.result_1[0] >= o.result_2[0]) {
-          o.styled_2 = o.styled_2.replace('color:#000000', 'color:#999999');
-        } else if (o.result_2[0] > o.result_1[0]) {
-          thisSaveRoll = firstRoll(o.result_2);
-          o.styled_1 = o.styled_1.replace('color:#000000', 'color:#999999');
-        }
-      }
-
-      //Account for Vulnerabilities, resistances, and immunities for damage types 1 & 2
-      if (damType1 !== '' && o.vulnerabilities.includes(damType1)) {
-        tempDam1 = applyMathRule(tempDam1, aoeLink.vulnerableRule);
-        pushUniqueElementToArray(RVI, 'V');
-      }
-      if (damType1 !== '' && o.resistances.includes(damType1)) {
-        tempDam1 = applyMathRule(tempDam1, aoeLink.resistanceRule);
-        pushUniqueElementToArray(RVI, 'R');
-      }
-      if (damType1 !== '' && o.immunities.includes(damType1)) {
-        tempDam1 = applyMathRule(tempDam1, aoeLink.immunityRule);
-        pushUniqueElementToArray(RVI, 'I');
-      }
-      if (damageRolls.length > 1) {
-        tempDam2 = lineTotal(damageRolls[1].result_1);
-        if (damType2 !== '' && o.vulnerabilities.includes(damType2)) {
-          tempDam2 = applyMathRule(tempDam2, aoeLink.vulnerableRule);
-          pushUniqueElementToArray(RVI, 'V');
-        }
-        if (damType2 !== '' && o.resistances.includes(damType2)) {
-          tempDam2 = applyMathRule(tempDam2, aoeLink.resistanceRule);
-          pushUniqueElementToArray(RVI, 'R');
-        }
-        if (damType2 !== '' && o.immunities.includes(damType2)) {
-          tempDam2 = applyMathRule(tempDam2, aoeLink.immunityRule);
-          pushUniqueElementToArray(RVI, 'I');
-        }
-      }
-      if (RVI.length > 0) {
-        RVI_string = RVI.join(',');
-      }
-
-      //check save result
-      if (thisSaveRoll >= o.DC) {
-        success = true;
-        tempDam1 = applyMathRule(tempDam1, aoeLink.damageSaveRule);
-
-        thisDamage.push(tempDam1);
-        //check for 2nd damage type
-        if (damageRolls.length > 1) {
-          tempDam2 = applyMathRule(tempDam2, aoeLink.damageSaveRule);
-          thisDamage.push(tempDam2);
-        }
-        if (aoeLink.conditionPass && aoeLink.autoApply) {
-          addStatusMarkers(o.id, aoeLink.conditionPass);
-        }
-        thisMarker = aoeLink.conditionPass;
-      } else {
-        success = false;
-        atLeastOneFailedSave = true;
-        thisDamage.push(tempDam1);
-        if (damageRolls.length > 1) {
-          thisDamage.push(tempDam2);
-        }
-        if (aoeLink.conditionFail && aoeLink.autoApply) {
-          addStatusMarkers(o.id, aoeLink.conditionFail);
-        }
-
-        thisMarker = aoeLink.conditionFail;
-      }
-
-      if (aoeLink.hideNames) {
-        cardCounters.targets += 1;
-        name = `Target_${cardCounters.targets}`;
-      } else {
-        name = o.name;
-      }
-
-      if (aoeLink.autoApply) {
-        const damMsg = applyDamage(
-          o.id,
-          name,
-          aoeLink.damageBar,
-          thisDamage,
-          aoeLink.zeroHPmarker,
-          aoeLink.removeAtZero,
-        );
-        if (damMsg !== '') {
-          if (o.layer === 'gmlayer' || aoeLink.whisperResults) {
-            gmDamageMessages.push(damMsg);
-          } else {
-            publicDamageMessages.push(damMsg);
-          }
-        }
-      }
-
-      return buildSaveRow(
-        o.pic,
-        o.id,
-        o.layer,
-        name,
-        success,
-        o.styled_1,
-        o.styled_2,
-        o.roll2x,
-        thisDamage,
-        aoeLink.autoApply,
-        aoeLink.damageBar,
-        thisMarker,
-        RVI_string,
-        aoeLink.zeroHPmarker,
-        aoeLink.removeAtZero,
-        aoeLink.cardParameters,
-        whisperString,
-        aoeLink.whisperResults,
-      );
-    });
+    const results = tokenRolls.map((o) => resolveTarget(o, damageRolls, aoeLink, out));
+    const saveRolls = results.map((r) => r.row);
 
     //the caster's own marker goes on every time, or with "onFail" only when somebody failed their save
-    if (aoeLink.casterCondition && (!aoeLink.casterConditionOnFail || atLeastOneFailedSave)) {
+    if (aoeLink.casterCondition && (!aoeLink.casterConditionOnFail || results.some((r) => r.failed))) {
       addStatusMarkers(aoeLink.originTokID, aoeLink.casterCondition);
     }
 
+    const toGM = (r) => r.layer === 'gmlayer' || aoeLink.whisperResults;
     const publicSaveRolls = saveRolls
-      .filter((r) => {
-        return r.layer !== 'gmlayer' && !aoeLink.whisperResults;
-      })
-      .map((e) => {
-        return e.output;
-      })
+      .filter((r) => !toGM(r))
+      .map((e) => e.output)
       .join('');
-
     const gmSaveRolls = saveRolls
-      .filter((r) => {
-        return r.layer === 'gmlayer' || aoeLink.whisperResults;
-      })
-      .map((e) => {
-        return e.output;
-      })
+      .filter(toGM)
+      .map((e) => e.output)
       .join('');
 
     const descRow = buildDescRow(aoeLink.cardParameters.descriptiontext, aoeLink.cardParameters);
-
-    publicOutput = outputNew + buildTableBody(saveHeaderRow, publicSaveRolls, descRow, aoeLink.cardParameters);
+    const publicOutput = outputNew + buildTableBody(saveHeaderRow, publicSaveRolls, descRow, aoeLink.cardParameters);
 
     //public output
     sendChat(scriptName, `${whisperString} ${publicOutput}`);
-
-    if (publicDamageMessages.length > 0) {
-      autoApplyMsg = `${whisperString} <br>${publicDamageMessages.join('<br>')}`;
-      sendChat(scriptName, autoApplyMsg);
+    if (out.publicDamage.length > 0) {
+      sendChat(scriptName, `${whisperString} <br>${out.publicDamage.join('<br>')}`);
     }
 
     //GM output
     if (gmSaveRolls) {
-      gmOutput = buildGMOutput(gmSaveRolls, aoeLink.cardParameters);
-      sendChat(scriptName, `/w gm ${gmOutput}`);
+      sendChat(scriptName, `/w gm ${buildGMOutput(gmSaveRolls, aoeLink.cardParameters)}`);
     }
-    if (gmDamageMessages.length > 0) {
-      autoApplyMsg = '/w gm <br>' + gmDamageMessages.join('<br>');
-      sendChat(scriptName, autoApplyMsg);
+    if (out.gmDamage.length > 0) {
+      sendChat(scriptName, '/w gm <br>' + out.gmDamage.join('<br>'));
     }
   };
 
