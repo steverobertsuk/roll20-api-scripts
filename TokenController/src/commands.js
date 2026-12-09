@@ -1,11 +1,14 @@
 import {
-  buildButton,
   buildButtonGrid,
-  buildButtonRow,
+  buildButtonRows,
   buildDivider,
   buildRow,
-  buildSecondaryButton,
   buildSectionLabel,
+  button,
+  buttonLines,
+  CHAT_BODY_PX,
+  primaryButton,
+  VALUE_BUTTON_PX,
   whisper,
   whisperError,
   whisperWarning,
@@ -477,137 +480,148 @@ function menuStatusLine(routeCount) {
   return `<div style="font-size:0.9em">${escapeHtml(text)}</div>`;
 }
 
-// The main menu's route rows have three buttons each; they take more of the
-// row than a single settings button. Open recordings use the same share.
-const MENU_ROUTE_BUTTON_SHARE = 60;
+// Button columns (pixels) of the main menu's route rows: Start, Stop and more.
+// Open recordings use the first column's width.
+const MENU_ROUTE_WIDTHS = [56, 56, 30];
+
+// Columns of the main menu's button grids.
+const MENU_COLUMNS = 3;
 
 /**
- * Returns the main menu's rows of routes, each with Start, Stop and more.
+ * Returns the main menu's route rows, each with Start, Stop and more.
  *
  * @param {object[]} routes Route records.
- * @returns {string[]} HTML lines.
+ * @returns {{label: string, buttons: object[]}[]} Rows for buildButtonRows.
  */
-function menuRouteLines(routes) {
-  if (routes.length === 0) {
-    return [`<div style="font-size:0.9em">${escapeHtml(tr('menu.noRoutes'))}</div>`];
-  }
+function menuRouteRows(routes) {
   return routes.map((route) => {
     const count = tokensOnRoute(route.id).length;
-    const label = count > 0 ? `${route.name} (${count})` : route.name;
-    return buildButtonRow(
-      label,
-      [
-        buildButton(tr('buttons.start'), cmd(`start #${route.id}`)),
-        buildSecondaryButton(tr('buttons.stop'), cmd(`stop #${route.id}`)),
-        buildSecondaryButton('⋯', cmd(`show #${route.id}`)),
+    return {
+      label: count > 0 ? `${route.name} (${count})` : route.name,
+      buttons: [
+        primaryButton(tr('buttons.start'), cmd(`start #${route.id}`)),
+        button(tr('buttons.stop'), cmd(`stop #${route.id}`)),
+        button('⋯', cmd(`show #${route.id}`)),
       ],
-      MENU_ROUTE_BUTTON_SHARE
-    );
+    };
   });
 }
 
 /**
  * Returns the main menu's buttons for making routes.
  *
- * @returns {string[]} Button HTML.
+ * @returns {object[]} Buttons.
  */
 function menuCreateButtons() {
   const name = query(tr('prompts.name'), null);
   return [
-    buildButton(
+    primaryButton(
       tr('buttons.add'),
       cmd(`add ${name} ${query(tr('prompts.code'), null, 'U2R2D2L2')}`)
     ),
-    buildButton(tr('buttons.draw'), cmd(`draw ${name}`)),
-    buildButton(tr('buttons.bounce'), cmd(`bounce ${name}`)),
-    buildButton(tr('buttons.record'), cmd(`record ${name}`)),
-    buildSecondaryButton(tr('buttons.examples'), cmd('examples')),
+    primaryButton(tr('buttons.draw'), cmd(`draw ${name}`)),
+    primaryButton(tr('buttons.bounce'), cmd(`bounce ${name}`)),
+    primaryButton(tr('buttons.record'), cmd(`record ${name}`)),
+    button(tr('buttons.examples'), cmd('examples')),
   ];
 }
 
 /**
  * Returns the main menu's buttons for the selected tokens.
  *
- * @returns {string[]} Button HTML.
+ * @returns {object[]} Buttons.
  */
 function menuSelectedButtons() {
   return ['stop', 'reset', 'lock', 'unlock', 'leader', 'follow', 'unfollow'].map((key) =>
-    buildSecondaryButton(tr(`buttons.${key}`), cmd(key))
+    button(tr(`buttons.${key}`), cmd(key))
   );
 }
 
 /**
  * Returns the main menu's tool buttons: pause or resume, combat, and more.
  *
- * @returns {string[]} Button HTML.
+ * @returns {object[]} Buttons.
  */
 function menuToolButtons() {
   const s = getState();
   const tools = [
     s.paused
-      ? buildButton(tr('buttons.resume'), cmd('resume'))
-      : buildSecondaryButton(tr('buttons.pause'), cmd('pause')),
+      ? primaryButton(tr('buttons.resume'), cmd('resume'))
+      : button(tr('buttons.pause'), cmd('pause')),
   ];
   if (getConfig().combatDetection !== 'tracker') {
     tools.push(
-      buildSecondaryButton(
+      button(
         tr(s.combat.manual ? 'buttons.combatOff' : 'buttons.combatOn'),
         cmd(`combat ${s.combat.manual ? 'off' : 'on'}`)
       )
     );
   }
   tools.push(
-    buildSecondaryButton(tr('buttons.stopAll'), cmd('stop all')),
-    buildSecondaryButton(tr('buttons.settings'), cmd('set')),
-    buildSecondaryButton(tr('buttons.status'), cmd('status')),
-    buildSecondaryButton(tr('buttons.help'), cmd('help'))
+    button(tr('buttons.stopAll'), cmd('stop all')),
+    button(tr('buttons.settings'), cmd('set')),
+    button(tr('buttons.status'), cmd('status')),
+    button(tr('buttons.help'), cmd('help'))
   );
   return tools;
 }
 
 /**
- * Returns the main menu's open recordings, if any.
+ * Returns the main menu's open recordings as rows with an Open button.
  *
- * @returns {string[]} HTML lines.
+ * @returns {{label: string, buttons: object[]}[]} Rows for buildButtonRows.
  */
-function menuRecordingLines() {
-  const recordings = Object.values(getRecordings());
-  if (recordings.length === 0) {
-    return [];
-  }
-  return [
-    buildSectionLabel(tr('menu.recordings')),
-    ...recordings.map((rec) =>
-      buildButtonRow(
-        rec.name,
-        buildButton(tr('buttons.open'), cmd(`record #${rec.id}`)),
-        MENU_ROUTE_BUTTON_SHARE / 3
-      )
-    ),
-  ];
+function menuRecordingRows() {
+  return Object.values(getRecordings()).map((rec) => ({
+    label: rec.name,
+    buttons: [primaryButton(tr('buttons.open'), cmd(`record #${rec.id}`))],
+  }));
 }
 
 /**
- * Shows the main menu.
+ * Shows the main menu. Every button in it has one height, worked out from
+ * the longest label in the card.
  *
  * @param {string|null} playerId Player ID, or null for every GM.
  * @returns {void}
  */
 export function showMainMenu(playerId) {
   const routes = listRoutes();
-  const lines = [
+  const routeRows = menuRouteRows(routes);
+  const recordingRows = menuRecordingRows();
+  const grids = [menuCreateButtons(), menuSelectedButtons(), menuToolButtons()];
+  const lines = Math.max(
+    buttonLines(grids.flat(), CHAT_BODY_PX / MENU_COLUMNS),
+    ...MENU_ROUTE_WIDTHS.map((w, i) =>
+      buttonLines(
+        [...routeRows, ...recordingRows].map((r) => r.buttons[i]),
+        w
+      )
+    )
+  );
+  const [create, selected, tools] = grids.map((list) =>
+    buildButtonGrid(list, MENU_COLUMNS, { lines })
+  );
+  const body = [
     menuStatusLine(routes.length),
     buildSectionLabel(tr('menu.routes')),
-    ...menuRouteLines(routes),
+    routeRows.length > 0
+      ? buildButtonRows(routeRows, { widths: MENU_ROUTE_WIDTHS, lines })
+      : `<div style="font-size:0.9em">${escapeHtml(tr('menu.noRoutes'))}</div>`,
     buildSectionLabel(tr('menu.create')),
-    buildButtonGrid(menuCreateButtons(), 3),
+    create,
     buildSectionLabel(tr('menu.selected')),
-    buildButtonGrid(menuSelectedButtons(), 3),
+    selected,
     buildSectionLabel(tr('menu.tools')),
-    buildButtonGrid(menuToolButtons(), 3),
-    ...menuRecordingLines(),
+    tools,
   ];
-  whisper(playerId, `${SCRIPT_NAME} v${SCRIPT_VERSION}`, lines);
+  if (recordingRows.length > 0) {
+    body.push(
+      buildSectionLabel(tr('menu.recordings')),
+      buildButtonRows(recordingRows, { widths: [MENU_ROUTE_WIDTHS[0]], lines })
+    );
+  }
+  whisper(playerId, `${SCRIPT_NAME} v${SCRIPT_VERSION}`, body);
 }
 
 /**
@@ -627,101 +641,143 @@ function cellSizeText(grid) {
 }
 
 /**
- * Shows a route's details and controls.
+ * Returns a route card's option rows, each with a button to change it.
+ *
+ * @param {object} route Route record.
+ * @returns {{label: string, buttons: object[]}[]} Rows for buildButtonRows.
+ */
+function routeOptionRows(route) {
+  const ref = `#${route.id}`;
+  const rows = [];
+  if (route.kind !== ROUTE_KIND_AREA) {
+    rows.push({
+      label: tr('route.mode'),
+      buttons: [
+        button(
+          tr(`values.mode.${route.mode}`),
+          cmd(`route ${ref} mode ${query(tr('route.mode'), ROUTE_MODE_OPTIONS)}`)
+        ),
+      ],
+    });
+  }
+  rows.push(
+    {
+      label: tr('route.interval'),
+      buttons: [
+        button(
+          route.interval ? tr('values.ms', { ms: route.interval }) : tr('values.default'),
+          cmd(`route ${ref} interval ${query(tr('prompts.interval'), null, route.interval || 0)}`)
+        ),
+      ],
+    },
+    {
+      label: tr('route.maxTokens'),
+      buttons: [
+        button(
+          route.maxTokens ? String(route.maxTokens) : tr('values.noLimit'),
+          cmd(`route ${ref} max ${query(tr('prompts.maxTokens'), null, route.maxTokens || 0)}`)
+        ),
+      ],
+    },
+    {
+      label: tr('route.randomStart'),
+      buttons: [
+        button(
+          tr(route.randomStart ? 'values.on' : 'values.off'),
+          cmd(`route ${ref} random ${route.randomStart ? 'off' : 'on'}`)
+        ),
+      ],
+    },
+    {
+      label: tr('route.walls'),
+      buttons: [
+        button(
+          route.walls
+            ? tr(`values.wallMode.${route.walls}`)
+            : `${tr('values.default')} (${tr('values.wallMode.' + getConfig().wallMode)})`,
+          cmd(`route ${ref} walls ${query(tr('route.walls'), ['default', ...WALL_MODE_OPTIONS])}`)
+        ),
+      ],
+    },
+    {
+      label: tr('route.start'),
+      buttons: [
+        route.start
+          ? button(tr('buttons.clearStart'), cmd(`route ${ref} start clear`))
+          : button(tr('buttons.setStart'), cmd(`route ${ref} start set`)),
+      ],
+    }
+  );
+  return rows;
+}
+
+/**
+ * Returns a route card's action buttons.
+ *
+ * @param {object} route Route record.
+ * @returns {object[]} Buttons.
+ */
+function routeActionButtons(route) {
+  const ref = `#${route.id}`;
+  return [
+    primaryButton(tr('buttons.start'), cmd(`start ${ref}`)),
+    button(tr('buttons.stop'), cmd(`stop ${ref}`)),
+    button(tr('buttons.reset'), cmd(`reset ${ref}`)),
+    route.kind === ROUTE_KIND_CODE
+      ? button(
+          tr('buttons.edit'),
+          cmd(`edit ${ref} ${query(tr('prompts.code'), null, route.code)}`)
+        )
+      : null,
+    button(
+      tr('buttons.rename'),
+      cmd(`rename ${ref} ${query(tr('prompts.newName'), null, route.name)}`)
+    ),
+    button(tr('buttons.copy'), cmd(`copy ${ref} ${query(tr('prompts.newName'), null)}`)),
+    button(tr('buttons.export'), cmd(`export ${ref}`)),
+    button(tr('buttons.remove'), cmd(`remove ${ref}`)),
+    button(tr('buttons.menu'), cmd('')),
+  ].filter(Boolean);
+}
+
+// Columns of the route card's action grid and the recording card's arrows.
+const CARD_COLUMNS = 3;
+
+/**
+ * Shows a route's details and controls. Every button in the card has one
+ * height, worked out from the longest label.
  *
  * @param {string} playerId Player ID.
  * @param {object} route Route record.
  * @returns {void}
  */
 function showRoute(playerId, route) {
-  const ref = `#${route.id}`;
   const tokens = tokensOnRoute(route.id).map(
     (id) => getObj('graphic', id) || { id, get: () => id }
   );
-  const area = route.kind === ROUTE_KIND_AREA;
-  const lines = [
+  const rows = routeOptionRows(route);
+  const actions = routeActionButtons(route);
+  const lines = Math.max(
+    buttonLines(
+      rows.map((r) => r.buttons[0]),
+      VALUE_BUTTON_PX
+    ),
+    buttonLines(actions, CHAT_BODY_PX / CARD_COLUMNS)
+  );
+  whisper(playerId, route.name, [
     buildRow(tr('route.path'), `<code>${escapeHtml(describeRoute(route))}</code>`),
-    area
-      ? ''
-      : buildButtonRow(
-          tr('route.mode'),
-          buildSecondaryButton(
-            tr(`values.mode.${route.mode}`),
-            cmd(`route ${ref} mode ${query(tr('route.mode'), ROUTE_MODE_OPTIONS)}`)
-          )
-        ),
-    buildButtonRow(
-      tr('route.interval'),
-      buildSecondaryButton(
-        route.interval ? tr('values.ms', { ms: route.interval }) : tr('values.default'),
-        cmd(`route ${ref} interval ${query(tr('prompts.interval'), null, route.interval || 0)}`)
-      )
-    ),
-    buildButtonRow(
-      tr('route.maxTokens'),
-      buildSecondaryButton(
-        route.maxTokens ? String(route.maxTokens) : tr('values.noLimit'),
-        cmd(`route ${ref} max ${query(tr('prompts.maxTokens'), null, route.maxTokens || 0)}`)
-      )
-    ),
-    buildButtonRow(
-      tr('route.randomStart'),
-      buildSecondaryButton(
-        tr(route.randomStart ? 'values.on' : 'values.off'),
-        cmd(`route ${ref} random ${route.randomStart ? 'off' : 'on'}`)
-      )
-    ),
-    buildButtonRow(
-      tr('route.walls'),
-      buildSecondaryButton(
-        route.walls
-          ? tr(`values.wallMode.${route.walls}`)
-          : `${tr('values.default')} (${tr('values.wallMode.' + getConfig().wallMode)})`,
-        cmd(`route ${ref} walls ${query(tr('route.walls'), ['default', ...WALL_MODE_OPTIONS])}`)
-      )
-    ),
-    buildButtonRow(
-      tr('route.start'),
-      route.start
-        ? buildSecondaryButton(tr('buttons.clearStart'), cmd(`route ${ref} start clear`))
-        : buildSecondaryButton(tr('buttons.setStart'), cmd(`route ${ref} start set`))
-    ),
+    buildButtonRows(rows, { lines }),
     buildRow(
       tr('route.tokens'),
       escapeHtml(tokens.length > 0 ? namesOf(tokens) : tr('values.none'))
     ),
     buildDivider(),
-    buildButtonGrid(
-      [
-        buildButton(tr('buttons.start'), cmd(`start ${ref}`)),
-        buildSecondaryButton(tr('buttons.stop'), cmd(`stop ${ref}`)),
-        buildSecondaryButton(tr('buttons.reset'), cmd(`reset ${ref}`)),
-        route.kind === ROUTE_KIND_CODE
-          ? buildSecondaryButton(
-              tr('buttons.edit'),
-              cmd(`edit ${ref} ${query(tr('prompts.code'), null, route.code)}`)
-            )
-          : '',
-        buildSecondaryButton(
-          tr('buttons.rename'),
-          cmd(`rename ${ref} ${query(tr('prompts.newName'), null, route.name)}`)
-        ),
-        buildSecondaryButton(
-          tr('buttons.copy'),
-          cmd(`copy ${ref} ${query(tr('prompts.newName'), null)}`)
-        ),
-        buildSecondaryButton(tr('buttons.export'), cmd(`export ${ref}`)),
-        buildSecondaryButton(tr('buttons.remove'), cmd(`remove ${ref}`)),
-        buildSecondaryButton(tr('buttons.menu'), cmd('')),
-      ],
-      3
-    ),
-  ];
-  whisper(playerId, route.name, lines);
+    buildButtonGrid(actions, CARD_COLUMNS, { lines }),
+  ]);
 }
 
 /**
- * Shows a recording's controls.
+ * Shows a recording's controls. Every button in the card has one height.
  *
  * @param {string} playerId Player ID.
  * @param {object} recording Recording record.
@@ -732,63 +788,78 @@ function showRecording(playerId, recording) {
   const step = getConfig().buttonStep;
   const token = getObj('graphic', recording.tokenId);
   const moves = recording.entries.length - 1;
-  const dirButton = (dir) => buildButton(dir, cmd(`record ${ref} ${dir} ${step}`));
-  const waitButton = buildSecondaryButton(tr('buttons.wait'), cmd(`record ${ref} W`));
-  const lines = [
-    `<div style="font-size:0.9em">${escapeHtml(tr('record.intro', { token: tokenLabel(token, recording.tokenId), count: moves }))}</div>`,
-    buildButtonGrid(
-      [
-        dirButton('UL'),
-        dirButton('U'),
-        dirButton('UR'),
-        dirButton('L'),
-        waitButton,
-        dirButton('R'),
-        dirButton('DL'),
-        dirButton('D'),
-        dirButton('DR'),
-      ],
-      3
-    ),
-    buildButtonRow(
-      tr('settings.buttonStep.label'),
-      buildSecondaryButton(
+  const dirButton = (dir) => primaryButton(dir, cmd(`record ${ref} ${dir} ${step}`));
+  const arrows = [
+    dirButton('UL'),
+    dirButton('U'),
+    dirButton('UR'),
+    dirButton('L'),
+    button(tr('buttons.wait'), cmd(`record ${ref} W`)),
+    dirButton('R'),
+    dirButton('DL'),
+    dirButton('D'),
+    dirButton('DR'),
+  ];
+  const stepRow = {
+    label: tr('settings.buttonStep.label'),
+    buttons: [
+      button(
         String(step),
         cmd(`set buttonStep ${query(tr('settings.buttonStep.label'), null, step)}`)
-      )
-    ),
-    buildDivider(),
-    buildButtonGrid([
-      buildSecondaryButton(tr('buttons.stealth'), cmd(`record ${ref} S`)),
-      buildSecondaryButton(tr('buttons.undo'), cmd(`record ${ref} undo`)),
-      buildButton(tr('buttons.save'), cmd(`record ${ref} save`)),
-      buildSecondaryButton(tr('buttons.cancel'), cmd(`record ${ref} cancel`)),
-    ]),
+      ),
+    ],
+  };
+  const actions = [
+    button(tr('buttons.stealth'), cmd(`record ${ref} S`)),
+    button(tr('buttons.undo'), cmd(`record ${ref} undo`)),
+    primaryButton(tr('buttons.save'), cmd(`record ${ref} save`)),
+    button(tr('buttons.cancel'), cmd(`record ${ref} cancel`)),
   ];
-  whisper(playerId, tr('record.title', { name: recording.name }), lines);
+  const lines = Math.max(
+    buttonLines(arrows, CHAT_BODY_PX / CARD_COLUMNS),
+    buttonLines(stepRow.buttons, VALUE_BUTTON_PX),
+    buttonLines(actions, CHAT_BODY_PX / 2)
+  );
+  whisper(playerId, tr('record.title', { name: recording.name }), [
+    `<div style="font-size:0.9em">${escapeHtml(tr('record.intro', { token: tokenLabel(token, recording.tokenId), count: moves }))}</div>`,
+    buildButtonGrid(arrows, CARD_COLUMNS, { lines }),
+    buildButtonRows([stepRow], { lines }),
+    buildDivider(),
+    buildButtonGrid(actions, 2, { lines }),
+  ]);
 }
 
 /**
- * Shows every setting with a button to change it.
+ * Shows every setting with a button to change it. Every button in the card
+ * has one width and one height, worked out from the longest value.
  *
  * @param {string} playerId Player ID.
  * @returns {void}
  */
 function showSettings(playerId) {
   const config = getConfig();
-  const lines = SETTING_ROWS.map((row) => {
+  const rows = SETTING_ROWS.map((row) => {
     const label = tr(`settings.${row.key}.label`);
     const options = row.key === 'language' ? SUPPORTED_LOCALES : row.options || null;
-    return buildButtonRow(
+    return {
       label,
-      buildSecondaryButton(
-        formatValue(row.key, config[row.key]),
-        cmd(`set ${row.key} ${query(label, options, config[row.key])}`)
-      )
-    );
+      buttons: [
+        button(
+          formatValue(row.key, config[row.key]),
+          cmd(`set ${row.key} ${query(label, options, config[row.key])}`)
+        ),
+      ],
+    };
   });
-  lines.push(buildDivider(), buildButtonGrid([buildSecondaryButton(tr('buttons.menu'), cmd(''))]));
-  whisper(playerId, tr('titles.settings'), lines);
+  const lines = buttonLines(
+    rows.map((r) => r.buttons[0]),
+    VALUE_BUTTON_PX
+  );
+  whisper(playerId, tr('titles.settings'), [
+    buildButtonRows(rows, { lines }),
+    buildDivider(),
+    buildButtonGrid([button(tr('buttons.menu'), cmd(''))], 2, { lines }),
+  ]);
 }
 
 /**
@@ -1173,7 +1244,7 @@ function commandRemove(msg, words) {
   if (!confirmed) {
     whisper(msg.playerid, SCRIPT_NAME, [
       `<div>${escapeHtml(tr('messages.confirmRemove', { name: route.name, count: tokensOnRoute(route.id).length }))}</div>`,
-      buildButtonGrid([buildButton(tr('buttons.confirm'), cmd(`remove #${route.id} confirm`))]),
+      buildButtonGrid([primaryButton(tr('buttons.confirm'), cmd(`remove #${route.id} confirm`))]),
     ]);
     return;
   }

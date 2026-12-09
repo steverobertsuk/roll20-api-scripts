@@ -3,14 +3,7 @@
 // House pattern for MidNiteShadow7's Mods: the ready card is off by default,
 // with Menu, Help, Settings and Hide-at-load buttons.
 
-import {
-  buildButton,
-  buildButtonGrid,
-  buildLine,
-  buildNote,
-  buildSecondaryButton,
-  whisper,
-} from './chat.js';
+import { buildButtonGrid, buildLine, buildNote, button, primaryButton, whisper } from './chat.js';
 import { COMMAND, HANDOUT_HELP_NAME, SCRIPT_NAME, SCRIPT_VERSION } from './constants.js';
 import { t } from './i18n.js';
 import { getConfig, getState } from './state.js';
@@ -31,12 +24,12 @@ function tr(key, vars) {
  * Returns a button that opens the Help handout, or runs `help` when the
  * handout is missing.
  *
- * @returns {string} HTML anchor.
+ * @returns {object} Button.
  */
 function helpButton() {
   const handout = findObjs({ _type: 'handout', name: HANDOUT_HELP_NAME })[0];
   const target = handout ? `http://journal.roll20.net/handout/${handout.id}` : `${COMMAND} help`;
-  return buildSecondaryButton(tr('buttons.help'), target);
+  return button(tr('buttons.help'), target);
 }
 
 /**
@@ -49,10 +42,10 @@ export function buildReadyBody() {
     `<div>${escapeHtml(tr('ready.body', { version: SCRIPT_VERSION }))}</div>`,
     buildButtonGrid(
       [
-        buildButton(tr('buttons.menu'), COMMAND),
+        primaryButton(tr('buttons.menu'), COMMAND),
         helpButton(),
-        buildSecondaryButton(tr('buttons.settings'), `${COMMAND} set`),
-        buildSecondaryButton(tr('buttons.hideReady'), `${COMMAND} set showReadyMessage off`),
+        button(tr('buttons.settings'), `${COMMAND} set`),
+        button(tr('buttons.hideReady'), `${COMMAND} set showReadyMessage off`),
       ],
       2
     ),
@@ -70,10 +63,10 @@ export function buildWelcomeBody() {
     `<div>${escapeHtml(tr('messages.readyHint'))}</div>`,
     buildButtonGrid(
       [
-        buildButton(tr('buttons.menu'), COMMAND),
-        buildButton(tr('buttons.examples'), `${COMMAND} examples`),
+        primaryButton(tr('buttons.menu'), COMMAND),
+        primaryButton(tr('buttons.examples'), `${COMMAND} examples`),
         helpButton(),
-        buildSecondaryButton(tr('buttons.settings'), `${COMMAND} set`),
+        button(tr('buttons.settings'), `${COMMAND} set`),
       ],
       2
     ),

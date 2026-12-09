@@ -1030,12 +1030,24 @@ test('every button fills a table cell, so buttons line up and share a size', () 
     }
   }
   assert.ok(buttons > 60, `only ${buttons} buttons checked`);
-  // Settings: every button has the same width, so they form one column
+  // Settings: every value button has one fixed width (one column), every
+  // button in the card one height, and long values wrap, never cut short
   api.command('!tokencontroller set');
   const settings = api.chat.at(-1).text;
   const widths = new Set(
-    [...settings.matchAll(/<td style="[^"]*width:([\d.]+%)"><a /g)].map((m) => m[1])
+    [...settings.matchAll(/<td style="[^"]*width:(\d+px)"><a /g)].map((m) => m[1])
   );
-  assert.deepEqual([...widths], ['44.00%']);
+  assert.deepEqual([...widths], ['120px']);
+  const heights = new Set(
+    [...settings.matchAll(/<td[^>]*style="[^"]*height:([\d.]+em)[^"]*"><a /g)].map((m) => m[1])
+  );
+  assert.equal(heights.size, 1, `one height: ${[...heights]}`);
+  assert.doesNotMatch(settings, /…|text-overflow|white-space:nowrap/);
+  // The main menu: one height for every button
+  api.command('!tokencontroller');
+  const menuHeights = new Set(
+    [...api.chat.at(-1).text.matchAll(/<td[^>]*style="[^"]*height:([\d.]+em)/g)].map((m) => m[1])
+  );
+  assert.equal(menuHeights.size, 1, `one height: ${[...menuHeights]}`);
   assertNoErrors(api);
 });

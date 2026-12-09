@@ -5,7 +5,7 @@
  * Name: TokenController
  * Script: TokenController.js
  * Version: 5.1.0
- * Built: 2026-12-09T15:25:05.340Z
+ * Built: 2026-12-09T16:12:54.186Z
  */
 const TokenControllerMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const TokenControllerMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TokenController';
   const SCRIPT_VERSION = '5.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T15:25:05.340Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T16:12:54.186Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -538,61 +538,26 @@ const TokenControllerMod = (() => {
     'font-size:0.92em',
   ].join(';');
 
-  // A button's look (colours, border, corners, text size). Both kinds have the
-  // same width of border, so they are the same height.
-  const BUTTON_LOOK = [
-    `background:${COLOR_BUTTON_BG}`,
-    `color:${COLOR_BUTTON_TEXT}`,
-    `border:1px solid ${COLOR_BUTTON_BG}`,
-    'border-radius:3px',
-    'font-size:0.9em',
-  ].join(';');
+  // Aligned buttons (house rule, 2026-12-09; method from Blood and Honor 1.1.0):
+  // every button in a grid or a column of rows has the same width and height
+  // and lines up with its neighbours. The button is drawn by its table cell,
+  // so all cells of a row share one height; widths are fixed, so labels wrap
+  // instead of widening a button (never cut short); and the height is set from
+  // the longest label, so a wrapped label does not leave the others shorter.
 
-  const BUTTON_SECONDARY_LOOK = [
-    `background:${COLOR_BUTTON_ALT_BG}`,
-    `color:${COLOR_TEXT}`,
-    `border:1px solid ${COLOR_BUTTON_ALT_BORDER}`,
-    'border-radius:3px',
-    'font-size:0.9em',
-  ].join(';');
+  // Usable width of a chat card's body, and a character's width at the
+  // buttons' font size, used to guess how many lines a label needs.
+  const CHAT_BODY_PX = 250;
+  const CHAR_PX = 6.5;
+  const BUTTON_LINE_EM = 1.35;
+  const BUTTON_CELL_PAD_EM = 0.45;
 
-  const BUTTON_TEXT_COLOR = {
-    [BUTTON_LOOK]: COLOR_BUTTON_TEXT,
-    [BUTTON_SECONDARY_LOOK]: COLOR_TEXT,
-  };
+  // The width of the button column in rows of a label and a button.
+  const VALUE_BUTTON_PX = 120;
 
-  // How a button sits on its own in a line of text.
-  const BUTTON_INLINE_LAYOUT =
-    'padding:2px 7px;text-decoration:none;display:inline-block;margin:1px 2px';
-
-  const BUTTON_STYLE = `${BUTTON_LOOK};${BUTTON_INLINE_LAYOUT}`;
-  const BUTTON_SECONDARY_STYLE = `${BUTTON_SECONDARY_LOOK};${BUTTON_INLINE_LAYOUT}`;
-
-  // Buttons in a grid or a row: each table cell is the button (it carries the
-  // look), so every button in a table row is as tall as the tallest, and its
-  // width comes from the cell, never from its text. Long labels wrap inside.
+  // Rows and grids use the same spacing, so their buttons share a right-hand edge.
   const BUTTON_TABLE_STYLE =
     'width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0;border:none';
-  const BUTTON_CELL_LAYOUT = 'padding:0;text-align:center;vertical-align:middle';
-  // Roll20 gives chat links its own button look (pink, white border) unless the
-  // link sets its own, so the link is made see-through over the cell's look.
-  const BUTTON_ANCHOR_LAYOUT = [
-    'display:block',
-    'background:transparent',
-    'border:none',
-    'border-radius:0',
-    'margin:0',
-    'padding:2px 4px',
-    'font-weight:normal',
-    'text-decoration:none',
-    'overflow-wrap:anywhere',
-  ].join(';');
-
-  // The share of a label-and-button row that its buttons take. Every such row
-  // in a card uses the same share, so the buttons form one straight column.
-  const ROW_BUTTON_SHARE = 44;
-
-  const BUTTON_PATTERN = /^<a href="([^"]*)" style="([^"]*)">([\s\S]*)<\/a>$/;
 
   // Matches the section headings of the Help and Command Deck handouts.
   const SECTION_LABEL_STYLE = [
@@ -719,72 +684,110 @@ const TokenControllerMod = (() => {
   }
 
   /**
-   * Builds a primary action button.
+   * Describes a button for buildButtonGrid and buildButtonRows.
    *
-   * @param {string} label Button label.
-   * @param {string} command Chat command the button runs.
-   * @returns {string} HTML anchor.
+   * @param {string} label Button label (escaped when drawn).
+   * @param {string} command Chat command or link the button runs.
+   * @param {{primary?: boolean}} [options] Main colour (blue) rather than the plain one.
+   * @returns {{label: string, command: string, primary: boolean}} Button.
    */
-  function buildButton(label, command) {
-    return `<a href="${escapeHtml(command)}" style="${BUTTON_STYLE}">${escapeHtml(label)}</a>`;
+  function button(label, command, options = {}) {
+    return { label: String(label), command, primary: Boolean(options.primary) };
   }
 
   /**
-   * Builds a secondary action button.
+   * Describes a button in the main colour (blue).
    *
-   * @param {string} label Button label.
-   * @param {string} command Chat command the button runs.
-   * @returns {string} HTML anchor.
+   * @param {string} label Button label (escaped when drawn).
+   * @param {string} command Chat command or link the button runs.
+   * @returns {{label: string, command: string, primary: boolean}} Button.
    */
-  function buildSecondaryButton(label, command) {
-    return `<a href="${escapeHtml(command)}" style="${BUTTON_SECONDARY_STYLE}">${escapeHtml(label)}</a>`;
+  function primaryButton(label, command) {
+    return button(label, command, { primary: true });
   }
 
   /**
-   * Turns a button from buildButton or buildSecondaryButton into a table cell
-   * that is the button: the cell carries the look and the link fills it.
+   * Guesses how many lines the longest label needs in a button of a given width.
    *
-   * @param {string} button Button HTML.
-   * @param {string} [attrs=''] Extra cell attributes, such as colspan.
-   * @param {string} [width=''] CSS width of the cell.
+   * @param {Array<object|null|undefined|''>} buttons Buttons from button(); empty items are skipped.
+   * @param {number} widthPx Button width in pixels.
+   * @returns {number} Lines, at least 1.
+   */
+  function buttonLines(buttons, widthPx) {
+    const perLine = Math.max(3, Math.floor((widthPx - 10) / CHAR_PX));
+    const lengths = buttons.filter(Boolean).map((b) => b.label.length);
+    return Math.max(1, ...lengths.map((n) => Math.ceil(n / perLine)));
+  }
+
+  /**
+   * Draws one button as a table cell. Roll20 gives chat links its own button
+   * look (pink, white border) unless the link sets its own, so the link is
+   * see-through over the cell's look.
+   *
+   * @param {object} b Button from button().
+   * @param {{lines: number, width?: string, colspan?: number}} layout Height in lines, width and span.
    * @returns {string} HTML table cell.
    */
-  function buttonCell(button, attrs = '', width = '') {
-    const widthStyle = width ? `;width:${width}` : '';
-    const match = BUTTON_PATTERN.exec(button);
-    const look = match ? match[2].replace(`;${BUTTON_INLINE_LAYOUT}`, '') : '';
-    if (!match || !BUTTON_TEXT_COLOR[look]) {
-      return `<td${attrs} style="${BUTTON_CELL_LAYOUT}${widthStyle}">${button}</td>`;
-    }
-    const [, href, , label] = match;
-    const anchor = `<a href="${href}" style="${BUTTON_ANCHOR_LAYOUT};color:${BUTTON_TEXT_COLOR[look]}">${label}</a>`;
-    return `<td${attrs} style="${look};${BUTTON_CELL_LAYOUT}${widthStyle}">${anchor}</td>`;
+  function buttonCell(b, { lines, width = '', colspan = 1 }) {
+    const height = (lines * BUTTON_LINE_EM * 0.9 + BUTTON_CELL_PAD_EM).toFixed(2);
+    const cell = [
+      `background:${b.primary ? COLOR_BUTTON_BG : COLOR_BUTTON_ALT_BG}`,
+      `border:1px solid ${b.primary ? COLOR_BUTTON_BG : COLOR_BUTTON_ALT_BORDER}`,
+      'border-radius:3px',
+      'padding:0',
+      'text-align:center',
+      'vertical-align:middle',
+      `height:${height}em`,
+      width ? `width:${width}` : '',
+    ]
+      .filter(Boolean)
+      .join(';');
+    const anchor = [
+      `color:${b.primary ? COLOR_BUTTON_TEXT : COLOR_TEXT}`,
+      'background:transparent',
+      'border:none',
+      'border-radius:0',
+      'margin:0',
+      'display:block',
+      'padding:1px 4px',
+      'font-weight:normal',
+      'text-decoration:none',
+      'font-size:0.9em',
+      `line-height:${BUTTON_LINE_EM}`,
+      'white-space:normal',
+      'overflow-wrap:anywhere',
+    ].join(';');
+    const span = colspan > 1 ? ` colspan="${colspan}"` : '';
+    return `<td${span} style="${cell}"><a href="${escapeHtml(b.command)}" style="${anchor}">${escapeHtml(b.label)}</a></td>`;
   }
 
   /**
-   * Lays buttons out in equal columns, each button filling its cell, and every
-   * button in a row as tall as the tallest. A button left over on its own on
-   * the last row takes the whole row.
+   * Lays buttons out in equal columns, every button the same size. A single
+   * button left over on the last row takes the whole row; other short rows
+   * keep the column widths.
    *
-   * @param {string[]} buttons Button HTML; empty items are skipped.
+   * @param {Array<object|null|undefined|''>} buttons Buttons from button(); empty items are skipped.
    * @param {number} [columns=2] Buttons per row.
+   * @param {{widthPx?: number, lines?: number}} [layout] Width the grid has, and a height in lines
+   *   (worked out from the labels when left out; pass one to share a height across a card).
    * @returns {string} HTML table, or an empty string when there are no buttons.
    */
-  function buildButtonGrid(buttons, columns = 2) {
+  function buildButtonGrid(buttons, columns = 2, layout = {}) {
     const list = buttons.filter(Boolean);
     if (list.length === 0) {
       return '';
     }
+    const lines = layout.lines || buttonLines(list, (layout.widthPx || CHAT_BODY_PX) / columns);
     const width = `${(100 / columns).toFixed(2)}%`;
     const rows = [];
     for (let i = 0; i < list.length; i += columns) {
       const row = list.slice(i, i + columns);
       if (row.length === 1 && columns > 1) {
-        rows.push(`<tr>${buttonCell(row[0], ` colspan="${columns}"`)}</tr>`);
+        rows.push(`<tr>${buttonCell(row[0], { lines, colspan: columns })}</tr>`);
         continue;
       }
-      const cells = row.map((button) => buttonCell(button, '', width));
-      for (let j = row.length; j < columns; j++) {
+      const cells = row.map((b) => buttonCell(b, { lines, width }));
+      while (cells.length < columns) {
         cells.push(`<td style="width:${width}"></td>`);
       }
       rows.push(`<tr>${cells.join('')}</tr>`);
@@ -793,25 +796,48 @@ const TokenControllerMod = (() => {
   }
 
   /**
-   * Builds a row with a label on the left and one or more buttons on the
-   * right. The buttons take a fixed share of the row, split equally, so in
-   * every row of a card they have the same width and the same right edge. Long
-   * labels wrap inside the button instead of widening it.
+   * Builds rows of a label (and an optional value) with buttons in fixed-width
+   * columns at the right-hand edge, so the buttons of every row form straight
+   * columns of one width and height. A row may leave a column empty.
    *
-   * @param {string} label Label text (escaped).
-   * @param {string|string[]} buttons Button HTML; empty items are skipped.
-   * @param {number} [share=ROW_BUTTON_SHARE] Percent of the row for the buttons.
+   * @param {Array<{label: string, value?: string, buttons?: Array<object|null|undefined|''>}>} rows
+   *   Rows: label text (escaped), trusted value HTML, buttons from button().
+   * @param {{widths?: number[], valuePx?: number, lines?: number}} [layout] Button column widths in pixels,
+   *   the value column's width (0 for none) and a height in lines (worked out from the labels when left out).
    * @returns {string} HTML table.
    */
-  function buildButtonRow(label, buttons, share = ROW_BUTTON_SHARE) {
-    const list = (Array.isArray(buttons) ? buttons : [buttons]).filter(Boolean);
-    const width = `${(share / Math.max(list.length, 1)).toFixed(2)}%`;
-    return [
-      `<table style="${BUTTON_TABLE_STYLE}"><tr>`,
-      `<td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;padding:0 2px 0 0;overflow-wrap:anywhere">${escapeHtml(label)}</td>`,
-      ...list.map((button) => buttonCell(button, '', width)),
-      '</tr></table>',
-    ].join('');
+  function buildButtonRows(rows, layout = {}) {
+    const widths = layout.widths || [VALUE_BUTTON_PX];
+    const valuePx = layout.valuePx || 0;
+    const lines =
+      layout.lines ||
+      Math.max(
+        1,
+        ...widths.map((w, i) =>
+          buttonLines(
+            rows.map((r) => (r.buttons || [])[i]),
+            w
+          )
+        )
+      );
+    const body = rows.map((row) => {
+      const cells = [
+        `<td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;padding:0 4px 0 0;overflow-wrap:anywhere">${escapeHtml(row.label)}</td>`,
+      ];
+      if (valuePx) {
+        cells.push(
+          `<td style="width:${valuePx}px;text-align:right;vertical-align:middle;padding:0 6px 0 0">${row.value || ''}</td>`
+        );
+      }
+      widths.forEach((w, i) => {
+        const b = (row.buttons || [])[i];
+        cells.push(
+          b ? buttonCell(b, { lines, width: `${w}px` }) : `<td style="width:${w}px;padding:0"></td>`
+        );
+      });
+      return `<tr>${cells.join('')}</tr>`;
+    });
+    return `<table style="${BUTTON_TABLE_STYLE}">${body.join('')}</table>`;
   }
 
   /**
@@ -19517,15 +19543,13 @@ const TokenControllerMod = (() => {
     btnDarkLook: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};border-radius:3px;font-size:0.9em;`,
     // A button that fills its table cell: same width as the others in its column.
     btnFill: 'display:block;text-align:center;padding:3px 6px;text-decoration:none;',
-    // A link that fills a grid cell: see-through, so the cell's look shows.
-    btnClear: 'background:transparent;border:none;border-radius:0;margin:0;',
-    // Grid of buttons: each cell is the button, so all in a row share one height.
-    btnGrid:
-      'width:100%;border-collapse:separate;border-spacing:4px;table-layout:fixed;margin:0;border:none;',
-    btnCell: 'padding:0;text-align:center;vertical-align:middle;',
     section: `background:${COLOR_HEADER_BG};color:${COLOR_ACCENT};padding:4px 8px;font-variant:small-caps;font-weight:bold;letter-spacing:0.05em;border-left:3px solid ${COLOR_ACCENT};margin:12px 0 4px 0;`,
     desc: `color:${COLOR_MUTED};font-size:0.85em;margin:0 0 4px 8px;`,
   };
+
+  // The Command Deck's button grids: columns, and the usable width of a handout.
+  const DECK_COLUMNS = 3;
+  const HANDOUT_BODY_PX = 460;
 
   /**
    * Builds a table.
@@ -19630,40 +19654,6 @@ const TokenControllerMod = (() => {
   }
 
   /**
-   * Lays handout buttons out in equal columns. Each cell is the button (it
-   * carries the look), so every button in a row is as tall as the tallest and
-   * as wide as its column, whatever its label. A button left on its own on the
-   * last row takes the whole row.
-   *
-   * @param {{href: string, label: string, dark: boolean}[]} buttons Escaped link and label.
-   * @param {number} [columns=3] Buttons per row.
-   * @returns {string} HTML table.
-   */
-  function handoutButtonGrid(buttons, columns = 3) {
-    const width = `${(100 / columns).toFixed(2)}%`;
-    const cell = ({ href, label, dark }, attrs, cellWidth) => {
-      const look = dark ? STYLE.btnDarkLook : STYLE.btnLook;
-      const color = dark ? COLOR_TEXT : COLOR_BUTTON_TEXT;
-      const widthStyle = cellWidth ? `width:${cellWidth};` : '';
-      return `<td${attrs} style="${look}${STYLE.btnCell}${widthStyle}"><a href="${href}" style="${STYLE.btnFill}${STYLE.btnClear}color:${color};">${label}</a></td>`;
-    };
-    const rows = [];
-    for (let i = 0; i < buttons.length; i += columns) {
-      const row = buttons.slice(i, i + columns);
-      if (row.length === 1 && columns > 1) {
-        rows.push(`<tr>${cell(row[0], ` colspan="${columns}"`, '')}</tr>`);
-        continue;
-      }
-      const cells = row.map((button) => cell(button, '', width));
-      for (let j = row.length; j < columns; j++) {
-        cells.push(`<td style="width:${width};"></td>`);
-      }
-      rows.push(`<tr>${cells.join('')}</tr>`);
-    }
-    return `<table style="${STYLE.btnGrid}">${rows.join('')}</table>`;
-  }
-
-  /**
    * Builds the Help handout HTML.
    *
    * @param {string} locale Locale code.
@@ -19749,7 +19739,8 @@ const TokenControllerMod = (() => {
   }
 
   /**
-   * Builds the Command Deck handout HTML.
+   * Builds the Command Deck handout HTML. Its buttons sit in grids of equal
+   * columns with one height for the whole handout.
    *
    * @param {string} locale Locale code.
    * @returns {string} HTML string.
@@ -19758,20 +19749,70 @@ const TokenControllerMod = (() => {
     const lang = getLocale(locale);
     const tr = (key, vars) => t(key, lang, vars);
     const q = (key, fallback = '') => `?{${tr(key).replaceAll(/[|}]/g, '')}|${fallback}}`;
-    const btn = (key, args, dark = false) => ({
-      href: escapeHtml(`${COMMAND} ${args}`.trim()),
-      label: escapeHtml(tr('buttons.' + key)),
-      dark,
-    });
-    const group = (titleKey, descKey, buttons) =>
-      `<div style="${STYLE.section}">${escapeHtml(tr(titleKey))}</div><div style="${STYLE.desc}">${escapeHtml(tr(descKey))}</div>${handoutButtonGrid(buttons)}`;
+    const btn = (key, args, dark = false) =>
+      button(tr('buttons.' + key), `${COMMAND} ${args}`.trim(), { primary: !dark });
+    const groups = [
+      [
+        'menu.patrols',
+        'deck.patrolsDesc',
+        [
+          btn('menu', ''),
+          btn('startRoute', `start ${q('prompts.route')}`),
+          btn('stop', 'stop', true),
+          btn('reset', 'reset', true),
+          btn('stopAll', 'stop all', true),
+          btn('pause', 'pause', true),
+          btn('resume', 'resume', true),
+        ],
+      ],
+      [
+        'menu.create',
+        'deck.createDesc',
+        [
+          btn('add', `add ${q('prompts.name')} ${q('prompts.code', 'U2R2D2L2')}`),
+          btn('draw', `draw ${q('prompts.name')}`),
+          btn('bounce', `bounce ${q('prompts.name')}`),
+          btn('record', `record ${q('prompts.name')}`),
+          btn('examples', 'examples', true),
+          btn('list', 'list', true),
+        ],
+      ],
+      [
+        'menu.selected',
+        'deck.selectedDesc',
+        [
+          btn('lock', 'lock'),
+          btn('unlock', 'unlock', true),
+          btn('leader', 'leader'),
+          btn('follow', 'follow'),
+          btn('unfollow', 'unfollow', true),
+        ],
+      ],
+      [
+        'menu.tools',
+        'deck.toolsDesc',
+        [
+          btn('combatOn', 'combat on', true),
+          btn('combatOff', 'combat off', true),
+          btn('settings', 'set', true),
+          btn('status', 'status', true),
+          btn('calibrate', 'calibrate', true),
+          btn('help', 'help', true),
+        ],
+      ],
+    ];
+    const lines = buttonLines(
+      groups.flatMap(([, , buttons]) => buttons),
+      HANDOUT_BODY_PX / DECK_COLUMNS
+    );
+    const sections = groups.map(
+      ([titleKey, descKey, buttons]) =>
+        `<div style="${STYLE.section}">${escapeHtml(tr(titleKey))}</div><div style="${STYLE.desc}">${escapeHtml(tr(descKey))}</div>${buildButtonGrid(buttons, DECK_COLUMNS, { widthPx: HANDOUT_BODY_PX, lines })}`
+    );
 
     return `<div style="${STYLE.outer}${getDirectionStyle(lang)}">
     ${handoutHeader(SCRIPT_NAME, `${tr('deck.subtitle')} • v${SCRIPT_VERSION}`)}
-    ${group('menu.patrols', 'deck.patrolsDesc', [btn('menu', ''), btn('startRoute', `start ${q('prompts.route')}`), btn('stop', 'stop', true), btn('reset', 'reset', true), btn('stopAll', 'stop all', true), btn('pause', 'pause', true), btn('resume', 'resume', true)])}
-    ${group('menu.create', 'deck.createDesc', [btn('add', `add ${q('prompts.name')} ${q('prompts.code', 'U2R2D2L2')}`), btn('draw', `draw ${q('prompts.name')}`), btn('bounce', `bounce ${q('prompts.name')}`), btn('record', `record ${q('prompts.name')}`), btn('examples', 'examples', true), btn('list', 'list', true)])}
-    ${group('menu.selected', 'deck.selectedDesc', [btn('lock', 'lock'), btn('unlock', 'unlock', true), btn('leader', 'leader'), btn('follow', 'follow'), btn('unfollow', 'unfollow', true)])}
-    ${group('menu.tools', 'deck.toolsDesc', [btn('combatOn', 'combat on', true), btn('combatOff', 'combat off', true), btn('settings', 'set', true), btn('status', 'status', true), btn('calibrate', 'calibrate', true), btn('help', 'help', true)])}
+    ${sections.join('\n    ')}
     <div style="${STYLE.footer}">${escapeHtml(tr('deck.footer', { help: HANDOUT_HELP_NAME }))}</div>
   </div>`;
   }
@@ -20401,137 +20442,148 @@ const TokenControllerMod = (() => {
     return `<div style="font-size:0.9em">${escapeHtml(text)}</div>`;
   }
 
-  // The main menu's route rows have three buttons each; they take more of the
-  // row than a single settings button. Open recordings use the same share.
-  const MENU_ROUTE_BUTTON_SHARE = 60;
+  // Button columns (pixels) of the main menu's route rows: Start, Stop and more.
+  // Open recordings use the first column's width.
+  const MENU_ROUTE_WIDTHS = [56, 56, 30];
+
+  // Columns of the main menu's button grids.
+  const MENU_COLUMNS = 3;
 
   /**
-   * Returns the main menu's rows of routes, each with Start, Stop and more.
+   * Returns the main menu's route rows, each with Start, Stop and more.
    *
    * @param {object[]} routes Route records.
-   * @returns {string[]} HTML lines.
+   * @returns {{label: string, buttons: object[]}[]} Rows for buildButtonRows.
    */
-  function menuRouteLines(routes) {
-    if (routes.length === 0) {
-      return [`<div style="font-size:0.9em">${escapeHtml(tr$1('menu.noRoutes'))}</div>`];
-    }
+  function menuRouteRows(routes) {
     return routes.map((route) => {
       const count = tokensOnRoute(route.id).length;
-      const label = count > 0 ? `${route.name} (${count})` : route.name;
-      return buildButtonRow(
-        label,
-        [
-          buildButton(tr$1('buttons.start'), cmd(`start #${route.id}`)),
-          buildSecondaryButton(tr$1('buttons.stop'), cmd(`stop #${route.id}`)),
-          buildSecondaryButton('⋯', cmd(`show #${route.id}`)),
+      return {
+        label: count > 0 ? `${route.name} (${count})` : route.name,
+        buttons: [
+          primaryButton(tr$1('buttons.start'), cmd(`start #${route.id}`)),
+          button(tr$1('buttons.stop'), cmd(`stop #${route.id}`)),
+          button('⋯', cmd(`show #${route.id}`)),
         ],
-        MENU_ROUTE_BUTTON_SHARE
-      );
+      };
     });
   }
 
   /**
    * Returns the main menu's buttons for making routes.
    *
-   * @returns {string[]} Button HTML.
+   * @returns {object[]} Buttons.
    */
   function menuCreateButtons() {
     const name = query(tr$1('prompts.name'), null);
     return [
-      buildButton(
+      primaryButton(
         tr$1('buttons.add'),
         cmd(`add ${name} ${query(tr$1('prompts.code'), null, 'U2R2D2L2')}`)
       ),
-      buildButton(tr$1('buttons.draw'), cmd(`draw ${name}`)),
-      buildButton(tr$1('buttons.bounce'), cmd(`bounce ${name}`)),
-      buildButton(tr$1('buttons.record'), cmd(`record ${name}`)),
-      buildSecondaryButton(tr$1('buttons.examples'), cmd('examples')),
+      primaryButton(tr$1('buttons.draw'), cmd(`draw ${name}`)),
+      primaryButton(tr$1('buttons.bounce'), cmd(`bounce ${name}`)),
+      primaryButton(tr$1('buttons.record'), cmd(`record ${name}`)),
+      button(tr$1('buttons.examples'), cmd('examples')),
     ];
   }
 
   /**
    * Returns the main menu's buttons for the selected tokens.
    *
-   * @returns {string[]} Button HTML.
+   * @returns {object[]} Buttons.
    */
   function menuSelectedButtons() {
     return ['stop', 'reset', 'lock', 'unlock', 'leader', 'follow', 'unfollow'].map((key) =>
-      buildSecondaryButton(tr$1(`buttons.${key}`), cmd(key))
+      button(tr$1(`buttons.${key}`), cmd(key))
     );
   }
 
   /**
    * Returns the main menu's tool buttons: pause or resume, combat, and more.
    *
-   * @returns {string[]} Button HTML.
+   * @returns {object[]} Buttons.
    */
   function menuToolButtons() {
     const s = getState();
     const tools = [
       s.paused
-        ? buildButton(tr$1('buttons.resume'), cmd('resume'))
-        : buildSecondaryButton(tr$1('buttons.pause'), cmd('pause')),
+        ? primaryButton(tr$1('buttons.resume'), cmd('resume'))
+        : button(tr$1('buttons.pause'), cmd('pause')),
     ];
     if (getConfig().combatDetection !== 'tracker') {
       tools.push(
-        buildSecondaryButton(
+        button(
           tr$1(s.combat.manual ? 'buttons.combatOff' : 'buttons.combatOn'),
           cmd(`combat ${s.combat.manual ? 'off' : 'on'}`)
         )
       );
     }
     tools.push(
-      buildSecondaryButton(tr$1('buttons.stopAll'), cmd('stop all')),
-      buildSecondaryButton(tr$1('buttons.settings'), cmd('set')),
-      buildSecondaryButton(tr$1('buttons.status'), cmd('status')),
-      buildSecondaryButton(tr$1('buttons.help'), cmd('help'))
+      button(tr$1('buttons.stopAll'), cmd('stop all')),
+      button(tr$1('buttons.settings'), cmd('set')),
+      button(tr$1('buttons.status'), cmd('status')),
+      button(tr$1('buttons.help'), cmd('help'))
     );
     return tools;
   }
 
   /**
-   * Returns the main menu's open recordings, if any.
+   * Returns the main menu's open recordings as rows with an Open button.
    *
-   * @returns {string[]} HTML lines.
+   * @returns {{label: string, buttons: object[]}[]} Rows for buildButtonRows.
    */
-  function menuRecordingLines() {
-    const recordings = Object.values(getRecordings());
-    if (recordings.length === 0) {
-      return [];
-    }
-    return [
-      buildSectionLabel(tr$1('menu.recordings')),
-      ...recordings.map((rec) =>
-        buildButtonRow(
-          rec.name,
-          buildButton(tr$1('buttons.open'), cmd(`record #${rec.id}`)),
-          MENU_ROUTE_BUTTON_SHARE / 3
-        )
-      ),
-    ];
+  function menuRecordingRows() {
+    return Object.values(getRecordings()).map((rec) => ({
+      label: rec.name,
+      buttons: [primaryButton(tr$1('buttons.open'), cmd(`record #${rec.id}`))],
+    }));
   }
 
   /**
-   * Shows the main menu.
+   * Shows the main menu. Every button in it has one height, worked out from
+   * the longest label in the card.
    *
    * @param {string|null} playerId Player ID, or null for every GM.
    * @returns {void}
    */
   function showMainMenu(playerId) {
     const routes = listRoutes();
-    const lines = [
+    const routeRows = menuRouteRows(routes);
+    const recordingRows = menuRecordingRows();
+    const grids = [menuCreateButtons(), menuSelectedButtons(), menuToolButtons()];
+    const lines = Math.max(
+      buttonLines(grids.flat(), CHAT_BODY_PX / MENU_COLUMNS),
+      ...MENU_ROUTE_WIDTHS.map((w, i) =>
+        buttonLines(
+          [...routeRows, ...recordingRows].map((r) => r.buttons[i]),
+          w
+        )
+      )
+    );
+    const [create, selected, tools] = grids.map((list) =>
+      buildButtonGrid(list, MENU_COLUMNS, { lines })
+    );
+    const body = [
       menuStatusLine(routes.length),
       buildSectionLabel(tr$1('menu.routes')),
-      ...menuRouteLines(routes),
+      routeRows.length > 0
+        ? buildButtonRows(routeRows, { widths: MENU_ROUTE_WIDTHS, lines })
+        : `<div style="font-size:0.9em">${escapeHtml(tr$1('menu.noRoutes'))}</div>`,
       buildSectionLabel(tr$1('menu.create')),
-      buildButtonGrid(menuCreateButtons(), 3),
+      create,
       buildSectionLabel(tr$1('menu.selected')),
-      buildButtonGrid(menuSelectedButtons(), 3),
+      selected,
       buildSectionLabel(tr$1('menu.tools')),
-      buildButtonGrid(menuToolButtons(), 3),
-      ...menuRecordingLines(),
+      tools,
     ];
-    whisper(playerId, `${SCRIPT_NAME} v${SCRIPT_VERSION}`, lines);
+    if (recordingRows.length > 0) {
+      body.push(
+        buildSectionLabel(tr$1('menu.recordings')),
+        buildButtonRows(recordingRows, { widths: [MENU_ROUTE_WIDTHS[0]], lines })
+      );
+    }
+    whisper(playerId, `${SCRIPT_NAME} v${SCRIPT_VERSION}`, body);
   }
 
   /**
@@ -20551,101 +20603,147 @@ const TokenControllerMod = (() => {
   }
 
   /**
-   * Shows a route's details and controls.
+   * Returns a route card's option rows, each with a button to change it.
+   *
+   * @param {object} route Route record.
+   * @returns {{label: string, buttons: object[]}[]} Rows for buildButtonRows.
+   */
+  function routeOptionRows(route) {
+    const ref = `#${route.id}`;
+    const rows = [];
+    if (route.kind !== ROUTE_KIND_AREA) {
+      rows.push({
+        label: tr$1('route.mode'),
+        buttons: [
+          button(
+            tr$1(`values.mode.${route.mode}`),
+            cmd(`route ${ref} mode ${query(tr$1('route.mode'), ROUTE_MODE_OPTIONS)}`)
+          ),
+        ],
+      });
+    }
+    rows.push(
+      {
+        label: tr$1('route.interval'),
+        buttons: [
+          button(
+            route.interval ? tr$1('values.ms', { ms: route.interval }) : tr$1('values.default'),
+            cmd(
+              `route ${ref} interval ${query(tr$1('prompts.interval'), null, route.interval || 0)}`
+            )
+          ),
+        ],
+      },
+      {
+        label: tr$1('route.maxTokens'),
+        buttons: [
+          button(
+            route.maxTokens ? String(route.maxTokens) : tr$1('values.noLimit'),
+            cmd(`route ${ref} max ${query(tr$1('prompts.maxTokens'), null, route.maxTokens || 0)}`)
+          ),
+        ],
+      },
+      {
+        label: tr$1('route.randomStart'),
+        buttons: [
+          button(
+            tr$1(route.randomStart ? 'values.on' : 'values.off'),
+            cmd(`route ${ref} random ${route.randomStart ? 'off' : 'on'}`)
+          ),
+        ],
+      },
+      {
+        label: tr$1('route.walls'),
+        buttons: [
+          button(
+            route.walls
+              ? tr$1(`values.wallMode.${route.walls}`)
+              : `${tr$1('values.default')} (${tr$1('values.wallMode.' + getConfig().wallMode)})`,
+            cmd(
+              `route ${ref} walls ${query(tr$1('route.walls'), ['default', ...WALL_MODE_OPTIONS])}`
+            )
+          ),
+        ],
+      },
+      {
+        label: tr$1('route.start'),
+        buttons: [
+          route.start
+            ? button(tr$1('buttons.clearStart'), cmd(`route ${ref} start clear`))
+            : button(tr$1('buttons.setStart'), cmd(`route ${ref} start set`)),
+        ],
+      }
+    );
+    return rows;
+  }
+
+  /**
+   * Returns a route card's action buttons.
+   *
+   * @param {object} route Route record.
+   * @returns {object[]} Buttons.
+   */
+  function routeActionButtons(route) {
+    const ref = `#${route.id}`;
+    return [
+      primaryButton(tr$1('buttons.start'), cmd(`start ${ref}`)),
+      button(tr$1('buttons.stop'), cmd(`stop ${ref}`)),
+      button(tr$1('buttons.reset'), cmd(`reset ${ref}`)),
+      route.kind === ROUTE_KIND_CODE
+        ? button(
+            tr$1('buttons.edit'),
+            cmd(`edit ${ref} ${query(tr$1('prompts.code'), null, route.code)}`)
+          )
+        : null,
+      button(
+        tr$1('buttons.rename'),
+        cmd(`rename ${ref} ${query(tr$1('prompts.newName'), null, route.name)}`)
+      ),
+      button(tr$1('buttons.copy'), cmd(`copy ${ref} ${query(tr$1('prompts.newName'), null)}`)),
+      button(tr$1('buttons.export'), cmd(`export ${ref}`)),
+      button(tr$1('buttons.remove'), cmd(`remove ${ref}`)),
+      button(tr$1('buttons.menu'), cmd('')),
+    ].filter(Boolean);
+  }
+
+  // Columns of the route card's action grid and the recording card's arrows.
+  const CARD_COLUMNS = 3;
+
+  /**
+   * Shows a route's details and controls. Every button in the card has one
+   * height, worked out from the longest label.
    *
    * @param {string} playerId Player ID.
    * @param {object} route Route record.
    * @returns {void}
    */
   function showRoute(playerId, route) {
-    const ref = `#${route.id}`;
     const tokens = tokensOnRoute(route.id).map(
       (id) => getObj('graphic', id) || { id, get: () => id }
     );
-    const area = route.kind === ROUTE_KIND_AREA;
-    const lines = [
+    const rows = routeOptionRows(route);
+    const actions = routeActionButtons(route);
+    const lines = Math.max(
+      buttonLines(
+        rows.map((r) => r.buttons[0]),
+        VALUE_BUTTON_PX
+      ),
+      buttonLines(actions, CHAT_BODY_PX / CARD_COLUMNS)
+    );
+    whisper(playerId, route.name, [
       buildRow(tr$1('route.path'), `<code>${escapeHtml(describeRoute(route))}</code>`),
-      area
-        ? ''
-        : buildButtonRow(
-            tr$1('route.mode'),
-            buildSecondaryButton(
-              tr$1(`values.mode.${route.mode}`),
-              cmd(`route ${ref} mode ${query(tr$1('route.mode'), ROUTE_MODE_OPTIONS)}`)
-            )
-          ),
-      buildButtonRow(
-        tr$1('route.interval'),
-        buildSecondaryButton(
-          route.interval ? tr$1('values.ms', { ms: route.interval }) : tr$1('values.default'),
-          cmd(`route ${ref} interval ${query(tr$1('prompts.interval'), null, route.interval || 0)}`)
-        )
-      ),
-      buildButtonRow(
-        tr$1('route.maxTokens'),
-        buildSecondaryButton(
-          route.maxTokens ? String(route.maxTokens) : tr$1('values.noLimit'),
-          cmd(`route ${ref} max ${query(tr$1('prompts.maxTokens'), null, route.maxTokens || 0)}`)
-        )
-      ),
-      buildButtonRow(
-        tr$1('route.randomStart'),
-        buildSecondaryButton(
-          tr$1(route.randomStart ? 'values.on' : 'values.off'),
-          cmd(`route ${ref} random ${route.randomStart ? 'off' : 'on'}`)
-        )
-      ),
-      buildButtonRow(
-        tr$1('route.walls'),
-        buildSecondaryButton(
-          route.walls
-            ? tr$1(`values.wallMode.${route.walls}`)
-            : `${tr$1('values.default')} (${tr$1('values.wallMode.' + getConfig().wallMode)})`,
-          cmd(`route ${ref} walls ${query(tr$1('route.walls'), ['default', ...WALL_MODE_OPTIONS])}`)
-        )
-      ),
-      buildButtonRow(
-        tr$1('route.start'),
-        route.start
-          ? buildSecondaryButton(tr$1('buttons.clearStart'), cmd(`route ${ref} start clear`))
-          : buildSecondaryButton(tr$1('buttons.setStart'), cmd(`route ${ref} start set`))
-      ),
+      buildButtonRows(rows, { lines }),
       buildRow(
         tr$1('route.tokens'),
         escapeHtml(tokens.length > 0 ? namesOf(tokens) : tr$1('values.none'))
       ),
       buildDivider(),
-      buildButtonGrid(
-        [
-          buildButton(tr$1('buttons.start'), cmd(`start ${ref}`)),
-          buildSecondaryButton(tr$1('buttons.stop'), cmd(`stop ${ref}`)),
-          buildSecondaryButton(tr$1('buttons.reset'), cmd(`reset ${ref}`)),
-          route.kind === ROUTE_KIND_CODE
-            ? buildSecondaryButton(
-                tr$1('buttons.edit'),
-                cmd(`edit ${ref} ${query(tr$1('prompts.code'), null, route.code)}`)
-              )
-            : '',
-          buildSecondaryButton(
-            tr$1('buttons.rename'),
-            cmd(`rename ${ref} ${query(tr$1('prompts.newName'), null, route.name)}`)
-          ),
-          buildSecondaryButton(
-            tr$1('buttons.copy'),
-            cmd(`copy ${ref} ${query(tr$1('prompts.newName'), null)}`)
-          ),
-          buildSecondaryButton(tr$1('buttons.export'), cmd(`export ${ref}`)),
-          buildSecondaryButton(tr$1('buttons.remove'), cmd(`remove ${ref}`)),
-          buildSecondaryButton(tr$1('buttons.menu'), cmd('')),
-        ],
-        3
-      ),
-    ];
-    whisper(playerId, route.name, lines);
+      buildButtonGrid(actions, CARD_COLUMNS, { lines }),
+    ]);
   }
 
   /**
-   * Shows a recording's controls.
+   * Shows a recording's controls. Every button in the card has one height.
    *
    * @param {string} playerId Player ID.
    * @param {object} recording Recording record.
@@ -20656,66 +20754,78 @@ const TokenControllerMod = (() => {
     const step = getConfig().buttonStep;
     const token = getObj('graphic', recording.tokenId);
     const moves = recording.entries.length - 1;
-    const dirButton = (dir) => buildButton(dir, cmd(`record ${ref} ${dir} ${step}`));
-    const waitButton = buildSecondaryButton(tr$1('buttons.wait'), cmd(`record ${ref} W`));
-    const lines = [
-      `<div style="font-size:0.9em">${escapeHtml(tr$1('record.intro', { token: tokenLabel(token, recording.tokenId), count: moves }))}</div>`,
-      buildButtonGrid(
-        [
-          dirButton('UL'),
-          dirButton('U'),
-          dirButton('UR'),
-          dirButton('L'),
-          waitButton,
-          dirButton('R'),
-          dirButton('DL'),
-          dirButton('D'),
-          dirButton('DR'),
-        ],
-        3
-      ),
-      buildButtonRow(
-        tr$1('settings.buttonStep.label'),
-        buildSecondaryButton(
+    const dirButton = (dir) => primaryButton(dir, cmd(`record ${ref} ${dir} ${step}`));
+    const arrows = [
+      dirButton('UL'),
+      dirButton('U'),
+      dirButton('UR'),
+      dirButton('L'),
+      button(tr$1('buttons.wait'), cmd(`record ${ref} W`)),
+      dirButton('R'),
+      dirButton('DL'),
+      dirButton('D'),
+      dirButton('DR'),
+    ];
+    const stepRow = {
+      label: tr$1('settings.buttonStep.label'),
+      buttons: [
+        button(
           String(step),
           cmd(`set buttonStep ${query(tr$1('settings.buttonStep.label'), null, step)}`)
-        )
-      ),
-      buildDivider(),
-      buildButtonGrid([
-        buildSecondaryButton(tr$1('buttons.stealth'), cmd(`record ${ref} S`)),
-        buildSecondaryButton(tr$1('buttons.undo'), cmd(`record ${ref} undo`)),
-        buildButton(tr$1('buttons.save'), cmd(`record ${ref} save`)),
-        buildSecondaryButton(tr$1('buttons.cancel'), cmd(`record ${ref} cancel`)),
-      ]),
+        ),
+      ],
+    };
+    const actions = [
+      button(tr$1('buttons.stealth'), cmd(`record ${ref} S`)),
+      button(tr$1('buttons.undo'), cmd(`record ${ref} undo`)),
+      primaryButton(tr$1('buttons.save'), cmd(`record ${ref} save`)),
+      button(tr$1('buttons.cancel'), cmd(`record ${ref} cancel`)),
     ];
-    whisper(playerId, tr$1('record.title', { name: recording.name }), lines);
+    const lines = Math.max(
+      buttonLines(arrows, CHAT_BODY_PX / CARD_COLUMNS),
+      buttonLines(stepRow.buttons, VALUE_BUTTON_PX),
+      buttonLines(actions, CHAT_BODY_PX / 2)
+    );
+    whisper(playerId, tr$1('record.title', { name: recording.name }), [
+      `<div style="font-size:0.9em">${escapeHtml(tr$1('record.intro', { token: tokenLabel(token, recording.tokenId), count: moves }))}</div>`,
+      buildButtonGrid(arrows, CARD_COLUMNS, { lines }),
+      buildButtonRows([stepRow], { lines }),
+      buildDivider(),
+      buildButtonGrid(actions, 2, { lines }),
+    ]);
   }
 
   /**
-   * Shows every setting with a button to change it.
+   * Shows every setting with a button to change it. Every button in the card
+   * has one width and one height, worked out from the longest value.
    *
    * @param {string} playerId Player ID.
    * @returns {void}
    */
   function showSettings(playerId) {
     const config = getConfig();
-    const lines = SETTING_ROWS.map((row) => {
+    const rows = SETTING_ROWS.map((row) => {
       const label = tr$1(`settings.${row.key}.label`);
       const options = row.key === 'language' ? SUPPORTED_LOCALES : row.options || null;
-      return buildButtonRow(
+      return {
         label,
-        buildSecondaryButton(
-          formatValue(row.key, config[row.key]),
-          cmd(`set ${row.key} ${query(label, options, config[row.key])}`)
-        )
-      );
+        buttons: [
+          button(
+            formatValue(row.key, config[row.key]),
+            cmd(`set ${row.key} ${query(label, options, config[row.key])}`)
+          ),
+        ],
+      };
     });
-    lines.push(
-      buildDivider(),
-      buildButtonGrid([buildSecondaryButton(tr$1('buttons.menu'), cmd(''))])
+    const lines = buttonLines(
+      rows.map((r) => r.buttons[0]),
+      VALUE_BUTTON_PX
     );
-    whisper(playerId, tr$1('titles.settings'), lines);
+    whisper(playerId, tr$1('titles.settings'), [
+      buildButtonRows(rows, { lines }),
+      buildDivider(),
+      buildButtonGrid([button(tr$1('buttons.menu'), cmd(''))], 2, { lines }),
+    ]);
   }
 
   /**
@@ -21100,7 +21210,9 @@ const TokenControllerMod = (() => {
     if (!confirmed) {
       whisper(msg.playerid, SCRIPT_NAME, [
         `<div>${escapeHtml(tr$1('messages.confirmRemove', { name: route.name, count: tokensOnRoute(route.id).length }))}</div>`,
-        buildButtonGrid([buildButton(tr$1('buttons.confirm'), cmd(`remove #${route.id} confirm`))]),
+        buildButtonGrid([
+          primaryButton(tr$1('buttons.confirm'), cmd(`remove #${route.id} confirm`)),
+        ]),
       ]);
       return;
     }
@@ -21999,12 +22111,12 @@ const TokenControllerMod = (() => {
    * Returns a button that opens the Help handout, or runs `help` when the
    * handout is missing.
    *
-   * @returns {string} HTML anchor.
+   * @returns {object} Button.
    */
   function helpButton() {
     const handout = findObjs({ _type: 'handout', name: HANDOUT_HELP_NAME })[0];
     const target = handout ? `http://journal.roll20.net/handout/${handout.id}` : `${COMMAND} help`;
-    return buildSecondaryButton(tr('buttons.help'), target);
+    return button(tr('buttons.help'), target);
   }
 
   /**
@@ -22017,10 +22129,10 @@ const TokenControllerMod = (() => {
       `<div>${escapeHtml(tr('ready.body', { version: SCRIPT_VERSION }))}</div>`,
       buildButtonGrid(
         [
-          buildButton(tr('buttons.menu'), COMMAND),
+          primaryButton(tr('buttons.menu'), COMMAND),
           helpButton(),
-          buildSecondaryButton(tr('buttons.settings'), `${COMMAND} set`),
-          buildSecondaryButton(tr('buttons.hideReady'), `${COMMAND} set showReadyMessage off`),
+          button(tr('buttons.settings'), `${COMMAND} set`),
+          button(tr('buttons.hideReady'), `${COMMAND} set showReadyMessage off`),
         ],
         2
       ),
@@ -22038,10 +22150,10 @@ const TokenControllerMod = (() => {
       `<div>${escapeHtml(tr('messages.readyHint'))}</div>`,
       buildButtonGrid(
         [
-          buildButton(tr('buttons.menu'), COMMAND),
-          buildButton(tr('buttons.examples'), `${COMMAND} examples`),
+          primaryButton(tr('buttons.menu'), COMMAND),
+          primaryButton(tr('buttons.examples'), `${COMMAND} examples`),
           helpButton(),
-          buildSecondaryButton(tr('buttons.settings'), `${COMMAND} set`),
+          button(tr('buttons.settings'), `${COMMAND} set`),
         ],
         2
       ),

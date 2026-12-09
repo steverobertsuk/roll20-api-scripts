@@ -24,6 +24,7 @@ import {
   SCRIPT_NAME,
   SCRIPT_VERSION,
 } from './constants.js';
+import { buildButtonGrid, button, buttonLines } from './chat.js';
 import { getDirectionStyle, getLocale, LOCALE_DEFINITIONS, t, tRaw } from './i18n.js';
 import { getConfig } from './state.js';
 import { escapeHtml } from './utils.js';
@@ -47,15 +48,13 @@ const STYLE = {
   btnDarkLook: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};border-radius:3px;font-size:0.9em;`,
   // A button that fills its table cell: same width as the others in its column.
   btnFill: 'display:block;text-align:center;padding:3px 6px;text-decoration:none;',
-  // A link that fills a grid cell: see-through, so the cell's look shows.
-  btnClear: 'background:transparent;border:none;border-radius:0;margin:0;',
-  // Grid of buttons: each cell is the button, so all in a row share one height.
-  btnGrid:
-    'width:100%;border-collapse:separate;border-spacing:4px;table-layout:fixed;margin:0;border:none;',
-  btnCell: 'padding:0;text-align:center;vertical-align:middle;',
   section: `background:${COLOR_HEADER_BG};color:${COLOR_ACCENT};padding:4px 8px;font-variant:small-caps;font-weight:bold;letter-spacing:0.05em;border-left:3px solid ${COLOR_ACCENT};margin:12px 0 4px 0;`,
   desc: `color:${COLOR_MUTED};font-size:0.85em;margin:0 0 4px 8px;`,
 };
+
+// The Command Deck's button grids: columns, and the usable width of a handout.
+const DECK_COLUMNS = 3;
+const HANDOUT_BODY_PX = 460;
 
 /**
  * Builds a table.
@@ -160,40 +159,6 @@ function buildLocaleButton(locale, current) {
 }
 
 /**
- * Lays handout buttons out in equal columns. Each cell is the button (it
- * carries the look), so every button in a row is as tall as the tallest and
- * as wide as its column, whatever its label. A button left on its own on the
- * last row takes the whole row.
- *
- * @param {{href: string, label: string, dark: boolean}[]} buttons Escaped link and label.
- * @param {number} [columns=3] Buttons per row.
- * @returns {string} HTML table.
- */
-function handoutButtonGrid(buttons, columns = 3) {
-  const width = `${(100 / columns).toFixed(2)}%`;
-  const cell = ({ href, label, dark }, attrs, cellWidth) => {
-    const look = dark ? STYLE.btnDarkLook : STYLE.btnLook;
-    const color = dark ? COLOR_TEXT : COLOR_BUTTON_TEXT;
-    const widthStyle = cellWidth ? `width:${cellWidth};` : '';
-    return `<td${attrs} style="${look}${STYLE.btnCell}${widthStyle}"><a href="${href}" style="${STYLE.btnFill}${STYLE.btnClear}color:${color};">${label}</a></td>`;
-  };
-  const rows = [];
-  for (let i = 0; i < buttons.length; i += columns) {
-    const row = buttons.slice(i, i + columns);
-    if (row.length === 1 && columns > 1) {
-      rows.push(`<tr>${cell(row[0], ` colspan="${columns}"`, '')}</tr>`);
-      continue;
-    }
-    const cells = row.map((button) => cell(button, '', width));
-    for (let j = row.length; j < columns; j++) {
-      cells.push(`<td style="width:${width};"></td>`);
-    }
-    rows.push(`<tr>${cells.join('')}</tr>`);
-  }
-  return `<table style="${STYLE.btnGrid}">${rows.join('')}</table>`;
-}
-
-/**
  * Builds the Help handout HTML.
  *
  * @param {string} locale Locale code.
@@ -279,7 +244,8 @@ export function buildHelpHtml(locale) {
 }
 
 /**
- * Builds the Command Deck handout HTML.
+ * Builds the Command Deck handout HTML. Its buttons sit in grids of equal
+ * columns with one height for the whole handout.
  *
  * @param {string} locale Locale code.
  * @returns {string} HTML string.
@@ -288,20 +254,70 @@ export function buildDeckHtml(locale) {
   const lang = getLocale(locale);
   const tr = (key, vars) => t(key, lang, vars);
   const q = (key, fallback = '') => `?{${tr(key).replaceAll(/[|}]/g, '')}|${fallback}}`;
-  const btn = (key, args, dark = false) => ({
-    href: escapeHtml(`${COMMAND} ${args}`.trim()),
-    label: escapeHtml(tr('buttons.' + key)),
-    dark,
-  });
-  const group = (titleKey, descKey, buttons) =>
-    `<div style="${STYLE.section}">${escapeHtml(tr(titleKey))}</div><div style="${STYLE.desc}">${escapeHtml(tr(descKey))}</div>${handoutButtonGrid(buttons)}`;
+  const btn = (key, args, dark = false) =>
+    button(tr('buttons.' + key), `${COMMAND} ${args}`.trim(), { primary: !dark });
+  const groups = [
+    [
+      'menu.patrols',
+      'deck.patrolsDesc',
+      [
+        btn('menu', ''),
+        btn('startRoute', `start ${q('prompts.route')}`),
+        btn('stop', 'stop', true),
+        btn('reset', 'reset', true),
+        btn('stopAll', 'stop all', true),
+        btn('pause', 'pause', true),
+        btn('resume', 'resume', true),
+      ],
+    ],
+    [
+      'menu.create',
+      'deck.createDesc',
+      [
+        btn('add', `add ${q('prompts.name')} ${q('prompts.code', 'U2R2D2L2')}`),
+        btn('draw', `draw ${q('prompts.name')}`),
+        btn('bounce', `bounce ${q('prompts.name')}`),
+        btn('record', `record ${q('prompts.name')}`),
+        btn('examples', 'examples', true),
+        btn('list', 'list', true),
+      ],
+    ],
+    [
+      'menu.selected',
+      'deck.selectedDesc',
+      [
+        btn('lock', 'lock'),
+        btn('unlock', 'unlock', true),
+        btn('leader', 'leader'),
+        btn('follow', 'follow'),
+        btn('unfollow', 'unfollow', true),
+      ],
+    ],
+    [
+      'menu.tools',
+      'deck.toolsDesc',
+      [
+        btn('combatOn', 'combat on', true),
+        btn('combatOff', 'combat off', true),
+        btn('settings', 'set', true),
+        btn('status', 'status', true),
+        btn('calibrate', 'calibrate', true),
+        btn('help', 'help', true),
+      ],
+    ],
+  ];
+  const lines = buttonLines(
+    groups.flatMap(([, , buttons]) => buttons),
+    HANDOUT_BODY_PX / DECK_COLUMNS
+  );
+  const sections = groups.map(
+    ([titleKey, descKey, buttons]) =>
+      `<div style="${STYLE.section}">${escapeHtml(tr(titleKey))}</div><div style="${STYLE.desc}">${escapeHtml(tr(descKey))}</div>${buildButtonGrid(buttons, DECK_COLUMNS, { widthPx: HANDOUT_BODY_PX, lines })}`
+  );
 
   return `<div style="${STYLE.outer}${getDirectionStyle(lang)}">
     ${handoutHeader(SCRIPT_NAME, `${tr('deck.subtitle')} • v${SCRIPT_VERSION}`)}
-    ${group('menu.patrols', 'deck.patrolsDesc', [btn('menu', ''), btn('startRoute', `start ${q('prompts.route')}`), btn('stop', 'stop', true), btn('reset', 'reset', true), btn('stopAll', 'stop all', true), btn('pause', 'pause', true), btn('resume', 'resume', true)])}
-    ${group('menu.create', 'deck.createDesc', [btn('add', `add ${q('prompts.name')} ${q('prompts.code', 'U2R2D2L2')}`), btn('draw', `draw ${q('prompts.name')}`), btn('bounce', `bounce ${q('prompts.name')}`), btn('record', `record ${q('prompts.name')}`), btn('examples', 'examples', true), btn('list', 'list', true)])}
-    ${group('menu.selected', 'deck.selectedDesc', [btn('lock', 'lock'), btn('unlock', 'unlock', true), btn('leader', 'leader'), btn('follow', 'follow'), btn('unfollow', 'unfollow', true)])}
-    ${group('menu.tools', 'deck.toolsDesc', [btn('combatOn', 'combat on', true), btn('combatOff', 'combat off', true), btn('settings', 'set', true), btn('status', 'status', true), btn('calibrate', 'calibrate', true), btn('help', 'help', true)])}
+    ${sections.join('\n    ')}
     <div style="${STYLE.footer}">${escapeHtml(tr('deck.footer', { help: HANDOUT_HELP_NAME }))}</div>
   </div>`;
 }

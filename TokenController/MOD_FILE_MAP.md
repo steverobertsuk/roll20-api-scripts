@@ -102,7 +102,7 @@ A quick reference for where to find each feature in the source.
 | Handouts                  | `src/journals.js`             | `installHandouts`, `buildHelpHtml`, `buildDeckHtml` |
 | Remove the v4 usage guide | `src/journals.js`             | `removeLegacyHandout`                               |
 | Chat cards and errors     | `src/chat.js`                 | `whisper`, `whisperError`, `whisperWarning`         |
-| Aligned buttons           | `src/chat.js`                 | `buildButtonGrid`, `buildButtonRow`                 |
+| Aligned buttons           | `src/chat.js`                 | `button`, `buildButtonGrid`, `buildButtonRows`      |
 | Welcome and ready cards   | `src/ready.js`                | `sendStartMessage`                                  |
 | Language switch buttons   | `src/journals.js`             | `buildLocaleButton`                                 |
 | Translations              | `src/i18n.js`                 | `t`, `tRaw`                                         |
