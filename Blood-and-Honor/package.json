@@ -1,6 +1,6 @@
 {
   "name": "bloodandhonor-roll20",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Roll20 Mod that leaves blood on the map as a fight goes on: spatters when a wounded token is hit, trails when it moves and a pool when it drops.",
   "private": true,
   "type": "module",

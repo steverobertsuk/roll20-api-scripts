@@ -4,16 +4,16 @@
  * ------------------------------------------------
  * Name: Blood and Honor
  * Script: BloodAndHonor.js
- * Version: 1.0.0
- * Built: 2026-12-06T05:40:28.295Z
+ * Version: 1.1.0
+ * Built: 2026-12-09T05:16:30.031Z
  */
 const BloodandHonorMod = (() => {
   'use strict';
 
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'Blood and Honor';
-  const SCRIPT_VERSION = '1.0.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-06T05:40:28.295Z';
+  const SCRIPT_VERSION = '1.1.0';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T05:16:30.031Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -12904,6 +12904,21 @@ const BloodandHonorMod = (() => {
   };
 
   /**
+   * Reads one One-Click value. A ticked checkbox arrives as its value string;
+   * an unticked one as an empty string (or false), which means "off".
+   *
+   * @param {string} key Option name.
+   * @param {*} value Value from globalconfig.
+   * @returns {*} The value to apply.
+   */
+  function oneClickValue(key, value) {
+    if (BOOLEAN_SETTINGS.includes(key) && (value === false || toText(value) === '')) {
+      return 'off';
+    }
+    return value;
+  }
+
+  /**
    * Applies the One-Click useroptions the GM has changed since they were last
    * applied, so settings changed in chat survive a restart.
    *
@@ -12921,8 +12936,7 @@ const BloodandHonorMod = (() => {
       if (!(key in options)) {
         continue;
       }
-      // An unticked checkbox arrives as false; a ticked one as its value string.
-      const raw = options[key] === false && BOOLEAN_SETTINGS.includes(key) ? 'off' : options[key];
+      const raw = oneClickValue(key, options[key]);
       if (raw === applied[key]) {
         continue;
       }

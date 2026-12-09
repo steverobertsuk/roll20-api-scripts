@@ -1,7 +1,7 @@
 {
   "name": "Blood and Honor",
   "script": "BloodAndHonor.js",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "previousversions": [
     "0.1",
     "0.2",
@@ -12,7 +12,8 @@
     "0.7",
     "0.8",
     "0.8.1",
-    "0.8.2"
+    "0.8.2",
+    "1.0.0"
   ],
   "description": "# Blood and Honor\r\rLeaves blood on the map as a fight goes on, with no commands: a **spatter** when a wounded token is hit, a **trail** when it moves, and a **pool** when it drops to 0 hit points. The blood is ordinary graphics on the Map layer.\r\r**Version 1.0.0 is a full rewrite of John C.'s 0.8** (with The Aaron's 0.8.1 and 0.8.2 fixes) for Jumpgate. There is no script to edit: default images are included and everything is a setting.\r\r* Blood levels by share of hit points (light at 50%, moderate at 30%, heavy at 10%, a pool at 0), all adjustable.\r* Choose who bleeds, the blood colour, and rules for each character.\r* Real clearing by page, by selection or everywhere, an undo, a cap for each page and an optional lifetime.\r* Trails follow the path a token took. Sizes follow the token and the grid.\r* Sees hit point changes made by TokenMod, SmartAoE and AlterBars. Works with DeathTracker, HealthColors and Combat Encounter Director.\r* Chat menu, Help and Command Deck handouts in 24 languages.\r\rType `!blood` for the menu. Full instructions are in the **Blood and Honor - Help** handout.",
   "authors": "John C., The Aaron, MidNiteShadow7",
