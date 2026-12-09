@@ -1,20 +1,21 @@
 # Changelog
 
-## 5.1.0 (2026-12-09)
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [5.1.0] - 2026-12-09
+
+Followers in single file keep room for tokens bigger than a square, and TokenController gets the house look shared by MidNiteShadow7's Mods.
 
 ### Fixed
 
 - Single file left followers bigger than a square overlapping the token in front: each follower stood one step behind, whatever its size, so a column of 2 × 1 wagons or cars drove into each other. Each follower now stays far enough back along the leader's path to clear the token in front, by half the longer side of each, so a wagon two squares long stays two squares behind another. One-square tokens still follow one step behind, as before.
 - The Single file follow mode was translated as a computer file (for example "Fichier unique" or "Einzelne Datei") in most languages. It now uses each language's word for walking in a line, such as "File indienne" and "Gänsemarsch". Traditional Chinese also had Hex as "hexadecimal", and its Status and Export buttons as "social standing" and "exit".
 
-## 5.0.1 (2026-11-01)
+## [5.0.1] - 2026-11-01
 
 Features and a fix from user feedback. There are no breaking changes: new settings are off until you turn them on.
-
-### Fixed
-
-- Commands sent by other Mods (for example a ScriptCards `--@tc|` call) were refused with "Only the GM can use TokenController", because Roll20 sends them from the player "API". They are now accepted, and their replies are whispered to the GM.
-- `!tc set <setting> <value>` changed nothing: `!tc` runs version 4 commands, where `set` edits a route, so `!tc set stopMarkers dead;red` answered that there was no route called "stopMarkers". `!tc set` now changes a setting when the first word is a setting's name and no route has that name. Likewise `!tc combat on` and `off` switch combat, instead of toggling Combat Behaviour as version 4's `!tc combat` does.
 
 ### Added
 
@@ -23,27 +24,14 @@ Features and a fix from user feedback. There are no breaking changes: new settin
 - **Walls** setting and per-route `walls` option: patrols can wait at, or turn back from, dynamic lighting walls (Jumpgate `pathv2` and Legacy `path` drawings on the walls layer) and closed doors and windows, instead of walking through them. Open doors and windows let tokens through, and followers wait rather than cross a wall. A route set to `ignore` still walks through walls, for ghosts. **Wall Check** chooses whether a token's centre or its whole width must stay clear, and **One-Way Walls** and **See-Through Walls** whether those kinds block.
 - **Bounce areas** (`bounce <name>` and a **Bounce Area** button): tokens wander inside a selected closed drawing, travelling in straight lines and bouncing off its edges, and off walls, like a ball in Pong.
 
-## 5.0.0 (2026-10-30)
-
-A full rewrite by MidNiteShadow7 of Developesque's TokenController, which was reported as not working in Jumpgate and no longer supported.
-
 ### Fixed
 
-- One-Click installs work again. Version 4.0.1 was published without its `4.0.1/` folder, so installing it failed; the `4.0.0/` folder had also been overwritten with later code. Both folders now hold the code that was released under those numbers.
-- Changing anything on a patrolling token (a bar, a marker, its name) no longer takes it off its route.
-- Back-and-forth (non-cycling) routes walk back exactly the way they came. Version 4 skipped the last and first steps on the way back, so tokens drifted further away on every lap.
-- Out-of-bounds checks use the token's centre and the page's current size. Version 4 treated the centre as the top-left corner and remembered each page's size the first time it was used, so tokens near the right or bottom edge, or on resized pages, could only move in some directions. Steps off the page are now skipped without the token losing its place on the route.
-- The cell size comes from each page's grid (including cell sizes other than 1 and Jumpgate grid offsets) instead of one global Pixels Per Unit setting.
-- Reset on a single path's row only resets that path's tokens, and puts tokens back on the layer they started on instead of always the token layer.
-- A fixed start on another page reports the problem instead of failing silently (the API cannot move tokens between pages).
-- `!tc list` without arguments no longer throws an error. Path names with spaces work everywhere, including the menu buttons and drafts.
-- Paths made only of waits or stealth toggles, such as the built-in `S` Blinker, can be added.
-- The usage guide handout is GM-only. Version 4 created it visible to every player and rewrote it on every restart.
-- Lock no longer takes over the red status marker or teleports locked tokens every tick.
-- Combat detection no longer misses the first creature added to the turn order, and is remembered across API restarts.
-- Followers no longer stack on top of the leader when it patrols, and a token can no longer be made to follow itself or follow in a circle.
-- Chat is no longer flooded: actions get a short whispered reply instead of the whole menu, and menus are not stored in the chat archive.
-- Errors are reported to the GM with a hint, and logged to the API console without stopping the sandbox.
+- Commands sent by other Mods (for example a ScriptCards `--@tc|` call) were refused with "Only the GM can use TokenController", because Roll20 sends them from the player "API". They are now accepted, and their replies are whispered to the GM.
+- `!tc set <setting> <value>` changed nothing: `!tc` runs version 4 commands, where `set` edits a route, so `!tc set stopMarkers dead;red` answered that there was no route called "stopMarkers". `!tc set` now changes a setting when the first word is a setting's name and no route has that name. Likewise `!tc combat on` and `off` switch combat, instead of toggling Combat Behaviour as version 4's `!tc combat` does.
+
+## [5.0.0] - 2026-10-30
+
+A full rewrite by MidNiteShadow7 of Developesque's TokenController, which was reported as not working in Jumpgate and no longer supported.
 
 ### Added
 
@@ -73,30 +61,48 @@ A full rewrite by MidNiteShadow7 of Developesque's TokenController, which was re
 - Version 4 state is migrated on startup: paths, patrols, locks, followers, unfinished drafts and settings are kept.
 - The default interval for new games is 2 seconds, moving one cell per step.
 
-## 4.0.1 (2026-02-22)
+### Fixed
+
+- One-Click installs work again. Version 4.0.1 was published without its `4.0.1/` folder, so installing it failed; the `4.0.0/` folder had also been overwritten with later code. Both folders now hold the code that was released under those numbers.
+- Changing anything on a patrolling token (a bar, a marker, its name) no longer takes it off its route.
+- Back-and-forth (non-cycling) routes walk back exactly the way they came. Version 4 skipped the last and first steps on the way back, so tokens drifted further away on every lap.
+- Out-of-bounds checks use the token's centre and the page's current size. Version 4 treated the centre as the top-left corner and remembered each page's size the first time it was used, so tokens near the right or bottom edge, or on resized pages, could only move in some directions. Steps off the page are now skipped without the token losing its place on the route.
+- The cell size comes from each page's grid (including cell sizes other than 1 and Jumpgate grid offsets) instead of one global Pixels Per Unit setting.
+- Reset on a single path's row only resets that path's tokens, and puts tokens back on the layer they started on instead of always the token layer.
+- A fixed start on another page reports the problem instead of failing silently (the API cannot move tokens between pages).
+- `!tc list` without arguments no longer throws an error. Path names with spaces work everywhere, including the menu buttons and drafts.
+- Paths made only of waits or stealth toggles, such as the built-in `S` Blinker, can be added.
+- The usage guide handout is GM-only. Version 4 created it visible to every player and rewrote it on every restart.
+- Lock no longer takes over the red status marker or teleports locked tokens every tick.
+- Combat detection no longer misses the first creature added to the turn order, and is remembered across API restarts.
+- Followers no longer stack on top of the leader when it patrols, and a token can no longer be made to follow itself or follow in a circle.
+- Chat is no longer flooded: actions get a short whispered reply instead of the whole menu, and menus are not stored in the chat archive.
+- Errors are reported to the GM with a hint, and logged to the API console without stopping the sandbox.
+
+## [4.0.1] - 2026-02-22
 
 Metascript support: event handlers are registered when the game is ready. (The `4.0.1/` folder was missing from the release, so One-Click installs of this version failed until 5.0.0.)
 
-## 4.0.0 (2026-02-10)
+## [4.0.0] - 2026-02-10
 
 Bug fixes and safety improvements, plus the features its code labels 4.1.0 and 4.2.0: fixed start per path, live tick changes, stale token clean-up, sub-step movement, per-path interval, run once, duplicate, export and import, maximum tokens, cycle toggle, random start step and bounds warnings.
 
-## 3.0.0 (2025-03-27)
+## [3.0.0] - 2025-03-27
 
 Pixel unit size fix, rotate tokens, combat detection and combat patrol, rebuilt following, stealth toggle.
 
-## 2.2.0 (2022-07-27)
+## [2.2.0] - 2022-07-27
 
 Paths reverse automatically at the end.
 
-## 2.1.3 (2022-01-25)
+## [2.1.3] - 2022-01-25
 
 Pixels Per Unit setting.
 
-## 2.1.1 (2022-01-24)
+## [2.1.1] - 2022-01-24
 
 Path builder and reversals.
 
-## 1.0.0 (2022-01-24)
+## [1.0.0] - 2022-01-24
 
 First release.
