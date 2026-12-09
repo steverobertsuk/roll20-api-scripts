@@ -4,16 +4,16 @@
  * ------------------------------------------------
  * Name: TokenController
  * Script: TokenController.js
- * Version: 5.0.2
- * Built: 2026-11-17T04:23:51.877Z
+ * Version: 5.1.0
+ * Built: 2026-12-09T05:12:23.509Z
  */
 const TokenControllerMod = (() => {
   'use strict';
 
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TokenController';
-  const SCRIPT_VERSION = '5.0.2';
-  const SCRIPT_LAST_UPDATED = '2026-11-17T04:23:51.877Z';
+  const SCRIPT_VERSION = '5.1.0';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T05:12:23.509Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 

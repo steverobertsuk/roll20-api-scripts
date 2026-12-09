@@ -192,7 +192,7 @@ TokenController.start(tokenId, 'Guard Walk'); // true when started
 TokenController.stop(tokenId);
 TokenController.reset(tokenId);
 TokenController.routeOf(tokenId); // "Guard Walk" or null
-TokenController.version; // "5.0.2"
+TokenController.version; // "5.1.0"
 ```
 
 ## Upgrading from Version 4
