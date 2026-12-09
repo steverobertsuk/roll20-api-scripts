@@ -549,7 +549,7 @@ export function purgeRecord(id, by) {
     }
   }
   delete s.definitions[id];
-  for (const key of [...compiledCache.keys()]) {
+  for (const key of compiledCache.keys()) {
     if (key.startsWith(`${id}@`)) {
       compiledCache.delete(key);
     }

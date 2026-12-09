@@ -262,7 +262,7 @@ export function createScheduler({ now, setTimer, clearTimer, dispatch, onError, 
      */
     cancelWhere(predicate) {
       let count = 0;
-      for (const job of [...jobs.values()]) {
+      for (const job of jobs.values()) {
         if (predicate(job)) {
           this.cancel(job.id);
           count += 1;

@@ -65,7 +65,7 @@ const FILTER_PROPERTIES = new Set([...TOKEN_READ_PROPERTIES, 'current', 'max']);
 const TRIGGER_COMMON = ['id', 'type', 'enabled', 'bind', 'description'];
 const TRIGGER_TIME = ['start', 'end', 'maxCount', 'overdue'];
 const TRIGGER_RATE = ['cooldownMs', 'debounceMs', 'leading', 'burst', 'coalesce', 'selfTrigger'];
-const MERGE_REDUCERS = ['sum', 'min', 'max', 'first', 'last', 'count', 'all', 'any'];
+const MERGE_REDUCERS = new Set(['sum', 'min', 'max', 'first', 'last', 'count', 'all', 'any']);
 
 /**
  * Creates an error collector.
@@ -1457,7 +1457,7 @@ function validateMerge(merge, at, out) {
     if (
       !isRecord(rule) ||
       !ID_PATTERN.test(String(rule.name ?? '')) ||
-      !MERGE_REDUCERS.includes(rule.reducer)
+      !MERGE_REDUCERS.has(rule.reducer)
     ) {
       out.add(`${at}.${i}`, 'badMerge');
     }

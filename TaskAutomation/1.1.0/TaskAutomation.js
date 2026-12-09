@@ -5,7 +5,7 @@
  * Name: TaskAutomation
  * Script: TaskAutomation.js
  * Version: 1.1.0
- * Built: 2026-12-09T03:13:27.874Z
+ * Built: 2026-12-09T03:21:05.602Z
  */
 const TaskAutomationMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const TaskAutomationMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TaskAutomation';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T03:13:27.874Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T03:21:05.602Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -1661,7 +1661,7 @@ const TaskAutomationMod = (() => {
        */
       cancelWhere(predicate) {
         let count = 0;
-        for (const job of [...jobs.values()]) {
+        for (const job of jobs.values()) {
           if (predicate(job)) {
             this.cancel(job.id);
             count += 1;
@@ -4126,9 +4126,9 @@ const TaskAutomationMod = (() => {
     } else {
       validateArgs(st, n, depth, at);
     }
-    const allowed = ['op', ...(fields ?? ['args'])];
+    const allowed = new Set(['op', ...(fields ?? ['args'])]);
     for (const key of Object.keys(n)) {
-      if (!allowed.includes(key)) {
+      if (!allowed.has(key)) {
         st.errors.push({ path: `${at}.${key}`, code: 'unknownField', vars: { field: key } });
       }
     }
@@ -5069,7 +5069,7 @@ const TaskAutomationMod = (() => {
   const TRIGGER_COMMON = ['id', 'type', 'enabled', 'bind', 'description'];
   const TRIGGER_TIME = ['start', 'end', 'maxCount', 'overdue'];
   const TRIGGER_RATE = ['cooldownMs', 'debounceMs', 'leading', 'burst', 'coalesce', 'selfTrigger'];
-  const MERGE_REDUCERS = ['sum', 'min', 'max', 'first', 'last', 'count', 'all', 'any'];
+  const MERGE_REDUCERS = new Set(['sum', 'min', 'max', 'first', 'last', 'count', 'all', 'any']);
 
   /**
    * Creates an error collector.
@@ -6478,7 +6478,7 @@ const TaskAutomationMod = (() => {
       if (
         !isRecord(rule) ||
         !ID_PATTERN.test(String(rule.name ?? '')) ||
-        !MERGE_REDUCERS.includes(rule.reducer)
+        !MERGE_REDUCERS.has(rule.reducer)
       ) {
         out.add(`${at}.${i}`, 'badMerge');
       }
@@ -7355,7 +7355,7 @@ const TaskAutomationMod = (() => {
       }
     }
     delete s.definitions[id];
-    for (const key of [...compiledCache.keys()]) {
+    for (const key of compiledCache.keys()) {
       if (key.startsWith(`${id}@`)) {
         compiledCache.delete(key);
       }

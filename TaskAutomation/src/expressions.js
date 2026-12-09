@@ -241,9 +241,9 @@ function validateOpNode(st, n, depth, at) {
   } else {
     validateArgs(st, n, depth, at);
   }
-  const allowed = ['op', ...(fields ?? ['args'])];
+  const allowed = new Set(['op', ...(fields ?? ['args'])]);
   for (const key of Object.keys(n)) {
-    if (!allowed.includes(key)) {
+    if (!allowed.has(key)) {
       st.errors.push({ path: `${at}.${key}`, code: 'unknownField', vars: { field: key } });
     }
   }
