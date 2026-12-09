@@ -50,8 +50,32 @@ const CHAT_HEADER_STYLE = [
 
 const CHAT_CONTENT_STYLE = 'padding:5px 8px;line-height:1.5';
 
-// The Mod's icon at the left of a card or handout title (house style).
-const ICON_STYLE = 'vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px';
+// The Mod's icon at the left of every card header (house style).
+const CHAT_ICON_STYLE =
+  'width:18px;height:18px;vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px';
+
+// The Mod's icon centred above a handout's title (house style).
+const HANDOUT_ICON_STYLE =
+  'width:40px;height:40px;display:block;margin:0 auto 6px auto;border:none;border-radius:6px';
+
+// A one-line message: a small box with its own background and text colour,
+// so it reads the same in Roll20's light and dark themes.
+const LINE_STYLE = [
+  `border:1px solid ${COLOR_BORDER}`,
+  `border-left:3px solid ${COLOR_ACCENT}`,
+  'border-radius:3px',
+  'padding:3px 6px',
+  'margin:2px 0',
+  `background:${COLOR_CARD_BG_BOTTOM}`,
+  `color:${COLOR_TEXT}`,
+  'font-size:0.92em',
+].join(';');
+
+// How a button sits in a line of text, and how it fills a cell of a button grid.
+const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
+const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
+
+const NOTE_STYLE = `color:${COLOR_MUTED};font-size:0.85em;line-height:1.35;margin:2px 0`;
 
 const BUTTON_STYLE = [
   `background:${COLOR_BUTTON_BG}`,
@@ -60,8 +84,7 @@ const BUTTON_STYLE = [
   'border-radius:3px',
   'text-decoration:none',
   'font-size:0.9em',
-  'display:inline-block',
-  'margin:1px 2px',
+  BUTTON_INLINE_LAYOUT,
 ].join(';');
 
 const BUTTON_SECONDARY_STYLE = [
@@ -72,8 +95,7 @@ const BUTTON_SECONDARY_STYLE = [
   'border-radius:3px',
   'text-decoration:none',
   'font-size:0.9em',
-  'display:inline-block',
-  'margin:1px 2px',
+  BUTTON_INLINE_LAYOUT,
 ].join(';');
 
 const SECTION_LABEL_STYLE = [
@@ -172,13 +194,21 @@ export function whisperError(playerId, message, hint) {
 }
 
 /**
- * Builds the Mod's icon for a card or handout title.
+ * Builds the Mod's icon for a chat card header (18 px, before the title).
  *
- * @param {number} size Width and height in pixels.
- * @returns {string} HTML image.
+ * @returns {string} HTML image, or '' when there is no icon.
  */
-export function buildIcon(size) {
-  return `<img src="${HANDOUT_ICON}" alt="" width="${size}" height="${size}" style="width:${size}px;height:${size}px;${ICON_STYLE}">`;
+export function buildIcon() {
+  return HANDOUT_ICON ? `<img src="${HANDOUT_ICON}" alt="" style="${CHAT_ICON_STYLE}">` : '';
+}
+
+/**
+ * Builds the Mod's icon for a handout header (40 px, centred above the title).
+ *
+ * @returns {string} HTML image, or '' when there is no icon.
+ */
+export function buildHandoutIcon() {
+  return HANDOUT_ICON ? `<img src="${HANDOUT_ICON}" alt="" style="${HANDOUT_ICON_STYLE}">` : '';
 }
 
 /**
@@ -191,10 +221,60 @@ export function buildIcon(size) {
 export function buildCard(title, body) {
   return [
     `<div style="${CHAT_CARD_STYLE}">`,
-    `<div style="${CHAT_HEADER_STYLE}">${buildIcon(18)}${escapeHtml(title)}</div>`,
+    `<div style="${CHAT_HEADER_STYLE}">${buildIcon()}${escapeHtml(title)}</div>`,
     `<div style="${CHAT_CONTENT_STYLE}">${body}</div>`,
     '</div>',
   ].join('');
+}
+
+/**
+ * Builds a one-line message: a small box with its own colours, for a line
+ * that does not need a whole card.
+ *
+ * @param {string} html Trusted HTML.
+ * @param {string} [extraStyle=''] More CSS, such as 'font-style:italic'.
+ * @returns {string} HTML string.
+ */
+export function buildLine(html, extraStyle = '') {
+  const style = extraStyle ? `${LINE_STYLE};${extraStyle}` : LINE_STYLE;
+  return `<div style="${style}">${html}</div>`;
+}
+
+/**
+ * Lays buttons out in a grid of equal cells.
+ *
+ * @param {string[]} buttons Button HTML (empty entries are skipped).
+ * @param {number} [columns=2] Buttons per row.
+ * @returns {string} HTML table, or '' when there are no buttons.
+ */
+export function buildButtonGrid(buttons, columns = 2) {
+  const list = buttons.filter(Boolean);
+  if (list.length === 0) {
+    return '';
+  }
+  const width = Math.floor(100 / columns);
+  const rows = [];
+  for (let i = 0; i < list.length; i += columns) {
+    const row = list.slice(i, i + columns);
+    const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
+    const cellWidth = span ? 100 : width;
+    const cells = row.map(
+      (button) =>
+        `<td${span} style="width:${cellWidth}%;padding:2px">${button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT)}</td>`
+    );
+    rows.push(`<tr>${cells.join('')}</tr>`);
+  }
+  return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+}
+
+/**
+ * Builds a small muted note.
+ *
+ * @param {string} text Note text (escaped).
+ * @returns {string} HTML string.
+ */
+export function buildNote(text) {
+  return `<div style="${NOTE_STYLE}">${escapeHtml(text)}</div>`;
 }
 
 /**

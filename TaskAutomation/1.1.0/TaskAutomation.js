@@ -5,7 +5,7 @@
  * Name: TaskAutomation
  * Script: TaskAutomation.js
  * Version: 1.1.0
- * Built: 2026-12-09T03:51:57.752Z
+ * Built: 2026-12-09T04:04:17.905Z
  */
 const TaskAutomationMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const TaskAutomationMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TaskAutomation';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T03:51:57.752Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T04:04:17.905Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -320,20 +320,20 @@ const TaskAutomationMod = (() => {
   ];
 
   // Colour palette for chat cards and handouts, shared with the other MidNiteShadow7 Mods.
-  const COLOR_HEADER_BG = '#1d2a3a';
-  const COLOR_HEADER_TEXT = '#e6edf5';
-  const COLOR_CARD_BG_TOP = '#26394f';
-  const COLOR_CARD_BG_BOTTOM = '#17222f';
-  const COLOR_BORDER = '#3a5573';
-  const COLOR_TEXT = '#e2e8f0';
-  const COLOR_MUTED = '#9aabbd';
+  const COLOR_HEADER_BG = '#1e2733';
+  const COLOR_HEADER_TEXT = '#eef3f8';
+  const COLOR_CARD_BG_TOP = '#33414f';
+  const COLOR_CARD_BG_BOTTOM = '#19212b';
+  const COLOR_BORDER = '#4f6276';
+  const COLOR_TEXT = '#e7edf3';
+  const COLOR_MUTED = '#a7b5c3';
   const COLOR_ACCENT = '#f6ae2d';
   const COLOR_BUTTON_BG = '#33658a';
   const COLOR_BUTTON_TEXT = '#ffffff';
-  const COLOR_BUTTON_ALT_BG = '#24384d';
-  const COLOR_BUTTON_ALT_BORDER = '#4a6a8c';
+  const COLOR_BUTTON_ALT_BG = '#26303c';
+  const COLOR_BUTTON_ALT_BORDER = '#5d7186';
   const COLOR_DANGER_BG = '#8a2c2c';
-  const COLOR_OK = '#7bd389';
+  const COLOR_SUCCESS = '#5fd38d';
   const COLOR_ERROR_BG = '#fee2e2';
   const COLOR_ERROR_BORDER = '#991b1b';
   const COLOR_ERROR_TEXT = '#991b1b';
@@ -3426,8 +3426,16 @@ const TaskAutomationMod = (() => {
 
   const CHAT_CONTENT_STYLE = 'padding:5px 8px;line-height:1.5';
 
-  // The Mod's icon at the left of a card or handout title (house style).
-  const ICON_STYLE = 'vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px';
+  // The Mod's icon at the left of every card header (house style).
+  const CHAT_ICON_STYLE =
+    'width:18px;height:18px;vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px';
+
+  // The Mod's icon centred above a handout's title (house style).
+  const HANDOUT_ICON_STYLE =
+    'width:40px;height:40px;display:block;margin:0 auto 6px auto;border:none;border-radius:6px';
+
+  // How a button sits in a line of text, and how it fills a cell of a button grid.
+  const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
 
   const BUTTON_STYLE = [
     `background:${COLOR_BUTTON_BG}`,
@@ -3436,8 +3444,7 @@ const TaskAutomationMod = (() => {
     'border-radius:3px',
     'text-decoration:none',
     'font-size:0.9em',
-    'display:inline-block',
-    'margin:1px 2px',
+    BUTTON_INLINE_LAYOUT,
   ].join(';');
 
   const BUTTON_SECONDARY_STYLE = [
@@ -3448,8 +3455,7 @@ const TaskAutomationMod = (() => {
     'border-radius:3px',
     'text-decoration:none',
     'font-size:0.9em',
-    'display:inline-block',
-    'margin:1px 2px',
+    BUTTON_INLINE_LAYOUT,
   ].join(';');
 
   const SECTION_LABEL_STYLE = [
@@ -3519,13 +3525,21 @@ const TaskAutomationMod = (() => {
   }
 
   /**
-   * Builds the Mod's icon for a card or handout title.
+   * Builds the Mod's icon for a chat card header (18 px, before the title).
    *
-   * @param {number} size Width and height in pixels.
-   * @returns {string} HTML image.
+   * @returns {string} HTML image, or '' when there is no icon.
    */
-  function buildIcon(size) {
-    return `<img src="${HANDOUT_ICON}" alt="" width="${size}" height="${size}" style="width:${size}px;height:${size}px;${ICON_STYLE}">`;
+  function buildIcon() {
+    return HANDOUT_ICON ? `<img src="${HANDOUT_ICON}" alt="" style="${CHAT_ICON_STYLE}">` : '';
+  }
+
+  /**
+   * Builds the Mod's icon for a handout header (40 px, centred above the title).
+   *
+   * @returns {string} HTML image, or '' when there is no icon.
+   */
+  function buildHandoutIcon() {
+    return HANDOUT_ICON ? `<img src="${HANDOUT_ICON}" alt="" style="${HANDOUT_ICON_STYLE}">` : '';
   }
 
   /**
@@ -3538,7 +3552,7 @@ const TaskAutomationMod = (() => {
   function buildCard(title, body) {
     return [
       `<div style="${CHAT_CARD_STYLE}">`,
-      `<div style="${CHAT_HEADER_STYLE}">${buildIcon(18)}${escapeHtml(title)}</div>`,
+      `<div style="${CHAT_HEADER_STYLE}">${buildIcon()}${escapeHtml(title)}</div>`,
       `<div style="${CHAT_CONTENT_STYLE}">${body}</div>`,
       '</div>',
     ].join('');
@@ -13460,7 +13474,7 @@ const TaskAutomationMod = (() => {
     btnAlt: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:2px 7px;border-radius:3px;text-decoration:none;font-size:0.85em;display:inline-block;margin:1px 2px;`,
     btnDanger: `background:${COLOR_DANGER_BG};color:#ffffff;padding:2px 7px;border-radius:3px;text-decoration:none;font-size:0.85em;display:inline-block;margin:1px 2px;font-weight:bold;`,
     navOn: `background:${COLOR_ACCENT};color:#1d2a3a;padding:2px 8px;border-radius:3px;text-decoration:none;font-size:0.85em;display:inline-block;margin:1px 2px;font-weight:bold;`,
-    ok: `color:${COLOR_OK};font-weight:bold;`,
+    ok: `color:${COLOR_SUCCESS};font-weight:bold;`,
     warn: `color:${COLOR_ACCENT};font-weight:bold;`,
   };
 
@@ -13678,7 +13692,7 @@ const TaskAutomationMod = (() => {
     const body = (sections[view] || renderOverview)(page, lang, at);
     return [
       `<div style="${S.outer}">`,
-      `<div style="${S.header}"><h1 style="${S.h1}">${buildIcon(28)}${escapeHtml(SCRIPT_NAME)}</h1>`,
+      `<div style="${S.header}">${buildHandoutIcon()}<h1 style="${S.h1}">${escapeHtml(SCRIPT_NAME)}</h1>`,
       `<p style="${S.sub}">${escapeHtml(t('dashboard.generated', lang, { at: formatUtc(at), version: SCRIPT_VERSION }))}</p></div>`,
       `<p style="${S.muted}">${escapeHtml(t('dashboard.generatedNote', lang))}</p>`,
       `<div style="margin:4px 0">${status} ${controls}</div>`,
@@ -14292,7 +14306,7 @@ const TaskAutomationMod = (() => {
     ]);
     return [
       `<div style="${S.outer}">`,
-      `<div style="${S.header}"><h1 style="${S.h1}">${buildIcon(28)}${escapeHtml(t('dashboard.playerTitle', lang))}</h1>`,
+      `<div style="${S.header}">${buildHandoutIcon()}<h1 style="${S.h1}">${escapeHtml(t('dashboard.playerTitle', lang))}</h1>`,
       `<p style="${S.sub}">${escapeHtml(t('dashboard.generated', lang, { at: formatUtc(now()), version: SCRIPT_VERSION }))}</p></div>`,
       rows.length
         ? table$1([t('dashboard.cols.task', lang), t('dashboard.cols.description', lang), ''], rows)
@@ -19289,7 +19303,7 @@ const TaskAutomationMod = (() => {
     const maintainer = AUTHOR_LINKS.maintainer;
     return [
       `<div style="${STYLE.outer}${getDirectionStyle(lang)}">`,
-      `<div style="${STYLE.header}"><h1 style="${STYLE.h1}">${buildIcon(32)}${escapeHtml(SCRIPT_NAME)}</h1><p style="${STYLE.subtitle}">${h('subtitle', { version: SCRIPT_VERSION })}</p></div>`,
+      `<div style="${STYLE.header}">${buildHandoutIcon()}<h1 style="${STYLE.h1}">${escapeHtml(SCRIPT_NAME)}</h1><p style="${STYLE.subtitle}">${h('subtitle', { version: SCRIPT_VERSION })}</p></div>`,
       `<p style="${STYLE.p}">${h('intro')}</p>`,
       section('quickStart', list(tRaw('handout.quickStart.items', lang), true)),
       section('concepts', list(tRaw('handout.concepts.items', lang))),

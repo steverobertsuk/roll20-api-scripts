@@ -3,7 +3,7 @@
 // one scheduler job, skipped when unchanged, and never trusted back.
 
 import { openIncidents } from './audit.js';
-import { buildIcon, whisper } from './chat.js';
+import { buildHandoutIcon, whisper } from './chat.js';
 import {
   ACTIVE_STATUSES,
   COLOR_ACCENT,
@@ -17,7 +17,7 @@ import {
   COLOR_HEADER_BG,
   COLOR_HEADER_TEXT,
   COLOR_MUTED,
-  COLOR_OK,
+  COLOR_SUCCESS,
   COLOR_TEXT,
   COMMAND,
   DASHBOARD_VIEWS,
@@ -55,7 +55,7 @@ const S = {
   btnAlt: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:2px 7px;border-radius:3px;text-decoration:none;font-size:0.85em;display:inline-block;margin:1px 2px;`,
   btnDanger: `background:${COLOR_DANGER_BG};color:#ffffff;padding:2px 7px;border-radius:3px;text-decoration:none;font-size:0.85em;display:inline-block;margin:1px 2px;font-weight:bold;`,
   navOn: `background:${COLOR_ACCENT};color:#1d2a3a;padding:2px 8px;border-radius:3px;text-decoration:none;font-size:0.85em;display:inline-block;margin:1px 2px;font-weight:bold;`,
-  ok: `color:${COLOR_OK};font-weight:bold;`,
+  ok: `color:${COLOR_SUCCESS};font-weight:bold;`,
   warn: `color:${COLOR_ACCENT};font-weight:bold;`,
 };
 
@@ -273,7 +273,7 @@ export function renderDashboard(view, page) {
   const body = (sections[view] || renderOverview)(page, lang, at);
   return [
     `<div style="${S.outer}">`,
-    `<div style="${S.header}"><h1 style="${S.h1}">${buildIcon(28)}${escapeHtml(SCRIPT_NAME)}</h1>`,
+    `<div style="${S.header}">${buildHandoutIcon()}<h1 style="${S.h1}">${escapeHtml(SCRIPT_NAME)}</h1>`,
     `<p style="${S.sub}">${escapeHtml(t('dashboard.generated', lang, { at: formatUtc(at), version: SCRIPT_VERSION }))}</p></div>`,
     `<p style="${S.muted}">${escapeHtml(t('dashboard.generatedNote', lang))}</p>`,
     `<div style="margin:4px 0">${status} ${controls}</div>`,
@@ -875,7 +875,7 @@ export function renderPlayerView() {
   ]);
   return [
     `<div style="${S.outer}">`,
-    `<div style="${S.header}"><h1 style="${S.h1}">${buildIcon(28)}${escapeHtml(t('dashboard.playerTitle', lang))}</h1>`,
+    `<div style="${S.header}">${buildHandoutIcon()}<h1 style="${S.h1}">${escapeHtml(t('dashboard.playerTitle', lang))}</h1>`,
     `<p style="${S.sub}">${escapeHtml(t('dashboard.generated', lang, { at: formatUtc(now()), version: SCRIPT_VERSION }))}</p></div>`,
     rows.length
       ? table([t('dashboard.cols.task', lang), t('dashboard.cols.description', lang), ''], rows)
