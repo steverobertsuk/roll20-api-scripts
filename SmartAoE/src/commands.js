@@ -159,8 +159,8 @@ export const handleQueryCommand = async function (msg) {
 export const handleApplyCommand = async function (msg) {
   //Before parsing, Un-replace any temporary special character replacements made when the button event text was created
   let args = msg.content
-    .replace(/%apostrophe%/g, "'")
-    .replace(/%backtick%/g, '`')
+    .replaceAll(/%apostrophe%/g, "'")
+    .replaceAll(/%backtick%/g, '`')
     .split(/\s+--args/);
   if (args.length > 1) {
     args = args[1].split(/\|/);
@@ -171,9 +171,9 @@ export const handleApplyCommand = async function (msg) {
   const tokenID = args[1];
   const name = args[2];
   const bar = args[3].split(',').map((b) => b.trim());
-  const damageArr = args[4].split('/').map((e) => parseInt(e));
-  const marker = args[5].replace(/%%/g, '::').replace('n/a', '') || ''; //not all commands will include status marker(s)
-  const zeroHPmarker = args[6].replace(/%%/g, '::').replace('n/a', '') || ''; //not all commands will include seroHPmarker(s)
+  const damageArr = args[4].split('/').map((e) => Number.parseInt(e));
+  const marker = args[5].replaceAll(/%%/g, '::').replace('n/a', '') || ''; //not all commands will include status marker(s)
+  const zeroHPmarker = args[6].replaceAll(/%%/g, '::').replace('n/a', '') || ''; //not all commands will include seroHPmarker(s)
   const removeAtZero = args[7].includes('true') ? true : false;
   const gmWhisper = args[8].includes('true') ? true : false;
   const whisperString = args[9];

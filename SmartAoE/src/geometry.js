@@ -879,7 +879,7 @@ export const getLineCircleIntersections = function (pt1, pt2, centerPt, rad) {
   c = 2 * (v1.x * v1.x + v1.y * v1.y);
   b *= -2;
   d = Math.sqrt(b * b - 2 * c * (v2.x * v2.x + v2.y * v2.y - circle.radius * circle.radius));
-  if (isNaN(d)) {
+  if (Number.isNaN(d)) {
     // no intercept
     return [];
   }

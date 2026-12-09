@@ -9,7 +9,7 @@ import { scriptName } from './constants.js';
  * @returns {boolean} True if value is a finite number.
  */
 export const isNumber = function isNumber(value) {
-  return typeof value === 'number' && isFinite(value);
+  return typeof value === 'number' && Number.isFinite(value);
 };
 
 //Jukebox function taken from Kurt J.'s Scriptcards script'

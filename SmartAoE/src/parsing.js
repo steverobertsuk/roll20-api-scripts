@@ -32,13 +32,13 @@ export const getCharacterFromName = function (charName) {
  */
 export const decodeInlineExpression = function (expr) {
   return String(expr || '')
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)))
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, '&')
-    .replace(/\uFF1C/g, '<');
+    .replaceAll(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .replaceAll(/&#(\d+);/g, (_, dec) => String.fromCharCode(Number.parseInt(dec, 10)))
+    .replaceAll(/&lt;/g, '<')
+    .replaceAll(/&gt;/g, '>')
+    .replaceAll(/&quot;/g, '"')
+    .replaceAll(/&amp;/g, '&')
+    .replaceAll(/\uFF1C/g, '<');
 };
 
 /**
@@ -86,7 +86,7 @@ export const substituteInlineRolls = function (str, parsedInlines) {
  * @returns {{cmd: string, params: string, inlines: object[]}[]} One entry per argument; cmd is lower-cased.
  */
 export const parseArgs = function (msg) {
-  msg.content = msg.content.replace(/<br\/>\n/g, ' ').replace(/(\{\{(.*?)\}\})/g, ' $2 ');
+  msg.content = msg.content.replaceAll(/<br\/>\n/g, ' ').replaceAll(/(\{\{(.*?)\}\})/g, ' $2 ');
 
   const parsedInlines = libInline.getRollData(msg) || [];
 
@@ -198,7 +198,7 @@ export const replaceAttributes = async function (formula, charID) {
     const names = [...new Set([...formula.matchAll(/@{(.*?)}/g)].map((m) => m[1]))];
     const values = {};
     for (const name of names) values[name] = await myGetAttrByName(name);
-    formula = formula.replace(/@{(.*?)}/g, (_, attrName) => values[attrName]);
+    formula = formula.replaceAll(/@{(.*?)}/g, (_, attrName) => values[attrName]);
   }
   return formula;
 };
@@ -413,10 +413,10 @@ export const attachRollResults = function (messages, rows) {
     msgList[0].content.split('<br>').forEach((str, n) => {
       rows[j][`result_${n + 1}`] = [];
       rows[j][`raw_${n + 1}`] = [];
-      rows[j][`styled_${n + 1}`] = str.replace(/\$\[\[(\d+)\]\]/g, (_, number) => {
-        rows[j][`result_${n + 1}`].push(inlinerollData[parseInt(number)].result);
-        rows[j][`raw_${n + 1}`].push(inlinerollData[parseInt(number)].raw);
-        return inlinerollData[parseInt(number)].styled;
+      rows[j][`styled_${n + 1}`] = str.replaceAll(/\$\[\[(\d+)\]\]/g, (_, number) => {
+        rows[j][`result_${n + 1}`].push(inlinerollData[Number.parseInt(number)].result);
+        rows[j][`raw_${n + 1}`].push(inlinerollData[Number.parseInt(number)].raw);
+        return inlinerollData[Number.parseInt(number)].styled;
       });
     });
   });

@@ -240,8 +240,8 @@ export const buildSaveRow = function (
   whisperResults,
 ) {
   let damString = dam.join('/');
-  markerString = markerString.replace(/::/g, '%%');
-  zeroHPmarker = zeroHPmarker.replace(/::/g, '%%');
+  markerString = markerString.replaceAll(/::/g, '%%');
+  zeroHPmarker = zeroHPmarker.replaceAll(/::/g, '%%');
   if (markerString === '') {
     markerString = 'n/a';
   }
@@ -254,12 +254,12 @@ export const buildSaveRow = function (
   const barString = bar.join(',');
 
   //replace some problem characters before creating the !smartapply button action text. These will get un-replaced when triggered
-  const tempName = name.replace(/'/g, '%apostrophe%').replace(/`/g, '%backtick%');
+  const tempName = name.replaceAll(/'/g, '%apostrophe%').replaceAll(/`/g, '%backtick%');
 
   const applyDamLink = autoApply
     ? ''
     : ` href='!smartapply --args|${id}|"${tempName}"|${barString}|${damString}|${markerString}|${zeroHPmarker}|${removeAtZeroMsg}|${gmWhisperDamageMsg}|${whisperString}'`;
-  damString = damString.replace(/\//g, ' / ');
+  damString = damString.replaceAll(/\//g, ' / ');
 
   let RVI_output = '';
   if (RVI.length > 0) {

@@ -76,10 +76,10 @@ export const spawnTokenAtXY = async function (
 
       if (currentSideNew !== -999 && sidesArr[0] !== '') {
         //check for random side
-        if (isNaN(currentSideNew)) {
+        if (Number.isNaN(Number(currentSideNew))) {
           currentSideNew = randomInteger(sidesArr.length) - 1; // Setting to random side. currentSide is 1-based for user
         } else {
-          currentSideNew = parseInt(currentSideNew) - 1; //currentSide is 1-based for user
+          currentSideNew = Number.parseInt(currentSideNew) - 1; //currentSide is 1-based for user
         }
 
         //set the current side, if it exists (was "> 0 ||", which let any number through and failed on a missing side)
@@ -143,11 +143,11 @@ export const build5eCone = function (rad, z, coneWidth, coneDirection) {
   const pt2 = get5eConePathPt(rad + z, th2);
 
   //start path at the origin pt, connect to pts 1&2, then back to origin
-  pointsJSON = `[[\"M\",${ptOrigin.x},${ptOrigin.y}],[\"L\",${pt1.x},${pt1.y}],[\"L\",${pt2.x},${pt2.y}],[\"L\",${ptOrigin.x},${ptOrigin.y}],`;
+  pointsJSON = `[["M",${ptOrigin.x},${ptOrigin.y}],["L",${pt1.x},${pt1.y}],["L",${pt2.x},${pt2.y}],["L",${ptOrigin.x},${ptOrigin.y}],`;
   //add "phantom" single points to path corresponding to the four corners to keep the size computations correct
   pointsJSON =
     pointsJSON +
-    `[\"M\",${ptUL.x},${ptUL.y}],[\"L\",${ptUL.x},${ptUL.y}],[\"M\",${ptUR.x},${ptUR.y}],[\"L\",${ptUR.x},${ptUR.y}],[\"M\",${ptLR.x},${ptLR.y}],[\"L\",${ptLR.x},${ptLR.y}],[\"M\",${ptLL.x},${ptLL.y}],[\"L\",${ptLL.x},${ptLL.y}],[\"M\",${ptUL.x},${ptUL.y}],[\"L\",${ptUL.x},${ptUL.y}]]`;
+    `["M",${ptUL.x},${ptUL.y}],["L",${ptUL.x},${ptUL.y}],["M",${ptUR.x},${ptUR.y}],["L",${ptUR.x},${ptUR.y}],["M",${ptLR.x},${ptLR.y}],["L",${ptLR.x},${ptLR.y}],["M",${ptLL.x},${ptLL.y}],["L",${ptLL.x},${ptLL.y}],["M",${ptUL.x},${ptUL.y}],["L",${ptUL.x},${ptUL.y}]]`;
 
   return pointsJSON;
 };
@@ -296,7 +296,7 @@ export const buildWallPath = function (wallParams) {
   const pt3 = wallParams.pt3;
   const pt4 = wallParams.pt4;
   //Full rectangle (5 pts - wraps back around to pt1 again)
-  const wallPointsJSON = `[[\"M\",${pt1.x},${pt1.y}],[\"L\",${pt2.x},${pt2.y}],[\"L\",${pt3.x},${pt3.y}],[\"L\",${pt4.x},${pt4.y}],[\"L\",${pt1.x},${pt1.y}]]`;
+  const wallPointsJSON = `[["M",${pt1.x},${pt1.y}],["L",${pt2.x},${pt2.y}],["L",${pt3.x},${pt3.y}],["L",${pt4.x},${pt4.y}],["L",${pt1.x},${pt1.y}]]`;
 
   return wallPointsJSON;
 };
@@ -314,7 +314,7 @@ export const buildSquarePath = function (rad) {
   const ptLL = new pt(0, 2 * rad);
 
   //Full square
-  const squarePointsJSON = `[[\"M\",${ptUL.x},${ptUL.y}],[\"L\",${ptUR.x},${ptUR.y}],[\"L\",${ptLR.x},${ptLR.y}],[\"L\",${ptLL.x},${ptLL.y}],[\"L\",${ptUL.x},${ptUL.y}]]`;
+  const squarePointsJSON = `[["M",${ptUL.x},${ptUL.y}],["L",${ptUR.x},${ptUR.y}],["L",${ptLR.x},${ptLR.y}],["L",${ptLL.x},${ptLL.y}],["L",${ptUL.x},${ptUL.y}]]`;
 
   return squarePointsJSON;
 };
@@ -375,22 +375,22 @@ export const buildCirclePath = function (rad, coneWidth, coneDirection) {
     const ptLL = new pt(0, 2 * rad);
 
     //start path at the origin pt
-    circlePoints = `[[\"M\",${oX},${oY}],`;
+    circlePoints = `[["M",${oX},${oY}],`;
 
     //for loop takes into account cumulative floating point precision error
     for (let th = startAngle; th < endAngle + Number.EPSILON * steps; th += stepSize) {
       //change in "normal" polar coord conversion due to 0deg being straight up and positive Y being "down"
       x = oX + oX * Math.sin(th);
       y = oY + oY * Math.cos(th + deg2rad * 180);
-      circlePoints = circlePoints + `[\"L\",${x},${y}],`;
+      circlePoints = circlePoints + `["L",${x},${y}],`;
     }
 
     //connect back to the origin pt
-    circlePoints = circlePoints + `[\"L\",${oX},${oY}],`;
+    circlePoints = circlePoints + `["L",${oX},${oY}],`;
     //add "phantom" single points to path corresponding to the four corners to keep the size computations correct
     circlePoints =
       circlePoints +
-      `[\"M\",${ptUL.x},${ptUL.y}],[\"L\",${ptUL.x},${ptUL.y}],[\"M\",${ptUR.x},${ptUR.y}],[\"L\",${ptUR.x},${ptUR.y}],[\"M\",${ptLR.x},${ptLR.y}],[\"L\",${ptLR.x},${ptLR.y}],[\"M\",${ptLL.x},${ptLL.y}],[\"L\",${ptLL.x},${ptLL.y}],[\"M\",${ptUL.x},${ptUL.y}],[\"L\",${ptUL.x},${ptUL.y}]`;
+      `["M",${ptUL.x},${ptUL.y}],["L",${ptUL.x},${ptUL.y}],["M",${ptUR.x},${ptUR.y}],["L",${ptUR.x},${ptUR.y}],["M",${ptLR.x},${ptLR.y}],["L",${ptLR.x},${ptLR.y}],["M",${ptLL.x},${ptLL.y}],["L",${ptLL.x},${ptLL.y}],["M",${ptUL.x},${ptUL.y}],["L",${ptUL.x},${ptUL.y}]`;
   }
 
   return circlePoints + ']';

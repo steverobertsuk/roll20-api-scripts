@@ -143,14 +143,14 @@ export const handleCreateAoeCommand = async function (msg) {
         playerID = param;
         break;
       case 'radius':
-        radius = parseFloat(param);
+        radius = Number.parseFloat(param);
         const u = param.match(/[a-zA-Z]+/gi); //if not an empty string, we will use page settings to convert radius to "u" or other map-defined units
         if (u !== null) {
           convertRadius = u[0];
         }
         break;
       case 'width':
-        wallWidth = parseFloat(param);
+        wallWidth = Number.parseFloat(param);
         const wu = param.match(/[a-zA-Z]+/gi); //if not an empty string, we will use page settings to convert radius to "u" or other map-defined units
         if (wu !== null) {
           convertWidth = wu[0];
@@ -160,7 +160,7 @@ export const handleCreateAoeCommand = async function (msg) {
         controlTokName = param;
         break;
       case 'controltoksize':
-        controlTokSize = parseFloat(param);
+        controlTokSize = Number.parseFloat(param);
         break;
       case 'controltokside':
         controlTokSide = param;
@@ -187,7 +187,7 @@ export const handleCreateAoeCommand = async function (msg) {
           aoeType = 'cone';
           const tempType = param.split(',').map((layer) => layer.trim());
           //a plain "cone" is a 90deg cone; only a width that is given but unreadable is worth a warning
-          coneWidth = tempType.length > 1 && tempType[1] !== '' ? parseFloat(tempType[1]) : 90;
+          coneWidth = tempType.length > 1 && tempType[1] !== '' ? Number.parseFloat(tempType[1]) : 90;
           if (!isNumber(coneWidth)) {
             sendChat(scriptName, `${whisperString} Unable to determine cone width. 90deg cone will be used.`);
             coneWidth = 90;
@@ -206,8 +206,8 @@ export const handleCreateAoeCommand = async function (msg) {
         break;
       case 'offset':
         const direction = param.split(',');
-        offsetX = parseFloat(direction[0]); //wil convert to pixels later
-        offsetY = parseFloat(direction[1]); //wil convert to pixels later
+        offsetX = Number.parseFloat(direction[0]); //wil convert to pixels later
+        offsetY = Number.parseFloat(direction[1]); //wil convert to pixels later
         break;
       case 'forceintersection':
         if (_.contains(['true', 'yes', '1'], param.toLowerCase())) {
@@ -218,10 +218,10 @@ export const handleCreateAoeCommand = async function (msg) {
         }
         break;
       case 'mingridarea':
-        minGridArea = parseFloat(param);
+        minGridArea = Number.parseFloat(param);
         break;
       case 'mintokarea':
-        minTokArea = parseFloat(param);
+        minTokArea = Number.parseFloat(param);
         break;
       case 'fx':
         fxType = param;
@@ -294,7 +294,7 @@ export const handleCreateAoeCommand = async function (msg) {
         }
         break;
       case 'dc':
-        DC = parseInt(param);
+        DC = Number.parseInt(param);
         break;
       case 'nosave':
         if (_.contains(['true', 'yes', '1'], param.toLowerCase())) {
@@ -309,12 +309,12 @@ export const handleCreateAoeCommand = async function (msg) {
           saveName = saveList[s].name;
         } else {
           //custom formula, user-defined
-          saveFormula = param.replace(/<</g, '[[').replace(/>>/g, ']]').replace(/a{/g, '@{').replace(/\s+/g, '');
+          saveFormula = param.replaceAll(/<</g, '[[').replaceAll(/>>/g, ']]').replaceAll(/a{/g, '@{').replaceAll(/\s+/g, '');
           //example: "<<1d20 +a{dodge}[DODGE]>>"" becomes "[[1d20 +@{dodge}[DODGE]]]"
         }
         break;
       case 'bar':
-        damageBar = param.split(',').map((b) => parseInt(b.trim()));
+        damageBar = param.split(',').map((b) => Number.parseInt(b.trim()));
         break;
       case 'autoapply':
         if (_.contains(['true', 'yes', '1'], param.toLowerCase())) {
@@ -325,12 +325,12 @@ export const handleCreateAoeCommand = async function (msg) {
         const d1 = param.toLowerCase();
         if (d1.search('<<') !== -1) {
           //custom formula, user-defined
-          damageFormula1 = param.replace(/<</g, '[[').replace(/>>/g, ']]').replace(/a{/g, '@{').replace(/\s+/g, '');
+          damageFormula1 = param.replaceAll(/<</g, '[[').replaceAll(/>>/g, ']]').replaceAll(/a{/g, '@{').replaceAll(/\s+/g, '');
           rollDamage1 = true;
           //example: "<<(8+?{Cast at what level?|3,0|4,1|5,2|6,3|7,4|8,5|9,6})d6>>"" becomes something like "[[(8+1)d6]]"
         } else {
           if (inlines[0] === undefined) {
-            damageBase1 = parseInt(d1);
+            damageBase1 = Number.parseInt(d1);
           } else {
             damageFormula1 = `[[${decodeInlineExpression(inlines[0].expression)}]]`;
             rollDamage1 = true;
@@ -341,12 +341,12 @@ export const handleCreateAoeCommand = async function (msg) {
         const d2 = param.toLowerCase();
         if (d2.search('<<') !== -1) {
           //custom formula, user-defined
-          damageFormula2 = param.replace(/<</g, '[[').replace(/>>/g, ']]').replace(/a{/g, '@{').replace(/\s+/g, '');
+          damageFormula2 = param.replaceAll(/<</g, '[[').replaceAll(/>>/g, ']]').replaceAll(/a{/g, '@{').replaceAll(/\s+/g, '');
           rollDamage2 = true;
           //example: "<<(8+?{Cast at what level?|3,0|4,1|5,2|6,3|7,4|8,5|9,6})d6>>"" becomes something like "[[(8+1)d6]]"
         } else {
           if (inlines[0] === undefined) {
-            damageBase2 = parseInt(d2); //was damageBase1, which overwrote formula 1's damage
+            damageBase2 = Number.parseInt(d2); //was damageBase1, which overwrote formula 1's damage
           } else {
             damageFormula2 = `[[${decodeInlineExpression(inlines[0].expression)}]]`;
             rollDamage2 = true;
@@ -395,13 +395,13 @@ export const handleCreateAoeCommand = async function (msg) {
         immunityAttrs = param.split(',').map((s) => s.trim());
         break;
       case 'damagesaverule':
-        damageSaveRule = param.replace(/\s+/g, '');
+        damageSaveRule = param.replaceAll(/\s+/g, '');
         break;
       case 'resistancerule':
-        resistanceRule = param.replace(/\s+/g, '');
+        resistanceRule = param.replaceAll(/\s+/g, '');
         break;
       case 'vulnerablerule':
-        vulnerableRule = param.replace(/\s+/g, '');
+        vulnerableRule = param.replaceAll(/\s+/g, '');
         break;
       case 'hidename':
       case 'hidenames':
@@ -412,7 +412,7 @@ export const handleCreateAoeCommand = async function (msg) {
       //Output formatting/content (CARD PARAMETERS)--------------------------------------
       case 'desc':
       case 'description':
-        cardParameters.descriptiontext = param.replace(/%(.*?)%/g, '<$1>');
+        cardParameters.descriptiontext = param.replaceAll(/%(.*?)%/g, '<$1>');
         break;
       case 'title':
         cardParameters.title = param;
@@ -491,7 +491,7 @@ export const handleCreateAoeCommand = async function (msg) {
         const r = param.split(',');
         resourceName = r[0].trim();
         if (r.length > 1) {
-          resourceCost = parseFloat(r[1].trim());
+          resourceCost = Number.parseFloat(r[1].trim());
           if (!isNumber(resourceCost)) {
             retVal.push('Non-numeric resource cost detected (' + r[1] + ').');
           }
@@ -536,17 +536,17 @@ export const handleCreateAoeCommand = async function (msg) {
         const t = param.split(',').map((s) => s.trim());
         turnName = t[0];
         if (t.length > 1) {
-          if (isNaN(parseInt(t[1]))) {
+          if (Number.isNaN(Number.parseInt(t[1]))) {
             retVal.push('Error: Non-numeric value detected in the turnOrder command. Value will be set to 0.');
           } else {
-            turnValue = parseInt(t[1]);
+            turnValue = Number.parseInt(t[1]);
           }
         }
         if (t.length > 2) {
-          if (isNaN(parseInt(t[2]))) {
+          if (Number.isNaN(Number.parseInt(t[2]))) {
             retVal.push('Error: Non-numeric formula detected in the turnOrder command. Formula will be ignored.');
           } else {
-            turnFormula = parseInt(t[2]);
+            turnFormula = Number.parseInt(t[2]);
           }
         }
         if (t.length > 3) {
@@ -674,7 +674,7 @@ export const handleCreateAoeCommand = async function (msg) {
   }
 
   //Check for valid offset X/Y (numeric)
-  if (isNaN(offsetX) || isNaN(offsetY)) {
+  if (Number.isNaN(offsetX) || Number.isNaN(offsetY)) {
     retVal.push('Non-numeric offset detected. Format is "--offset|#,#" in Squares');
   } else if (offsetX > 50 * 70 || offsetY > 50 * 70) {
     //In case the offset was entered in pixels
@@ -717,7 +717,7 @@ export const handleCreateAoeCommand = async function (msg) {
         whisperResource(`Resource '${resourceName}' is not found.`);
         return;
       }
-      const resourceCurrent = parseFloat(resource.raw);
+      const resourceCurrent = Number.parseFloat(resource.raw);
       if (!isNumber(resourceCurrent)) {
         whisperResource(`Non-numeric current resource value detected (${resourceName} = ${resource.raw})`);
         return;
@@ -742,7 +742,7 @@ export const handleCreateAoeCommand = async function (msg) {
               : await readCharacterValue(charID, resourceLimit);
           rawLimit = limitValue ? limitValue.raw : undefined;
         }
-        limit = parseFloat(rawLimit);
+        limit = Number.parseFloat(rawLimit);
         if (!isNumber(limit)) {
           whisperResource(
             `The limit for ${resourceAlias} ('${resourceLimit}') is not found or not a number${rawLimit ? ` (${rawLimit})` : ''}.`,
@@ -790,8 +790,8 @@ export const handleCreateAoeCommand = async function (msg) {
   offsetX = offsetToPixels(offsetX, originWidth, pageGridIncrement);
   offsetY = offsetToPixels(offsetY, originHeight, pageGridIncrement);
 
-  const spawnX_max = parseInt(thePage.get('width')) * 70; //page size in pixels
-  const spawnY_max = parseInt(thePage.get('height')) * 70;
+  const spawnX_max = Number.parseInt(thePage.get('width')) * 70; //page size in pixels
+  const spawnY_max = Number.parseInt(thePage.get('height')) * 70;
 
   if (
     originX + offsetX < 0 ||
@@ -817,7 +817,7 @@ export const handleCreateAoeCommand = async function (msg) {
       if (convertRadius === 'u') {
         sendChat(
           scriptName,
-          `${whisperString} Warning: Units \"u\" selected on a gridless map. radius will be calculated in pixels and will probably be much smaller than expected`,
+          `${whisperString} Warning: Units "u" selected on a gridless map. radius will be calculated in pixels and will probably be much smaller than expected`,
         );
       } else {
         radius = (radius * 70) / pageScaleNumber;
@@ -843,7 +843,7 @@ export const handleCreateAoeCommand = async function (msg) {
       if (convertWidth === 'u') {
         sendChat(
           scriptName,
-          `${whisperString} Warning: Units \"u\" selected on a gridless map. radius will be calculated in pixels and will probably be much smaller than expected`,
+          `${whisperString} Warning: Units "u" selected on a gridless map. radius will be calculated in pixels and will probably be much smaller than expected`,
         );
       } else {
         wallWidth = (wallWidth * 70) / pageScaleNumber;
@@ -1010,7 +1010,7 @@ export const handleCreateAoeCommand = async function (msg) {
     if (spawnObj === undefined) {
       sendChat(
         scriptName,
-        `${whisperString} Error: Character \"${controlTokName}\" must be in the journal with a default token `,
+        `${whisperString} Error: Character "${controlTokName}" must be in the journal with a default token `,
       );
       return;
     }

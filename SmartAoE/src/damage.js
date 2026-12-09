@@ -42,15 +42,15 @@ export const applyDamage = function (tokID, name, bar, damageArr, zeroHPmarker, 
   //Multiple bar values may be present. bar is an array of 1 to 3 elements. Damage will apply to them in order, cascading down if more damage remains.
   if (bar.length > 0) {
     bar.forEach((b) => {
-      currentHP.push(parseInt(tok.get(`bar${b}_value`)) || 0);
-      maxHP.push(parseInt(tok.get(`bar${b}_max`)) || 99999);
+      currentHP.push(Number.parseInt(tok.get(`bar${b}_value`)) || 0);
+      maxHP.push(Number.parseInt(tok.get(`bar${b}_max`)) || 99999);
     });
   } else {
     currentHP.push(0);
     maxHP.push(0);
   }
 
-  const damage = damageArr.map((e) => parseInt(e)).reduce((a, b) => a + b);
+  const damage = damageArr.map((e) => Number.parseInt(e)).reduce((a, b) => a + b);
 
   if (damage >= 0) {
     //damage can't reduce below 0
@@ -226,10 +226,10 @@ export const removeStatusMarkers = function (tokID, markerString) {
  */
 export const applyMathRule = function (val, rule) {
   //rule should look like "*2", "-10", "/2", etc.
-  rule = rule.replace(/\s+/g, '');
+  rule = rule.replaceAll(/\s+/g, '');
 
   const operator = rule.substring(0, 1);
-  const operand = parseFloat(rule.replace(operator, ''));
+  const operand = Number.parseFloat(rule.replace(operator, ''));
 
   let retVal = val; //unknown operator: leave the value unchanged
   switch (operator) {

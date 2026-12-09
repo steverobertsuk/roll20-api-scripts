@@ -5,7 +5,7 @@
  * Name: SmartAoE
  * Script: SmartAoE.js
  * Version: 1.1.0
- * Built: 2026-12-09T03:59:45.301Z
+ * Built: 2026-12-09T04:12:35.110Z
  */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 const SmartAoEMod = (() => {
@@ -177,15 +177,15 @@ const SmartAoEMod = (() => {
     //Multiple bar values may be present. bar is an array of 1 to 3 elements. Damage will apply to them in order, cascading down if more damage remains.
     if (bar.length > 0) {
       bar.forEach((b) => {
-        currentHP.push(parseInt(tok.get(`bar${b}_value`)) || 0);
-        maxHP.push(parseInt(tok.get(`bar${b}_max`)) || 99999);
+        currentHP.push(Number.parseInt(tok.get(`bar${b}_value`)) || 0);
+        maxHP.push(Number.parseInt(tok.get(`bar${b}_max`)) || 99999);
       });
     } else {
       currentHP.push(0);
       maxHP.push(0);
     }
 
-    const damage = damageArr.map((e) => parseInt(e)).reduce((a, b) => a + b);
+    const damage = damageArr.map((e) => Number.parseInt(e)).reduce((a, b) => a + b);
 
     if (damage >= 0) {
       //damage can't reduce below 0
@@ -361,10 +361,10 @@ const SmartAoEMod = (() => {
    */
   const applyMathRule = function (val, rule) {
     //rule should look like "*2", "-10", "/2", etc.
-    rule = rule.replace(/\s+/g, '');
+    rule = rule.replaceAll(/\s+/g, '');
 
     const operator = rule.substring(0, 1);
-    const operand = parseFloat(rule.replace(operator, ''));
+    const operand = Number.parseFloat(rule.replace(operator, ''));
 
     let retVal = val; //unknown operator: leave the value unchanged
     switch (operator) {
@@ -1291,7 +1291,7 @@ const SmartAoEMod = (() => {
     c = 2 * (v1.x * v1.x + v1.y * v1.y);
     b *= -2;
     d = Math.sqrt(b * b - 2 * c * (v2.x * v2.x + v2.y * v2.y - circle.radius * circle.radius));
-    if (isNaN(d)) {
+    if (Number.isNaN(d)) {
       // no intercept
       return [];
     }
@@ -1838,7 +1838,7 @@ const SmartAoEMod = (() => {
    * @returns {string} Colour in '#rrggbbaa' form (other lengths are returned unchanged with '#').
    */
   const toFullColor = function (htmlstring, defaultAlpha = 'ff') {
-    let s = htmlstring.toLowerCase().replace(/[^0-9a-f]/g, ''); //strip every non-hex character (was the first only)
+    let s = htmlstring.toLowerCase().replaceAll(/[^0-9a-f]/g, ''); //strip every non-hex character (was the first only)
     switch (s.length) {
       case 3:
         s = `${s[0]}${s[0]}${s[1]}${s[1]}${s[2]}${s[2]}${defaultAlpha}`;
@@ -2184,10 +2184,10 @@ const SmartAoEMod = (() => {
 
         if (currentSideNew !== -999 && sidesArr[0] !== '') {
           //check for random side
-          if (isNaN(currentSideNew)) {
+          if (Number.isNaN(Number(currentSideNew))) {
             currentSideNew = randomInteger(sidesArr.length) - 1; // Setting to random side. currentSide is 1-based for user
           } else {
-            currentSideNew = parseInt(currentSideNew) - 1; //currentSide is 1-based for user
+            currentSideNew = Number.parseInt(currentSideNew) - 1; //currentSide is 1-based for user
           }
 
           //set the current side, if it exists (was "> 0 ||", which let any number through and failed on a missing side)
@@ -2251,11 +2251,11 @@ const SmartAoEMod = (() => {
     const pt2 = get5eConePathPt(rad + z, th2);
 
     //start path at the origin pt, connect to pts 1&2, then back to origin
-    pointsJSON = `[[\"M\",${ptOrigin.x},${ptOrigin.y}],[\"L\",${pt1.x},${pt1.y}],[\"L\",${pt2.x},${pt2.y}],[\"L\",${ptOrigin.x},${ptOrigin.y}],`;
+    pointsJSON = `[["M",${ptOrigin.x},${ptOrigin.y}],["L",${pt1.x},${pt1.y}],["L",${pt2.x},${pt2.y}],["L",${ptOrigin.x},${ptOrigin.y}],`;
     //add "phantom" single points to path corresponding to the four corners to keep the size computations correct
     pointsJSON =
       pointsJSON +
-      `[\"M\",${ptUL.x},${ptUL.y}],[\"L\",${ptUL.x},${ptUL.y}],[\"M\",${ptUR.x},${ptUR.y}],[\"L\",${ptUR.x},${ptUR.y}],[\"M\",${ptLR.x},${ptLR.y}],[\"L\",${ptLR.x},${ptLR.y}],[\"M\",${ptLL.x},${ptLL.y}],[\"L\",${ptLL.x},${ptLL.y}],[\"M\",${ptUL.x},${ptUL.y}],[\"L\",${ptUL.x},${ptUL.y}]]`;
+      `["M",${ptUL.x},${ptUL.y}],["L",${ptUL.x},${ptUL.y}],["M",${ptUR.x},${ptUR.y}],["L",${ptUR.x},${ptUR.y}],["M",${ptLR.x},${ptLR.y}],["L",${ptLR.x},${ptLR.y}],["M",${ptLL.x},${ptLL.y}],["L",${ptLL.x},${ptLL.y}],["M",${ptUL.x},${ptUL.y}],["L",${ptUL.x},${ptUL.y}]]`;
 
     return pointsJSON;
   };
@@ -2404,7 +2404,7 @@ const SmartAoEMod = (() => {
     const pt3 = wallParams.pt3;
     const pt4 = wallParams.pt4;
     //Full rectangle (5 pts - wraps back around to pt1 again)
-    const wallPointsJSON = `[[\"M\",${pt1.x},${pt1.y}],[\"L\",${pt2.x},${pt2.y}],[\"L\",${pt3.x},${pt3.y}],[\"L\",${pt4.x},${pt4.y}],[\"L\",${pt1.x},${pt1.y}]]`;
+    const wallPointsJSON = `[["M",${pt1.x},${pt1.y}],["L",${pt2.x},${pt2.y}],["L",${pt3.x},${pt3.y}],["L",${pt4.x},${pt4.y}],["L",${pt1.x},${pt1.y}]]`;
 
     return wallPointsJSON;
   };
@@ -2422,7 +2422,7 @@ const SmartAoEMod = (() => {
     const ptLL = new pt(0, 2 * rad);
 
     //Full square
-    const squarePointsJSON = `[[\"M\",${ptUL.x},${ptUL.y}],[\"L\",${ptUR.x},${ptUR.y}],[\"L\",${ptLR.x},${ptLR.y}],[\"L\",${ptLL.x},${ptLL.y}],[\"L\",${ptUL.x},${ptUL.y}]]`;
+    const squarePointsJSON = `[["M",${ptUL.x},${ptUL.y}],["L",${ptUR.x},${ptUR.y}],["L",${ptLR.x},${ptLR.y}],["L",${ptLL.x},${ptLL.y}],["L",${ptUL.x},${ptUL.y}]]`;
 
     return squarePointsJSON;
   };
@@ -2483,22 +2483,22 @@ const SmartAoEMod = (() => {
       const ptLL = new pt(0, 2 * rad);
 
       //start path at the origin pt
-      circlePoints = `[[\"M\",${oX},${oY}],`;
+      circlePoints = `[["M",${oX},${oY}],`;
 
       //for loop takes into account cumulative floating point precision error
       for (let th = startAngle; th < endAngle + Number.EPSILON * steps; th += stepSize) {
         //change in "normal" polar coord conversion due to 0deg being straight up and positive Y being "down"
         x = oX + oX * Math.sin(th);
         y = oY + oY * Math.cos(th + deg2rad * 180);
-        circlePoints = circlePoints + `[\"L\",${x},${y}],`;
+        circlePoints = circlePoints + `["L",${x},${y}],`;
       }
 
       //connect back to the origin pt
-      circlePoints = circlePoints + `[\"L\",${oX},${oY}],`;
+      circlePoints = circlePoints + `["L",${oX},${oY}],`;
       //add "phantom" single points to path corresponding to the four corners to keep the size computations correct
       circlePoints =
         circlePoints +
-        `[\"M\",${ptUL.x},${ptUL.y}],[\"L\",${ptUL.x},${ptUL.y}],[\"M\",${ptUR.x},${ptUR.y}],[\"L\",${ptUR.x},${ptUR.y}],[\"M\",${ptLR.x},${ptLR.y}],[\"L\",${ptLR.x},${ptLR.y}],[\"M\",${ptLL.x},${ptLL.y}],[\"L\",${ptLL.x},${ptLL.y}],[\"M\",${ptUL.x},${ptUL.y}],[\"L\",${ptUL.x},${ptUL.y}]`;
+        `["M",${ptUL.x},${ptUL.y}],["L",${ptUL.x},${ptUL.y}],["M",${ptUR.x},${ptUR.y}],["L",${ptUR.x},${ptUR.y}],["M",${ptLR.x},${ptLR.y}],["L",${ptLR.x},${ptLR.y}],["M",${ptLL.x},${ptLL.y}],["L",${ptLL.x},${ptLL.y}],["M",${ptUL.x},${ptUL.y}],["L",${ptUL.x},${ptUL.y}]`;
     }
 
     return circlePoints + ']';
@@ -3349,7 +3349,7 @@ const SmartAoEMod = (() => {
    * @returns {boolean} True if value is a finite number.
    */
   const isNumber = function isNumber(value) {
-    return typeof value === 'number' && isFinite(value);
+    return typeof value === 'number' && Number.isFinite(value);
   };
 
   //Jukebox function taken from Kurt J.'s Scriptcards script'
@@ -4137,8 +4137,8 @@ const SmartAoEMod = (() => {
   const handleApplyCommand = async function (msg) {
     //Before parsing, Un-replace any temporary special character replacements made when the button event text was created
     let args = msg.content
-      .replace(/%apostrophe%/g, "'")
-      .replace(/%backtick%/g, '`')
+      .replaceAll(/%apostrophe%/g, "'")
+      .replaceAll(/%backtick%/g, '`')
       .split(/\s+--args/);
     if (args.length > 1) {
       args = args[1].split(/\|/);
@@ -4149,9 +4149,9 @@ const SmartAoEMod = (() => {
     const tokenID = args[1];
     const name = args[2];
     const bar = args[3].split(',').map((b) => b.trim());
-    const damageArr = args[4].split('/').map((e) => parseInt(e));
-    const marker = args[5].replace(/%%/g, '::').replace('n/a', '') || ''; //not all commands will include status marker(s)
-    const zeroHPmarker = args[6].replace(/%%/g, '::').replace('n/a', '') || ''; //not all commands will include seroHPmarker(s)
+    const damageArr = args[4].split('/').map((e) => Number.parseInt(e));
+    const marker = args[5].replaceAll(/%%/g, '::').replace('n/a', '') || ''; //not all commands will include status marker(s)
+    const zeroHPmarker = args[6].replaceAll(/%%/g, '::').replace('n/a', '') || ''; //not all commands will include seroHPmarker(s)
     const removeAtZero = args[7].includes('true') ? true : false;
     const gmWhisper = args[8].includes('true') ? true : false;
     const whisperString = args[9];
@@ -4460,8 +4460,8 @@ const SmartAoEMod = (() => {
       case 'M':
         return roll.expr
           .toString()
-          .replace(/(\+|-)/g, '$1 ')
-          .replace(/\*/g, '&' + 'ast' + ';');
+          .replaceAll(/(\+|-)/g, '$1 ')
+          .replaceAll(/\*/g, '&' + 'ast' + ';');
       case 'V':
         return roll.rolls.map(rollToText).join(' ');
       case 'G':
@@ -4554,13 +4554,13 @@ const SmartAoEMod = (() => {
    */
   const decodeInlineExpression = function (expr) {
     return String(expr || '')
-      .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
-      .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)))
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&quot;/g, '"')
-      .replace(/&amp;/g, '&')
-      .replace(/\uFF1C/g, '<');
+      .replaceAll(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(Number.parseInt(hex, 16)))
+      .replaceAll(/&#(\d+);/g, (_, dec) => String.fromCharCode(Number.parseInt(dec, 10)))
+      .replaceAll(/&lt;/g, '<')
+      .replaceAll(/&gt;/g, '>')
+      .replaceAll(/&quot;/g, '"')
+      .replaceAll(/&amp;/g, '&')
+      .replaceAll(/\uFF1C/g, '<');
   };
 
   /**
@@ -4608,7 +4608,7 @@ const SmartAoEMod = (() => {
    * @returns {{cmd: string, params: string, inlines: object[]}[]} One entry per argument; cmd is lower-cased.
    */
   const parseArgs = function (msg) {
-    msg.content = msg.content.replace(/<br\/>\n/g, ' ').replace(/(\{\{(.*?)\}\})/g, ' $2 ');
+    msg.content = msg.content.replaceAll(/<br\/>\n/g, ' ').replaceAll(/(\{\{(.*?)\}\})/g, ' $2 ');
 
     const parsedInlines = libInline.getRollData(msg) || [];
 
@@ -4720,7 +4720,7 @@ const SmartAoEMod = (() => {
       const names = [...new Set([...formula.matchAll(/@{(.*?)}/g)].map((m) => m[1]))];
       const values = {};
       for (const name of names) values[name] = await myGetAttrByName(name);
-      formula = formula.replace(/@{(.*?)}/g, (_, attrName) => values[attrName]);
+      formula = formula.replaceAll(/@{(.*?)}/g, (_, attrName) => values[attrName]);
     }
     return formula;
   };
@@ -4935,10 +4935,10 @@ const SmartAoEMod = (() => {
       msgList[0].content.split('<br>').forEach((str, n) => {
         rows[j][`result_${n + 1}`] = [];
         rows[j][`raw_${n + 1}`] = [];
-        rows[j][`styled_${n + 1}`] = str.replace(/\$\[\[(\d+)\]\]/g, (_, number) => {
-          rows[j][`result_${n + 1}`].push(inlinerollData[parseInt(number)].result);
-          rows[j][`raw_${n + 1}`].push(inlinerollData[parseInt(number)].raw);
-          return inlinerollData[parseInt(number)].styled;
+        rows[j][`styled_${n + 1}`] = str.replaceAll(/\$\[\[(\d+)\]\]/g, (_, number) => {
+          rows[j][`result_${n + 1}`].push(inlinerollData[Number.parseInt(number)].result);
+          rows[j][`raw_${n + 1}`].push(inlinerollData[Number.parseInt(number)].raw);
+          return inlinerollData[Number.parseInt(number)].styled;
         });
       });
     });
@@ -5081,14 +5081,14 @@ const SmartAoEMod = (() => {
           playerID = param;
           break;
         case 'radius':
-          radius = parseFloat(param);
+          radius = Number.parseFloat(param);
           const u = param.match(/[a-zA-Z]+/gi); //if not an empty string, we will use page settings to convert radius to "u" or other map-defined units
           if (u !== null) {
             convertRadius = u[0];
           }
           break;
         case 'width':
-          wallWidth = parseFloat(param);
+          wallWidth = Number.parseFloat(param);
           const wu = param.match(/[a-zA-Z]+/gi); //if not an empty string, we will use page settings to convert radius to "u" or other map-defined units
           if (wu !== null) {
             convertWidth = wu[0];
@@ -5098,7 +5098,7 @@ const SmartAoEMod = (() => {
           controlTokName = param;
           break;
         case 'controltoksize':
-          controlTokSize = parseFloat(param);
+          controlTokSize = Number.parseFloat(param);
           break;
         case 'controltokside':
           controlTokSide = param;
@@ -5125,7 +5125,7 @@ const SmartAoEMod = (() => {
             aoeType = 'cone';
             const tempType = param.split(',').map((layer) => layer.trim());
             //a plain "cone" is a 90deg cone; only a width that is given but unreadable is worth a warning
-            coneWidth = tempType.length > 1 && tempType[1] !== '' ? parseFloat(tempType[1]) : 90;
+            coneWidth = tempType.length > 1 && tempType[1] !== '' ? Number.parseFloat(tempType[1]) : 90;
             if (!isNumber(coneWidth)) {
               sendChat(scriptName, `${whisperString} Unable to determine cone width. 90deg cone will be used.`);
               coneWidth = 90;
@@ -5144,8 +5144,8 @@ const SmartAoEMod = (() => {
           break;
         case 'offset':
           const direction = param.split(',');
-          offsetX = parseFloat(direction[0]); //wil convert to pixels later
-          offsetY = parseFloat(direction[1]); //wil convert to pixels later
+          offsetX = Number.parseFloat(direction[0]); //wil convert to pixels later
+          offsetY = Number.parseFloat(direction[1]); //wil convert to pixels later
           break;
         case 'forceintersection':
           if (_.contains(['true', 'yes', '1'], param.toLowerCase())) {
@@ -5156,10 +5156,10 @@ const SmartAoEMod = (() => {
           }
           break;
         case 'mingridarea':
-          minGridArea = parseFloat(param);
+          minGridArea = Number.parseFloat(param);
           break;
         case 'mintokarea':
-          minTokArea = parseFloat(param);
+          minTokArea = Number.parseFloat(param);
           break;
         case 'fx':
           fxType = param;
@@ -5232,7 +5232,7 @@ const SmartAoEMod = (() => {
           }
           break;
         case 'dc':
-          DC = parseInt(param);
+          DC = Number.parseInt(param);
           break;
         case 'nosave':
           if (_.contains(['true', 'yes', '1'], param.toLowerCase())) {
@@ -5247,12 +5247,16 @@ const SmartAoEMod = (() => {
             saveName = saveList[s].name;
           } else {
             //custom formula, user-defined
-            saveFormula = param.replace(/<</g, '[[').replace(/>>/g, ']]').replace(/a{/g, '@{').replace(/\s+/g, '');
+            saveFormula = param
+              .replaceAll(/<</g, '[[')
+              .replaceAll(/>>/g, ']]')
+              .replaceAll(/a{/g, '@{')
+              .replaceAll(/\s+/g, '');
             //example: "<<1d20 +a{dodge}[DODGE]>>"" becomes "[[1d20 +@{dodge}[DODGE]]]"
           }
           break;
         case 'bar':
-          damageBar = param.split(',').map((b) => parseInt(b.trim()));
+          damageBar = param.split(',').map((b) => Number.parseInt(b.trim()));
           break;
         case 'autoapply':
           if (_.contains(['true', 'yes', '1'], param.toLowerCase())) {
@@ -5263,12 +5267,16 @@ const SmartAoEMod = (() => {
           const d1 = param.toLowerCase();
           if (d1.search('<<') !== -1) {
             //custom formula, user-defined
-            damageFormula1 = param.replace(/<</g, '[[').replace(/>>/g, ']]').replace(/a{/g, '@{').replace(/\s+/g, '');
+            damageFormula1 = param
+              .replaceAll(/<</g, '[[')
+              .replaceAll(/>>/g, ']]')
+              .replaceAll(/a{/g, '@{')
+              .replaceAll(/\s+/g, '');
             rollDamage1 = true;
             //example: "<<(8+?{Cast at what level?|3,0|4,1|5,2|6,3|7,4|8,5|9,6})d6>>"" becomes something like "[[(8+1)d6]]"
           } else {
             if (inlines[0] === undefined) {
-              damageBase1 = parseInt(d1);
+              damageBase1 = Number.parseInt(d1);
             } else {
               damageFormula1 = `[[${decodeInlineExpression(inlines[0].expression)}]]`;
               rollDamage1 = true;
@@ -5279,12 +5287,16 @@ const SmartAoEMod = (() => {
           const d2 = param.toLowerCase();
           if (d2.search('<<') !== -1) {
             //custom formula, user-defined
-            damageFormula2 = param.replace(/<</g, '[[').replace(/>>/g, ']]').replace(/a{/g, '@{').replace(/\s+/g, '');
+            damageFormula2 = param
+              .replaceAll(/<</g, '[[')
+              .replaceAll(/>>/g, ']]')
+              .replaceAll(/a{/g, '@{')
+              .replaceAll(/\s+/g, '');
             rollDamage2 = true;
             //example: "<<(8+?{Cast at what level?|3,0|4,1|5,2|6,3|7,4|8,5|9,6})d6>>"" becomes something like "[[(8+1)d6]]"
           } else {
             if (inlines[0] === undefined) {
-              damageBase2 = parseInt(d2); //was damageBase1, which overwrote formula 1's damage
+              damageBase2 = Number.parseInt(d2); //was damageBase1, which overwrote formula 1's damage
             } else {
               damageFormula2 = `[[${decodeInlineExpression(inlines[0].expression)}]]`;
               rollDamage2 = true;
@@ -5333,13 +5345,13 @@ const SmartAoEMod = (() => {
           immunityAttrs = param.split(',').map((s) => s.trim());
           break;
         case 'damagesaverule':
-          damageSaveRule = param.replace(/\s+/g, '');
+          damageSaveRule = param.replaceAll(/\s+/g, '');
           break;
         case 'resistancerule':
-          resistanceRule = param.replace(/\s+/g, '');
+          resistanceRule = param.replaceAll(/\s+/g, '');
           break;
         case 'vulnerablerule':
-          vulnerableRule = param.replace(/\s+/g, '');
+          vulnerableRule = param.replaceAll(/\s+/g, '');
           break;
         case 'hidename':
         case 'hidenames':
@@ -5350,7 +5362,7 @@ const SmartAoEMod = (() => {
         //Output formatting/content (CARD PARAMETERS)--------------------------------------
         case 'desc':
         case 'description':
-          cardParameters.descriptiontext = param.replace(/%(.*?)%/g, '<$1>');
+          cardParameters.descriptiontext = param.replaceAll(/%(.*?)%/g, '<$1>');
           break;
         case 'title':
           cardParameters.title = param;
@@ -5429,7 +5441,7 @@ const SmartAoEMod = (() => {
           const r = param.split(',');
           resourceName = r[0].trim();
           if (r.length > 1) {
-            resourceCost = parseFloat(r[1].trim());
+            resourceCost = Number.parseFloat(r[1].trim());
             if (!isNumber(resourceCost)) {
               retVal.push('Non-numeric resource cost detected (' + r[1] + ').');
             }
@@ -5474,17 +5486,17 @@ const SmartAoEMod = (() => {
           const t = param.split(',').map((s) => s.trim());
           turnName = t[0];
           if (t.length > 1) {
-            if (isNaN(parseInt(t[1]))) {
+            if (Number.isNaN(Number.parseInt(t[1]))) {
               retVal.push('Error: Non-numeric value detected in the turnOrder command. Value will be set to 0.');
             } else {
-              turnValue = parseInt(t[1]);
+              turnValue = Number.parseInt(t[1]);
             }
           }
           if (t.length > 2) {
-            if (isNaN(parseInt(t[2]))) {
+            if (Number.isNaN(Number.parseInt(t[2]))) {
               retVal.push('Error: Non-numeric formula detected in the turnOrder command. Formula will be ignored.');
             } else {
-              turnFormula = parseInt(t[2]);
+              turnFormula = Number.parseInt(t[2]);
             }
           }
           if (t.length > 3) {
@@ -5612,7 +5624,7 @@ const SmartAoEMod = (() => {
     }
 
     //Check for valid offset X/Y (numeric)
-    if (isNaN(offsetX) || isNaN(offsetY)) {
+    if (Number.isNaN(offsetX) || Number.isNaN(offsetY)) {
       retVal.push('Non-numeric offset detected. Format is "--offset|#,#" in Squares');
     } else if (offsetX > 50 * 70 || offsetY > 50 * 70) {
       //In case the offset was entered in pixels
@@ -5655,7 +5667,7 @@ const SmartAoEMod = (() => {
           whisperResource(`Resource '${resourceName}' is not found.`);
           return;
         }
-        const resourceCurrent = parseFloat(resource.raw);
+        const resourceCurrent = Number.parseFloat(resource.raw);
         if (!isNumber(resourceCurrent)) {
           whisperResource(`Non-numeric current resource value detected (${resourceName} = ${resource.raw})`);
           return;
@@ -5684,7 +5696,7 @@ const SmartAoEMod = (() => {
                 : await readCharacterValue(charID, resourceLimit);
             rawLimit = limitValue ? limitValue.raw : undefined;
           }
-          limit = parseFloat(rawLimit);
+          limit = Number.parseFloat(rawLimit);
           if (!isNumber(limit)) {
             whisperResource(
               `The limit for ${resourceAlias} ('${resourceLimit}') is not found or not a number${rawLimit ? ` (${rawLimit})` : ''}.`,
@@ -5732,8 +5744,8 @@ const SmartAoEMod = (() => {
     offsetX = offsetToPixels(offsetX, originWidth, pageGridIncrement);
     offsetY = offsetToPixels(offsetY, originHeight, pageGridIncrement);
 
-    const spawnX_max = parseInt(thePage.get('width')) * 70; //page size in pixels
-    const spawnY_max = parseInt(thePage.get('height')) * 70;
+    const spawnX_max = Number.parseInt(thePage.get('width')) * 70; //page size in pixels
+    const spawnY_max = Number.parseInt(thePage.get('height')) * 70;
 
     if (
       originX + offsetX < 0 ||
@@ -5759,7 +5771,7 @@ const SmartAoEMod = (() => {
         if (convertRadius === 'u') {
           sendChat(
             scriptName,
-            `${whisperString} Warning: Units \"u\" selected on a gridless map. radius will be calculated in pixels and will probably be much smaller than expected`,
+            `${whisperString} Warning: Units "u" selected on a gridless map. radius will be calculated in pixels and will probably be much smaller than expected`,
           );
         } else {
           radius = (radius * 70) / pageScaleNumber;
@@ -5785,7 +5797,7 @@ const SmartAoEMod = (() => {
         if (convertWidth === 'u') {
           sendChat(
             scriptName,
-            `${whisperString} Warning: Units \"u\" selected on a gridless map. radius will be calculated in pixels and will probably be much smaller than expected`,
+            `${whisperString} Warning: Units "u" selected on a gridless map. radius will be calculated in pixels and will probably be much smaller than expected`,
           );
         } else {
           wallWidth = (wallWidth * 70) / pageScaleNumber;
@@ -5952,7 +5964,7 @@ const SmartAoEMod = (() => {
       if (spawnObj === undefined) {
         sendChat(
           scriptName,
-          `${whisperString} Error: Character \"${controlTokName}\" must be in the journal with a default token `,
+          `${whisperString} Error: Character "${controlTokName}" must be in the journal with a default token `,
         );
         return;
       }
@@ -6823,8 +6835,8 @@ const SmartAoEMod = (() => {
     whisperResults,
   ) {
     let damString = dam.join('/');
-    markerString = markerString.replace(/::/g, '%%');
-    zeroHPmarker = zeroHPmarker.replace(/::/g, '%%');
+    markerString = markerString.replaceAll(/::/g, '%%');
+    zeroHPmarker = zeroHPmarker.replaceAll(/::/g, '%%');
     if (markerString === '') {
       markerString = 'n/a';
     }
@@ -6837,12 +6849,12 @@ const SmartAoEMod = (() => {
     const barString = bar.join(',');
 
     //replace some problem characters before creating the !smartapply button action text. These will get un-replaced when triggered
-    const tempName = name.replace(/'/g, '%apostrophe%').replace(/`/g, '%backtick%');
+    const tempName = name.replaceAll(/'/g, '%apostrophe%').replaceAll(/`/g, '%backtick%');
 
     const applyDamLink = autoApply
       ? ''
       : ` href='!smartapply --args|${id}|"${tempName}"|${barString}|${damString}|${markerString}|${zeroHPmarker}|${removeAtZeroMsg}|${gmWhisperDamageMsg}|${whisperString}'`;
-    damString = damString.replace(/\//g, ' / ');
+    damString = damString.replaceAll(/\//g, ' / ');
 
     let RVI_output = '';
     if (RVI.length > 0) {

@@ -12,7 +12,7 @@ import { calcRectangleOverlapArea, getCellCoords } from './geometry.js';
  * @returns {string} Colour in '#rrggbbaa' form (other lengths are returned unchanged with '#').
  */
 export const toFullColor = function (htmlstring, defaultAlpha = 'ff') {
-  let s = htmlstring.toLowerCase().replace(/[^0-9a-f]/g, ''); //strip every non-hex character (was the first only)
+  let s = htmlstring.toLowerCase().replaceAll(/[^0-9a-f]/g, ''); //strip every non-hex character (was the first only)
   switch (s.length) {
     case 3:
       s = `${s[0]}${s[0]}${s[1]}${s[1]}${s[2]}${s[2]}${defaultAlpha}`;
