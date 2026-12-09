@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'Narzędzia',
     clearConfirm: 'Wpisz YES aby zapomnieć wszystkie powiązania AoE',
   },
+  shapesMenu: {
+    body: 'Najpierw zaznacz żeton rzucającego, a potem wybierz kształt i rozmiar.',
+    atRange: 'Na odległość',
+    fromCaster: 'Od rzucającego',
+    square: 'Kwadrat / sześcian',
+    circle: 'Koło / kula',
+    pfCircle: 'Koło / kula PF',
+    line: 'Linia',
+    cone: 'Stożek (pyta o kąt)',
+    cone5e: 'Stożek 5e',
+    conePF: 'Stożek PF',
+    variable: 'Zmienny',
+  },
   settings: {
     language: {
       label: 'Język',

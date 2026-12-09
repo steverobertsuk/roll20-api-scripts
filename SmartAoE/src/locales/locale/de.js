@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'Werkzeuge',
     clearConfirm: 'Tippe YES um alle AoE-Verknüpfungen zu vergessen',
   },
+  shapesMenu: {
+    body: 'Wähle zuerst die Spielfigur des Zaubernden, dann eine Form und Größe.',
+    atRange: 'Auf Entfernung',
+    fromCaster: 'Vom Zaubernden aus',
+    square: 'Quadrat / Würfel',
+    circle: 'Kreis / Kugel',
+    pfCircle: 'PF-Kreis / Kugel',
+    line: 'Linie',
+    cone: 'Kegel (fragt nach dem Winkel)',
+    cone5e: '5e-Kegel',
+    conePF: 'PF-Kegel',
+    variable: 'Variabel',
+  },
   settings: {
     language: {
       label: 'Sprache',

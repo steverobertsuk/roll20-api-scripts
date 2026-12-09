@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'Työkalut',
     clearConfirm: 'Kirjoita YES unohtaaksesi kaikki AoE-linkit',
   },
+  shapesMenu: {
+    body: 'Valitse ensin loitsijan pelimerkki ja sitten muoto ja koko.',
+    atRange: 'Etäältä',
+    fromCaster: 'Loitsijasta',
+    square: 'Neliö / kuutio',
+    circle: 'Ympyrä / pallo',
+    pfCircle: 'PF-ympyrä / pallo',
+    line: 'Viiva',
+    cone: 'Kartio (kysyy kulman)',
+    cone5e: '5e-kartio',
+    conePF: 'PF-kartio',
+    variable: 'Vapaa',
+  },
   settings: {
     language: {
       label: 'Kieli',

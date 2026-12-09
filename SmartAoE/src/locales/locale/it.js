@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'Strumenti',
     clearConfirm: 'Scrivi YES per dimenticare tutti i collegamenti delle aree di effetto',
   },
+  shapesMenu: {
+    body: 'Seleziona prima la pedina dell’incantatore, poi scegli una forma e una dimensione.',
+    atRange: 'A distanza',
+    fromCaster: 'Dall’incantatore',
+    square: 'Quadrato / cubo',
+    circle: 'Cerchio / sfera',
+    pfCircle: 'Cerchio / sfera PF',
+    line: 'Linea',
+    cone: 'Cono (chiede l’angolo)',
+    cone5e: 'Cono 5e',
+    conePF: 'Cono PF',
+    variable: 'Variabile',
+  },
   settings: {
     language: {
       label: 'Lingua',

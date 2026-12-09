@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: '工具',
     clearConfirm: '輸入 YES 以忘記所有 AoE 連結',
   },
+  shapesMenu: {
+    body: '請先選取施法者的標記，再選擇形狀與大小。',
+    atRange: '於射程內',
+    fromCaster: '從施法者',
+    square: '正方形 / 立方體',
+    circle: '圓形 / 球體',
+    pfCircle: 'PF 圓形 / 球體',
+    line: '直線',
+    cone: '錐形（詢問角度）',
+    cone5e: '5e 錐形',
+    conePF: 'PF 錐形',
+    variable: '自訂',
+  },
   settings: {
     language: {
       label: '語言',

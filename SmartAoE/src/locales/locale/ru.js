@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'Инструменты',
     clearConfirm: 'Введите YES чтобы забыть все связи AoE',
   },
+  shapesMenu: {
+    body: 'Сначала выберите фишку заклинателя, затем форму и размер.',
+    atRange: 'На расстоянии',
+    fromCaster: 'От заклинателя',
+    square: 'Квадрат / куб',
+    circle: 'Круг / сфера',
+    pfCircle: 'Круг / сфера PF',
+    line: 'Линия',
+    cone: 'Конус (спросит угол)',
+    cone5e: 'Конус 5e',
+    conePF: 'Конус PF',
+    variable: 'Свой размер',
+  },
   settings: {
     language: {
       label: 'Язык',

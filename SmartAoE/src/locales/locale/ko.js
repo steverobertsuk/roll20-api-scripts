@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: '도구',
     clearConfirm: '모든 AoE 연결을 지우려면 YES를 입력하세요',
   },
+  shapesMenu: {
+    body: '먼저 시전자의 토큰을 선택한 다음 모양과 크기를 고르세요.',
+    atRange: '원거리',
+    fromCaster: '시전자로부터',
+    square: '정사각형 / 정육면체',
+    circle: '원 / 구',
+    pfCircle: 'PF 원 / 구',
+    line: '직선',
+    cone: '원뿔 (각도를 물음)',
+    cone5e: '5e 원뿔',
+    conePF: 'PF 원뿔',
+    variable: '가변',
+  },
   settings: {
     language: {
       label: '언어',

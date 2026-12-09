@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'Ferramentas',
     clearConfirm: 'Escreva YES para esquecer todas as ligações de AoE',
   },
+  shapesMenu: {
+    body: 'Selecione primeiro o token do lançador e depois escolha uma forma e um tamanho.',
+    atRange: 'À distância',
+    fromCaster: 'A partir do lançador',
+    square: 'Quadrado / cubo',
+    circle: 'Círculo / esfera',
+    pfCircle: 'Círculo / esfera PF',
+    line: 'Linha',
+    cone: 'Cone (pergunta o ângulo)',
+    cone5e: 'Cone 5e',
+    conePF: 'Cone PF',
+    variable: 'Variável',
+  },
   settings: {
     language: {
       label: 'Idioma',

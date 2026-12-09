@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'Verktyg',
     clearConfirm: 'Skriv YES för att glömma alla AoE-länkar',
   },
+  shapesMenu: {
+    body: 'Markera först besvärjarens token och välj sedan en form och storlek.',
+    atRange: 'På avstånd',
+    fromCaster: 'Från besvärjaren',
+    square: 'Kvadrat / kub',
+    circle: 'Cirkel / sfär',
+    pfCircle: 'PF-cirkel / sfär',
+    line: 'Linje',
+    cone: 'Kon (frågar efter vinkeln)',
+    cone5e: '5e-kon',
+    conePF: 'PF-kon',
+    variable: 'Valfri',
+  },
   settings: {
     language: {
       label: 'Språk',

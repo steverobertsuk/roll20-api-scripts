@@ -8,7 +8,7 @@ import {
   buildCard,
   buildLine,
   buildNote,
-  buildRow,
+  buildButtonRows,
   buildSecondaryButton,
   buildSectionLabel,
   chatText,
@@ -28,7 +28,6 @@ import { handleCreateAoeCommand } from './create.js';
 import { getCaller, installHandout, spellShapeText } from './help.js';
 import { LOCALE_DEFINITIONS } from './i18n.js';
 import { resetLinks } from './links.js';
-import { buildGeneratorMacroText } from './install.js';
 import { findSpellTemplate, SPELL_TEMPLATES, spellParameterLines, spellsForRules } from './spells.js';
 import { getConfig, resetConfig, setConfigValue } from './state.js';
 import { escapeHtml, queryText, tr } from './text.js';
@@ -144,10 +143,10 @@ export const sendSettingsMenu = function (msg) {
       const options = kind.map((o) => `${queryText(optionLabel(o))},${o}`).join('|');
       control = buildSecondaryButton(optionLabel(value), ask(options));
     }
-    return buildRow(label, control, true);
+    return [label, control];
   });
   sayCard(whisperString, tr('titles.settings'), [
-    ...rows,
+    buildButtonRows(rows),
     buildButtonGrid([buildButton(tr('buttons.menu'), `${COMMAND} menu`), helpButton()], 2),
   ]);
 };
@@ -325,17 +324,70 @@ export const handleClearCacheCommand = function (msg) {
   sayLine(whisperString, tr('messages.cacheCleared'));
 };
 
+/** Character whose abilities draw the plain shapes (made at install, see install.js). */
+const SHAPES_CHARACTER = 'AoEControlToken';
+
 /**
- * Handles `!smartaoe shapes`: whispers the AoE Generator menu of plain shapes (the same as the AoEGenerator macro).
+ * The plain shapes menu: for each group, its shapes, and for each shape the sizes and the ability suffix (the
+ * ability is "<size>-<suffix>", or "Variable-<variable>"). The same abilities as the AoEGenerator macro.
+ */
+const SHAPE_GROUPS = [
+  {
+    label: 'atRange',
+    shapes: [
+      { label: 'square', suffix: 'Square', sizes: [5, 10, 20, 30, 40] },
+      { label: 'circle', suffix: 'Circle', sizes: [5, 10, 20, 30, 40] },
+      { label: 'pfCircle', suffix: 'PF-Circle', sizes: [5, 10, 20, 30, 40] },
+    ],
+  },
+  {
+    label: 'fromCaster',
+    shapes: [
+      { label: 'square', suffix: 'Square-Caster', sizes: [5, 10, 15, 20, 30, 40], variable: 'Square' },
+      { label: 'circle', suffix: 'Circle-Caster', sizes: [5, 10, 15, 20, 30, 40], variable: 'Circle' },
+      { label: 'pfCircle', suffix: 'PF-Circle-Caster', sizes: [5, 10, 15, 20, 30, 40], variable: 'PF-Circle' },
+      { label: 'line', suffix: 'Line', sizes: [30, 60, 100], variable: 'Line' },
+      { label: 'cone', suffix: 'Cone', sizes: [15, 30, 60], variable: 'Cone' },
+      { label: 'cone5e', suffix: '5eCone', sizes: [15, 30, 60], variable: '5eCone' },
+      { label: 'conePF', suffix: 'PFCone', sizes: [15, 30, 60], variable: 'PFCone' },
+    ],
+  },
+];
+
+/**
+ * Builds a button that runs one of the shapes character's abilities for the selected token.
+ *
+ * @param {string} label - Button text.
+ * @param {string} ability - Ability name.
+ * @returns {string} HTML anchor.
+ */
+const shapeButton = function (label, ability) {
+  //"!" then a line break then %{…}: Roll20 runs the ability when the button is clicked (as the macro's [x](~…) did)
+  return buildSecondaryButton(label, 'SHAPE').replace(
+    'href="SHAPE"',
+    `href="!&#13;&#37;{${SHAPES_CHARACTER}|${escapeHtml(ability)}}"`,
+  );
+};
+
+/**
+ * Handles `!smartaoe shapes`: whispers the menu of plain shapes, the same abilities as the AoEGenerator macro, as a
+ * card of equal buttons.
  *
  * @param {object} msg - Roll20 chat message.
  * @returns {void}
  */
 export const sendShapesMenu = function (msg) {
   const { whisperString } = getCaller(msg, '/w gm');
-  sendChat(scriptName, buildGeneratorMacroText().replace(/^\/w gm/, whisperString || '/w gm'), null, {
-    noarchive: true,
-  });
+  const parts = [`<div>${chatText(tr('shapesMenu.body'))}</div>`];
+  for (const group of SHAPE_GROUPS) {
+    parts.push(buildSectionLabel(tr(`shapesMenu.${group.label}`)));
+    for (const shape of group.shapes) {
+      const buttons = shape.sizes.map((size) => shapeButton(`${size} ft`, `${size}ft-${shape.suffix}`));
+      if (shape.variable) buttons.push(shapeButton(tr('shapesMenu.variable'), `Variable-${shape.variable}`));
+      parts.push(buildNote(tr(`shapesMenu.${shape.label}`)), buildButtonGrid(buttons, 4));
+    }
+  }
+  sayCard(whisperString, tr('buttons.generator'), parts);
 };
 
 /** Sub-commands of `!smartaoe`, matched on the first word after it. */

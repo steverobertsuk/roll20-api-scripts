@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'Εργαλεία',
     clearConfirm: 'Γράψτε YES για να ξεχαστεί κάθε σύνδεσμος AoE',
   },
+  shapesMenu: {
+    body: 'Επιλέξτε πρώτα το πιόνι του μάγου και μετά ένα σχήμα και μέγεθος.',
+    atRange: 'Από απόσταση',
+    fromCaster: 'Από τον μάγο',
+    square: 'Τετράγωνο / κύβος',
+    circle: 'Κύκλος / σφαίρα',
+    pfCircle: 'Κύκλος / σφαίρα PF',
+    line: 'Γραμμή',
+    cone: 'Κώνος (ζητά τη γωνία)',
+    cone5e: 'Κώνος 5e',
+    conePF: 'Κώνος PF',
+    variable: 'Μεταβλητό',
+  },
   settings: {
     language: {
       label: 'Γλώσσα',

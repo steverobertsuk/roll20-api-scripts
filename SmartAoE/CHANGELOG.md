@@ -12,13 +12,14 @@ SmartAoE gets spell templates for common area spells, the house look shared by M
 
 - **Spell templates.** Ready-made shapes for common area spells and attacks from the 2014 and 2024 _Player's Handbooks_ and _Tasha's Cauldron of Everything_ (names, shapes and sizes only; you add the save, damage and markers). `!smartaoe spells` whispers a menu (`2014`, `2024`, `tce` or `all` for another list), `!smartaoe spell <name> [--param|value …]` draws one for the selected token with your own parameters after it, and `!smartaoe spells macro` makes an **AoESpells** macro that opens the menu. Areas that last, such as _Spirit Guardians_ or _Cloudkill_, keep their control token for Trigger-Target; the others are removed once triggered.
 - **Settings** (`!smartaoe set`, or the Mod's page in the API Scripts screen): **Language**, **Spell rules** (which _Player's Handbook_ the templates follow: its list, the sizes that changed, such as _Sleep_, and the grid rule) and **Show the ready message at load**.
-- **`!smartaoe menu`**: spell templates, the plain shapes menu (`!smartaoe shapes`, the same as the AoEGenerator macro), Help and Settings, and for the GM a button to make the AoESpells macro and one to clear the AoE links (it asks you to type YES).
+- **`!smartaoe menu`**: spell templates, the plain shapes menu (`!smartaoe shapes`, the same shapes as the AoEGenerator macro, as a card of equal buttons in your language), Help and Settings, and for the GM a button to make the AoESpells macro and one to clear the AoE links (it asks you to type YES).
 - **A welcome card** the first time SmartAoE starts, and an optional **ready card** at every start with Menu, Help, Settings and Hide at load buttons. It is off by default.
 - **Languages.** Menus, messages, chat cards and the Help handout can be shown in 24 languages. Click a language's code in the Help handout's Languages table to switch. Spell names and `--parameters` stay in English.
 
 ### Changed
 
 - **Messages and chat cards use the house style**: dark slate with light text, so they read the same in Roll20's light and dark themes, SmartAoE's orange accent and the SmartAoE icon in the card header. Problems show in a red box. The results card's `--titleCardBackground`, `--tableBGColor` and other style parameters still work.
+- **Buttons line up.** In every card and the Help handout, buttons in a grid or a column are the same width and height, whatever their label or language: long labels wrap inside the button, the settings buttons share one column, and the results card's P/F buttons fill their column.
 - **The Help handout** is rebuilt in the same style and in the chosen language, with the spell templates, settings and languages.
 - `--instant|false` now turns `--instant` off, so it can undo a template's `--instant|true`.
 
@@ -29,6 +30,7 @@ SmartAoE gets spell templates for common area spells, the house look shared by M
 
 ### Fixed
 
+- **Another AoE's control token is no longer a target.** An AoE whose caster is its own control token (`--controlTokName|self`, such as Spirit Guardians) used to list and damage a nearby AoE's reticle as if it were a creature.
 - **A plain `--aoeType|cone`** no longer whispers "Unable to determine cone width" every time. A cone with no width is a 90° cone, as documented; the warning is kept for a width that cannot be read, such as `cone, abc`.
 - **`!smartpinggm` and `!smartpingall` typed with a token selected** ping that token instead of saying "TokenID undefined does not exist". With nothing selected and no id they say what to do.
 - **`--offset` with a negative y value on a large token.** On a token bigger than one square, the y offset was moved by half the token's height in the direction of the x offset, not its own. An AoE offset straight up from a large token (`--offset|0,-2`) started half a token too low.

@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'Outils',
     clearConfirm: 'Tapez YES pour oublier tous les liens de zone d’effet',
   },
+  shapesMenu: {
+    body: 'Sélectionnez d’abord le jeton du lanceur de sorts, puis choisissez une forme et une taille.',
+    atRange: 'À distance',
+    fromCaster: 'Depuis le lanceur',
+    square: 'Carré / cube',
+    circle: 'Cercle / sphère',
+    pfCircle: 'Cercle / sphère PF',
+    line: 'Ligne',
+    cone: 'Cône (demande l’angle)',
+    cone5e: 'Cône 5e',
+    conePF: 'Cône PF',
+    variable: 'Variable',
+  },
   settings: {
     language: {
       label: 'Langue',

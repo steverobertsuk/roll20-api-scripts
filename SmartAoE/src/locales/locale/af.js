@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'Gereedskap',
     clearConfirm: 'Tik YES om elke AoE-skakel te vergeet',
   },
+  shapesMenu: {
+    body: 'Kies eers die spreker se token, en kies dan ’n vorm en grootte.',
+    atRange: 'Op afstand',
+    fromCaster: 'Vanaf die spreker',
+    square: 'Vierkant / kubus',
+    circle: 'Sirkel / sfeer',
+    pfCircle: 'PF-sirkel / sfeer',
+    line: 'Lyn',
+    cone: 'Keël (vra die hoek)',
+    cone5e: '5e-keël',
+    conePF: 'PF-keël',
+    variable: 'Veranderlik',
+  },
   settings: {
     language: {
       label: 'Taal',

@@ -37,6 +37,19 @@ const TRANSLATION = {
     tools: 'Tools',
     clearConfirm: 'Type YES to forget every AoE link',
   },
+  shapesMenu: {
+    body: 'Select the caster’s token first, then pick a shape and size.',
+    atRange: 'Cast at range',
+    fromCaster: 'From the caster',
+    square: 'Square / cube',
+    circle: 'Circle / sphere',
+    pfCircle: 'PF circle / sphere',
+    line: 'Line',
+    cone: 'Cone (asks the angle)',
+    cone5e: '5e cone',
+    conePF: 'PF cone',
+    variable: 'Variable',
+  },
   settings: {
     language: {
       label: 'Language',

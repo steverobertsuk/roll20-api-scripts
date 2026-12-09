@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'Інструменти',
     clearConfirm: 'Введіть YES щоб забути всі зв’язки AoE',
   },
+  shapesMenu: {
+    body: 'Спершу виберіть фішку заклинача, потім форму й розмір.',
+    atRange: 'На відстані',
+    fromCaster: 'Від заклинача',
+    square: 'Квадрат / куб',
+    circle: 'Коло / сфера',
+    pfCircle: 'Коло / сфера PF',
+    line: 'Лінія',
+    cone: 'Конус (запитає кут)',
+    cone5e: 'Конус 5e',
+    conePF: 'Конус PF',
+    variable: 'Свій розмір',
+  },
   settings: {
     language: {
       label: 'Мова',

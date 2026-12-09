@@ -70,9 +70,54 @@ const LINE_STYLE = [
   'font-size:0.92em',
 ].join(';');
 
-// How a button sits in a line of text, and how it fills a cell of a button grid.
+// How a button sits in a line of text, and how it fills a cell of a button grid or the settings column: the whole
+// width of the cell and two lines high, its label centred, so every button in a grid or column is the same size
+// whatever its label or language. A long label wraps inside the button; it never widens it. Roll20 drops display:flex
+// from chat, so the button is a one-cell table (which it keeps) with the label in a middle-aligned cell.
 const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
-const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
+const BUTTON_BLOCK_LAYOUT = [
+  'display:table',
+  'table-layout:fixed',
+  'box-sizing:border-box',
+  'width:100%',
+  'height:2.6em',
+  'margin:0',
+  'line-height:1.15',
+  'text-align:center',
+  'white-space:normal',
+  'overflow-wrap:anywhere',
+].join(';');
+const BUTTON_LABEL_CELL = 'display:table-cell;vertical-align:middle;text-align:center';
+const BUTTON_CELL_STYLE = 'padding:2px;vertical-align:middle';
+// Width of the settings column of buttons.
+const SETTING_BUTTON_WIDTH = '42%';
+
+/**
+ * Turns a button from buildButton or buildSecondaryButton into one that fills its cell (BUTTON_BLOCK_LAYOUT). Roll20
+ * rewrites links to handouts and keeps none of their layout, so for those the face is a box around the link.
+ *
+ * @param {string} button Button HTML.
+ * @returns {string} HTML.
+ */
+function blockButton(button) {
+  //split '<a {before}style="{style}"{after}>{label}</a>' with plain searches (our own buttons, so the shape is known)
+  const styleAt = button.indexOf('style="');
+  const styleEnd = button.indexOf('"', styleAt + 7);
+  const tagEnd = button.indexOf('>', styleEnd);
+  if (!button.startsWith('<a ') || !button.endsWith('</a>') || styleAt < 0 || styleEnd < 0 || tagEnd < 0) {
+    return button;
+  }
+  const before = button.slice(3, styleAt);
+  const style = button.slice(styleAt + 7, styleEnd);
+  const after = button.slice(styleEnd + 1, tagEnd);
+  const label = button.slice(tagEnd + 1, -4);
+  const face = style.replace(BUTTON_INLINE_LAYOUT, BUTTON_BLOCK_LAYOUT);
+  if (/journal\.roll20\.net/.test(before + after)) {
+    const colour = /(?:^|;)color:([^;]+)/.exec(style)?.[1] ?? COLOR_TEXT;
+    return `<div style="${face}"><span style="${BUTTON_LABEL_CELL}"><a ${before}${after.trim()} style="color:${colour};text-decoration:none">${label}</a></span></div>`;
+  }
+  return `<a ${before}style="${face}"${after}><span style="${BUTTON_LABEL_CELL}">${label}</span></a>`;
+}
 
 const BUTTON_STYLE = [
   `background:${COLOR_BUTTON_BG}`,
@@ -290,7 +335,7 @@ export function buildButtonGrid(buttons, columns = 2) {
       `<tr>${row
         .map(
           (button) =>
-            `<td${span} style="width:${span ? 100 : width}%;padding:2px">${button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT)}</td>`,
+            `<td${span} style="width:${span ? 100 : width}%;${BUTTON_CELL_STYLE}">${blockButton(button)}</td>`,
         )
         .join('')}</tr>`,
     );
@@ -364,22 +409,24 @@ export function buildDivider() {
 }
 
 /**
- * Builds a label/value row. The value may be trusted HTML (e.g. a button).
+ * Builds label/button rows, such as the settings card, as one table: every button sits in the same fixed-width
+ * column with the same right edge and the same minimum height, and a long value wraps inside its button.
  *
- * @param {string} label Label text (escaped).
- * @param {string} valueHtml Value HTML.
- * @param {boolean} [keepTogether=false] Keeps the value on one line and lets the label take what is left, for a button whose words should not wrap.
- * @returns {string} HTML string.
+ * @param {Array<[string, string]>} rows Label text (escaped) and button HTML from buildButton or buildSecondaryButton.
+ * @returns {string} HTML table, or an empty string when there are no rows.
  */
-export function buildRow(label, valueHtml, keepTogether = false) {
-  const labelWidth = keepTogether ? '' : 'width:50%;';
-  const valueWidth = keepTogether ? 'white-space:nowrap;' : 'width:50%;';
-  return [
-    '<table style="width:100%;border-collapse:collapse;margin:2px 0"><tr>',
-    `<td style="color:${COLOR_MUTED};${labelWidth}font-size:0.9em;vertical-align:middle">${escapeHtml(label)}</td>`,
-    `<td style="text-align:right;${valueWidth}vertical-align:middle">${valueHtml}</td>`,
-    '</tr></table>',
-  ].join('');
+export function buildButtonRows(rows) {
+  if (rows.length === 0) {
+    return '';
+  }
+  const body = rows
+    .map(
+      ([label, button]) =>
+        `<tr><td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;padding:2px 6px 2px 0">${escapeHtml(label)}</td>` +
+        `<td style="width:${SETTING_BUTTON_WIDTH};${BUTTON_CELL_STYLE}">${blockButton(button)}</td></tr>`,
+    )
+    .join('');
+  return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${body}</table>`;
 }
 
 /**

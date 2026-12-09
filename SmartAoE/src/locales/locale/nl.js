@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'Hulpmiddelen',
     clearConfirm: 'Typ YES om alle AoE-koppelingen te vergeten',
   },
+  shapesMenu: {
+    body: 'Selecteer eerst het token van de spreuker en kies dan een vorm en grootte.',
+    atRange: 'Op afstand',
+    fromCaster: 'Vanaf de spreuker',
+    square: 'Vierkant / kubus',
+    circle: 'Cirkel / bol',
+    pfCircle: 'PF-cirkel / bol',
+    line: 'Lijn',
+    cone: 'Kegel (vraagt de hoek)',
+    cone5e: '5e-kegel',
+    conePF: 'PF-kegel',
+    variable: 'Variabel',
+  },
   settings: {
     language: {
       label: 'Taal',

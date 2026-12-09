@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'Ferramentas',
     clearConfirm: 'Digite YES para esquecer todos os vínculos de AoE',
   },
+  shapesMenu: {
+    body: 'Selecione primeiro o token do conjurador e depois escolha uma forma e um tamanho.',
+    atRange: 'À distância',
+    fromCaster: 'A partir do conjurador',
+    square: 'Quadrado / cubo',
+    circle: 'Círculo / esfera',
+    pfCircle: 'Círculo / esfera PF',
+    line: 'Linha',
+    cone: 'Cone (pergunta o ângulo)',
+    cone5e: 'Cone 5e',
+    conePF: 'Cone PF',
+    variable: 'Variável',
+  },
   settings: {
     language: {
       label: 'Idioma',

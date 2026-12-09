@@ -141,7 +141,7 @@ export const HANDOUT_STYLE = {
   pre: `font-family:monospace;color:#ffd58a;background:${COLOR_HEADER_BG};border:1px solid ${COLOR_BORDER};padding:6px;white-space:pre-wrap;margin:4px 0 10px 0;`,
   link: `color:${COLOR_ACCENT};`,
   footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:16px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
-  btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
+  btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};border:1px solid ${COLOR_BUTTON_BG};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
   btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
 };
 
@@ -225,6 +225,9 @@ export const handoutHeader = function (title, subtitle) {
   return `<div style="${S.header}"><h1 style="${S.h1}">${escapeHandoutHtml(title)}</h1><p style="${S.subtitle}">${escapeHandoutHtml(subtitle)}</p></div>`;
 };
 
+// One width for every language button (room for a flag and "pt-BR"), after the button style so it wins.
+const LOCALE_BUTTON_LAYOUT = 'display:block;width:6.4em;box-sizing:border-box;margin:1px 0;text-align:center;white-space:nowrap;';
+
 /**
  * Builds a flag image for a locale (Roll20 on Windows shows emoji flags as letter pairs).
  *
@@ -242,7 +245,8 @@ const buildLocaleFlag = function (locale) {
 
 /**
  * Builds the first cell of a Languages table row: the flag and code as a button that switches the Mod to that
- * language. The language in use is a primary button; the others are secondary ones.
+ * language. The language in use is a primary button; the others are secondary ones. Every one has the same width
+ * and border, so the column of buttons lines up whatever the code's length.
  *
  * @param {object} locale - Locale metadata.
  * @param {string} current - Locale code in use.
@@ -251,7 +255,7 @@ const buildLocaleFlag = function (locale) {
 export const buildLocaleButton = function (locale, current) {
   const style = locale.code === current ? HANDOUT_STYLE.btn : HANDOUT_STYLE.btnDark;
   const command = `${COMMAND} set language ${locale.code}`;
-  return `<a href="${escapeHandoutHtml(command)}" style="${style}white-space:nowrap;">${buildLocaleFlag(locale)}${escapeHandoutHtml(locale.code)}</a>`;
+  return `<a href="${escapeHandoutHtml(command)}" style="${style}${LOCALE_BUTTON_LAYOUT}">${buildLocaleFlag(locale)}${escapeHandoutHtml(locale.code)}</a>`;
 };
 
 /**

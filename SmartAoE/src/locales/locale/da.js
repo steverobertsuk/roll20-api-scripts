@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'Værktøjer',
     clearConfirm: 'Skriv YES for at glemme alle AoE-links',
   },
+  shapesMenu: {
+    body: 'Vælg først kasterens token, og vælg derefter en form og størrelse.',
+    atRange: 'På afstand',
+    fromCaster: 'Fra kasteren',
+    square: 'Kvadrat / terning',
+    circle: 'Cirkel / kugle',
+    pfCircle: 'PF-cirkel / kugle',
+    line: 'Linje',
+    cone: 'Kegle (spørger om vinklen)',
+    cone5e: '5e-kegle',
+    conePF: 'PF-kegle',
+    variable: 'Valgfri',
+  },
   settings: {
     language: {
       label: 'Sprog',

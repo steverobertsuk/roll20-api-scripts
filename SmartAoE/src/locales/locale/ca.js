@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'Eines',
     clearConfirm: 'Escriu YES per oblidar tots els vincles d’AoE',
   },
+  shapesMenu: {
+    body: 'Primer selecciona el testimoni del llançador i després tria una forma i una mida.',
+    atRange: 'A distància',
+    fromCaster: 'Des del llançador',
+    square: 'Quadrat / cub',
+    circle: 'Cercle / esfera',
+    pfCircle: 'Cercle / esfera PF',
+    line: 'Línia',
+    cone: 'Con (demana l’angle)',
+    cone5e: 'Con 5e',
+    conePF: 'Con PF',
+    variable: 'Variable',
+  },
   settings: {
     language: {
       label: 'Idioma',

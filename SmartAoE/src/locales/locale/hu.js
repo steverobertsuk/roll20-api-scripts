@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'Eszközök',
     clearConfirm: 'Írd be: YES az összes AoE-kapcsolat elfelejtéséhez',
   },
+  shapesMenu: {
+    body: 'Először jelöld ki a varázsló zsetonját, majd válassz formát és méretet.',
+    atRange: 'Távolról',
+    fromCaster: 'A varázslótól',
+    square: 'Négyzet / kocka',
+    circle: 'Kör / gömb',
+    pfCircle: 'PF kör / gömb',
+    line: 'Vonal',
+    cone: 'Kúp (rákérdez a szögre)',
+    cone5e: '5e kúp',
+    conePF: 'PF kúp',
+    variable: 'Változó',
+  },
   settings: {
     language: {
       label: 'Nyelv',

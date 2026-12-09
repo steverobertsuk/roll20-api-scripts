@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'ツール',
     clearConfirm: 'すべての AoE リンクを消去するには YES と入力してください',
   },
+  shapesMenu: {
+    body: 'まず術者のトークンを選び、次に形と大きさを選んでください。',
+    atRange: '射程内に',
+    fromCaster: '術者から',
+    square: '正方形 / 立方体',
+    circle: '円 / 球',
+    pfCircle: 'PF 円 / 球',
+    line: '直線',
+    cone: '円錐（角度を尋ねる）',
+    cone5e: '5e 円錐',
+    conePF: 'PF 円錐',
+    variable: '可変',
+  },
   settings: {
     language: {
       label: '言語',

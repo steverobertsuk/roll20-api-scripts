@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'Araçlar',
     clearConfirm: 'Tüm AoE bağlantılarını unutmak için YES yazın',
   },
+  shapesMenu: {
+    body: 'Önce büyücünün jetonunu seçin, ardından bir şekil ve boyut seçin.',
+    atRange: 'Menzilde',
+    fromCaster: 'Büyücüden',
+    square: 'Kare / küp',
+    circle: 'Daire / küre',
+    pfCircle: 'PF daire / küre',
+    line: 'Çizgi',
+    cone: 'Koni (açıyı sorar)',
+    cone5e: '5e koni',
+    conePF: 'PF koni',
+    variable: 'Değişken',
+  },
   settings: {
     language: {
       label: 'Dil',

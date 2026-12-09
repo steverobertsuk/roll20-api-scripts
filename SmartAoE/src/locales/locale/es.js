@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'Herramientas',
     clearConfirm: 'Escribe YES para olvidar todos los vínculos de áreas de efecto',
   },
+  shapesMenu: {
+    body: 'Primero selecciona la ficha del lanzador y después elige una forma y un tamaño.',
+    atRange: 'A distancia',
+    fromCaster: 'Desde el lanzador',
+    square: 'Cuadrado / cubo',
+    circle: 'Círculo / esfera',
+    pfCircle: 'Círculo / esfera PF',
+    line: 'Línea',
+    cone: 'Cono (pregunta el ángulo)',
+    cone5e: 'Cono 5e',
+    conePF: 'Cono PF',
+    variable: 'Variable',
+  },
   settings: {
     language: {
       label: 'Idioma',

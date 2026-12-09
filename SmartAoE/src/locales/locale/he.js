@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'כלים',
     clearConfirm: 'הקלידו YES כדי לשכוח את כל קישורי ה-AoE',
   },
+  shapesMenu: {
+    body: 'בחרו תחילה את האסימון של המטיל, ואז צורה וגודל.',
+    atRange: 'מטווח',
+    fromCaster: 'מהמטיל',
+    square: 'ריבוע / קובייה',
+    circle: 'עיגול / כדור',
+    pfCircle: 'עיגול / כדור PF',
+    line: 'קו',
+    cone: 'חרוט (שואל על הזווית)',
+    cone5e: 'חרוט 5e',
+    conePF: 'חרוט PF',
+    variable: 'משתנה',
+  },
   settings: {
     language: {
       label: 'שפה',

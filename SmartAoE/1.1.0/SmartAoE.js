@@ -5,7 +5,7 @@
  * Name: SmartAoE
  * Script: SmartAoE.js
  * Version: 1.1.0
- * Built: 2026-12-09T08:15:38.843Z
+ * Built: 2026-12-09T15:46:52.169Z
  */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 const SmartAoEMod = (() => {
@@ -191,6 +191,19 @@ const SmartAoEMod = (() => {
       body: 'Kies eers die towenaar se token, en kies dan wat om te teken.',
       tools: 'Gereedskap',
       clearConfirm: 'Tik YES om elke AoE-skakel te vergeet',
+    },
+    shapesMenu: {
+      body: 'Kies eers die spreker se token, en kies dan ’n vorm en grootte.',
+      atRange: 'Op afstand',
+      fromCaster: 'Vanaf die spreker',
+      square: 'Vierkant / kubus',
+      circle: 'Sirkel / sfeer',
+      pfCircle: 'PF-sirkel / sfeer',
+      line: 'Lyn',
+      cone: 'Keël (vra die hoek)',
+      cone5e: '5e-keël',
+      conePF: 'PF-keël',
+      variable: 'Veranderlik',
     },
     settings: {
       language: {
@@ -598,6 +611,19 @@ const SmartAoEMod = (() => {
       body: 'Primer selecciona el token del llançador i després tria què vols dibuixar.',
       tools: 'Eines',
       clearConfirm: 'Escriu YES per oblidar tots els vincles d’AoE',
+    },
+    shapesMenu: {
+      body: 'Primer selecciona el testimoni del llançador i després tria una forma i una mida.',
+      atRange: 'A distància',
+      fromCaster: 'Des del llançador',
+      square: 'Quadrat / cub',
+      circle: 'Cercle / esfera',
+      pfCircle: 'Cercle / esfera PF',
+      line: 'Línia',
+      cone: 'Con (demana l’angle)',
+      cone5e: 'Con 5e',
+      conePF: 'Con PF',
+      variable: 'Variable',
     },
     settings: {
       language: {
@@ -1023,6 +1049,19 @@ const SmartAoEMod = (() => {
       tools: '工具',
       clearConfirm: '輸入 YES 以忘記所有 AoE 連結',
     },
+    shapesMenu: {
+      body: '請先選取施法者的標記，再選擇形狀與大小。',
+      atRange: '於射程內',
+      fromCaster: '從施法者',
+      square: '正方形 / 立方體',
+      circle: '圓形 / 球體',
+      pfCircle: 'PF 圓形 / 球體',
+      line: '直線',
+      cone: '錐形（詢問角度）',
+      cone5e: '5e 錐形',
+      conePF: 'PF 錐形',
+      variable: '自訂',
+    },
     settings: {
       language: {
         label: '語言',
@@ -1393,6 +1432,19 @@ const SmartAoEMod = (() => {
       body: 'Nejdřív vyber žeton sesilatele a pak zvol, co nakreslit.',
       tools: 'Nástroje',
       clearConfirm: 'Napiš YES pro zapomenutí všech vazeb AoE',
+    },
+    shapesMenu: {
+      body: 'Nejprve vyberte žeton sesilatele a pak zvolte tvar a velikost.',
+      atRange: 'Na dálku',
+      fromCaster: 'Od sesilatele',
+      square: 'Čtverec / krychle',
+      circle: 'Kruh / koule',
+      pfCircle: 'PF kruh / koule',
+      line: 'Přímka',
+      cone: 'Kužel (zeptá se na úhel)',
+      cone5e: 'Kužel 5e',
+      conePF: 'Kužel PF',
+      variable: 'Volitelná',
     },
     settings: {
       language: {
@@ -1797,6 +1849,19 @@ const SmartAoEMod = (() => {
       body: 'Vælg først besværgerens token, og vælg så, hvad der skal tegnes.',
       tools: 'Værktøjer',
       clearConfirm: 'Skriv YES for at glemme alle AoE-links',
+    },
+    shapesMenu: {
+      body: 'Vælg først kasterens token, og vælg derefter en form og størrelse.',
+      atRange: 'På afstand',
+      fromCaster: 'Fra kasteren',
+      square: 'Kvadrat / terning',
+      circle: 'Cirkel / kugle',
+      pfCircle: 'PF-cirkel / kugle',
+      line: 'Linje',
+      cone: 'Kegle (spørger om vinklen)',
+      cone5e: '5e-kegle',
+      conePF: 'PF-kegle',
+      variable: 'Valgfri',
     },
     settings: {
       language: {
@@ -2205,6 +2270,19 @@ const SmartAoEMod = (() => {
       body: 'Selecteer eerst het token van de spreukwerper en kies dan wat je wilt tekenen.',
       tools: 'Hulpmiddelen',
       clearConfirm: 'Typ YES om alle AoE-koppelingen te vergeten',
+    },
+    shapesMenu: {
+      body: 'Selecteer eerst het token van de spreuker en kies dan een vorm en grootte.',
+      atRange: 'Op afstand',
+      fromCaster: 'Vanaf de spreuker',
+      square: 'Vierkant / kubus',
+      circle: 'Cirkel / bol',
+      pfCircle: 'PF-cirkel / bol',
+      line: 'Lijn',
+      cone: 'Kegel (vraagt de hoek)',
+      cone5e: '5e-kegel',
+      conePF: 'PF-kegel',
+      variable: 'Variabel',
     },
     settings: {
       language: {
@@ -2633,6 +2711,19 @@ const SmartAoEMod = (() => {
       tools: 'Tools',
       clearConfirm: 'Type YES to forget every AoE link',
     },
+    shapesMenu: {
+      body: 'Select the caster’s token first, then pick a shape and size.',
+      atRange: 'Cast at range',
+      fromCaster: 'From the caster',
+      square: 'Square / cube',
+      circle: 'Circle / sphere',
+      pfCircle: 'PF circle / sphere',
+      line: 'Line',
+      cone: 'Cone (asks the angle)',
+      cone5e: '5e cone',
+      conePF: 'PF cone',
+      variable: 'Variable',
+    },
     settings: {
       language: {
         label: 'Language',
@@ -3024,6 +3115,19 @@ const SmartAoEMod = (() => {
       body: 'Valitse ensin loitsijan token ja valitse sitten, mitä piirretään.',
       tools: 'Työkalut',
       clearConfirm: 'Kirjoita YES unohtaaksesi kaikki AoE-linkit',
+    },
+    shapesMenu: {
+      body: 'Valitse ensin loitsijan pelimerkki ja sitten muoto ja koko.',
+      atRange: 'Etäältä',
+      fromCaster: 'Loitsijasta',
+      square: 'Neliö / kuutio',
+      circle: 'Ympyrä / pallo',
+      pfCircle: 'PF-ympyrä / pallo',
+      line: 'Viiva',
+      cone: 'Kartio (kysyy kulman)',
+      cone5e: '5e-kartio',
+      conePF: 'PF-kartio',
+      variable: 'Vapaa',
     },
     settings: {
       language: {
@@ -3442,6 +3546,19 @@ const SmartAoEMod = (() => {
       body: 'Sélectionnez d’abord le jeton du lanceur de sorts, puis choisissez quoi dessiner.',
       tools: 'Outils',
       clearConfirm: 'Tapez YES pour oublier tous les liens de zone d’effet',
+    },
+    shapesMenu: {
+      body: 'Sélectionnez d’abord le jeton du lanceur de sorts, puis choisissez une forme et une taille.',
+      atRange: 'À distance',
+      fromCaster: 'Depuis le lanceur',
+      square: 'Carré / cube',
+      circle: 'Cercle / sphère',
+      pfCircle: 'Cercle / sphère PF',
+      line: 'Ligne',
+      cone: 'Cône (demande l’angle)',
+      cone5e: 'Cône 5e',
+      conePF: 'Cône PF',
+      variable: 'Variable',
     },
     settings: {
       language: {
@@ -3862,6 +3979,19 @@ const SmartAoEMod = (() => {
       body: 'Wähle zuerst das Token des Zauberwirkers und dann, was gezeichnet werden soll.',
       tools: 'Werkzeuge',
       clearConfirm: 'Tippe YES um alle AoE-Verknüpfungen zu vergessen',
+    },
+    shapesMenu: {
+      body: 'Wähle zuerst die Spielfigur des Zaubernden, dann eine Form und Größe.',
+      atRange: 'Auf Entfernung',
+      fromCaster: 'Vom Zaubernden aus',
+      square: 'Quadrat / Würfel',
+      circle: 'Kreis / Kugel',
+      pfCircle: 'PF-Kreis / Kugel',
+      line: 'Linie',
+      cone: 'Kegel (fragt nach dem Winkel)',
+      cone5e: '5e-Kegel',
+      conePF: 'PF-Kegel',
+      variable: 'Variabel',
     },
     settings: {
       language: {
@@ -4284,6 +4414,19 @@ const SmartAoEMod = (() => {
       body: 'Επιλέξτε πρώτα το token του ξορκιστή και μετά διαλέξτε τι θα σχεδιαστεί.',
       tools: 'Εργαλεία',
       clearConfirm: 'Γράψτε YES για να ξεχαστεί κάθε σύνδεσμος AoE',
+    },
+    shapesMenu: {
+      body: 'Επιλέξτε πρώτα το πιόνι του μάγου και μετά ένα σχήμα και μέγεθος.',
+      atRange: 'Από απόσταση',
+      fromCaster: 'Από τον μάγο',
+      square: 'Τετράγωνο / κύβος',
+      circle: 'Κύκλος / σφαίρα',
+      pfCircle: 'Κύκλος / σφαίρα PF',
+      line: 'Γραμμή',
+      cone: 'Κώνος (ζητά τη γωνία)',
+      cone5e: 'Κώνος 5e',
+      conePF: 'Κώνος PF',
+      variable: 'Μεταβλητό',
     },
     settings: {
       language: {
@@ -4712,6 +4855,19 @@ const SmartAoEMod = (() => {
       tools: 'כלים',
       clearConfirm: 'הקלידו YES כדי לשכוח את כל קישורי ה-AoE',
     },
+    shapesMenu: {
+      body: 'בחרו תחילה את האסימון של המטיל, ואז צורה וגודל.',
+      atRange: 'מטווח',
+      fromCaster: 'מהמטיל',
+      square: 'ריבוע / קובייה',
+      circle: 'עיגול / כדור',
+      pfCircle: 'עיגול / כדור PF',
+      line: 'קו',
+      cone: 'חרוט (שואל על הזווית)',
+      cone5e: 'חרוט 5e',
+      conePF: 'חרוט PF',
+      variable: 'משתנה',
+    },
     settings: {
       language: {
         label: 'שפה',
@@ -5093,6 +5249,19 @@ const SmartAoEMod = (() => {
       body: 'Először jelöld ki a varázsló tokenjét, aztán válaszd ki, mit rajzoljon.',
       tools: 'Eszközök',
       clearConfirm: 'Írd be: YES az összes AoE-kapcsolat elfelejtéséhez',
+    },
+    shapesMenu: {
+      body: 'Először jelöld ki a varázsló zsetonját, majd válassz formát és méretet.',
+      atRange: 'Távolról',
+      fromCaster: 'A varázslótól',
+      square: 'Négyzet / kocka',
+      circle: 'Kör / gömb',
+      pfCircle: 'PF kör / gömb',
+      line: 'Vonal',
+      cone: 'Kúp (rákérdez a szögre)',
+      cone5e: '5e kúp',
+      conePF: 'PF kúp',
+      variable: 'Változó',
     },
     settings: {
       language: {
@@ -5509,6 +5678,19 @@ const SmartAoEMod = (() => {
       body: 'Seleziona prima la pedina dell’incantatore, poi scegli cosa disegnare.',
       tools: 'Strumenti',
       clearConfirm: 'Scrivi YES per dimenticare tutti i collegamenti delle aree di effetto',
+    },
+    shapesMenu: {
+      body: 'Seleziona prima la pedina dell’incantatore, poi scegli una forma e una dimensione.',
+      atRange: 'A distanza',
+      fromCaster: 'Dall’incantatore',
+      square: 'Quadrato / cubo',
+      circle: 'Cerchio / sfera',
+      pfCircle: 'Cerchio / sfera PF',
+      line: 'Linea',
+      cone: 'Cono (chiede l’angolo)',
+      cone5e: 'Cono 5e',
+      conePF: 'Cono PF',
+      variable: 'Variabile',
     },
     settings: {
       language: {
@@ -5939,6 +6121,19 @@ const SmartAoEMod = (() => {
       tools: 'ツール',
       clearConfirm: 'すべての AoE リンクを消去するには YES と入力してください',
     },
+    shapesMenu: {
+      body: 'まず術者のトークンを選び、次に形と大きさを選んでください。',
+      atRange: '射程内に',
+      fromCaster: '術者から',
+      square: '正方形 / 立方体',
+      circle: '円 / 球',
+      pfCircle: 'PF 円 / 球',
+      line: '直線',
+      cone: '円錐（角度を尋ねる）',
+      cone5e: '5e 円錐',
+      conePF: 'PF 円錐',
+      variable: '可変',
+    },
     settings: {
       language: {
         label: '言語',
@@ -6338,6 +6533,19 @@ const SmartAoEMod = (() => {
       tools: '도구',
       clearConfirm: '모든 AoE 연결을 지우려면 YES를 입력하세요',
     },
+    shapesMenu: {
+      body: '먼저 시전자의 토큰을 선택한 다음 모양과 크기를 고르세요.',
+      atRange: '원거리',
+      fromCaster: '시전자로부터',
+      square: '정사각형 / 정육면체',
+      circle: '원 / 구',
+      pfCircle: 'PF 원 / 구',
+      line: '직선',
+      cone: '원뿔 (각도를 물음)',
+      cone5e: '5e 원뿔',
+      conePF: 'PF 원뿔',
+      variable: '가변',
+    },
     settings: {
       language: {
         label: '언어',
@@ -6719,6 +6927,19 @@ const SmartAoEMod = (() => {
       body: 'Najpierw zaznacz żeton czarującego, potem wybierz, co narysować.',
       tools: 'Narzędzia',
       clearConfirm: 'Wpisz YES aby zapomnieć wszystkie powiązania AoE',
+    },
+    shapesMenu: {
+      body: 'Najpierw zaznacz żeton rzucającego, a potem wybierz kształt i rozmiar.',
+      atRange: 'Na odległość',
+      fromCaster: 'Od rzucającego',
+      square: 'Kwadrat / sześcian',
+      circle: 'Koło / kula',
+      pfCircle: 'Koło / kula PF',
+      line: 'Linia',
+      cone: 'Stożek (pyta o kąt)',
+      cone5e: 'Stożek 5e',
+      conePF: 'Stożek PF',
+      variable: 'Zmienny',
     },
     settings: {
       language: {
@@ -7124,6 +7345,19 @@ const SmartAoEMod = (() => {
       body: 'Selecione primeiro o token do conjurador e depois escolha o que desenhar.',
       tools: 'Ferramentas',
       clearConfirm: 'Escreva YES para esquecer todas as ligações de AoE',
+    },
+    shapesMenu: {
+      body: 'Selecione primeiro o token do lançador e depois escolha uma forma e um tamanho.',
+      atRange: 'À distância',
+      fromCaster: 'A partir do lançador',
+      square: 'Quadrado / cubo',
+      circle: 'Círculo / esfera',
+      pfCircle: 'Círculo / esfera PF',
+      line: 'Linha',
+      cone: 'Cone (pergunta o ângulo)',
+      cone5e: 'Cone 5e',
+      conePF: 'Cone PF',
+      variable: 'Variável',
     },
     settings: {
       language: {
@@ -7544,6 +7778,19 @@ const SmartAoEMod = (() => {
       tools: 'Ferramentas',
       clearConfirm: 'Digite YES para esquecer todos os vínculos de AoE',
     },
+    shapesMenu: {
+      body: 'Selecione primeiro o token do conjurador e depois escolha uma forma e um tamanho.',
+      atRange: 'À distância',
+      fromCaster: 'A partir do conjurador',
+      square: 'Quadrado / cubo',
+      circle: 'Círculo / esfera',
+      pfCircle: 'Círculo / esfera PF',
+      line: 'Linha',
+      cone: 'Cone (pergunta o ângulo)',
+      cone5e: 'Cone 5e',
+      conePF: 'Cone PF',
+      variable: 'Variável',
+    },
     settings: {
       language: {
         label: 'Idioma',
@@ -7960,6 +8207,19 @@ const SmartAoEMod = (() => {
       tools: 'Инструменты',
       clearConfirm: 'Введите YES чтобы забыть все связи AoE',
     },
+    shapesMenu: {
+      body: 'Сначала выберите фишку заклинателя, затем форму и размер.',
+      atRange: 'На расстоянии',
+      fromCaster: 'От заклинателя',
+      square: 'Квадрат / куб',
+      circle: 'Круг / сфера',
+      pfCircle: 'Круг / сфера PF',
+      line: 'Линия',
+      cone: 'Конус (спросит угол)',
+      cone5e: 'Конус 5e',
+      conePF: 'Конус PF',
+      variable: 'Свой размер',
+    },
     settings: {
       language: {
         label: 'Язык',
@@ -8365,6 +8625,19 @@ const SmartAoEMod = (() => {
       body: 'Selecciona primero la ficha del lanzador y luego elige qué dibujar.',
       tools: 'Herramientas',
       clearConfirm: 'Escribe YES para olvidar todos los vínculos de áreas de efecto',
+    },
+    shapesMenu: {
+      body: 'Primero selecciona la ficha del lanzador y después elige una forma y un tamaño.',
+      atRange: 'A distancia',
+      fromCaster: 'Desde el lanzador',
+      square: 'Cuadrado / cubo',
+      circle: 'Círculo / esfera',
+      pfCircle: 'Círculo / esfera PF',
+      line: 'Línea',
+      cone: 'Cono (pregunta el ángulo)',
+      cone5e: 'Cono 5e',
+      conePF: 'Cono PF',
+      variable: 'Variable',
     },
     settings: {
       language: {
@@ -8792,6 +9065,19 @@ const SmartAoEMod = (() => {
       tools: 'Verktyg',
       clearConfirm: 'Skriv YES för att glömma alla AoE-länkar',
     },
+    shapesMenu: {
+      body: 'Markera först besvärjarens token och välj sedan en form och storlek.',
+      atRange: 'På avstånd',
+      fromCaster: 'Från besvärjaren',
+      square: 'Kvadrat / kub',
+      circle: 'Cirkel / sfär',
+      pfCircle: 'PF-cirkel / sfär',
+      line: 'Linje',
+      cone: 'Kon (frågar efter vinkeln)',
+      cone5e: '5e-kon',
+      conePF: 'PF-kon',
+      variable: 'Valfri',
+    },
     settings: {
       language: {
         label: 'Språk',
@@ -9200,6 +9486,19 @@ const SmartAoEMod = (() => {
       tools: 'Araçlar',
       clearConfirm: 'Tüm AoE bağlantılarını unutmak için YES yazın',
     },
+    shapesMenu: {
+      body: 'Önce büyücünün jetonunu seçin, ardından bir şekil ve boyut seçin.',
+      atRange: 'Menzilde',
+      fromCaster: 'Büyücüden',
+      square: 'Kare / küp',
+      circle: 'Daire / küre',
+      pfCircle: 'PF daire / küre',
+      line: 'Çizgi',
+      cone: 'Koni (açıyı sorar)',
+      cone5e: '5e koni',
+      conePF: 'PF koni',
+      variable: 'Değişken',
+    },
     settings: {
       language: {
         label: 'Dil',
@@ -9604,6 +9903,19 @@ const SmartAoEMod = (() => {
       body: 'Спочатку виберіть токен заклинача, потім вирішіть, що намалювати.',
       tools: 'Інструменти',
       clearConfirm: 'Введіть YES щоб забути всі зв’язки AoE',
+    },
+    shapesMenu: {
+      body: 'Спершу виберіть фішку заклинача, потім форму й розмір.',
+      atRange: 'На відстані',
+      fromCaster: 'Від заклинача',
+      square: 'Квадрат / куб',
+      circle: 'Коло / сфера',
+      pfCircle: 'Коло / сфера PF',
+      line: 'Лінія',
+      cone: 'Конус (запитає кут)',
+      cone5e: 'Конус 5e',
+      conePF: 'Конус PF',
+      variable: 'Свій розмір',
     },
     settings: {
       language: {
@@ -10603,9 +10915,54 @@ const SmartAoEMod = (() => {
     'font-size:0.92em',
   ].join(';');
 
-  // How a button sits in a line of text, and how it fills a cell of a button grid.
+  // How a button sits in a line of text, and how it fills a cell of a button grid or the settings column: the whole
+  // width of the cell and two lines high, its label centred, so every button in a grid or column is the same size
+  // whatever its label or language. A long label wraps inside the button; it never widens it. Roll20 drops display:flex
+  // from chat, so the button is a one-cell table (which it keeps) with the label in a middle-aligned cell.
   const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
-  const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
+  const BUTTON_BLOCK_LAYOUT = [
+    'display:table',
+    'table-layout:fixed',
+    'box-sizing:border-box',
+    'width:100%',
+    'height:2.6em',
+    'margin:0',
+    'line-height:1.15',
+    'text-align:center',
+    'white-space:normal',
+    'overflow-wrap:anywhere',
+  ].join(';');
+  const BUTTON_LABEL_CELL = 'display:table-cell;vertical-align:middle;text-align:center';
+  const BUTTON_CELL_STYLE = 'padding:2px;vertical-align:middle';
+  // Width of the settings column of buttons.
+  const SETTING_BUTTON_WIDTH = '42%';
+
+  /**
+   * Turns a button from buildButton or buildSecondaryButton into one that fills its cell (BUTTON_BLOCK_LAYOUT). Roll20
+   * rewrites links to handouts and keeps none of their layout, so for those the face is a box around the link.
+   *
+   * @param {string} button Button HTML.
+   * @returns {string} HTML.
+   */
+  function blockButton(button) {
+    //split '<a {before}style="{style}"{after}>{label}</a>' with plain searches (our own buttons, so the shape is known)
+    const styleAt = button.indexOf('style="');
+    const styleEnd = button.indexOf('"', styleAt + 7);
+    const tagEnd = button.indexOf('>', styleEnd);
+    if (!button.startsWith('<a ') || !button.endsWith('</a>') || styleAt < 0 || styleEnd < 0 || tagEnd < 0) {
+      return button;
+    }
+    const before = button.slice(3, styleAt);
+    const style = button.slice(styleAt + 7, styleEnd);
+    const after = button.slice(styleEnd + 1, tagEnd);
+    const label = button.slice(tagEnd + 1, -4);
+    const face = style.replace(BUTTON_INLINE_LAYOUT, BUTTON_BLOCK_LAYOUT);
+    if (/journal\.roll20\.net/.test(before + after)) {
+      const colour = /(?:^|;)color:([^;]+)/.exec(style)?.[1] ?? COLOR_TEXT;
+      return `<div style="${face}"><span style="${BUTTON_LABEL_CELL}"><a ${before}${after.trim()} style="color:${colour};text-decoration:none">${label}</a></span></div>`;
+    }
+    return `<a ${before}style="${face}"${after}><span style="${BUTTON_LABEL_CELL}">${label}</span></a>`;
+  }
 
   const BUTTON_STYLE = [
     `background:${COLOR_BUTTON_BG}`,
@@ -10720,7 +11077,7 @@ const SmartAoEMod = (() => {
         `<tr>${row
           .map(
             (button) =>
-              `<td${span} style="width:${span ? 100 : width}%;padding:2px">${button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT)}</td>`,
+              `<td${span} style="width:${span ? 100 : width}%;${BUTTON_CELL_STYLE}">${blockButton(button)}</td>`,
           )
           .join('')}</tr>`,
       );
@@ -10749,22 +11106,24 @@ const SmartAoEMod = (() => {
   }
 
   /**
-   * Builds a label/value row. The value may be trusted HTML (e.g. a button).
+   * Builds label/button rows, such as the settings card, as one table: every button sits in the same fixed-width
+   * column with the same right edge and the same minimum height, and a long value wraps inside its button.
    *
-   * @param {string} label Label text (escaped).
-   * @param {string} valueHtml Value HTML.
-   * @param {boolean} [keepTogether=false] Keeps the value on one line and lets the label take what is left, for a button whose words should not wrap.
-   * @returns {string} HTML string.
+   * @param {Array<[string, string]>} rows Label text (escaped) and button HTML from buildButton or buildSecondaryButton.
+   * @returns {string} HTML table, or an empty string when there are no rows.
    */
-  function buildRow(label, valueHtml, keepTogether = false) {
-    const labelWidth = keepTogether ? '' : 'width:50%;';
-    const valueWidth = keepTogether ? 'white-space:nowrap;' : 'width:50%;';
-    return [
-      '<table style="width:100%;border-collapse:collapse;margin:2px 0"><tr>',
-      `<td style="color:${COLOR_MUTED};${labelWidth}font-size:0.9em;vertical-align:middle">${escapeHtml(label)}</td>`,
-      `<td style="text-align:right;${valueWidth}vertical-align:middle">${valueHtml}</td>`,
-      '</tr></table>',
-    ].join('');
+  function buildButtonRows(rows) {
+    if (rows.length === 0) {
+      return '';
+    }
+    const body = rows
+      .map(
+        ([label, button]) =>
+          `<tr><td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;padding:2px 6px 2px 0">${escapeHtml(label)}</td>` +
+          `<td style="width:${SETTING_BUTTON_WIDTH};${BUTTON_CELL_STYLE}">${blockButton(button)}</td></tr>`,
+      )
+      .join('');
+    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${body}</table>`;
   }
 
   /**
@@ -14768,7 +15127,7 @@ const SmartAoEMod = (() => {
     pre: `font-family:monospace;color:#ffd58a;background:${COLOR_HEADER_BG};border:1px solid ${COLOR_BORDER};padding:6px;white-space:pre-wrap;margin:4px 0 10px 0;`,
     link: `color:${COLOR_ACCENT};`,
     footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:16px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
-    btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
+    btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};border:1px solid ${COLOR_BUTTON_BG};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
     btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
   };
 
@@ -14852,6 +15211,10 @@ const SmartAoEMod = (() => {
     return `<div style="${S.header}"><h1 style="${S.h1}">${escapeHandoutHtml(title)}</h1><p style="${S.subtitle}">${escapeHandoutHtml(subtitle)}</p></div>`;
   };
 
+  // One width for every language button (room for a flag and "pt-BR"), after the button style so it wins.
+  const LOCALE_BUTTON_LAYOUT =
+    'display:block;width:6.4em;box-sizing:border-box;margin:1px 0;text-align:center;white-space:nowrap;';
+
   /**
    * Builds a flag image for a locale (Roll20 on Windows shows emoji flags as letter pairs).
    *
@@ -14869,7 +15232,8 @@ const SmartAoEMod = (() => {
 
   /**
    * Builds the first cell of a Languages table row: the flag and code as a button that switches the Mod to that
-   * language. The language in use is a primary button; the others are secondary ones.
+   * language. The language in use is a primary button; the others are secondary ones. Every one has the same width
+   * and border, so the column of buttons lines up whatever the code's length.
    *
    * @param {object} locale - Locale metadata.
    * @param {string} current - Locale code in use.
@@ -14878,7 +15242,7 @@ const SmartAoEMod = (() => {
   const buildLocaleButton = function (locale, current) {
     const style = locale.code === current ? HANDOUT_STYLE.btn : HANDOUT_STYLE.btnDark;
     const command = `${COMMAND} set language ${locale.code}`;
-    return `<a href="${escapeHandoutHtml(command)}" style="${style}white-space:nowrap;">${buildLocaleFlag(locale)}${escapeHandoutHtml(locale.code)}</a>`;
+    return `<a href="${escapeHandoutHtml(command)}" style="${style}${LOCALE_BUTTON_LAYOUT}">${buildLocaleFlag(locale)}${escapeHandoutHtml(locale.code)}</a>`;
   };
 
   /**
@@ -17507,10 +17871,10 @@ const SmartAoEMod = (() => {
         const options = kind.map((o) => `${queryText(optionLabel(o))},${o}`).join('|');
         control = buildSecondaryButton(optionLabel(value), ask(options));
       }
-      return buildRow(label, control, true);
+      return [label, control];
     });
     sayCard(whisperString, tr('titles.settings'), [
-      ...rows,
+      buildButtonRows(rows),
       buildButtonGrid([buildButton(tr('buttons.menu'), `${COMMAND} menu`), helpButton()], 2),
     ]);
   };
@@ -17688,17 +18052,70 @@ const SmartAoEMod = (() => {
     sayLine(whisperString, tr('messages.cacheCleared'));
   };
 
+  /** Character whose abilities draw the plain shapes (made at install, see install.js). */
+  const SHAPES_CHARACTER = 'AoEControlToken';
+
   /**
-   * Handles `!smartaoe shapes`: whispers the AoE Generator menu of plain shapes (the same as the AoEGenerator macro).
+   * The plain shapes menu: for each group, its shapes, and for each shape the sizes and the ability suffix (the
+   * ability is "<size>-<suffix>", or "Variable-<variable>"). The same abilities as the AoEGenerator macro.
+   */
+  const SHAPE_GROUPS = [
+    {
+      label: 'atRange',
+      shapes: [
+        { label: 'square', suffix: 'Square', sizes: [5, 10, 20, 30, 40] },
+        { label: 'circle', suffix: 'Circle', sizes: [5, 10, 20, 30, 40] },
+        { label: 'pfCircle', suffix: 'PF-Circle', sizes: [5, 10, 20, 30, 40] },
+      ],
+    },
+    {
+      label: 'fromCaster',
+      shapes: [
+        { label: 'square', suffix: 'Square-Caster', sizes: [5, 10, 15, 20, 30, 40], variable: 'Square' },
+        { label: 'circle', suffix: 'Circle-Caster', sizes: [5, 10, 15, 20, 30, 40], variable: 'Circle' },
+        { label: 'pfCircle', suffix: 'PF-Circle-Caster', sizes: [5, 10, 15, 20, 30, 40], variable: 'PF-Circle' },
+        { label: 'line', suffix: 'Line', sizes: [30, 60, 100], variable: 'Line' },
+        { label: 'cone', suffix: 'Cone', sizes: [15, 30, 60], variable: 'Cone' },
+        { label: 'cone5e', suffix: '5eCone', sizes: [15, 30, 60], variable: '5eCone' },
+        { label: 'conePF', suffix: 'PFCone', sizes: [15, 30, 60], variable: 'PFCone' },
+      ],
+    },
+  ];
+
+  /**
+   * Builds a button that runs one of the shapes character's abilities for the selected token.
+   *
+   * @param {string} label - Button text.
+   * @param {string} ability - Ability name.
+   * @returns {string} HTML anchor.
+   */
+  const shapeButton = function (label, ability) {
+    //"!" then a line break then %{…}: Roll20 runs the ability when the button is clicked (as the macro's [x](~…) did)
+    return buildSecondaryButton(label, 'SHAPE').replace(
+      'href="SHAPE"',
+      `href="!&#13;&#37;{${SHAPES_CHARACTER}|${escapeHtml(ability)}}"`,
+    );
+  };
+
+  /**
+   * Handles `!smartaoe shapes`: whispers the menu of plain shapes, the same abilities as the AoEGenerator macro, as a
+   * card of equal buttons.
    *
    * @param {object} msg - Roll20 chat message.
    * @returns {void}
    */
   const sendShapesMenu = function (msg) {
     const { whisperString } = getCaller(msg, '/w gm');
-    sendChat(scriptName, buildGeneratorMacroText().replace(/^\/w gm/, whisperString || '/w gm'), null, {
-      noarchive: true,
-    });
+    const parts = [`<div>${chatText(tr('shapesMenu.body'))}</div>`];
+    for (const group of SHAPE_GROUPS) {
+      parts.push(buildSectionLabel(tr(`shapesMenu.${group.label}`)));
+      for (const shape of group.shapes) {
+        const buttons = shape.sizes.map((size) => shapeButton(`${size} ft`, `${size}ft-${shape.suffix}`));
+        if (shape.variable) buttons.push(shapeButton(tr('shapesMenu.variable'), `Variable-${shape.variable}`));
+        parts.push(buildNote(tr(`shapesMenu.${shape.label}`)), buildButtonGrid(buttons, 4));
+      }
+    }
+    sayCard(whisperString, tr('buttons.generator'), parts);
   };
 
   /** Sub-commands of `!smartaoe`, matched on the first word after it. */
@@ -18037,8 +18454,9 @@ const SmartAoEMod = (() => {
 
     const { rowBackground, fontColor } = nextRowColors(cardParameters);
 
-    //P/F badge: green "P" for a pass, red "F" for a fail; a button for !smartapply unless damage was auto-applied
-    const result = `<td style="text-align:center"><a style="font-weight:bold;color:#ffffff;background:${success ? '#3FB315' : '#b50e0c'};border:1px solid #4f6276;padding:2px;cursor:pointer"${applyDamLink}>${escapeHtml(tr(success ? 'card.pass' : 'card.fail'))}</a></td>`;
+    //P/F badge: green "P" for a pass, red "F" for a fail; a button for !smartapply unless damage was auto-applied.
+    //It fills its column, so every row's button has the same width and edges whatever the translated word.
+    const result = `<td style="text-align:center"><a style="display:block;box-sizing:border-box;text-align:center;font-weight:bold;color:#ffffff;background:${success ? '#3FB315' : '#b50e0c'};border:1px solid #4f6276;padding:2px;cursor:pointer"${applyDamLink}>${escapeHtml(tr(success ? 'card.pass' : 'card.fail'))}</a></td>`;
 
     //ping-pull for tokens on gm layer will only be visible to gm. Otherwise, all players see ping-pull
     const pingCmd = layer === 'gmlayer' ? '!smartpinggm' : '!smartpingall';
@@ -18422,7 +18840,18 @@ const SmartAoEMod = (() => {
   };
 
   /**
-   * Picks the candidates this AoE may hit: not its control token, not ignored by --ignore (legacy attribute objects,
+   * The control tokens of every AoE in the campaign that are not creatures: a caster that is its own control token
+   * (--controlTokName|self) can still be hit by another AoE, but another AoE's reticle cannot.
+   *
+   * @returns {Set<string>} Token ids.
+   */
+  const otherControlTokenIDs = function () {
+    const links = state[scriptName]?.links ?? [];
+    return new Set(links.filter((l) => l.controlTokID && l.controlTokID !== l.originTokID).map((l) => l.controlTokID));
+  };
+
+  /**
+   * Picks the candidates this AoE may hit: not its control token or another AoE's control token, not ignored by --ignore (legacy attribute objects,
    * else the sheet item on Beacon sheets), not the caster unless --affectsCaster, and overlapping the AoE's bounding
    * box. Each gets its own overlap total, so two AoEs triggered together no longer add to each other's.
    *
@@ -18433,9 +18862,10 @@ const SmartAoEMod = (() => {
   const tokensInRange = async function (candidates, link) {
     const toks = [];
     const ignoreVal = link.ignoreVal.toString();
+    const controlIDs = otherControlTokenIDs();
     for (const obj of candidates) {
       const represents = obj.tok.get('represents');
-      if (!represents || obj.tok.get('name') === link.controlTokName) continue;
+      if (!represents || obj.tok.get('name') === link.controlTokName || controlIDs.has(obj.tok.get('_id'))) continue;
       const ignoreValue = link.ignoreAttr !== '' ? await readCharacterValue(represents, link.ignoreAttr) : undefined;
       if (!ignoreValue || ignoreValue.raw !== ignoreVal) toks.push({ ...obj, overlapArea: 0 });
     }

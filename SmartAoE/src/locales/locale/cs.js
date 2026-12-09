@@ -36,6 +36,19 @@ const TRANSLATION = {
     tools: 'Nástroje',
     clearConfirm: 'Napiš YES pro zapomenutí všech vazeb AoE',
   },
+  shapesMenu: {
+    body: 'Nejprve vyberte žeton sesilatele a pak zvolte tvar a velikost.',
+    atRange: 'Na dálku',
+    fromCaster: 'Od sesilatele',
+    square: 'Čtverec / krychle',
+    circle: 'Kruh / koule',
+    pfCircle: 'PF kruh / koule',
+    line: 'Přímka',
+    cone: 'Kužel (zeptá se na úhel)',
+    cone5e: 'Kužel 5e',
+    conePF: 'Kužel PF',
+    variable: 'Volitelná',
+  },
   settings: {
     language: {
       label: 'Jazyk',

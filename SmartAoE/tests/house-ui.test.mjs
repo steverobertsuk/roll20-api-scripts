@@ -22,6 +22,24 @@ async function game(options = {}) {
 /** The chat text sent since message n, decoded. */
 const since = (api, n) => api.chatSince(n);
 
+test("another AoE's control token is not a target (found in the live check)", async () => {
+  const { api, caster, goblin } = await game();
+  // A fireball's reticle beside the caster, then Spirit Guardians (the caster is its own control token, "self")
+  const controls = () => api.ofType('graphic').filter((g) => g.attrs.name === 'AoEControlToken');
+  await api.command('!smartaoe spell fireball --noSave|true --damageFormula1|1', [caster]);
+  const reticle = controls().at(-1);
+  assert.ok(reticle.attrs.represents, 'the reticle represents a character, so it is a candidate');
+  await api.move(reticle, caster.attrs.left + 70, caster.attrs.top);
+  await api.command('!smartaoe spell spirit guardians --noSave|true --damageFormula1|1', [caster]);
+  await api.move(goblin, caster.attrs.left + 140, caster.attrs.top);
+  const n = api.chat.length;
+  await api.command(`!smarttrigger ${caster.id}`, []);
+  const cards = since(api, n);
+  assert.match(cards, /Spirit Guardians/);
+  assert.match(cards, /Goblin/);
+  assert.doesNotMatch(cards, /AoEControlToken/);
+});
+
 test('first start whispers the welcome card once; later starts say nothing unless the setting is on', async () => {
   const { api } = await game();
   const welcome = api.allChat();
@@ -107,6 +125,7 @@ test('the Help handout is GM-only, has the icon, the languages table with switch
   assert.equal(handout.attrs.inplayerjournals, '');
   assert.match(handout.attrs.avatar, /\/images\/506991622\/UiyREC5ekQllPFSj4ul1EQ\/thumb\.webp/);
   const notes = decode(handout.attrs.notes);
+  assert.doesNotMatch(notes, /UiyREC5ekQllPFSj4ul1EQ/, 'the icon is the journal avatar only, not in the notes');
   assert.match(notes, /!smartaoe set language fr/);
   assert.match(notes, /Click a code to switch to that language/);
   assert.match(notes, /Tasha&#39;s Caustic Brew/);
@@ -150,7 +169,42 @@ test('menu, spells menu and shapes menu', async () => {
 
   n = api.chat.length;
   await api.command('!smartaoe shapes');
-  assert.match(since(api, n), /^\/w "The GM" &\{template:default\}\{\{name=AoE Generator\}\}/);
+  const shapes = since(api, n);
+  assert.match(shapes, /^\/w "The GM" <div/, 'a house card, not the default roll template');
+  // every button runs an ability the AoEControlToken character has (the AoEGenerator macro's 52 shapes)
+  const called = [...shapes.matchAll(/href="!(?:&#13;|\r)(?:&#37;|%)\{AoEControlToken\|([^}]+)\}"/g)].map((m) => m[1]);
+  assert.equal(called.length, 52);
+  const abilities = new Set(api.ofType('ability').map((a) => a.attrs.name));
+  assert.deepEqual(
+    called.filter((name) => !abilities.has(name)),
+    [],
+  );
+  const generator = api.ofType('macro').find((m) => m.attrs.name === 'AoEGenerator');
+  if (generator) {
+    const inMacro = [...generator.attrs.action.matchAll(/\(~AoEControlToken\|([^)]+)\)/g)].map((m) => m[1]);
+    assert.deepEqual([...called].sort(), [...inMacro].sort(), 'the same shapes as the AoEGenerator macro');
+  }
+});
+
+test('buttons line up: grids and the settings column use one fixed width and height', async () => {
+  const { api } = await game();
+  const n = api.chat.length;
+  await api.command('!smartaoe set');
+  await api.command('!smartaoe menu');
+  await api.command('!smartaoe spells');
+  await api.command('!smartaoe shapes');
+  const html = since(api, n);
+  // command buttons carry the layout themselves; a link to a handout (Help) sits in a box that does
+  const buttons = [...html.matchAll(/<a ((?![^>]*journal\.roll20\.net)[^>]*)>/g)].map((m) => /style="([^"]*)"/.exec(m[1])[1]);
+  const helpBoxes = [...html.matchAll(/<div style="([^"]*)"><span[^>]*><a href="http:\/\/journal\.roll20\.net/g)].map((m) => m[1]);
+  assert.ok(buttons.length > 60);
+  assert.ok(helpBoxes.length >= 2, 'the Help buttons');
+  const block = (s) => /display:table;/.test(s) && /width:100%/.test(s) && /height:2\.6em/.test(s);
+  assert.deepEqual([...buttons, ...helpBoxes].filter((s) => !block(s)), [], 'every button fills its cell, one height');
+  assert.doesNotMatch(html, /display:flex/, 'Roll20 drops flex from chat');
+  assert.doesNotMatch(html, /white-space:nowrap/, 'no button keeps a long value on one line');
+  // the settings rows are one table, so every button has the same column width and right edge
+  assert.equal([...html.matchAll(/<td style="width:42%;padding:2px/g)].length, 3);
 });
 
 test('!smartaoe spells macro makes the AoESpells macro, then updates it', async () => {
