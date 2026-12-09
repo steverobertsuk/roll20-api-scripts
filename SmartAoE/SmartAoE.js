@@ -5,7 +5,7 @@
  * Name: SmartAoE
  * Script: SmartAoE.js
  * Version: 1.1.0
- * Built: 2026-12-09T04:36:45.141Z
+ * Built: 2026-12-09T04:37:52.262Z
  */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 const SmartAoEMod = (() => {
@@ -4653,7 +4653,7 @@ const SmartAoEMod = (() => {
       .replaceAll('&gt;', '>')
       .replaceAll('&quot;', '"')
       .replaceAll('&amp;', '&')
-      .replaceAll('＜', '<'); //fullwidth <
+      .replaceAll('\uFF1C', '<'); //fullwidth <
   };
 
   /**

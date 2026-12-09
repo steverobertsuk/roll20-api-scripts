@@ -41,7 +41,7 @@ export const decodeInlineExpression = function (expr) {
     .replaceAll('&gt;', '>')
     .replaceAll('&quot;', '"')
     .replaceAll('&amp;', '&')
-    .replaceAll('＜', '<'); //fullwidth <
+    .replaceAll('\uFF1C', '<'); //fullwidth <
 };
 
 /**
