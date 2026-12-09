@@ -72,7 +72,20 @@ test('a * in a settings prompt is sent as an entity, so Roll20 does not read ita
   assert.doesNotMatch(api.lastChat(), /\*_name/);
 });
 
-test('buttons beside a label all have one width and line up; grid buttons fill their cell', () => {
+// Every button is drawn by its table cell. Grid buttons: [width, height] of
+// each cell. Row buttons sit in a 62px column, in a table of their own.
+const ROW_BUTTON =
+  /<td style="width:62px;padding:0;vertical-align:middle"><table [^>]*><tr><td style="([^"]*)"><a href=.*?<\/table><\/td>/g;
+const rowButtons = (card) =>
+  [...card.matchAll(ROW_BUTTON)].map((m) => /height:([^;"]+)/.exec(m[1])[1]);
+const gridCells = (card) =>
+  [
+    ...card
+      .replaceAll(ROW_BUTTON, '')
+      .matchAll(/<td(?: colspan="(\d+)")? style="([^"]*)"><a href=/g),
+  ].map((m) => /width:([^;"]+)/.exec(m[2])?.[1] ?? `span ${m[1]}`);
+
+test('buttons share one width and height in each card, and long labels wrap', () => {
   const api = start();
   makeBomb(api);
   addRow(api, 'kon', 'ranged-strikes', IDS.handMade, { weapon: 'Old bomb' });
@@ -85,33 +98,27 @@ test('buttons beside a label all have one width and line up; grid buttons fill t
     api.chat.length = 0;
     api.command(command);
     const card = api.lastChat();
-    const rowButtons = [...card.matchAll(/<a href="[^"]*" style="([^"]*)"/g)]
-      .map((m) => m[1])
-      .filter((style) => !style.includes('height:100%'));
-    assert.ok(rowButtons.length > 0, command);
-    for (const style of rowButtons) {
-      assert.match(style, /width:68px/, `${command}: every row button has the one width`);
+    assert.doesNotMatch(card, /…|text-overflow|display:flex/, `${command}: nothing is cut short`);
+    const heights = rowButtons(card);
+    assert.ok(heights.length > 0, `${command}: buttons beside a label sit in one width of column`);
+    assert.equal(new Set(heights).size, 1, `${command}: and share one height`);
+    for (const w of gridCells(card)) {
+      assert.match(w, /^(\d+\.\d\d%|span \d+)$/, `${command}: no grid button sized by its text`);
     }
-    for (const [, cell] of card.matchAll(/<td style="text-align:right;width:(\d+)px/g)) {
-      assert.equal(Number(cell) % 72, 0, `${command}: a row's button column is whole slots`);
-    }
-    for (const [, style] of card.matchAll(
-      /<a href="[^"]*" style="([^"]*display:block;height:100%[^"]*)"/g
-    )) {
-      assert.match(style, /height:100%/, `${command}: grid buttons fill their cell`);
+    for (const [, style] of card.matchAll(/<a href="[^"]*" style="([^"]*)"/g)) {
+      assert.match(style, /white-space:normal/, `${command}: a long label wraps`);
     }
   }
-  // Re-apply, Forget and Delete use three slots on every row; a row Delete
-  // does not apply to keeps its slot free, so the columns still line up.
+  // Re-apply, Forget and Delete are three columns on every row; a linked row,
+  // which RowForge cannot delete, leaves the Delete column empty.
   api.chat.length = 0;
   api.command('!rowforge rows');
   const rows = api.lastChat();
-  const widths = [...rows.matchAll(/<td style="text-align:right;width:(\d+)px/g)].map((m) => m[1]);
-  assert.deepEqual(widths, ['216', '216'], 'a made row and a linked row');
+  assert.equal(rowButtons(rows).length, 5, 'a made row and a linked row');
   assert.match(
     rows,
-    /<span style="display:inline-block;width:68px/,
-    'the linked row keeps a free slot'
+    /<td style="width:62px;padding:0;vertical-align:middle"><\/td>/,
+    'the linked row keeps a free column'
   );
 });
 
