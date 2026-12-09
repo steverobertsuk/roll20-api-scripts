@@ -26,6 +26,50 @@ const codes = process.argv.slice(2).length
       .map((f) => f.replace(/\.js$/, ''))
       .filter((c) => c !== 'en-US');
 
+// Text that is shown inside a Roll20 prompt.
+const PROMPT_KEY = /^(prompts\.|macro\.(prompt|kind)|settings\.[^.]+\.(label$|auto$|options\.))/;
+const join = (where, key) => (where ? `${where}.${key}` : key);
+
+const checkString = (a, b, where, problems) => {
+  if (typeof b !== 'string' || b.trim() === '') {
+    problems.push(`${where}: missing`);
+    return;
+  }
+  const want = tokens(a).join(' ');
+  const got = tokens(b).join(' ');
+  if (want !== got) {
+    problems.push(`${where}: placeholders ${want} became ${got}`);
+  }
+  if (PROMPT_KEY.test(where) && /[|,{}]/.test(b)) {
+    problems.push(`${where}: has | , { or } which break Roll20 queries`);
+  }
+};
+
+const walk = (a, b, where, problems) => {
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || b.length !== a.length) {
+      problems.push(`${where}: needs an array of ${a.length}`);
+      return;
+    }
+    a.forEach((v, i) => walk(v, b[i], `${where}[${i}]`, problems));
+    return;
+  }
+  if (!a || typeof a !== 'object') {
+    checkString(a, b, where, problems);
+    return;
+  }
+  if (!b || typeof b !== 'object') {
+    problems.push(`${where}: missing`);
+    return;
+  }
+  for (const k of Object.keys(a)) {
+    walk(a[k], b[k], join(where, k), problems);
+  }
+  for (const k of Object.keys(b).filter((key) => !(key in a))) {
+    problems.push(`${join(where, k)}: not in en-US`);
+  }
+};
+
 let failed = 0;
 for (const code of codes) {
   const problems = [];
@@ -35,44 +79,8 @@ for (const code of codes) {
   } catch (err) {
     problems.push(`does not load: ${err.message}`);
   }
-  const walk = (a, b, where) => {
-    if (Array.isArray(a)) {
-      if (!Array.isArray(b) || b.length !== a.length) {
-        problems.push(`${where}: needs an array of ${a.length}`);
-        return;
-      }
-      a.forEach((v, i) => walk(v, b[i], `${where}[${i}]`));
-    } else if (a && typeof a === 'object') {
-      if (!b || typeof b !== 'object') {
-        problems.push(`${where}: missing`);
-        return;
-      }
-      for (const k of Object.keys(a)) {
-        walk(a[k], b[k], where ? `${where}.${k}` : k);
-      }
-      for (const k of Object.keys(b)) {
-        if (!(k in a)) {
-          problems.push(`${where ? `${where}.` : ''}${k}: not in en-US`);
-        }
-      }
-    } else if (typeof b !== 'string' || b.trim() === '') {
-      problems.push(`${where}: missing`);
-    } else {
-      if (tokens(a).join(' ') !== tokens(b).join(' ')) {
-        problems.push(
-          `${where}: placeholders ${tokens(a).join(' ')} became ${tokens(b).join(' ')}`
-        );
-      }
-      // Text that is shown inside a Roll20 prompt.
-      const inPrompt =
-        /^(prompts\.|macro\.(prompt|kind)|settings\.[^.]+\.(label$|auto$|options\.))/.test(where);
-      if (inPrompt && /[|,{}]/.test(b)) {
-        problems.push(`${where}: has | , { or } which break Roll20 queries`);
-      }
-    }
-  };
   if (loc) {
-    walk(en, loc, '');
+    walk(en, loc, '', problems);
   }
   if (problems.length) {
     failed++;
