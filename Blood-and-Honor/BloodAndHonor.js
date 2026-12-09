@@ -5,7 +5,7 @@
  * Name: Blood and Honor
  * Script: BloodAndHonor.js
  * Version: 1.1.0
- * Built: 2026-12-09T16:59:38.892Z
+ * Built: 2026-12-09T17:19:25.459Z
  */
 const BloodandHonorMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const BloodandHonorMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'Blood and Honor';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T16:59:38.892Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T17:19:25.459Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -681,10 +681,10 @@ const BloodandHonorMod = (() => {
 
   // Rows and grids use the same spacing, so their buttons share a right-hand edge.
   const BUTTON_TABLE_STYLE =
-    'width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0';
+    'width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0;border:none';
   const GRID_TABLE_STYLE = BUTTON_TABLE_STYLE;
   const INNER_TABLE_STYLE =
-    'width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;margin:0';
+    'width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;margin:0;border:none';
 
   /**
    * Describes a button for buildButtonGrid and buildButtonRows.
@@ -804,7 +804,12 @@ const BloodandHonorMod = (() => {
       'overflow-wrap:anywhere',
     ].join(';');
     const span = colspan > 1 ? ` colspan="${colspan}"` : '';
-    const outer = ['padding:0', 'vertical-align:middle', width ? `width:${width}` : '']
+    const outer = [
+      'padding:0',
+      'border:none',
+      'vertical-align:middle',
+      width ? `width:${width}` : '',
+    ]
       .filter(Boolean)
       .join(';');
     // The button is a one-cell table of its own, so a row made taller by a
@@ -843,7 +848,7 @@ const BloodandHonorMod = (() => {
       }
       const cells = row.map((b) => buttonCell(b, { lines, width }));
       while (cells.length < columns) {
-        cells.push(`<td style="width:${width}"></td>`);
+        cells.push(`<td style="width:${width};border:none"></td>`);
       }
       rows.push(`<tr>${cells.join('')}</tr>`);
     }
@@ -878,17 +883,19 @@ const BloodandHonorMod = (() => {
     const body = rows.map((row) => {
       const label = row.labelHtml ?? escapeHtml(row.label);
       const cells = [
-        `<td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;padding-right:4px">${label}</td>`,
+        `<td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;padding-right:4px;border:none">${label}</td>`,
       ];
       if (valuePx) {
         cells.push(
-          `<td style="width:${valuePx}px;text-align:right;white-space:nowrap;vertical-align:middle;padding-right:6px">${row.value || ''}</td>`
+          `<td style="width:${valuePx}px;text-align:right;white-space:nowrap;vertical-align:middle;padding-right:6px;border:none">${row.value || ''}</td>`
         );
       }
       widths.forEach((w, i) => {
         const b = (row.buttons || [])[i];
         cells.push(
-          b ? buttonCell(b, { lines, width: `${w}px` }) : `<td style="width:${w}px;padding:0"></td>`
+          b
+            ? buttonCell(b, { lines, width: `${w}px` })
+            : `<td style="width:${w}px;padding:0;border:none"></td>`
         );
       });
       return `<tr>${cells.join('')}</tr>`;
