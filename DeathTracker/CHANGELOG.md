@@ -20,7 +20,7 @@ DeathTracker gets the house look shared by MidNiteShadow7's Mods: an optional re
 
 ### Changed
 
-- Cards and handouts use the shared dark-slate colours of MidNiteShadow7's Mods, keeping DeathTracker's purple accent. Buttons sit in equal-width grids, the command list uses the shared layout, and the handout headers lose their ✦ decoration.
+- Cards and handouts use the shared dark-slate colours of MidNiteShadow7's Mods, keeping DeathTracker's purple accent. Buttons sit in equal-width grids (in the Command Deck too), the settings card's buttons share one width and line up, the command list uses the shared layout, and the handout headers lose their ✦ decoration.
 - The Languages table starts with the code (with its flag), then the language and its native name.
 - The start-up message on a new install or an upgrade from 0.1 is now the welcome card.
 
