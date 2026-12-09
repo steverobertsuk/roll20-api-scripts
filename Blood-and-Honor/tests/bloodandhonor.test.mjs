@@ -1174,6 +1174,17 @@ test('the start-up message shows the version and three buttons, and can be switc
   assert.equal(unticked.chat.length, 0);
 });
 
+test('an unticked One-Click checkbox, sent as an empty string, switches the setting off', () => {
+  const api = start({
+    globalconfig: { bloodandhonor: { spatter: '', watch: '', pool: 'on', followBloodied: '' } },
+  });
+  const s = api.bhState().settings;
+  assert.equal(s.spatter, false);
+  assert.equal(s.watch, false);
+  assert.equal(s.pool, true);
+  assert.equal(s.followBloodied, false);
+});
+
 test('One-Click options are applied once, so changes made in chat survive a restart', () => {
   const globalconfig = {
     bloodandhonor: {

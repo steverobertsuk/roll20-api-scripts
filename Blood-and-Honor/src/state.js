@@ -447,6 +447,21 @@ const SPECIAL_OPTIONS = {
 };
 
 /**
+ * Reads one One-Click value. A ticked checkbox arrives as its value string;
+ * an unticked one as an empty string (or false), which means "off".
+ *
+ * @param {string} key Option name.
+ * @param {*} value Value from globalconfig.
+ * @returns {*} The value to apply.
+ */
+export function oneClickValue(key, value) {
+  if (BOOLEAN_SETTINGS.includes(key) && (value === false || toText(value) === '')) {
+    return 'off';
+  }
+  return value;
+}
+
+/**
  * Applies the One-Click useroptions the GM has changed since they were last
  * applied, so settings changed in chat survive a restart.
  *
@@ -464,8 +479,7 @@ export function applyGlobalConfig() {
     if (!(key in options)) {
       continue;
     }
-    // An unticked checkbox arrives as false; a ticked one as its value string.
-    const raw = options[key] === false && BOOLEAN_SETTINGS.includes(key) ? 'off' : options[key];
+    const raw = oneClickValue(key, options[key]);
     if (raw === applied[key]) {
       continue;
     }
