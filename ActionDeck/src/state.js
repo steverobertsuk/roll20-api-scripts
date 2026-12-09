@@ -57,6 +57,35 @@ export function createDefaultState() {
   };
 }
 
+const entryMode = (raw) => (raw.mode === ENTRY_MODE.SHEET ? ENTRY_MODE.SHEET : ENTRY_MODE.CARD);
+
+// The fields each kind of entry keeps, or null when a stored entry lacks what it needs.
+const ENTRY_FIELDS = {
+  [ENTRY_KIND.ROW]: (raw) =>
+    toText(raw.section) && toText(raw.rowId)
+      ? {
+          section: toText(raw.section),
+          rowId: toText(raw.rowId),
+          rowName: toText(raw.rowName),
+          mode: entryMode(raw),
+          ammoAttr: toText(raw.ammoAttr),
+          ammoLabel: toText(raw.ammoLabel),
+          target: raw.target === true,
+        }
+      : null,
+  [ENTRY_KIND.CHECK]: (raw) =>
+    toText(raw.key) ? { key: toText(raw.key), mode: entryMode(raw) } : null,
+  [ENTRY_KIND.RESOURCE]: (raw) =>
+    toText(raw.attr)
+      ? {
+          attr: toText(raw.attr),
+          min: Number.isFinite(raw.min) ? raw.min : null,
+          max: Number.isFinite(raw.max) ? raw.max : null,
+        }
+      : null,
+  [ENTRY_KIND.COMMAND]: (raw) => (toText(raw.command) ? { command: toText(raw.command) } : null),
+};
+
 /**
  * Cleans one stored entry.
  *
@@ -67,49 +96,94 @@ export function cleanEntry(raw) {
   if (!isRecord(raw) || !Object.values(ENTRY_KIND).includes(raw.kind)) {
     return null;
   }
-  const entry = {
+  const fields = ENTRY_FIELDS[raw.kind](raw);
+  if (!fields) {
+    return null;
+  }
+  return {
     id: toText(raw.id) || shortId(),
     kind: raw.kind,
     group: toText(raw.group),
     label: toText(raw.label),
+    ...fields,
   };
-  if (raw.kind === ENTRY_KIND.ROW) {
-    if (!toText(raw.section) || !toText(raw.rowId)) {
-      return null;
+}
+
+const listOf = (value) => (Array.isArray(value) ? value : []);
+const recordOf = (value) => (isRecord(value) ? value : {});
+
+/**
+ * Keeps the stored settings that are still valid. A setting added by a newer
+ * version is not in older state: it keeps its default.
+ *
+ * @param {object} settings Settings to fill in.
+ * @param {*} raw Stored settings.
+ * @returns {void}
+ */
+function migrateSettings(settings, raw) {
+  for (const key of Object.keys(DEFAULT_SETTINGS).filter((k) => k in recordOf(raw))) {
+    const checked = checkSetting(key, raw[key]);
+    if (checked.ok) {
+      settings[key] = checked.value;
     }
-    Object.assign(entry, {
-      section: toText(raw.section),
-      rowId: toText(raw.rowId),
-      rowName: toText(raw.rowName),
-      mode: raw.mode === ENTRY_MODE.SHEET ? ENTRY_MODE.SHEET : ENTRY_MODE.CARD,
-      ammoAttr: toText(raw.ammoAttr),
-      ammoLabel: toText(raw.ammoLabel),
-      target: raw.target === true,
-    });
-  } else if (raw.kind === ENTRY_KIND.CHECK) {
-    if (!toText(raw.key)) {
-      return null;
-    }
-    Object.assign(entry, {
-      key: toText(raw.key),
-      mode: raw.mode === ENTRY_MODE.SHEET ? ENTRY_MODE.SHEET : ENTRY_MODE.CARD,
-    });
-  } else if (raw.kind === ENTRY_KIND.RESOURCE) {
-    if (!toText(raw.attr)) {
-      return null;
-    }
-    Object.assign(entry, {
-      attr: toText(raw.attr),
-      min: Number.isFinite(raw.min) ? raw.min : null,
-      max: Number.isFinite(raw.max) ? raw.max : null,
-    });
-  } else {
-    if (!toText(raw.command)) {
-      return null;
-    }
-    entry.command = toText(raw.command);
   }
-  return entry;
+}
+
+/**
+ * Cleans the stored character decks.
+ *
+ * @param {*} raw Stored decks.
+ * @returns {object} Decks by character ID.
+ */
+function migrateDecks(raw) {
+  const decks = {};
+  for (const [charId, deck] of Object.entries(recordOf(raw)).filter(([, d]) => isRecord(d))) {
+    decks[charId] = {
+      handoutId: toText(deck.handoutId),
+      entries: listOf(deck.entries).map(cleanEntry).filter(Boolean),
+    };
+  }
+  return decks;
+}
+
+/**
+ * Cleans the stored shared decks.
+ *
+ * @param {*} raw Stored shared decks.
+ * @returns {object} Shared decks by ID.
+ */
+function migrateShared(raw) {
+  const shared = {};
+  for (const [id, deck] of Object.entries(recordOf(raw))) {
+    if (isRecord(deck) && toText(deck.name)) {
+      shared[id] = {
+        name: toText(deck.name),
+        handoutId: toText(deck.handoutId),
+        audience: deck.audience === 'all' ? 'all' : 'gm',
+        entries: listOf(deck.entries).filter(
+          (e) => isRecord(e) && toText(e.id) && toText(e.command)
+        ),
+      };
+    }
+  }
+  return shared;
+}
+
+/**
+ * Cleans the stored list of removed buttons.
+ *
+ * @param {*} raw Stored list.
+ * @returns {object[]} Removed buttons, newest last.
+ */
+function migrateRecycle(raw) {
+  return listOf(raw)
+    .filter(isRecord)
+    .map((r) => ({
+      charId: toText(r.charId),
+      index: Number(r.index) || 0,
+      entry: cleanEntry(r.entry),
+    }))
+    .filter((r) => r.charId && r.entry);
 }
 
 /**
@@ -123,62 +197,13 @@ export function migrateState(raw) {
   if (!isRecord(raw)) {
     return clean;
   }
-  if (isRecord(raw.settings)) {
-    for (const key of Object.keys(DEFAULT_SETTINGS)) {
-      // A setting added by a newer version is not in older state: it keeps its default.
-      if (!(key in raw.settings)) {
-        continue;
-      }
-      const checked = checkSetting(key, raw.settings[key]);
-      if (checked.ok) {
-        clean.settings[key] = checked.value;
-      }
-    }
-  }
-  if (isRecord(raw.decks)) {
-    for (const [charId, deck] of Object.entries(raw.decks)) {
-      if (isRecord(deck)) {
-        clean.decks[charId] = {
-          handoutId: toText(deck.handoutId),
-          entries: (Array.isArray(deck.entries) ? deck.entries : [])
-            .map(cleanEntry)
-            .filter(Boolean),
-        };
-      }
-    }
-  }
-  if (Array.isArray(raw.recycle)) {
-    clean.recycle = raw.recycle
-      .map((r) =>
-        isRecord(r)
-          ? { charId: toText(r.charId), index: Number(r.index) || 0, entry: cleanEntry(r.entry) }
-          : null
-      )
-      .filter((r) => r?.charId && r.entry);
-  }
-  if (isRecord(raw.packs)) {
-    clean.packs = raw.packs;
-  }
-  if (isRecord(raw.shared)) {
-    for (const [id, deck] of Object.entries(raw.shared)) {
-      if (isRecord(deck) && toText(deck.name)) {
-        clean.shared[id] = {
-          name: toText(deck.name),
-          handoutId: toText(deck.handoutId),
-          audience: deck.audience === 'all' ? 'all' : 'gm',
-          entries: (Array.isArray(deck.entries) ? deck.entries : []).filter(
-            (e) => isRecord(e) && toText(e.id) && toText(e.command)
-          ),
-        };
-      }
-    }
-  }
-  if (isRecord(raw.converted)) {
-    clean.converted = raw.converted;
-  }
-  if (Array.isArray(raw.macros)) {
-    clean.macros = raw.macros.filter((m) => isRecord(m) && toText(m.id));
-  }
+  migrateSettings(clean.settings, raw.settings);
+  clean.decks = migrateDecks(raw.decks);
+  clean.recycle = migrateRecycle(raw.recycle);
+  clean.packs = recordOf(raw.packs);
+  clean.shared = migrateShared(raw.shared);
+  clean.converted = recordOf(raw.converted);
+  clean.macros = listOf(raw.macros).filter((m) => isRecord(m) && toText(m.id));
   return clean;
 }
 
@@ -239,29 +264,24 @@ export function checkSetting(key, value) {
     const locale = normalizeLocale(text);
     return locale ? { ok: true, value: locale } : { ok: false };
   }
-  if (key === 'deckName') {
-    return text.includes('{character}') && text.length <= 80
-      ? { ok: true, value: text }
-      : { ok: false };
-  }
-  if (key === 'deckFolder') {
-    return text.length <= 40 && !/[|,{}]/.test(text) ? { ok: true, value: text } : { ok: false };
-  }
-  if (key === 'templateCharacter') {
-    // Shown inside a prompt, so it cannot hold the characters that end one.
-    return text.length <= 100 && !/[|{}]/.test(text) ? { ok: true, value: text } : { ok: false };
-  }
-  if (key === 'masterPrefix') {
-    return text.length <= 40 && !/[|,{}]/.test(text) ? { ok: true, value: text } : { ok: false };
-  }
-  if (key === 'pack') {
-    // Checked against the packs that exist when it is used (packs.js).
-    return /^[\w-]{1,40}$/.test(text) ? { ok: true, value: text } : { ok: false };
+  if (Object.hasOwn(TEXT_SETTINGS, key)) {
+    return TEXT_SETTINGS[key](text) ? { ok: true, value: text } : { ok: false };
   }
   const choices = SETTING_CHOICES[key];
   const found = choices?.find((c) => c.toLowerCase() === text.toLowerCase());
   return found ? { ok: true, value: found } : { ok: false };
 }
+
+// Settings that hold free text, and what makes the text acceptable.
+const TEXT_SETTINGS = {
+  deckName: (text) => text.includes('{character}') && text.length <= 80,
+  deckFolder: (text) => text.length <= 40 && !/[|,{}]/.test(text),
+  // Shown inside a prompt, so it cannot hold the characters that end one.
+  templateCharacter: (text) => text.length <= 100 && !/[|{}]/.test(text),
+  masterPrefix: (text) => text.length <= 40 && !/[|,{}]/.test(text),
+  // Checked against the packs that exist when it is used (packs.js).
+  pack: (text) => /^[\w-]{1,40}$/.test(text),
+};
 
 /**
  * Changes a setting.
