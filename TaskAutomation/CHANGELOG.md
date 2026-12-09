@@ -1,19 +1,22 @@
 # Changelog
 
-All notable changes to TaskAutomation are documented in this file.
+All notable changes to this project will be documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.1.0] - Unreleased
+## [1.1.0] - 2026-12-09
+
+TaskAutomation gets the house look shared by MidNiteShadow7's Mods: an optional ready message and the Mod icon on every card and handout.
 
 ### Added
 
-- **Ready message**: a new setting, **Show Ready Message** (`showReadyMessage`, off by default, also on the Mod page), whispers the GM a card with Menu, Dashboard, Help, Settings and Hide at load buttons each time the API sandbox starts. The first-install card has the same buttons. With the setting off, a restart is quiet unless something was recovered or missed, which is still reported.
-- The TaskAutomation icon at the start of every chat card, the Dashboard, the Player View and the Help handout.
+- **Ready message**: a new setting, **Show the ready message at load** (`showReadyMessage`, off by default, also a checkbox on the Mod page), whispers the GM a card with Menu, Help, Settings and Hide at load buttons each time the API sandbox starts. The first-install card now has Menu, Templates, Help and Settings buttons. With the setting off, a restart is quiet unless something was recovered or missed, which is still reported.
+- The TaskAutomation icon on every chat card, the Dashboard, the Player View and the Help handout.
 - The how-to video in the README.
 
 ### Changed
 
+- Cards and handouts use the dark slate colours shared by MidNiteShadow7's Mods, keeping TaskAutomation's amber accent.
 - The code was tidied after a SonarQube scan: long functions are split into small ones, with no change in behaviour.
 - Repairing the dashboard handout no longer passes an argument that `markDirty` ignored.
 
