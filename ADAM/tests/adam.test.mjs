@@ -229,3 +229,33 @@ test('simon says with an unknown command explains what to try', () => {
   assert.match(api.chatSince(n), /Simon doesn't know how to/);
   assert.doesNotMatch(api.chatSince(n), /don't call me Simon/);
 });
+
+test('simon says gives no easter egg when the command fails', () => {
+  const api = game();
+  const n = api.chat.length;
+  api.command('!simon says move n');
+  assert.match(api.chatSince(n), /No token selected/);
+  assert.doesNotMatch(api.chatSince(n), /don't call me Simon/);
+});
+
+test('moves stop at the edge of the page', () => {
+  const api = game();
+  const tok = api.token('Hero', { left: 35, top: 665 });
+  api.command('!adam --move sw', [tok]);
+  assert.equal(tok.get('left'), 35);
+  assert.equal(tok.get('top'), 665);
+  api.command('!adam --move ne', [tok]);
+  assert.equal(tok.get('left'), 105);
+  assert.equal(tok.get('top'), 595);
+});
+
+test('profile show names the owner', () => {
+  const api = game();
+  const tok = api.token('Hero', { controlledby: 'p1' });
+  api.command('!adam --config profile-creation-mode all-users');
+  api.command('!adam --profile create mine Mine', [], 'p1');
+  api.command('!adam --profile assign mine', [tok], 'p1');
+  const n = api.chat.length;
+  api.command('!adam --profile show', [tok], 'p1');
+  assert.match(api.chatSince(n), /Player One/);
+});

@@ -64,6 +64,9 @@ export function createSandbox({ state = {}, globalconfig, random = 0.5 } = {}) {
       if (key in this.attrs) {
         return this.attrs[key];
       }
+      if (key.startsWith('_') && key.slice(1) in this.attrs) {
+        return this.attrs[key.slice(1)];
+      }
       return this.attrs[`_${key}`];
     }
     set(key, value) {

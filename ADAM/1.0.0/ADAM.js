@@ -5,14 +5,14 @@
  * Name: ADAM
  * Script: ADAM.js
  * Version: 1.0.0
- * Built: 2026-12-09T12:13:12.781Z
+ * Built: 2026-12-09T12:22:01.603Z
  */
 const ADAMMod = (() => {
   'use strict';
 
   const SCRIPT_NAME = 'ADAM';
   const ADAM_VERSION = '1.0.0';
-  const ADAM_LAST_UPDATED = '2026-12-09T12:13:12.781Z';
+  const ADAM_LAST_UPDATED = '2026-12-09T12:22:01.603Z';
 
   const COLOR_BG_DARK = '#0A1210';
   const COLOR_TEXT_LIGHT = '#C8FFF0';
@@ -122,6 +122,9 @@ const ADAMMod = (() => {
   };
 
   const MOVE_HISTORY_LENGTH = 6;
+
+  // Roll20 page width and height are in units of 70 px.
+  const PAGE_UNIT_PX = 70;
 
   const NO_TOKEN_SELECTED_FUNNY_THRESHOLD_1 = 20;
   const NO_TOKEN_SELECTED_FUNNY_THRESHOLD_2 = 100;
@@ -593,6 +596,39 @@ const ADAMMod = (() => {
   }
 
   /**
+   * Clamps a value between a low and a high bound.
+   *
+   * @param {number} value Value.
+   * @param {number} low Lowest value.
+   * @param {number} high Highest value.
+   * @returns {number} Clamped value.
+   */
+  function clamp(value, low, high) {
+    return Math.min(Math.max(value, low), Math.max(low, high));
+  }
+
+  /**
+   * Keeps a token's new centre inside its page, so a move never pushes it off
+   * the map. Pages are measured in 70 px units.
+   *
+   * @param {object} token Roll20 graphic token object.
+   * @param {{left:number, top:number}} position Proposed centre.
+   * @returns {{left:number, top:number}} Position inside the page.
+   */
+  function keepOnPage(token, position) {
+    const page = getObj('page', token.get('_pageid'));
+    const pageWidth = Number(page?.get('width')) * PAGE_UNIT_PX;
+    const pageHeight = Number(page?.get('height')) * PAGE_UNIT_PX;
+    if (!(pageWidth > 0) || !(pageHeight > 0)) return position;
+    const halfWidth = (Number(token.get('width')) || 0) / 2;
+    const halfHeight = (Number(token.get('height')) || 0) / 2;
+    return {
+      left: clamp(position.left, halfWidth, pageWidth - halfWidth),
+      top: clamp(position.top, halfHeight, pageHeight - halfHeight),
+    };
+  }
+
+  /**
    * Moves a token one step in the given direction.
    * Also updates token rotation (when autoFace is enabled) and animation side.
    *
@@ -606,10 +642,12 @@ const ADAMMod = (() => {
     const delta = getMovementDelta(direction, pixelsPerMove);
     if (!delta) return { moved: false, moveHistory: [] };
 
-    token.set({
-      left: token.get('left') + delta.dx,
-      top: token.get('top') + delta.dy,
-    });
+    token.set(
+      keepOnPage(token, {
+        left: token.get('left') + delta.dx,
+        top: token.get('top') + delta.dy,
+      })
+    );
 
     if (settings.autoFace) {
       token.set({ rotation: getRotationForDirection(direction) });
@@ -8183,8 +8221,10 @@ const ADAMMod = (() => {
 
     // Synthesize an equivalent !adam content string and route through the same handler.
     const fakeContent = `!adam --${rest}`;
-    handler({ ...msg, content: fakeContent }, fakeContent);
-    whisperSimonResponse(msg);
+    // Only a command that worked earns the easter egg.
+    if (handler({ ...msg, content: fakeContent }, fakeContent)) {
+      whisperSimonResponse(msg);
+    }
   }
 
   /**

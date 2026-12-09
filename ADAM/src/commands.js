@@ -427,6 +427,8 @@ export function handleSimon(msg) {
 
   // Synthesize an equivalent !adam content string and route through the same handler.
   const fakeContent = `!adam --${rest}`;
-  handler({ ...msg, content: fakeContent }, fakeContent);
-  whisperSimonResponse(msg);
+  // Only a command that worked earns the easter egg.
+  if (handler({ ...msg, content: fakeContent }, fakeContent)) {
+    whisperSimonResponse(msg);
+  }
 }
