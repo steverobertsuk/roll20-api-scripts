@@ -41,9 +41,10 @@ npm run format
 | `owners.js`      | Who handles death saves, colours and effects (`state.ModOwners`, shared with HealthColors 2.5+), and telling HealthColors. |
 | `commands.js`    | `!deathtracker` parsing and routing, settings changes, 0.1 `config`.                                                       |
 | `menu.js`        | Chat cards: menu, status, settings, markers, help; the command list.                                                       |
-| `journals.js`    | Help and Command Deck handouts and their icon.                                                                             |
+| `journals.js`    | Help and Command Deck handouts and their icon, the shared handout header and the language switch buttons.                  |
+| `ready.js`       | The welcome card (new install) and the optional ready card at sandbox start.                                               |
 | `state.js`       | Persistent state, setting validation, 0.1 migration, One-Click options, token records, PC/NPC choices.                     |
-| `chat.js`        | Chat cards, buttons, whispers and errors.                                                                                  |
+| `chat.js`        | The house chat helpers shared with GMEyesOnly: cards with the icon, buttons, button grids, notes, whispers and errors.     |
 | `i18n.js`        | Translation lookup (`t`, `tRaw`), locale normalisation and text direction.                                                 |
 | `constants.js`   | Build placeholders, command names, defaults, choices, markers, effects and colours.                                        |
 | `utils.js`       | Small helpers: escaping, number parsing, lists, colours.                                                                   |

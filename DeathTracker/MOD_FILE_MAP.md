@@ -54,7 +54,9 @@ A quick reference for where to find each feature in the source.
 
 | Task                                  | File              | Key function                                                                        |
 | ------------------------------------- | ----------------- | ----------------------------------------------------------------------------------- |
-| Chat command routing                  | `src/commands.js` | `handleChat`, `parseCommand`                                                        |
+| Chat command routing                  | `src/commands.js` | `handleChat`, `parseCommand`, the `COMMANDS` table of `cmd*` handlers               |
+| Welcome and ready cards               | `src/ready.js`    | `sendStartMessage`, `buildWelcomeBody`, `buildReadyBody`                            |
+| Language switch buttons               | `src/journals.js` | `buildLocaleButton`, `handoutHeader`                                                |
 | `set`, `config` and validation        | `src/commands.js` | `changeSetting`; `src/state.js` `checkSetting`                                      |
 | Judge every tracked token again       | `src/commands.js` | `rejudgeAll`                                                                        |
 | Who handles what (with HealthColors)  | `src/owners.js`   | `getOwner`, `owns`, `setOwner`; `src/commands.js` `changeOwner`, `refreshForOwners` |

@@ -21,7 +21,10 @@ ROLL20_GAME_ID=22182976 PW_PROFILE_DIR=P:/Code/Dnd-Roll20/.dt-auth/gm PW_PLAYER_
 
 ### Checklist
 
-- [ ] Install `DeathTracker.js`; the console shows `-=> DeathTracker v1.1.0 … <=- Mod Script Sandbox v1.5` and the GM gets "DeathTracker is ready."
+- [ ] Install `DeathTracker.js` in a new game; the console shows `-=> DeathTracker v1.1.0 … <=- Mod Script Sandbox v1.5` and the GM gets the welcome card (icon in the header; Menu, Check page, Help, Settings). Restart the sandbox: no card. Turn on **Show the ready message at load** and restart: the ready card; **Help** opens the Help handout; **Hide at load** turns it off.
+- [ ] Untick a One-Click checkbox (for example Track Death Saves) and restart: the setting is off.
+- [ ] Help handout: click a language code in the Languages table → the handouts rebuild in that language and the clicked code is highlighted.
+- [ ] Look at every card and both handouts in Roll20's light and dark modes (Settings > Accessibility): all text readable.
 - [ ] The Journal has **DeathTracker - Help** and **DeathTracker - Command Deck**, neither visible to players; every Command Deck button works.
 - [ ] NPC: bubble to half → Bloodied marker and tint; to 0 → Dead marker.
 - [ ] PC with no controller (sheet says PC): bubble to 0 → Dying marker and a GM announcement.
