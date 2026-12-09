@@ -48,6 +48,21 @@ These cannot be tested outside Roll20. Use a game on the Pathfinder Second Editi
 2. Buttons, counters and the macro button work.
 3. `!actiondeck add <character> ...` and `!actiondeck show <another character>` are refused.
 
+### House look (9 December 2026)
+
+Checked with Playwright in game 22201231 (Jumpgate, sandbox v1.5), spec `playwright-tests/tests/tools/zz-actiondeck-v100.spec.ts` (git-ignored), screenshots in `playwright-tests/reports/probe/ad100/`.
+
+| Step                                              | Result                                                                                                                  |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `!actiondeck`, `settings`, `deck Kon`, `show Kon` | Icon in each card header; readable in the light and dark themes                                                         |
+| Settings card                                     | Every button one width and height in one column; long values ("GM and controlling players") wrap inside                 |
+| Main menu, deck menu, deck in chat                | Grid buttons in equal columns; Manage and Edit buttons line up                                                          |
+| `set showReadyMessage on`, sandbox restarted      | "ActionDeck 1.0.0 is ready." card with Menu, Help, Settings, Hide at load                                               |
+| Deck handout, Help handout                        | Deck buttons one size; language codes one size, the current one highlighted; both readable in the light and dark themes |
+| Help handout's **fr** code                        | Settings card and Help handout in French; `set language en-US` switches back                                            |
+
+Roll20's chat drops `display:flex`, `box-sizing` and `align-items` from inline styles, so the buttons get their size from `width`, `display:block` and padding only.
+
 ## Known limits
 
 - A Mod cannot put handouts into journal folders; the GM drags decks in once.
