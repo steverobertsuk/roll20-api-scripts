@@ -4,7 +4,7 @@ import { sayError } from './chat.js';
 import { tr } from './text.js';
 import { baseDamageFormula } from './cards.js';
 import { findTriggerToken } from './commands.js';
-import { resetCardCounters } from './constants.js';
+import { resetCardCounters, scriptName } from './constants.js';
 import { deleteAoELinksAndControlToks } from './events.js';
 import { calcRectangleOverlapArea, getCellCoords, rectanglesOverlap, sortPathsByDistanceToOrigin } from './geometry.js';
 import { getCaller } from './help.js';
@@ -81,7 +81,18 @@ const candidateTokens = function (pageID, targetTok) {
 };
 
 /**
- * Picks the candidates this AoE may hit: not its control token, not ignored by --ignore (legacy attribute objects,
+ * The control tokens of every AoE in the campaign that are not creatures: a caster that is its own control token
+ * (--controlTokName|self) can still be hit by another AoE, but another AoE's reticle cannot.
+ *
+ * @returns {Set<string>} Token ids.
+ */
+const otherControlTokenIDs = function () {
+  const links = state[scriptName]?.links ?? [];
+  return new Set(links.filter((l) => l.controlTokID && l.controlTokID !== l.originTokID).map((l) => l.controlTokID));
+};
+
+/**
+ * Picks the candidates this AoE may hit: not its control token or another AoE's control token, not ignored by --ignore (legacy attribute objects,
  * else the sheet item on Beacon sheets), not the caster unless --affectsCaster, and overlapping the AoE's bounding
  * box. Each gets its own overlap total, so two AoEs triggered together no longer add to each other's.
  *
@@ -92,9 +103,10 @@ const candidateTokens = function (pageID, targetTok) {
 const tokensInRange = async function (candidates, link) {
   const toks = [];
   const ignoreVal = link.ignoreVal.toString();
+  const controlIDs = otherControlTokenIDs();
   for (const obj of candidates) {
     const represents = obj.tok.get('represents');
-    if (!represents || obj.tok.get('name') === link.controlTokName) continue;
+    if (!represents || obj.tok.get('name') === link.controlTokName || controlIDs.has(obj.tok.get('_id'))) continue;
     const ignoreValue = link.ignoreAttr !== '' ? await readCharacterValue(represents, link.ignoreAttr) : undefined;
     if (!ignoreValue || ignoreValue.raw !== ignoreVal) toks.push({ ...obj, overlapArea: 0 });
   }
