@@ -24,7 +24,7 @@ Each game needs: a GM and a player account (use a second browser), a page with a
 
 ## 1. Host proofs (do these first)
 
-- [ ] Install `TaskAutomation.js` and save. The console shows `-=> TaskAutomation v1.0.1 … <=-`; the GM gets _TaskAutomation is ready._ and the menu.
+- [ ] Install `TaskAutomation.js` and save. The console shows `-=> TaskAutomation v1.1.0 … <=-`; the GM gets _TaskAutomation is ready._ and the menu.
 - [ ] The Journal has **TaskAutomation - Dashboard** and **TaskAutomation - Help**; the player cannot see either.
 - [ ] **Handout links**: every button on the dashboard runs its command (Tasks, Runs, pages, Refresh, Stop all…). Note any button that does not, and the exact `href` the handout shows.
 - [ ] **One timer**: `report diagnostics` shows `armed: no` and no jobs in an idle game after the first ten minutes.

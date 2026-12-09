@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.1
+## 1.1.0
 
 Tidying from a SonarQube scan. There is no change in behaviour.
 

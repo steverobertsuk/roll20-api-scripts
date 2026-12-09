@@ -4,16 +4,16 @@
  * ------------------------------------------------
  * Name: TaskAutomation
  * Script: TaskAutomation.js
- * Version: 1.0.1
- * Built: 2026-12-08T23:13:22.085Z
+ * Version: 1.1.0
+ * Built: 2026-12-09T02:30:31.333Z
  */
 const TaskAutomationMod = (() => {
   'use strict';
 
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TaskAutomation';
-  const SCRIPT_VERSION = '1.0.1';
-  const SCRIPT_LAST_UPDATED = '2026-12-08T23:13:22.085Z';
+  const SCRIPT_VERSION = '1.1.0';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T02:30:31.333Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
