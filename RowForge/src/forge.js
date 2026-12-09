@@ -27,7 +27,15 @@ import {
 } from './sheet.js';
 import { getSettings } from './state.js';
 import { createAdopter, renderValue, scanValues } from './template.js';
-import { globMatcher, hashKey, isRecord, parseRecord, splitList, toText } from './utils.js';
+import {
+  globMatcher,
+  hashKey,
+  isRecord,
+  ownValue,
+  parseRecord,
+  splitList,
+  toText,
+} from './utils.js';
 
 /**
  * @typedef {object} Master
@@ -264,7 +272,7 @@ export function listMasters() {
   for (const section of [...sections].sort()) {
     for (const row of listRows(character.id, section)) {
       const name = rowName(row, candidates);
-      if (name && name.toLowerCase().startsWith(prefix)) {
+      if (name?.toLowerCase().startsWith(prefix)) {
         masters.push(toMaster(character, row));
       }
     }
@@ -503,7 +511,10 @@ function computeFields(master, ctx, existing) {
  */
 function badPicks(target, picks, chosen) {
   return picks
-    .filter(({ key, section }) => chosen[key] && !getRow(target.id, section, chosen[key]))
+    .filter(({ key, section }) => {
+      const rowId = ownValue(chosen, key);
+      return rowId && !getRow(target.id, section, rowId);
+    })
     .map(({ key }) => key);
 }
 
@@ -551,8 +562,9 @@ function usedAnswers(needs, answers) {
     }
   }
   for (const { key } of needs.picks) {
-    if (answers.pick?.[key]) {
-      pick[key] = String(answers.pick[key]);
+    const chosen = ownValue(answers.pick, key);
+    if (chosen) {
+      pick[key] = String(chosen);
     }
   }
   return { ask, pick };
@@ -679,6 +691,72 @@ export function trackedRows(master) {
 }
 
 /**
+ * Decides what a re-apply does with one value of one field: leave it (it
+ * already holds the master's text), write it, or keep a hand-made change.
+ *
+ * @param {import('./sheet.js').Row} row The row.
+ * @param {string} field Field name.
+ * @param {'current'|'max'} which Which value.
+ * @param {string} value The master's text for it.
+ * @param {Record<string, string>} applied Hashes of what was last written; updated here.
+ * @param {boolean} force Overwrite hand-made changes.
+ * @returns {'same'|'write'|'keep'|'skip'} What to do.
+ */
+function compareValue(row, field, which, value, applied, force) {
+  const key = which === 'max' ? `${field}|max` : field;
+  const now = fieldValue(row, field, which);
+  if (which === 'max' && value === '' && !now) {
+    return 'skip';
+  }
+  if (now === value) {
+    applied[key] = hashKey(value);
+    return 'same';
+  }
+  if (force || !now || applied[key] === hashKey(now)) {
+    applied[key] = hashKey(value);
+    return 'write';
+  }
+  return 'keep';
+}
+
+/**
+ * Works out, field by field, what a re-apply writes and keeps.
+ *
+ * @param {Master} master Master.
+ * @param {import('./sheet.js').Row} row The row.
+ * @param {{field: string, current: string, max: string}[]} fields The master's text for each field.
+ * @param {Record<string, string>} applied Hashes of what was last written; updated here.
+ * @param {boolean} force Overwrite hand-made changes.
+ * @returns {{writes: {field: string, values: object}[], written: string[], kept: string[], same: number}} The plan.
+ */
+function planReapply(master, row, fields, applied, force) {
+  const plan = { writes: [], written: [], kept: [], same: 0 };
+  const once = onceTest(master);
+  for (const { field, current, max } of fields.filter(({ field: f }) => !once(f))) {
+    const values = {};
+    for (const [which, value] of [
+      ['current', current],
+      ['max', max],
+    ]) {
+      const key = which === 'max' ? `${field}|max` : field;
+      const action = compareValue(row, field, which, value, applied, force);
+      if (action === 'same') {
+        plan.same += 1;
+      } else if (action === 'write') {
+        values[which] = value;
+        plan.written.push(key);
+      } else if (action === 'keep') {
+        plan.kept.push(key);
+      }
+    }
+    if (Object.keys(values).length) {
+      plan.writes.push({ field, values });
+    }
+  }
+  return plan;
+}
+
+/**
  * Pushes a master's current text to a row made from it. Fields changed by
  * hand since they were last written are left alone unless forced.
  *
@@ -709,40 +787,11 @@ export function reapplyRow(character, row, { preview = false, force = false } = 
     return { ok: false, error: 'badCalc', problems, name: ctx.name };
   }
   const applied = isRecord(tracking.applied) ? { ...tracking.applied } : {};
-  const written = [];
-  const kept = [];
-  let same = 0;
-  const once = onceTest(master);
-  for (const { field, current, max } of fields) {
-    if (once(field)) {
-      continue;
-    }
-    const values = {};
-    for (const [which, value] of [
-      ['current', current],
-      ['max', max],
-    ]) {
-      const key = which === 'max' ? `${field}|max` : field;
-      const now = fieldValue(row, field, which);
-      if (which === 'max' && value === '' && !now) {
-        continue;
-      }
-      if (now === value) {
-        same += 1;
-        applied[key] = hashKey(value);
-      } else if (force || !now || (applied[key] && applied[key] === hashKey(now))) {
-        values[which] = value;
-        written.push(key);
-        applied[key] = hashKey(value);
-      } else {
-        kept.push(key);
-      }
-    }
-    if (!preview && Object.keys(values).length) {
+  const { writes, written, kept, same } = planReapply(master, row, fields, applied, force);
+  if (!preview) {
+    for (const { field, values } of writes) {
       writeField(character.id, row, field, values);
     }
-  }
-  if (!preview) {
     const record = { ...tracking, applied, by: `${SCRIPT_NAME} ${SCRIPT_VERSION}` };
     record.master = trackingRecord(master, {}, {}, false).master;
     writeField(character.id, row, TRACK_FIELD, { current: JSON.stringify(record) }, true);
@@ -776,7 +825,7 @@ export function attachRow(master, character, row, answers = {}) {
     ...needs.asks
       .filter(({ label }) => !Object.hasOwn(used.ask, label))
       .map((a) => `ask:${a.label}`),
-    ...needs.picks.filter(({ key }) => !used.pick[key]).map((p) => `pick:${p.key}`),
+    ...needs.picks.filter(({ key }) => !ownValue(used.pick, key)).map((p) => `pick:${p.key}`),
   ];
   if (missing.length) {
     return { ok: false, error: 'missing', missing };

@@ -49,9 +49,8 @@ const STYLE = {
  */
 function table(headings, rows) {
   const head = headings.map((h) => `<th style="${STYLE.th}">${escapeHtml(h)}</th>`).join('');
-  const body = rows
-    .map((cells) => `<tr>${cells.map((c) => `<td style="${STYLE.td}">${c}</td>`).join('')}</tr>`)
-    .join('');
+  const cell = (c) => `<td style="${STYLE.td}">${c}</td>`;
+  const body = rows.map((cells) => `<tr>${cells.map(cell).join('')}</tr>`).join('');
   return `<table style="${STYLE.table}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
@@ -83,7 +82,10 @@ export function buildHelpHtml(locale) {
   const code = (text) => `<span style="${STYLE.code}">${escapeHtml(text)}</span>`;
   const pre = (text) => `<div style="${STYLE.pre}">${escapeHtml(text)}</div>`;
   const p = (key) => `<p style="${STYLE.p}">${h(key)}</p>`;
-  const section = (key, body) => `<h2 style="${STYLE.h2}">${h(`${key}.heading`)}</h2>${body}`;
+  const section = (key, body) => {
+    const heading = h(`${key}.heading`);
+    return `<h2 style="${STYLE.h2}">${heading}</h2>${body}`;
+  };
   const pairs = (key) =>
     (Array.isArray(raw(key)) ? raw(key) : []).map(([a, b]) => [code(a), escapeHtml(b)]);
   const commands = COMMAND_LIST.map(([cmd, key]) => [
@@ -99,6 +101,7 @@ export function buildHelpHtml(locale) {
     ]);
   const { maintainer } = AUTHOR_LINKS;
   const example = raw('example') || {};
+  const adoptCommand = `${COMMAND} ${t('handout.adopt.command', lang)}`;
 
   return `<div style="${STYLE.outer}${getDirectionStyle(lang)}">
     <div style="${STYLE.header}">
@@ -113,7 +116,7 @@ export function buildHelpHtml(locale) {
       `${p('example.intro')}${p('example.before')}${pre(example.beforeText || '')}${p('example.after')}${pre(example.afterText || '')}${list(example.steps, true)}${p('example.result')}${pre(example.resultText || '')}`
     )}
     ${section('reapply', list(raw('reapply.points')))}
-    ${section('adopt', `${p('adopt.intro')}${pre(`${COMMAND} ${t('handout.adopt.command', lang)}`)}${list(raw('adopt.points'))}`)}
+    ${section('adopt', `${p('adopt.intro')}${pre(adoptCommand)}${list(raw('adopt.points'))}`)}
     ${section('skipped', list(raw('skipped.points')))}
     ${section('commands', `${p('commands.intro')}${table([t('handout.commands.colCommand', lang), t('handout.commands.colDesc', lang)], commands)}`)}
     ${section('settings', `${p('settings.intro')}${table([t('handout.settings.colKey', lang), t('handout.settings.colDesc', lang), t('handout.settings.colDefault', lang)], settings)}`)}

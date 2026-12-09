@@ -31,6 +31,42 @@ import { getLang, getSettings, setSetting } from './state.js';
 import { escapeForChat, splitList, toText } from './utils.js';
 
 /**
+ * Splits a flag value at its first bar.
+ *
+ * @param {string} value Flag value.
+ * @returns {[string, string]|null} The text before and after the bar, or null when no text comes before one.
+ */
+function splitAtBar(value) {
+  const bar = value.indexOf('|');
+  return bar > 0 ? [value.slice(0, bar), value.slice(bar + 1)] : null;
+}
+
+// Flags that may be given many times, each gathered into its own record.
+const FLAG_READERS = {
+  a: (parsed, value) => {
+    const parts = splitAtBar(value);
+    if (parts) {
+      parsed.ask[parts[0].trim()] = parts[1];
+    }
+  },
+  p: (parsed, value) => {
+    const parts = splitAtBar(value);
+    if (parts) {
+      parsed.pick[parts[0].trim().toLowerCase()] = parts[1].trim();
+    }
+  },
+  calc: (parsed, value) => {
+    const parts = splitAtBar(value);
+    const field = parts?.[0].trim();
+    if (parts && /^[\w-]+$/.test(field)) {
+      parsed.calc[field] = parts[1].trim();
+    } else {
+      parsed.badCalc = true;
+    }
+  },
+};
+
+/**
  * Splits a command line into words and --flags. A flag's value runs to the
  * next " --", so values can hold spaces. --a (an answer), --p (a chosen row)
  * and --calc (a field the master works out) may be given many times, each as
@@ -40,41 +76,29 @@ import { escapeForChat, splitList, toText } from './utils.js';
  * @returns {{command: string, words: string[], flags: Record<string, string>, ask: Record<string, string>, pick: Record<string, string>, calc: Record<string, string>, badCalc: boolean}} Parts.
  */
 export function parseCommand(content) {
-  const [head, ...rest] = String(content ?? '').split(/\s+--/);
+  // Split at "--" after a space; each value is trimmed, so extra spaces do not matter.
+  const [head, ...rest] = String(content ?? '').split(/\s--/);
   const words = head.trim().split(/\s+/);
-  const command = (words.shift() || '').toLowerCase();
-  const flags = {};
-  const ask = {};
-  const pick = {};
-  const calc = {};
-  let badCalc = false;
+  const parsed = {
+    command: (words.shift() || '').toLowerCase(),
+    words,
+    flags: {},
+    ask: {},
+    pick: {},
+    calc: {},
+    badCalc: false,
+  };
   for (const part of rest) {
     const space = part.search(/\s/);
     const name = (space < 0 ? part : part.slice(0, space)).toLowerCase();
     const value = space < 0 ? '' : part.slice(space + 1).trim();
-    if (name === 'a' || name === 'p') {
-      const bar = value.indexOf('|');
-      if (bar > 0) {
-        const key = value.slice(0, bar).trim();
-        if (name === 'a') {
-          ask[key] = value.slice(bar + 1);
-        } else {
-          pick[key.toLowerCase()] = value.slice(bar + 1).trim();
-        }
-      }
-    } else if (name === 'calc') {
-      const bar = value.indexOf('|');
-      const field = (bar < 0 ? value : value.slice(0, bar)).trim();
-      if (bar > 0 && /^[\w-]+$/.test(field)) {
-        calc[field] = value.slice(bar + 1).trim();
-      } else {
-        badCalc = true;
-      }
+    if (Object.hasOwn(FLAG_READERS, name)) {
+      FLAG_READERS[name](parsed, value);
     } else if (name) {
-      flags[name] = value;
+      parsed.flags[name] = value;
     }
   }
-  return { command, words, flags, ask, pick, calc, badCalc };
+  return parsed;
 }
 
 /**
@@ -216,6 +240,69 @@ function handleCreate(msg, parsed) {
 }
 
 /**
+ * Works out which rows a re-apply is for, and the flags that name them again.
+ *
+ * @param {object} msg Chat message.
+ * @param {Record<string, string>} flags Flags.
+ * @returns {{rows: {character: object, row: object}[], again: string}|null} The rows, or null when the command could not name them (already explained).
+ */
+function reapplyTargets(msg, flags) {
+  if (toText(flags.row)) {
+    const found = rowFor(msg, flags.row);
+    return found && { rows: [found], again: `--row ${refOf(found.character, found.row)}` };
+  }
+  if (toText(flags.master)) {
+    const master = masterFor(msg, flags.master);
+    return (
+      master && {
+        rows: trackedRows(master),
+        again: `--master ${refOf(master.character, master.row)}`,
+      }
+    );
+  }
+  if ('all' in flags) {
+    return { rows: trackedRows(), again: '--all' };
+  }
+  explain(msg, { error: 'reapplyWhat' });
+  return null;
+}
+
+/**
+ * Describes what a re-apply did (or would do) to one row.
+ *
+ * @param {object} result What reapplyRow returned.
+ * @param {string} label The row's name, as HTML.
+ * @param {boolean} preview Whether nothing was written.
+ * @param {string} lang Language.
+ * @returns {string} HTML.
+ */
+function reapplyLine(result, label, preview, lang) {
+  if (!result.ok) {
+    const reason = t(`errors.${result.error}`, lang, {
+      missing: describeMissing(result.missing || []),
+      problems: (result.problems || []).join('; '),
+      command: COMMAND,
+    });
+    return `<div>${label}<br>${escapeForChat(reason)}</div>`;
+  }
+  const parts = [];
+  if (result.written.length) {
+    const said = t(preview ? 'messages.wouldChange' : 'messages.changed', lang, {
+      count: result.written.length,
+    });
+    parts.push(`${said}: ${escapeForChat(result.written.join(', '))}`);
+  }
+  if (result.kept.length) {
+    const said = t('messages.kept', lang, { count: result.kept.length });
+    parts.push(`${said}: ${escapeForChat(result.kept.join(', '))}`);
+  }
+  if (parts.length === 0) {
+    parts.push(t('messages.upToDate', lang));
+  }
+  return `<div style="margin:3px 0">${label}<br>${parts.join('<br>')}</div>`;
+}
+
+/**
  * Handles `reapply`: pushes masters to the rows made from them.
  *
  * @param {object} msg Chat message.
@@ -227,29 +314,11 @@ function handleReapply(msg, parsed) {
   const { flags } = parsed;
   const preview = 'preview' in flags;
   const force = 'force' in flags;
-  let rows;
-  let again = '';
-  if (toText(flags.row)) {
-    const found = rowFor(msg, flags.row);
-    if (!found) {
-      return;
-    }
-    rows = [found];
-    again = `--row ${refOf(found.character, found.row)}`;
-  } else if (toText(flags.master)) {
-    const master = masterFor(msg, flags.master);
-    if (!master) {
-      return;
-    }
-    rows = trackedRows(master);
-    again = `--master ${refOf(master.character, master.row)}`;
-  } else if ('all' in flags) {
-    rows = trackedRows();
-    again = '--all';
-  } else {
-    explain(msg, { error: 'reapplyWhat' });
+  const targets = reapplyTargets(msg, flags);
+  if (!targets) {
     return;
   }
+  const { rows, again } = targets;
   if (rows.length === 0) {
     whisper(msg.playerid, t('titles.reapply', lang), `<div>${t('messages.noRows', lang)}</div>`);
     return;
@@ -260,43 +329,22 @@ function handleReapply(msg, parsed) {
   let anyWritten = false;
   for (const { character, row } of rows) {
     const result = reapplyRow(character, row, { preview, force });
-    const label = `<b>${escapeForChat(character.get('name'))}: ${escapeForChat(result.name || rowName(row, candidates) || row.id)}</b>`;
-    if (!result.ok) {
-      const reason = t(`errors.${result.error}`, lang, {
-        missing: describeMissing(result.missing || []),
-        problems: (result.problems || []).join('; '),
-        command: COMMAND,
-      });
-      lines.push(`<div>${label}<br>${escapeForChat(reason)}</div>`);
-      continue;
-    }
-    anyKept = anyKept || result.kept.length > 0;
-    anyWritten = anyWritten || result.written.length > 0;
-    const parts = [];
-    if (result.written.length) {
-      parts.push(
-        `${t(preview ? 'messages.wouldChange' : 'messages.changed', lang, { count: result.written.length })}: ${escapeForChat(result.written.join(', '))}`
-      );
-    }
-    if (result.kept.length) {
-      parts.push(
-        `${t('messages.kept', lang, { count: result.kept.length })}: ${escapeForChat(result.kept.join(', '))}`
-      );
-    }
-    if (parts.length === 0) {
-      parts.push(t('messages.upToDate', lang));
-    }
-    lines.push(`<div style="margin:3px 0">${label}<br>${parts.join('<br>')}</div>`);
+    const name = result.name || rowName(row, candidates) || row.id;
+    const label = `<b>${escapeForChat(character.get('name'))}: ${escapeForChat(name)}</b>`;
+    lines.push(reapplyLine(result, label, preview, lang));
+    anyKept = anyKept || (result.ok && result.kept.length > 0);
+    anyWritten = anyWritten || (result.ok && result.written.length > 0);
   }
   const buttons = [];
   if (preview && anyWritten) {
     buttons.push(buildButton(t('buttons.reapplyNow', lang), `${COMMAND} reapply ${again}`));
   }
   if (anyKept) {
+    const tail = preview ? ' --preview' : '';
     buttons.push(
       buildSecondaryButton(
         t('buttons.overwrite', lang),
-        `${COMMAND} reapply ${again} --force${preview ? ' --preview' : ''}`
+        `${COMMAND} reapply ${again} --force${tail}`
       )
     );
     lines.push(`<div style="font-size:0.85em">${t('messages.keptHint', lang)}</div>`);
@@ -305,6 +353,63 @@ function handleReapply(msg, parsed) {
     ...lines,
     buildButtonGrid(buttons),
   ]);
+}
+
+/**
+ * Reads the master's two field lists from --skip and --once: "default" goes
+ * back to the setting, "none" empties the list.
+ *
+ * @param {Record<string, string>} flags Flags.
+ * @param {object} changes Changes to the master's options; filled in here.
+ * @returns {boolean} False when a list holds a name that is not a field name or pattern.
+ */
+function readFieldLists(flags, changes) {
+  for (const key of ['skip', 'once'].filter((k) => k in flags)) {
+    const text = toText(flags[key]).toLowerCase();
+    if (text === 'default' || text === '') {
+      changes[key] = null;
+    } else if (text === 'none') {
+      changes[key] = [];
+    } else {
+      const items = splitList(flags[key]);
+      if (!items.every((item) => /^[\w*-]+$/.test(item))) {
+        return false;
+      }
+      changes[key] = items;
+    }
+  }
+  return true;
+}
+
+/**
+ * Works out the master's new calculations: copied from another master, set
+ * one at a time (an empty text removes one).
+ *
+ * @param {object} msg Chat message.
+ * @param {ReturnType<typeof parseCommand>} parsed Parsed command.
+ * @param {import('./forge.js').Master} master Master.
+ * @returns {{ok: boolean, calc?: Record<string, string>|null}} The new map (null for no change), or not ok when --calc-from named no master (already explained).
+ */
+function readCalcChanges(msg, parsed, master) {
+  let calc = null;
+  if (toText(parsed.flags['calc-from'])) {
+    const from = masterFor(msg, parsed.flags['calc-from']);
+    if (!from) {
+      return { ok: false };
+    }
+    calc = { ...from.options.calc };
+  }
+  for (const [field, text] of Object.entries(parsed.calc)) {
+    calc = calc || { ...master.options.calc };
+    const known = Object.keys(calc).find((k) => k.toLowerCase() === field.toLowerCase());
+    if (known) {
+      delete calc[known];
+    }
+    if (text) {
+      calc[field] = text;
+    }
+  }
+  return { ok: true, calc };
 }
 
 /**
@@ -323,48 +428,19 @@ function handleMaster(msg, parsed) {
   if (toText(parsed.flags.name)) {
     changes.name = toText(parsed.flags.name);
   }
-  // The two field lists: "default" goes back to the setting, "none" empties the list.
-  for (const key of ['skip', 'once']) {
-    if (!(key in parsed.flags)) {
-      continue;
-    }
-    const text = toText(parsed.flags[key]).toLowerCase();
-    if (text === 'default' || text === '') {
-      changes[key] = null;
-    } else if (text === 'none') {
-      changes[key] = [];
-    } else {
-      const items = splitList(parsed.flags[key]);
-      if (!items.every((item) => /^[\w*-]+$/.test(item))) {
-        explain(msg, { error: 'badSkip' });
-        return;
-      }
-      changes[key] = items;
-    }
+  if (!readFieldLists(parsed.flags, changes)) {
+    explain(msg, { error: 'badSkip' });
+    return;
   }
   // Fields the master works out: copied from another master, set one at a
-  // time (an empty text removes one), or moved out of the row's own fields.
+  // time, or moved out of the row's own fields (--calc-store).
   if (parsed.badCalc) {
     explain(msg, { error: 'badCalcOption' }, { command: COMMAND });
     return;
   }
-  let calc = null;
-  if (toText(parsed.flags['calc-from'])) {
-    const from = masterFor(msg, parsed.flags['calc-from']);
-    if (!from) {
-      return;
-    }
-    calc = { ...from.options.calc };
-  }
-  for (const [field, text] of Object.entries(parsed.calc)) {
-    calc = calc || { ...master.options.calc };
-    const known = Object.keys(calc).find((k) => k.toLowerCase() === field.toLowerCase());
-    if (known) {
-      delete calc[known];
-    }
-    if (text) {
-      calc[field] = text;
-    }
+  const { ok, calc } = readCalcChanges(msg, parsed, master);
+  if (!ok) {
+    return;
   }
   if (calc) {
     changes.calc = calc;

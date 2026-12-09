@@ -70,7 +70,7 @@ export function refOf(character, row) {
  * @returns {string} Safe text.
  */
 function queryText(text) {
-  return String(text).replaceAll(/[{}]/g, (c) => `&#${c.charCodeAt(0)};`);
+  return String(text).replaceAll(/[{}]/g, (c) => `&#${c.codePointAt(0)};`);
 }
 
 /**
@@ -280,6 +280,55 @@ export function showMaster(playerId, master) {
 }
 
 /**
+ * Groups rows made from masters by the master they came from.
+ *
+ * @param {{tracking: object}[]} rows Tracked rows.
+ * @returns {Map<string, object[]>} Rows by a title naming their master.
+ */
+function groupByMaster(rows) {
+  const groups = new Map();
+  for (const item of rows) {
+    const ref = item.tracking.master;
+    const key = `${ref.name} (${ref.character} · ${ref.section})`;
+    if (!groups.has(key)) {
+      groups.set(key, []);
+    }
+    groups.get(key).push(item);
+  }
+  return groups;
+}
+
+/**
+ * Builds one line of the rows list: the row's name and its buttons.
+ *
+ * @param {{character: object, row: object, tracking: object}} item Tracked row.
+ * @param {string[]} candidates Name fields.
+ * @param {string} lang Language.
+ * @returns {string} HTML.
+ */
+function rowLine({ character, row, tracking }, candidates, lang) {
+  const ref = refOf(character, row);
+  const buttons = [
+    buildSecondaryButton(t('buttons.reapply', lang), `${COMMAND} reapply --row ${ref}`),
+    buildSecondaryButton(t('buttons.forget', lang), `${COMMAND} forget --row ${ref}`),
+  ];
+  if (!tracking.attached) {
+    const prompt = `?{${queryText(t('prompts.delete', lang))}|${t('prompts.no', lang)},no|${t('prompts.yes', lang)},yes}`;
+    buttons.push(
+      buildSecondaryButton(
+        t('buttons.delete', lang),
+        `${COMMAND} delete --row ${ref} --confirm ${prompt}`
+      )
+    );
+  }
+  return buildRow(
+    `${character.get('name')}: ${rowName(row, candidates) || row.id}`,
+    buttons.join(''),
+    true
+  );
+}
+
+/**
  * Shows the rows made from masters, with their buttons.
  *
  * @param {string} playerId Who asked.
@@ -294,49 +343,19 @@ export function showRows(playerId, master) {
   if (rows.length === 0) {
     body.push(`<div>${escapeForChat(t('messages.noRows', lang))}</div>`);
   }
-  const groups = new Map();
-  for (const item of rows) {
-    const ref = item.tracking.master;
-    const key = `${ref.name} (${ref.character} · ${ref.section})`;
-    if (!groups.has(key)) {
-      groups.set(key, []);
-    }
-    groups.get(key).push(item);
-  }
   let shown = 0;
-  for (const [title, items] of groups) {
+  for (const [title, items] of groupByMaster(rows)) {
     body.push(buildSectionLabel(title));
     if (!masterOf(items[0].tracking)) {
       body.push(
         `<div style="font-size:0.85em">${escapeForChat(t('messages.masterGone', lang))}</div>`
       );
     }
-    for (const { character, row, tracking } of items) {
-      if (shown >= LIST_LIMIT) {
-        continue;
-      }
-      shown += 1;
-      const ref = refOf(character, row);
-      const buttons = [
-        buildSecondaryButton(t('buttons.reapply', lang), `${COMMAND} reapply --row ${ref}`),
-        buildSecondaryButton(t('buttons.forget', lang), `${COMMAND} forget --row ${ref}`),
-      ];
-      if (!tracking.attached) {
-        buttons.push(
-          buildSecondaryButton(
-            t('buttons.delete', lang),
-            `${COMMAND} delete --row ${ref} --confirm ?{${queryText(t('prompts.delete', lang))}|${t('prompts.no', lang)},no|${t('prompts.yes', lang)},yes}`
-          )
-        );
-      }
-      body.push(
-        buildRow(
-          `${character.get('name')}: ${rowName(row, candidates) || row.id}`,
-          buttons.join(''),
-          true
-        )
-      );
+    const room = Math.max(0, LIST_LIMIT - shown);
+    for (const item of items.slice(0, room)) {
+      body.push(rowLine(item, candidates, lang));
     }
+    shown += Math.min(room, items.length);
   }
   if (rows.length > shown) {
     body.push(
@@ -368,6 +387,7 @@ export function showSettings(playerId) {
       continue;
     }
     const label = t(`settings.${key}.label`, lang);
+    const help = escapeForChat(t(`settings.${key}.help`, lang));
     body.push(
       buildRow(
         `${label}: ${settings[key] || '—'}`,
@@ -377,7 +397,7 @@ export function showSettings(playerId) {
         ),
         true
       ),
-      `<div style="font-size:0.85em;margin-bottom:4px">${escapeForChat(t(`settings.${key}.help`, lang))}</div>`
+      `<div style="font-size:0.85em;margin-bottom:4px">${help}</div>`
     );
   }
   body.push(
@@ -398,10 +418,11 @@ export function showSettings(playerId) {
  */
 export function showHelp(playerId) {
   const lang = getLang();
-  const lines = COMMAND_LIST.map(
-    ([cmd, key]) =>
-      `<div style="margin:2px 0"><code>${escapeForChat(`${COMMAND} ${cmd}`.trim())}</code><br><span style="font-size:0.85em">${escapeForChat(t(`help.${key}`, lang))}</span></div>`
-  );
+  const lines = COMMAND_LIST.map(([cmd, key]) => {
+    const usage = escapeForChat(`${COMMAND} ${cmd}`.trim());
+    const text = escapeForChat(t(`help.${key}`, lang));
+    return `<div style="margin:2px 0"><code>${usage}</code><br><span style="font-size:0.85em">${text}</span></div>`;
+  });
   const handout = findObjs({ _type: 'handout', name: HANDOUT_HELP_NAME })[0];
   const link = handout
     ? buildButtonGrid(
