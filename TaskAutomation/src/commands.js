@@ -442,9 +442,7 @@ export function showMenu(playerId) {
     ),
     buildRow(t('menu.incidents', l), escapeHtml(String(openIncidents().length))),
     buildDivider(),
-    url
-      ? `<a href="${escapeHtml(url)}" style="display:inline-block;margin:1px 2px">${escapeHtml(t('buttons.dashboard', l))}</a>`
-      : '',
+    url ? buildButton(t('buttons.dashboard', l), url) : '',
     buildButton(t('buttons.refresh', l), cmd('dashboard', 'open')),
     buildButton(t('buttons.definitions', l), cmd('definition', 'list')),
     buildButton(t('buttons.runs', l), cmd('instance', 'list')),
@@ -504,7 +502,7 @@ function commandDashboard(playerId, words) {
         playerId,
         SCRIPT_NAME,
         url
-          ? `<a href="${escapeHtml(url)}">${escapeHtml(t('buttons.dashboard', l))}</a>`
+          ? buildButton(t('buttons.dashboard', l), url)
           : escapeHtml(t('errors.dashboardMissing', l))
       );
       return;

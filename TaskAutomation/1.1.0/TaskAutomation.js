@@ -5,7 +5,7 @@
  * Name: TaskAutomation
  * Script: TaskAutomation.js
  * Version: 1.1.0
- * Built: 2026-12-09T03:44:59.764Z
+ * Built: 2026-12-09T03:47:58.096Z
  */
 const TaskAutomationMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const TaskAutomationMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TaskAutomation';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T03:44:59.764Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T03:47:58.096Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -16540,9 +16540,7 @@ const TaskAutomationMod = (() => {
       ),
       buildRow(t('menu.incidents', l), escapeHtml(String(openIncidents().length))),
       buildDivider(),
-      url
-        ? `<a href="${escapeHtml(url)}" style="display:inline-block;margin:1px 2px">${escapeHtml(t('buttons.dashboard', l))}</a>`
-        : '',
+      url ? buildButton(t('buttons.dashboard', l), url) : '',
       buildButton(t('buttons.refresh', l), cmd('dashboard', 'open')),
       buildButton(t('buttons.definitions', l), cmd('definition', 'list')),
       buildButton(t('buttons.runs', l), cmd('instance', 'list')),
@@ -16602,7 +16600,7 @@ const TaskAutomationMod = (() => {
           playerId,
           SCRIPT_NAME,
           url
-            ? `<a href="${escapeHtml(url)}">${escapeHtml(t('buttons.dashboard', l))}</a>`
+            ? buildButton(t('buttons.dashboard', l), url)
             : escapeHtml(t('errors.dashboardMissing', l))
         );
         return;
