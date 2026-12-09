@@ -1,4 +1,8 @@
 export default {
+  ready: {
+    body: '**DeathTracker {version}** ist bereit.',
+    hint: 'Um bei jedem Start der API-Sandbox eine kurze Bereit-Karte zu sehen, schalte „{setting}“ in den Einstellungen ein.',
+  },
   titles: {
     ready: 'DeathTracker ist bereit.',
     menu: 'DeathTracker',
@@ -71,6 +75,7 @@ export default {
     hcNote: 'HealthColors ist installiert.',
   },
   buttons: {
+    hideReady: 'Beim Laden ausblenden',
     menu: 'Menü',
     status: 'Status',
     checkPage: 'Seite prüfen',
@@ -108,6 +113,7 @@ export default {
     general: 'Allgemein',
   },
   settings: {
+    showReadyMessage: 'Bereit-Meldung beim Laden zeigen',
     deathSavesBy: 'Todesrettungswürfe und 0-TP-Marker',
     coloursBy: 'Gesundheitsfarben',
     effectsBy: 'Schadens- und Heileffekte',
@@ -251,6 +257,8 @@ export default {
       colKey: 'Einstellung',
       colDesc: 'Was sie tut',
       rows: {
+        showReadyMessage:
+          'Flüstert der SL bei jedem Start der API-Sandbox eine kurze Karte mit den Schaltflächen Menü, Hilfe und Einstellungen.',
         deathSavesBy:
           'Wer Todesrettungswürfe verfolgt und die Sterbend-, Stabil- und Tot-Marker setzt: DeathTracker, HealthColors oder off. Mit HealthColors geteilt.',
         coloursBy:
@@ -327,6 +335,7 @@ export default {
     languages: {
       heading: 'Sprachen',
       body: 'Stelle die Sprache mit !deathtracker set language <code> ein.',
+      switch: 'Klicke auf einen Code, um zu dieser Sprache zu wechseln.',
       colLanguage: 'Sprache',
       colNative: 'Eigenname',
       colCode: 'Code',

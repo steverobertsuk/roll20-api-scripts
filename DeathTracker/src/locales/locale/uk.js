@@ -1,4 +1,8 @@
 export default {
+  ready: {
+    body: '**DeathTracker {version}** готовий.',
+    hint: 'Щоб бачити коротку картку готовності під час кожного запуску пісочниці API, увімкніть «{setting}» у Налаштуваннях.',
+  },
   titles: {
     ready: 'DeathTracker готовий.',
     menu: 'DeathTracker',
@@ -70,6 +74,7 @@ export default {
     hcNote: 'Встановлено HealthColors.',
   },
   buttons: {
+    hideReady: 'Сховати під час завантаження',
     menu: 'Меню',
     status: 'Стан',
     checkPage: 'Перевірити сторінку',
@@ -107,6 +112,7 @@ export default {
     general: 'Загальні',
   },
   settings: {
+    showReadyMessage: 'Показувати повідомлення про готовність під час завантаження',
     deathSavesBy: 'Рятівні кидки й маркери 0 хітів',
     coloursBy: 'Кольори здоров’я',
     effectsBy: 'Ефекти поранення й лікування',
@@ -248,6 +254,8 @@ export default {
       colKey: 'Налаштування',
       colDesc: 'Що робить',
       rows: {
+        showReadyMessage:
+          'Під час кожного запуску пісочниці API шепоче ведучому коротку картку з кнопками Меню, Довідка та Налаштування.',
         deathSavesBy:
           'Хто відстежує рятівні кидки від смерті й ставить маркери «При смерті», «Стабільний» і «Мертвий»: DeathTracker, HealthColors або ніхто. Спільна з HealthColors.',
         coloursBy:
@@ -322,6 +330,7 @@ export default {
     languages: {
       heading: 'Мови',
       body: 'Виберіть мову командою !deathtracker set language <code>.',
+      switch: 'Натисніть код, щоб перейти на цю мову.',
       colLanguage: 'Мова',
       colNative: 'Власна назва',
       colCode: 'Код',

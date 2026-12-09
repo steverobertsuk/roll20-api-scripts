@@ -1,4 +1,8 @@
 export default {
+  ready: {
+    body: '**DeathTracker {version}** is gereed.',
+    hint: 'Skakel "{setting}" in Instellings aan om elke keer as die API-sandput begin \'n kort gereed-kaart te sien.',
+  },
   titles: {
     ready: 'DeathTracker is gereed.',
     menu: 'DeathTracker',
@@ -70,6 +74,7 @@ export default {
     hcNote: 'HealthColors is geïnstalleer.',
   },
   buttons: {
+    hideReady: 'Versteek by laai',
     menu: 'Kieslys',
     status: 'Status',
     checkPage: 'Gaan bladsy na',
@@ -107,6 +112,7 @@ export default {
     general: 'Algemeen',
   },
   settings: {
+    showReadyMessage: 'Wys die gereed-boodskap by laai',
     deathSavesBy: 'Doodsreddingsgooie en 0-LP-merkers',
     coloursBy: 'Gesondheidskleure',
     effectsBy: 'Seer- en genesingseffekte',
@@ -249,6 +255,8 @@ export default {
       colKey: 'Instelling',
       colDesc: 'Wat dit doen',
       rows: {
+        showReadyMessage:
+          "Fluister die SL 'n kort kaart met Kieslys-, Hulp- en Instellings-knoppies elke keer as die API-sandput begin.",
         deathSavesBy:
           'Wie doodsreddingsgooie dophou en die sterwend-, stabiel- en dood-merkers sit: DeathTracker, HealthColors of off. Gedeel met HealthColors.',
         coloursBy:
@@ -323,6 +331,7 @@ export default {
     languages: {
       heading: 'Tale',
       body: 'Stel die taal met !deathtracker set language <code>.',
+      switch: "Klik op 'n kode om na daardie taal oor te skakel.",
       colLanguage: 'Taal',
       colNative: 'Eie naam',
       colCode: 'Kode',

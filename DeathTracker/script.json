@@ -232,6 +232,14 @@
       "type": "text",
       "default": "glow-holy",
       "description": "Built-in effect as type-colour."
+    },
+    {
+      "name": "showReadyMessage",
+      "displayname": "Show the ready message at load",
+      "type": "checkbox",
+      "value": "true",
+      "description": "Whisper the GM a short card with Menu, Help and Settings buttons each time the API sandbox starts.",
+      "checked": ""
     }
   ],
   "dependencies": [],

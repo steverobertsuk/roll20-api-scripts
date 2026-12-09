@@ -1,4 +1,8 @@
 export default {
+  ready: {
+    body: 'A **DeathTracker {version}** készen áll.',
+    hint: 'Ha minden API-homokozó indításkor szeretnél egy rövid kész-kártyát látni, kapcsold be a Beállításokban ezt: „{setting}”.',
+  },
   titles: {
     ready: 'A DeathTracker készen áll.',
     menu: 'DeathTracker',
@@ -70,6 +74,7 @@ export default {
     hcNote: 'A HealthColors telepítve van.',
   },
   buttons: {
+    hideReady: 'Elrejtés betöltéskor',
     menu: 'Menü',
     status: 'Állapot',
     checkPage: 'Lap ellenőrzése',
@@ -107,6 +112,7 @@ export default {
     general: 'Általános',
   },
   settings: {
+    showReadyMessage: 'Kész üzenet megjelenítése betöltéskor',
     deathSavesBy: 'Halálmentők és 0 ÉP-s jelölők',
     coloursBy: 'Életerő-színek',
     effectsBy: 'Sebződés/gyógyulás effektek',
@@ -251,6 +257,8 @@ export default {
       colKey: 'Beállítás',
       colDesc: 'Mit csinál',
       rows: {
+        showReadyMessage:
+          'Minden API-homokozó indításkor rövid kártyát suttog a KM-nek Menü, Súgó és Beállítások gombokkal.',
         deathSavesBy:
           'Ki követi a halál elleni mentődobásokat és teszi fel a haldokló, stabil és halott jelölőket: DeathTracker, HealthColors vagy off. Közös a HealthColors-szal.',
         coloursBy:
@@ -326,6 +334,7 @@ export default {
     languages: {
       heading: 'Nyelvek',
       body: 'A nyelvet a !deathtracker set language <kód> paranccsal állíthatod be.',
+      switch: 'Kattints egy kódra az adott nyelvre váltáshoz.',
       colLanguage: 'Nyelv',
       colNative: 'Saját név',
       colCode: 'Kód',

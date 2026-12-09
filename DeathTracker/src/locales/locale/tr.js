@@ -1,4 +1,8 @@
 export default {
+  ready: {
+    body: '**DeathTracker {version}** hazır.',
+    hint: 'API korumalı alanı her başladığında kısa bir hazır kartı görmek için Ayarlar\'da "{setting}" seçeneğini açın.',
+  },
   titles: {
     ready: 'DeathTracker hazır.',
     menu: 'DeathTracker',
@@ -70,6 +74,7 @@ export default {
     hcNote: 'HealthColors kurulu.',
   },
   buttons: {
+    hideReady: 'Yüklemede gizle',
     menu: 'Menü',
     status: 'Durum',
     checkPage: 'Sayfayı kontrol et',
@@ -107,6 +112,7 @@ export default {
     general: 'Genel',
   },
   settings: {
+    showReadyMessage: 'Yüklemede hazır mesajını göster',
     deathSavesBy: 'Ölüm kurtarma ve 0 CP işaretçileri',
     coloursBy: 'Sağlık renkleri',
     effectsBy: 'Hasar ve iyileşme efektleri',
@@ -248,6 +254,8 @@ export default {
       colKey: 'Ayar',
       colDesc: 'Ne yapar',
       rows: {
+        showReadyMessage:
+          "API korumalı alanı her başladığında GM'ye Menü, Yardım ve Ayarlar düğmeli kısa bir kart fısıldar.",
         deathSavesBy:
           'Ölüm kurtarma atışlarını kimin izleyip ölmekte, stabil ve ölü işaretçilerini koyacağı: DeathTracker, HealthColors veya kapalı. HealthColors ile ortaktır.',
         coloursBy:
@@ -322,6 +330,7 @@ export default {
     languages: {
       heading: 'Diller',
       body: 'Dili !deathtracker set language <code> ile ayarlayın.',
+      switch: 'O dile geçmek için bir koda tıklayın.',
       colLanguage: 'Dil',
       colNative: 'Yerel adı',
       colCode: 'Kod',

@@ -5,7 +5,7 @@
  * Name: DeathTracker
  * Script: DeathTracker.js
  * Version: 1.1.0
- * Built: 2026-12-09T12:29:59.569Z
+ * Built: 2026-12-09T13:38:01.236Z
  */
 const DeathTrackerMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const DeathTrackerMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'DeathTracker';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T12:29:59.569Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T13:38:01.236Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -210,6 +210,8 @@ const DeathTrackerMod = (() => {
     hurtFxType: 'splatter-blood',
     healFx: false,
     healFxType: 'glow-holy',
+    // Whisper the GM the ready card at every sandbox start (house default: off).
+    showReadyMessage: false,
   };
 
   // Settings shown as on/off switches.
@@ -221,22 +223,24 @@ const DeathTrackerMod = (() => {
     'tintNpcs',
     'hurtFx',
     'healFx',
+    'showReadyMessage',
   ];
   const MARKER_SETTINGS = ['bloodiedMarker', 'dyingMarker', 'stableMarker', 'deadMarker'];
 
-  // Colour palette for chat cards and handouts.
-  const COLOR_HEADER_BG = '#1d1638';
-  const COLOR_HEADER_TEXT = '#e6dfff';
-  const COLOR_CARD_BG_TOP = '#2a1f4f';
-  const COLOR_CARD_BG_BOTTOM = '#151027';
-  const COLOR_BORDER = '#4b3a85';
-  const COLOR_TEXT = '#ece8f7';
-  const COLOR_MUTED = '#a99fc9';
+  // Colour palette for chat cards and handouts: the house dark-slate roles
+  // shared by MidNiteShadow7's Mods, with DeathTracker's own purple accent.
+  const COLOR_HEADER_BG = '#1e2733';
+  const COLOR_HEADER_TEXT = '#eef3f8';
+  const COLOR_CARD_BG_TOP = '#33414f';
+  const COLOR_CARD_BG_BOTTOM = '#19212b';
+  const COLOR_BORDER = '#4f6276';
+  const COLOR_TEXT = '#e7edf3';
+  const COLOR_MUTED = '#a7b5c3';
   const COLOR_ACCENT = '#b388ff';
   const COLOR_BUTTON_BG = '#6a0dad';
   const COLOR_BUTTON_TEXT = '#ffffff';
-  const COLOR_BUTTON2_BG = '#2f2556';
-  const COLOR_BUTTON2_BORDER = '#5b4a99';
+  const COLOR_BUTTON_ALT_BG = '#26303c';
+  const COLOR_BUTTON_ALT_BORDER = '#5d7186';
   const COLOR_WARNING_BG = '#fef3c7';
   const COLOR_WARNING_BORDER = '#92400e';
   const COLOR_WARNING_TEXT = '#92400e';
@@ -460,39 +464,53 @@ const DeathTrackerMod = (() => {
 
   const CHAT_CONTENT_STYLE = 'padding:5px 8px;line-height:1.5';
 
+  // The Mod's icon at the left of every card header (house style).
+  const CHAT_ICON_STYLE =
+    'width:18px;height:18px;vertical-align:middle;margin:-2px 6px 0 0;border:none;border-radius:3px';
+
+  // How a button sits in a line of text, and how it fills a cell of a button grid.
+  const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
+  const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
+
   const BUTTON_STYLE = [
     `background:${COLOR_BUTTON_BG}`,
     `color:${COLOR_BUTTON_TEXT}`,
+    // Same width of border as the secondary button, so both are the same height.
+    `border:1px solid ${COLOR_BUTTON_BG}`,
     'padding:2px 7px',
     'border-radius:3px',
     'text-decoration:none',
     'font-size:0.9em',
-    'display:inline-block',
-    'margin:1px 2px',
+    BUTTON_INLINE_LAYOUT,
   ].join(';');
 
   const BUTTON_SECONDARY_STYLE = [
-    `background:${COLOR_BUTTON2_BG}`,
+    `background:${COLOR_BUTTON_ALT_BG}`,
     `color:${COLOR_TEXT}`,
-    `border:1px solid ${COLOR_BUTTON2_BORDER}`,
+    `border:1px solid ${COLOR_BUTTON_ALT_BORDER}`,
     'padding:2px 7px',
     'border-radius:3px',
     'text-decoration:none',
     'font-size:0.9em',
-    'display:inline-block',
-    'margin:1px 2px',
+    BUTTON_INLINE_LAYOUT,
   ].join(';');
 
+  // Matches the section headings of the Help and Command Deck handouts.
   const SECTION_LABEL_STYLE = [
-    `color:${COLOR_MUTED}`,
-    'font-size:0.8em',
-    'text-transform:uppercase',
-    'letter-spacing:0.08em',
-    'margin-top:4px',
-    'margin-bottom:2px',
+    `background:${COLOR_HEADER_BG}`,
+    `color:${COLOR_ACCENT}`,
+    `border-left:3px solid ${COLOR_ACCENT}`,
+    'padding:2px 8px',
+    'font-variant:small-caps',
+    'font-weight:bold',
+    'letter-spacing:0.05em',
+    'margin:8px 0 3px 0',
   ].join(';');
 
-  const DIVIDER_STYLE = `border:none;border-top:1px solid ${COLOR_BORDER};margin:4px 0`;
+  // Small print under an item or at the foot of a card.
+  const NOTE_STYLE = `color:${COLOR_MUTED};font-size:0.85em;line-height:1.35;margin:2px 0`;
+
+  const DIVIDER_STYLE = `border:none;border-top:1px solid ${COLOR_BORDER};margin:6px 0 4px 0`;
 
   /**
    * Returns the whisper target for a player, falling back to all GMs.
@@ -588,9 +606,12 @@ const DeathTrackerMod = (() => {
    * @returns {string} HTML string.
    */
   function buildCard(title, body) {
+    const icon = HANDOUT_ICON
+      ? `<img src="${HANDOUT_ICON}" alt="" style="${CHAT_ICON_STYLE}">`
+      : '';
     return [
       `<div style="${CHAT_CARD_STYLE}">`,
-      `<div style="${CHAT_HEADER_STYLE}">${escapeHtml(title)}</div>`,
+      `<div style="${CHAT_HEADER_STYLE}">${icon}${escapeHtml(title)}</div>`,
       `<div style="${CHAT_CONTENT_STYLE}">${body}</div>`,
       '</div>',
     ].join('');
@@ -612,11 +633,67 @@ const DeathTrackerMod = (() => {
    *
    * @param {string} label Button label.
    * @param {string} command Chat command the button runs.
-   * @param {string} [prefixHtml=''] Trusted HTML shown before the label, such as a flag.
+   * @param {string} [prefixHtml=''] Trusted HTML shown before the label, such as a swatch.
    * @returns {string} HTML anchor.
    */
   function buildSecondaryButton(label, command, prefixHtml = '') {
     return `<a href="${escapeHtml(command)}" style="${BUTTON_SECONDARY_STYLE}">${prefixHtml}${escapeHtml(label)}</a>`;
+  }
+
+  /**
+   * Lays buttons out in equal columns, each button filling its cell, so a set
+   * of buttons lines up instead of wrapping wherever the labels happen to end.
+   * A button left over on the last row takes the whole row.
+   *
+   * @param {string[]} buttons Button HTML from buildButton or buildSecondaryButton; empty items are skipped.
+   * @param {number} [columns=2] Buttons per row.
+   * @returns {string} HTML table, or an empty string when there are no buttons.
+   */
+  function buildButtonGrid(buttons, columns = 2) {
+    const list = buttons.filter(Boolean);
+    if (list.length === 0) {
+      return '';
+    }
+    const width = Math.floor(100 / columns);
+    const rows = [];
+    for (let i = 0; i < list.length; i += columns) {
+      const row = list.slice(i, i + columns);
+      const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
+      rows.push(
+        `<tr>${row
+          .map(
+            (button) =>
+              `<td${span} style="width:${span ? 100 : width}%;padding:2px">${button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT)}</td>`
+          )
+          .join('')}</tr>`
+      );
+    }
+    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+  }
+
+  /**
+   * Builds a line of small print.
+   *
+   * @param {string} text Text (escaped).
+   * @returns {string} HTML string.
+   */
+  function buildNote(text) {
+    return `<div style="${NOTE_STYLE}">${escapeHtml(text)}</div>`;
+  }
+
+  /**
+   * Builds one entry of a command list: the command in the accent colour, with
+   * what it does underneath.
+   *
+   * @param {string} command Command text (escaped for chat, so [all] and | show as typed).
+   * @param {string} description What it does (escaped).
+   * @returns {string} HTML string.
+   */
+  function buildCommandHelp(command, description) {
+    return [
+      `<div style="margin:7px 0 1px 0;font-family:monospace;font-size:0.85em;color:${COLOR_ACCENT};word-break:break-word">${escapeForChat(command)}</div>`,
+      `<div style="font-size:0.9em;line-height:1.35">${escapeHtml(description)}</div>`,
+    ].join('');
   }
 
   /**
@@ -674,13 +751,16 @@ const DeathTrackerMod = (() => {
    *
    * @param {string} label Label text (escaped).
    * @param {string} valueHtml Value HTML.
+   * @param {boolean} [keepTogether=false] Keeps the value on one line and lets the label take what is left, for a button whose words should not wrap.
    * @returns {string} HTML string.
    */
-  function buildRow(label, valueHtml) {
+  function buildRow(label, valueHtml, keepTogether = false) {
+    const labelWidth = keepTogether ? '' : 'width:50%;';
+    const valueWidth = keepTogether ? 'white-space:nowrap;' : 'width:50%;';
     return [
-      '<table style="width:100%;border-collapse:collapse;margin:1px 0"><tr>',
-      `<td style="color:${COLOR_MUTED};width:50%;font-size:0.9em">${escapeHtml(label)}</td>`,
-      `<td style="text-align:right;width:50%">${valueHtml}</td>`,
+      '<table style="width:100%;border-collapse:collapse;margin:2px 0"><tr>',
+      `<td style="color:${COLOR_MUTED};${labelWidth}font-size:0.9em;vertical-align:middle">${escapeHtml(label)}</td>`,
+      `<td style="text-align:right;${valueWidth}vertical-align:middle">${valueHtml}</td>`,
       '</tr></table>',
     ].join('');
   }
@@ -1192,6 +1272,10 @@ const DeathTrackerMod = (() => {
   }
 
   var localeAf = {
+    ready: {
+      body: '**DeathTracker {version}** is gereed.',
+      hint: 'Skakel "{setting}" in Instellings aan om elke keer as die API-sandput begin \'n kort gereed-kaart te sien.',
+    },
     titles: {
       ready: 'DeathTracker is gereed.',
       menu: 'DeathTracker',
@@ -1264,6 +1348,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'HealthColors is geïnstalleer.',
     },
     buttons: {
+      hideReady: 'Versteek by laai',
       menu: 'Kieslys',
       status: 'Status',
       checkPage: 'Gaan bladsy na',
@@ -1301,6 +1386,7 @@ const DeathTrackerMod = (() => {
       general: 'Algemeen',
     },
     settings: {
+      showReadyMessage: 'Wys die gereed-boodskap by laai',
       deathSavesBy: 'Doodsreddingsgooie en 0-LP-merkers',
       coloursBy: 'Gesondheidskleure',
       effectsBy: 'Seer- en genesingseffekte',
@@ -1444,6 +1530,8 @@ const DeathTrackerMod = (() => {
         colKey: 'Instelling',
         colDesc: 'Wat dit doen',
         rows: {
+          showReadyMessage:
+            "Fluister die SL 'n kort kaart met Kieslys-, Hulp- en Instellings-knoppies elke keer as die API-sandput begin.",
           deathSavesBy:
             'Wie doodsreddingsgooie dophou en die sterwend-, stabiel- en dood-merkers sit: DeathTracker, HealthColors of off. Gedeel met HealthColors.',
           coloursBy:
@@ -1518,6 +1606,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'Tale',
         body: 'Stel die taal met !deathtracker set language <code>.',
+        switch: "Klik op 'n kode om na daardie taal oor te skakel.",
         colLanguage: 'Taal',
         colNative: 'Eie naam',
         colCode: 'Kode',
@@ -1539,6 +1628,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localeCa = {
+    ready: {
+      body: '**DeathTracker {version}** està a punt.',
+      hint: "Per veure una targeta breu cada vegada que s'inicia el sandbox de l'API, activa «{setting}» a Configuració.",
+    },
     titles: {
       ready: 'DeathTracker està a punt.',
       menu: 'DeathTracker',
@@ -1610,6 +1703,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'HealthColors està instal·lat.',
     },
     buttons: {
+      hideReady: 'Amaga en carregar',
       menu: 'Menú',
       status: 'Estat',
       checkPage: 'Comprova la pàgina',
@@ -1647,6 +1741,7 @@ const DeathTrackerMod = (() => {
       general: 'General',
     },
     settings: {
+      showReadyMessage: 'Mostra el missatge de preparat en carregar',
       deathSavesBy: 'Salvacions i marcadors a 0 PC',
       coloursBy: 'Colors de salut',
       effectsBy: 'Efectes de ferida i curació',
@@ -1790,6 +1885,8 @@ const DeathTrackerMod = (() => {
         colKey: 'Opció',
         colDesc: 'Què fa',
         rows: {
+          showReadyMessage:
+            "Xiuxiueja al DJ una targeta breu amb els botons Menú, Ajuda i Configuració cada vegada que s'inicia el sandbox de l'API.",
           deathSavesBy:
             'Qui porta les salvacions contra la mort i posa els marcadors de moribund, estable i mort: DeathTracker, HealthColors o off. Compartit amb HealthColors.',
           coloursBy:
@@ -1863,6 +1960,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'Idiomes',
         body: 'Tria l’idioma amb !deathtracker set language <code>.',
+        switch: 'Fes clic en un codi per canviar a aquella llengua.',
         colLanguage: 'Idioma',
         colNative: 'Nom original',
         colCode: 'Codi',
@@ -1884,6 +1982,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localeZhTW = {
+    ready: {
+      body: '**DeathTracker {version}** 已就緒。',
+      hint: '若要在每次 API 沙盒啟動時看到簡短的就緒卡片，請在設定中開啟「{setting}」。',
+    },
     titles: {
       ready: 'DeathTracker 已就緒。',
       menu: 'DeathTracker',
@@ -1954,6 +2056,7 @@ const DeathTrackerMod = (() => {
       hcNote: '已安裝 HealthColors。',
     },
     buttons: {
+      hideReady: '載入時隱藏',
       menu: '選單',
       status: '狀態',
       checkPage: '檢查頁面',
@@ -1991,6 +2094,7 @@ const DeathTrackerMod = (() => {
       general: '一般',
     },
     settings: {
+      showReadyMessage: '載入時顯示就緒訊息',
       deathSavesBy: '死亡豁免與 0 生命值標記',
       coloursBy: '生命值顏色',
       effectsBy: '受傷與治療特效',
@@ -2130,6 +2234,8 @@ const DeathTrackerMod = (() => {
         colKey: '設定',
         colDesc: '功能',
         rows: {
+          showReadyMessage:
+            '每次 API 沙盒啟動時，向 GM 密語一張附有選單、說明和設定按鈕的簡短卡片。',
           deathSavesBy:
             '由誰追蹤死亡豁免檢定並設定瀕死、穩定與死亡標記：DeathTracker、HealthColors 或關閉。與 HealthColors 共用。',
           coloursBy:
@@ -2198,6 +2304,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: '語言',
         body: '用 !deathtracker set language <code> 設定語言。',
+        switch: '點選代碼即可切換到該語言。',
         colLanguage: '語言',
         colNative: '原文名稱',
         colCode: '代碼',
@@ -2219,6 +2326,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localeCs = {
+    ready: {
+      body: '**DeathTracker {version}** je připraven.',
+      hint: 'Chcete-li při každém spuštění sandboxu API vidět krátkou kartu připravenosti, zapněte v Nastavení „{setting}“.',
+    },
     titles: {
       ready: 'DeathTracker je připraven.',
       menu: 'DeathTracker',
@@ -2290,6 +2401,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'HealthColors je nainstalován.',
     },
     buttons: {
+      hideReady: 'Skrýt při načtení',
       menu: 'Nabídka',
       status: 'Stav',
       checkPage: 'Zkontrolovat stránku',
@@ -2327,6 +2439,7 @@ const DeathTrackerMod = (() => {
       general: 'Obecné',
     },
     settings: {
+      showReadyMessage: 'Zobrazit zprávu o připravenosti při načtení',
       deathSavesBy: 'Hody proti smrti a značky při 0 životech',
       coloursBy: 'Barvy zdraví',
       effectsBy: 'Efekty zranění a léčení',
@@ -2468,6 +2581,8 @@ const DeathTrackerMod = (() => {
         colKey: 'Nastavení',
         colDesc: 'Co dělá',
         rows: {
+          showReadyMessage:
+            'Při každém spuštění sandboxu API pošle PJ šeptem krátkou kartu s tlačítky Nabídka, Nápověda a Nastavení.',
           deathSavesBy:
             'Kdo sleduje hody proti smrti a nastavuje značky umírání, stabilizace a smrti: DeathTracker, HealthColors nebo off. Sdíleno s HealthColors.',
           coloursBy:
@@ -2540,6 +2655,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'Jazyky',
         body: 'Nastavte jazyk příkazem !deathtracker set language <kód>.',
+        switch: 'Kliknutím na kód přepnete na daný jazyk.',
         colLanguage: 'Jazyk',
         colNative: 'Původní název',
         colCode: 'Kód',
@@ -2561,6 +2677,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localeDa = {
+    ready: {
+      body: '**DeathTracker {version}** er klar.',
+      hint: 'Slå "{setting}" til under Indstillinger for at se et kort klar-kort, hver gang API-sandkassen starter.',
+    },
     titles: {
       ready: 'DeathTracker er klar.',
       menu: 'DeathTracker',
@@ -2632,6 +2752,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'HealthColors er installeret.',
     },
     buttons: {
+      hideReady: 'Skjul ved indlæsning',
       menu: 'Menu',
       status: 'Status',
       checkPage: 'Tjek side',
@@ -2669,6 +2790,7 @@ const DeathTrackerMod = (() => {
       general: 'Generelt',
     },
     settings: {
+      showReadyMessage: 'Vis klar-beskeden ved indlæsning',
       deathSavesBy: 'Dødsredningsslag og 0 LP-markører',
       coloursBy: 'Helbredsfarver',
       effectsBy: 'Skade- og helingseffekter',
@@ -2810,6 +2932,8 @@ const DeathTrackerMod = (() => {
         colKey: 'Indstilling',
         colDesc: 'Hvad den gør',
         rows: {
+          showReadyMessage:
+            'Hvisk et kort kort med knapperne Menu, Hjælp og Indstillinger til SL, hver gang API-sandkassen starter.',
           deathSavesBy:
             'Hvem der følger dødsredningsslag og sætter døende-, stabil- og død-markørerne: DeathTracker, HealthColors eller off. Delt med HealthColors.',
           coloursBy:
@@ -2884,6 +3008,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'Sprog',
         body: 'Vælg sproget med !deathtracker set language <code>.',
+        switch: 'Klik på en kode for at skifte til det sprog.',
         colLanguage: 'Sprog',
         colNative: 'Eget navn',
         colCode: 'Kode',
@@ -2905,6 +3030,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localeNl = {
+    ready: {
+      body: '**DeathTracker {version}** is klaar.',
+      hint: 'Zet "{setting}" aan bij Instellingen om elke keer dat de API-sandbox start een korte klaar-kaart te zien.',
+    },
     titles: {
       ready: 'DeathTracker is klaar.',
       menu: 'DeathTracker',
@@ -2976,6 +3105,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'HealthColors is geïnstalleerd.',
     },
     buttons: {
+      hideReady: 'Verbergen bij laden',
       menu: 'Menu',
       status: 'Status',
       checkPage: 'Pagina controleren',
@@ -3013,6 +3143,7 @@ const DeathTrackerMod = (() => {
       general: 'Algemeen',
     },
     settings: {
+      showReadyMessage: 'Klaar-bericht tonen bij laden',
       deathSavesBy: 'Doodsreddingsworpen en markeringen bij 0 LP',
       coloursBy: 'Gezondheidskleuren',
       effectsBy: 'Schade- en genezingseffecten',
@@ -3156,6 +3287,8 @@ const DeathTrackerMod = (() => {
         colKey: 'Instelling',
         colDesc: 'Wat het doet',
         rows: {
+          showReadyMessage:
+            'Fluistert de SL elke keer dat de API-sandbox start een korte kaart met de knoppen Menu, Help en Instellingen.',
           deathSavesBy:
             'Wie doodsreddingsworpen bijhoudt en de markeringen Stervend, Stabiel en Dood zet: DeathTracker, HealthColors of off. Gedeeld met HealthColors.',
           coloursBy:
@@ -3231,6 +3364,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'Talen',
         body: 'Stel de taal in met !deathtracker set language <code>.',
+        switch: 'Klik op een code om naar die taal over te schakelen.',
         colLanguage: 'Taal',
         colNative: 'Eigen naam',
         colCode: 'Code',
@@ -3252,6 +3386,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localeEnUS = {
+    ready: {
+      body: '**DeathTracker {version}** is ready.',
+      hint: 'To see a short ready card each time the API sandbox starts, turn on "{setting}" in Settings.',
+    },
     titles: {
       ready: 'DeathTracker is ready.',
       menu: 'DeathTracker',
@@ -3323,6 +3461,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'HealthColors is installed.',
     },
     buttons: {
+      hideReady: 'Hide at load',
       menu: 'Menu',
       status: 'Status',
       checkPage: 'Check page',
@@ -3360,6 +3499,7 @@ const DeathTrackerMod = (() => {
       general: 'General',
     },
     settings: {
+      showReadyMessage: 'Show the ready message at load',
       deathSavesBy: 'Death saves and 0 HP markers',
       coloursBy: 'Health colours',
       effectsBy: 'Hurt and heal effects',
@@ -3500,6 +3640,8 @@ const DeathTrackerMod = (() => {
         colKey: 'Setting',
         colDesc: 'What it does',
         rows: {
+          showReadyMessage:
+            'Whisper the GM a short card with Menu, Help and Settings buttons each time the API sandbox starts.',
           deathSavesBy:
             'Who tracks death saves and sets the dying, stable and dead markers: DeathTracker, HealthColors or off. Shared with HealthColors.',
           coloursBy:
@@ -3573,6 +3715,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'Languages',
         body: 'Set the language with !deathtracker set language <code>.',
+        switch: 'Click a code to switch to that language.',
         colLanguage: 'Language',
         colNative: 'Native name',
         colCode: 'Code',
@@ -3594,6 +3737,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localeFi = {
+    ready: {
+      body: '**DeathTracker {version}** on valmis.',
+      hint: 'Jos haluat nähdä lyhyen valmis-kortin aina, kun API-hiekkalaatikko käynnistyy, ota asetus ”{setting}” käyttöön Asetuksissa.',
+    },
     titles: {
       ready: 'DeathTracker on valmis.',
       menu: 'DeathTracker',
@@ -3666,6 +3813,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'HealthColors on asennettu.',
     },
     buttons: {
+      hideReady: 'Piilota latauksessa',
       menu: 'Valikko',
       status: 'Tila',
       checkPage: 'Tarkista sivu',
@@ -3703,6 +3851,7 @@ const DeathTrackerMod = (() => {
       general: 'Yleiset',
     },
     settings: {
+      showReadyMessage: 'Näytä valmis-viesti latauksessa',
       deathSavesBy: 'Pelastusheitot ja 0 OP:n merkit',
       coloursBy: 'Terveysvärit',
       effectsBy: 'Vahinko- ja parannustehosteet',
@@ -3844,6 +3993,8 @@ const DeathTrackerMod = (() => {
         colKey: 'Asetus',
         colDesc: 'Mitä se tekee',
         rows: {
+          showReadyMessage:
+            'Kuiskaa pelinjohtajalle lyhyen kortin Valikko-, Ohje- ja Asetukset-painikkeineen aina, kun API-hiekkalaatikko käynnistyy.',
           deathSavesBy:
             'Kuka seuraa kuolemanpelastusheittoja ja asettaa kuolevan, vakaan ja kuolleen merkit: DeathTracker, HealthColors tai off. Yhteinen HealthColorsin kanssa.',
           coloursBy:
@@ -3919,6 +4070,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'Kielet',
         body: 'Aseta kieli komennolla !deathtracker set language <koodi>.',
+        switch: 'Napsauta koodia vaihtaaksesi siihen kieleen.',
         colLanguage: 'Kieli',
         colNative: 'Oma nimi',
         colCode: 'Koodi',
@@ -3941,6 +4093,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localeFr = {
+    ready: {
+      body: '**DeathTracker {version}** est prêt.',
+      hint: "Pour voir une courte carte « prêt » à chaque démarrage du bac à sable de l'API, activez « {setting} » dans les Paramètres.",
+    },
     titles: {
       ready: 'DeathTracker est prêt.',
       menu: 'DeathTracker',
@@ -4013,6 +4169,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'HealthColors est installé.',
     },
     buttons: {
+      hideReady: 'Masquer au chargement',
       menu: 'Menu',
       status: 'État',
       checkPage: 'Vérifier la page',
@@ -4050,6 +4207,7 @@ const DeathTrackerMod = (() => {
       general: 'Général',
     },
     settings: {
+      showReadyMessage: 'Afficher le message « prêt » au chargement',
       deathSavesBy: 'Jets contre la mort et marqueurs à 0 PV',
       coloursBy: 'Couleurs de santé',
       effectsBy: 'Effets de blessure et de soin',
@@ -4194,6 +4352,8 @@ const DeathTrackerMod = (() => {
         colKey: 'Paramètre',
         colDesc: 'Ce qu’il fait',
         rows: {
+          showReadyMessage:
+            "Chuchote au MJ une courte carte avec les boutons Menu, Aide et Paramètres à chaque démarrage du bac à sable de l'API.",
           deathSavesBy:
             'Qui suit les jets contre la mort et pose les marqueurs Mourant, Stable et Mort : DeathTracker, HealthColors ou off. Partagé avec HealthColors.',
           coloursBy:
@@ -4270,6 +4430,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'Langues',
         body: 'Choisissez la langue avec !deathtracker set language <code>.',
+        switch: 'Cliquez sur un code pour passer à cette langue.',
         colLanguage: 'Langue',
         colNative: 'Nom natif',
         colCode: 'Code',
@@ -4291,6 +4452,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localeDe = {
+    ready: {
+      body: '**DeathTracker {version}** ist bereit.',
+      hint: 'Um bei jedem Start der API-Sandbox eine kurze Bereit-Karte zu sehen, schalte „{setting}“ in den Einstellungen ein.',
+    },
     titles: {
       ready: 'DeathTracker ist bereit.',
       menu: 'DeathTracker',
@@ -4363,6 +4528,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'HealthColors ist installiert.',
     },
     buttons: {
+      hideReady: 'Beim Laden ausblenden',
       menu: 'Menü',
       status: 'Status',
       checkPage: 'Seite prüfen',
@@ -4400,6 +4566,7 @@ const DeathTrackerMod = (() => {
       general: 'Allgemein',
     },
     settings: {
+      showReadyMessage: 'Bereit-Meldung beim Laden zeigen',
       deathSavesBy: 'Todesrettungswürfe und 0-TP-Marker',
       coloursBy: 'Gesundheitsfarben',
       effectsBy: 'Schadens- und Heileffekte',
@@ -4544,6 +4711,8 @@ const DeathTrackerMod = (() => {
         colKey: 'Einstellung',
         colDesc: 'Was sie tut',
         rows: {
+          showReadyMessage:
+            'Flüstert der SL bei jedem Start der API-Sandbox eine kurze Karte mit den Schaltflächen Menü, Hilfe und Einstellungen.',
           deathSavesBy:
             'Wer Todesrettungswürfe verfolgt und die Sterbend-, Stabil- und Tot-Marker setzt: DeathTracker, HealthColors oder off. Mit HealthColors geteilt.',
           coloursBy:
@@ -4621,6 +4790,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'Sprachen',
         body: 'Stelle die Sprache mit !deathtracker set language <code> ein.',
+        switch: 'Klicke auf einen Code, um zu dieser Sprache zu wechseln.',
         colLanguage: 'Sprache',
         colNative: 'Eigenname',
         colCode: 'Code',
@@ -4642,6 +4812,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localeEl = {
+    ready: {
+      body: 'Το **DeathTracker {version}** είναι έτοιμο.',
+      hint: 'Για να βλέπετε μια σύντομη κάρτα ετοιμότητας κάθε φορά που ξεκινά το sandbox του API, ενεργοποιήστε το «{setting}» στις Ρυθμίσεις.',
+    },
     titles: {
       ready: 'Το DeathTracker είναι έτοιμο.',
       menu: 'DeathTracker',
@@ -4713,6 +4887,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'Το HealthColors είναι εγκατεστημένο.',
     },
     buttons: {
+      hideReady: 'Απόκρυψη κατά τη φόρτωση',
       menu: 'Μενού',
       status: 'Κατάσταση',
       checkPage: 'Έλεγχος σελίδας',
@@ -4750,6 +4925,7 @@ const DeathTrackerMod = (() => {
       general: 'Γενικά',
     },
     settings: {
+      showReadyMessage: 'Εμφάνιση μηνύματος ετοιμότητας κατά τη φόρτωση',
       deathSavesBy: 'Ρίψεις διάσωσης και δείκτες 0 ΠΖ',
       coloursBy: 'Χρώματα υγείας',
       effectsBy: 'Εφέ τραυματισμού και θεραπείας',
@@ -4894,6 +5070,8 @@ const DeathTrackerMod = (() => {
         colKey: 'Ρύθμιση',
         colDesc: 'Τι κάνει',
         rows: {
+          showReadyMessage:
+            'Ψιθυρίζει στον ΑΠ μια σύντομη κάρτα με τα κουμπιά Μενού, Βοήθεια και Ρυθμίσεις κάθε φορά που ξεκινά το sandbox του API.',
           deathSavesBy:
             'Ποιος παρακολουθεί τις ρίψεις διάσωσης θανάτου και βάζει τους δείκτες ετοιμοθάνατου, σταθερού και νεκρού: DeathTracker, HealthColors ή off. Κοινή με το HealthColors.',
           coloursBy:
@@ -4969,6 +5147,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'Γλώσσες',
         body: 'Ορίστε τη γλώσσα με !deathtracker set language <code>.',
+        switch: 'Κάντε κλικ σε έναν κωδικό για να αλλάξετε σε εκείνη τη γλώσσα.',
         colLanguage: 'Γλώσσα',
         colNative: 'Εγχώρια ονομασία',
         colCode: 'Κωδικός',
@@ -4991,6 +5170,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localeHe = {
+    ready: {
+      body: '**DeathTracker {version}** מוכן.',
+      hint: 'כדי לראות כרטיס "מוכן" קצר בכל הפעלה של ארגז החול של ה-API, הפעילו את "{setting}" בהגדרות.',
+    },
     titles: {
       ready: 'DeathTracker מוכן.',
       menu: 'DeathTracker',
@@ -5062,6 +5245,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'HealthColors מותקן.',
     },
     buttons: {
+      hideReady: 'הסתר בטעינה',
       menu: 'תפריט',
       status: 'מצב',
       checkPage: 'בדיקת העמוד',
@@ -5099,6 +5283,7 @@ const DeathTrackerMod = (() => {
       general: 'כללי',
     },
     settings: {
+      showReadyMessage: 'הצג את הודעת המוכנות בטעינה',
       deathSavesBy: 'הטלות הצלה וסמנים ב-0 HP',
       coloursBy: 'צבעי בריאות',
       effectsBy: 'אפקטי פגיעה וריפוי',
@@ -5239,6 +5424,8 @@ const DeathTrackerMod = (() => {
         colKey: 'הגדרה',
         colDesc: 'מה היא עושה',
         rows: {
+          showReadyMessage:
+            'לוחש למנחה כרטיס קצר עם הכפתורים תפריט, עזרה והגדרות בכל הפעלה של ארגז החול של ה-API.',
           deathSavesBy:
             'מי עוקב אחר הטלות הצלה מפני מוות ומציב את סמני הגוסס, היציב והמת: DeathTracker, HealthColors או off. משותף עם HealthColors.',
           coloursBy:
@@ -5308,6 +5495,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'שפות',
         body: 'הגדירו את השפה עם !deathtracker set language <code>.',
+        switch: 'לחצו על קוד כדי לעבור לשפה זו.',
         colLanguage: 'שפה',
         colNative: 'שם בשפת המקור',
         colCode: 'קוד',
@@ -5329,6 +5517,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localeHu = {
+    ready: {
+      body: 'A **DeathTracker {version}** készen áll.',
+      hint: 'Ha minden API-homokozó indításkor szeretnél egy rövid kész-kártyát látni, kapcsold be a Beállításokban ezt: „{setting}”.',
+    },
     titles: {
       ready: 'A DeathTracker készen áll.',
       menu: 'DeathTracker',
@@ -5400,6 +5592,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'A HealthColors telepítve van.',
     },
     buttons: {
+      hideReady: 'Elrejtés betöltéskor',
       menu: 'Menü',
       status: 'Állapot',
       checkPage: 'Lap ellenőrzése',
@@ -5437,6 +5630,7 @@ const DeathTrackerMod = (() => {
       general: 'Általános',
     },
     settings: {
+      showReadyMessage: 'Kész üzenet megjelenítése betöltéskor',
       deathSavesBy: 'Halálmentők és 0 ÉP-s jelölők',
       coloursBy: 'Életerő-színek',
       effectsBy: 'Sebződés/gyógyulás effektek',
@@ -5582,6 +5776,8 @@ const DeathTrackerMod = (() => {
         colKey: 'Beállítás',
         colDesc: 'Mit csinál',
         rows: {
+          showReadyMessage:
+            'Minden API-homokozó indításkor rövid kártyát suttog a KM-nek Menü, Súgó és Beállítások gombokkal.',
           deathSavesBy:
             'Ki követi a halál elleni mentődobásokat és teszi fel a haldokló, stabil és halott jelölőket: DeathTracker, HealthColors vagy off. Közös a HealthColors-szal.',
           coloursBy:
@@ -5658,6 +5854,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'Nyelvek',
         body: 'A nyelvet a !deathtracker set language <kód> paranccsal állíthatod be.',
+        switch: 'Kattints egy kódra az adott nyelvre váltáshoz.',
         colLanguage: 'Nyelv',
         colNative: 'Saját név',
         colCode: 'Kód',
@@ -5679,6 +5876,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localeIt = {
+    ready: {
+      body: '**DeathTracker {version}** è pronto.',
+      hint: "Per vedere una breve scheda di avvio ogni volta che parte la sandbox dell'API, attiva «{setting}» nelle Impostazioni.",
+    },
     titles: {
       ready: 'DeathTracker è pronto.',
       menu: 'DeathTracker',
@@ -5751,6 +5952,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'HealthColors è installato.',
     },
     buttons: {
+      hideReady: 'Nascondi al caricamento',
       menu: 'Menu',
       status: 'Stato',
       checkPage: 'Controlla pagina',
@@ -5788,6 +5990,7 @@ const DeathTrackerMod = (() => {
       general: 'Generale',
     },
     settings: {
+      showReadyMessage: 'Mostra il messaggio di pronto al caricamento',
       deathSavesBy: 'Tiri contro morte e segnalini a 0 PF',
       coloursBy: 'Colori della salute',
       effectsBy: 'Effetti di ferita e cura',
@@ -5930,6 +6133,8 @@ const DeathTrackerMod = (() => {
         colKey: 'Impostazione',
         colDesc: 'Cosa fa',
         rows: {
+          showReadyMessage:
+            "Sussurra al GM una breve scheda con i pulsanti Menu, Aiuto e Impostazioni ogni volta che parte la sandbox dell'API.",
           deathSavesBy:
             'Chi tiene traccia dei tiri contro morte e mette i segnalini di morente, stabile e morto: DeathTracker, HealthColors o off. Condiviso con HealthColors.',
           coloursBy:
@@ -6006,6 +6211,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'Lingue',
         body: 'Imposta la lingua con !deathtracker set language <code>.',
+        switch: 'Fai clic su un codice per passare a quella lingua.',
         colLanguage: 'Lingua',
         colNative: 'Nome originale',
         colCode: 'Codice',
@@ -6027,6 +6233,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localeJa = {
+    ready: {
+      body: '**DeathTracker {version}** の準備ができました。',
+      hint: 'API サンドボックスが起動するたびに短い準備完了カードを表示するには、設定で「{setting}」をオンにしてください。',
+    },
     titles: {
       ready: 'DeathTracker の準備ができました。',
       menu: 'DeathTracker',
@@ -6098,6 +6308,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'HealthColors が導入されています。',
     },
     buttons: {
+      hideReady: '読み込み時に隠す',
       menu: 'メニュー',
       status: '状態',
       checkPage: 'ページを確認',
@@ -6135,6 +6346,7 @@ const DeathTrackerMod = (() => {
       general: '一般',
     },
     settings: {
+      showReadyMessage: '読み込み時に準備完了メッセージを表示',
       deathSavesBy: '死亡セーヴと HP 0 のマーカー',
       coloursBy: 'HP に応じた色付け',
       effectsBy: 'ダメージと回復のエフェクト',
@@ -6275,6 +6487,8 @@ const DeathTrackerMod = (() => {
         colKey: '設定',
         colDesc: '内容',
         rows: {
+          showReadyMessage:
+            'API サンドボックスが起動するたびに、メニュー・ヘルプ・設定ボタン付きの短いカードを GM にささやきます。',
           deathSavesBy:
             '死亡セーヴを記録し、瀕死・安定状態・死亡のマーカーを付ける Mod: DeathTracker、HealthColors、off。HealthColors と共有します。',
           coloursBy:
@@ -6347,6 +6561,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: '言語',
         body: '!deathtracker set language <code> で言語を設定します。',
+        switch: 'コードをクリックするとその言語に切り替わります。',
         colLanguage: '言語',
         colNative: '現地語名',
         colCode: 'コード',
@@ -6368,6 +6583,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localeKo = {
+    ready: {
+      body: '**DeathTracker {version}** 준비 완료.',
+      hint: 'API 샌드박스가 시작될 때마다 짧은 준비 카드를 보려면 설정에서 "{setting}"을(를) 켜세요.',
+    },
     titles: {
       ready: 'DeathTracker가 준비되었습니다.',
       menu: 'DeathTracker',
@@ -6439,6 +6658,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'HealthColors가 설치되어 있습니다.',
     },
     buttons: {
+      hideReady: '불러올 때 숨기기',
       menu: '메뉴',
       status: '상태',
       checkPage: '페이지 확인',
@@ -6476,6 +6696,7 @@ const DeathTrackerMod = (() => {
       general: '일반',
     },
     settings: {
+      showReadyMessage: '불러올 때 준비 메시지 표시',
       deathSavesBy: '죽음 내성 굴림과 0 HP 마커',
       coloursBy: '히트 포인트 색상',
       effectsBy: '피해와 치유 효과',
@@ -6616,6 +6837,8 @@ const DeathTrackerMod = (() => {
         colKey: '설정',
         colDesc: '기능',
         rows: {
+          showReadyMessage:
+            'API 샌드박스가 시작될 때마다 메뉴, 도움말, 설정 버튼이 있는 짧은 카드를 GM에게 귓속말로 보냅니다.',
           deathSavesBy:
             '죽음 내성 굴림을 추적하고 빈사, 안정, 사망 마커를 붙일 Mod: DeathTracker, HealthColors 또는 off. HealthColors와 공유됩니다.',
           coloursBy:
@@ -6687,6 +6910,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: '언어',
         body: '!deathtracker set language <code>로 언어를 설정합니다.',
+        switch: '코드를 클릭하면 그 언어로 바뀝니다.',
         colLanguage: '언어',
         colNative: '현지어 이름',
         colCode: '코드',
@@ -6708,6 +6932,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localePl = {
+    ready: {
+      body: '**DeathTracker {version}** jest gotowy.',
+      hint: 'Aby przy każdym uruchomieniu piaskownicy API widzieć krótką kartę gotowości, włącz „{setting}” w Ustawieniach.',
+    },
     titles: {
       ready: 'DeathTracker jest gotowy.',
       menu: 'DeathTracker',
@@ -6779,6 +7007,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'HealthColors jest zainstalowany.',
     },
     buttons: {
+      hideReady: 'Ukryj przy wczytaniu',
       menu: 'Menu',
       status: 'Stan',
       checkPage: 'Sprawdź stronę',
@@ -6816,6 +7045,7 @@ const DeathTrackerMod = (() => {
       general: 'Ogólne',
     },
     settings: {
+      showReadyMessage: 'Pokazuj komunikat gotowości przy wczytaniu',
       deathSavesBy: 'Rzuty przed śmiercią i znaczniki przy 0 PW',
       coloursBy: 'Kolory zdrowia',
       effectsBy: 'Efekty obrażeń i leczenia',
@@ -6960,6 +7190,8 @@ const DeathTrackerMod = (() => {
         colKey: 'Ustawienie',
         colDesc: 'Co robi',
         rows: {
+          showReadyMessage:
+            'Przy każdym uruchomieniu piaskownicy API szepcze MG krótką kartę z przyciskami Menu, Pomoc i Ustawienia.',
           deathSavesBy:
             'Kto śledzi rzuty przed śmiercią i nakłada znaczniki umierania, stabilności i śmierci: DeathTracker, HealthColors lub off. Wspólne z HealthColors.',
           coloursBy:
@@ -7035,6 +7267,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'Języki',
         body: 'Ustaw język poleceniem !deathtracker set language <kod>.',
+        switch: 'Kliknij kod, aby przełączyć na ten język.',
         colLanguage: 'Język',
         colNative: 'Nazwa rodzima',
         colCode: 'Kod',
@@ -7056,6 +7289,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localePtPT = {
+    ready: {
+      body: '**DeathTracker {version}** está pronto.',
+      hint: 'Para ver um cartão curto de pronto sempre que a sandbox da API arrancar, ative "{setting}" nas Definições.',
+    },
     titles: {
       ready: 'O DeathTracker está pronto.',
       menu: 'DeathTracker',
@@ -7129,6 +7366,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'O HealthColors está instalado.',
     },
     buttons: {
+      hideReady: 'Ocultar ao carregar',
       menu: 'Menu',
       status: 'Estado',
       checkPage: 'Verificar página',
@@ -7166,6 +7404,7 @@ const DeathTrackerMod = (() => {
       general: 'Geral',
     },
     settings: {
+      showReadyMessage: 'Mostrar a mensagem de pronto ao carregar',
       deathSavesBy: 'Testes contra a morte e marcadores a 0 PV',
       coloursBy: 'Cores de vida',
       effectsBy: 'Efeitos de dano e cura',
@@ -7310,6 +7549,8 @@ const DeathTrackerMod = (() => {
         colKey: 'Definição',
         colDesc: 'O que faz',
         rows: {
+          showReadyMessage:
+            'Sussurra ao mestre um cartão curto com os botões Menu, Ajuda e Definições sempre que a sandbox da API arranca.',
           deathSavesBy:
             'Quem segue os testes contra a morte e coloca os marcadores de a morrer, estável e morto: DeathTracker, HealthColors ou off. Partilhado com o HealthColors.',
           coloursBy:
@@ -7385,6 +7626,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'Idiomas',
         body: 'Defina o idioma com !deathtracker set language <code>.',
+        switch: 'Clique num código para mudar para esse idioma.',
         colLanguage: 'Idioma',
         colNative: 'Nome nativo',
         colCode: 'Código',
@@ -7406,6 +7648,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localePtBR = {
+    ready: {
+      body: '**DeathTracker {version}** está pronto.',
+      hint: 'Para ver um cartão curto de pronto sempre que o sandbox da API iniciar, ative "{setting}" em Configurações.',
+    },
     titles: {
       ready: 'O DeathTracker está pronto.',
       menu: 'DeathTracker',
@@ -7477,6 +7723,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'O HealthColors está instalado.',
     },
     buttons: {
+      hideReady: 'Ocultar ao carregar',
       menu: 'Menu',
       status: 'Estado',
       checkPage: 'Verificar página',
@@ -7514,6 +7761,7 @@ const DeathTrackerMod = (() => {
       general: 'Geral',
     },
     settings: {
+      showReadyMessage: 'Mostrar a mensagem de pronto ao carregar',
       deathSavesBy: 'Testes contra a morte e marcadores de 0 PV',
       coloursBy: 'Cores de vida',
       effectsBy: 'Efeitos de dano e cura',
@@ -7658,6 +7906,8 @@ const DeathTrackerMod = (() => {
         colKey: 'Configuração',
         colDesc: 'O que faz',
         rows: {
+          showReadyMessage:
+            'Sussurra ao mestre um cartão curto com os botões Menu, Ajuda e Configurações sempre que o sandbox da API inicia.',
           deathSavesBy:
             'Quem acompanha os testes contra a morte e coloca os marcadores de morrendo, estável e morto: DeathTracker, HealthColors ou off. Compartilhado com o HealthColors.',
           coloursBy:
@@ -7732,6 +7982,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'Idiomas',
         body: 'Defina o idioma com !deathtracker set language <code>.',
+        switch: 'Clique em um código para mudar para esse idioma.',
         colLanguage: 'Idioma',
         colNative: 'Nome nativo',
         colCode: 'Código',
@@ -7753,6 +8004,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localeRu = {
+    ready: {
+      body: '**DeathTracker {version}** готов.',
+      hint: 'Чтобы при каждом запуске песочницы API видеть короткую карточку готовности, включите «{setting}» в Настройках.',
+    },
     titles: {
       ready: 'DeathTracker готов.',
       menu: 'DeathTracker',
@@ -7824,6 +8079,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'Установлен HealthColors.',
     },
     buttons: {
+      hideReady: 'Скрыть при загрузке',
       menu: 'Меню',
       status: 'Состояние',
       checkPage: 'Проверить страницу',
@@ -7861,6 +8117,7 @@ const DeathTrackerMod = (() => {
       general: 'Общие',
     },
     settings: {
+      showReadyMessage: 'Показывать сообщение о готовности при загрузке',
       deathSavesBy: 'Спасброски и маркеры 0 хитов',
       coloursBy: 'Цвета здоровья',
       effectsBy: 'Эффекты урона и лечения',
@@ -8002,6 +8259,8 @@ const DeathTrackerMod = (() => {
         colKey: 'Настройка',
         colDesc: 'Что делает',
         rows: {
+          showReadyMessage:
+            'При каждом запуске песочницы API шепчет ведущему короткую карточку с кнопками Меню, Справка и Настройки.',
           deathSavesBy:
             'Кто отслеживает спасброски от смерти и ставит маркеры «При смерти», «Стабилен» и «Мёртв»: DeathTracker, HealthColors или никто. Общая с HealthColors.',
           coloursBy:
@@ -8076,6 +8335,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'Языки',
         body: 'Выберите язык командой !deathtracker set language <code>.',
+        switch: 'Нажмите на код, чтобы переключиться на этот язык.',
         colLanguage: 'Язык',
         colNative: 'Самоназвание',
         colCode: 'Код',
@@ -8097,6 +8357,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localeEs = {
+    ready: {
+      body: '**DeathTracker {version}** está listo.',
+      hint: 'Para ver una tarjeta breve cada vez que se inicie el sandbox de la API, activa «{setting}» en Ajustes.',
+    },
     titles: {
       ready: 'DeathTracker está listo.',
       menu: 'DeathTracker',
@@ -8168,6 +8432,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'HealthColors está instalado.',
     },
     buttons: {
+      hideReady: 'Ocultar al cargar',
       menu: 'Menú',
       status: 'Estado',
       checkPage: 'Comprobar página',
@@ -8205,6 +8470,7 @@ const DeathTrackerMod = (() => {
       general: 'General',
     },
     settings: {
+      showReadyMessage: 'Mostrar el mensaje de listo al cargar',
       deathSavesBy: 'Salvaciones y marcadores a 0 PG',
       coloursBy: 'Colores de salud',
       effectsBy: 'Efectos de daño y curación',
@@ -8348,6 +8614,8 @@ const DeathTrackerMod = (() => {
         colKey: 'Ajuste',
         colDesc: 'Qué hace',
         rows: {
+          showReadyMessage:
+            'Susurra al DJ una tarjeta breve con los botones Menú, Ayuda y Ajustes cada vez que se inicia el sandbox de la API.',
           deathSavesBy:
             'Quién lleva las salvaciones de muerte y pone los marcadores de moribundo, estable y muerto: DeathTracker, HealthColors u off. Compartido con HealthColors.',
           coloursBy:
@@ -8423,6 +8691,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'Idiomas',
         body: 'Elige el idioma con !deathtracker set language <code>.',
+        switch: 'Haz clic en un código para cambiar a ese idioma.',
         colLanguage: 'Idioma',
         colNative: 'Nombre nativo',
         colCode: 'Código',
@@ -8445,6 +8714,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localeSv = {
+    ready: {
+      body: '**DeathTracker {version}** är redo.',
+      hint: 'Slå på "{setting}" under Inställningar för att se ett kort klar-kort varje gång API-sandlådan startar.',
+    },
     titles: {
       ready: 'DeathTracker är redo.',
       menu: 'DeathTracker',
@@ -8516,6 +8789,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'HealthColors är installerat.',
     },
     buttons: {
+      hideReady: 'Dölj vid laddning',
       menu: 'Meny',
       status: 'Status',
       checkPage: 'Kontrollera sidan',
@@ -8553,6 +8827,7 @@ const DeathTrackerMod = (() => {
       general: 'Allmänt',
     },
     settings: {
+      showReadyMessage: 'Visa klar-meddelandet vid laddning',
       deathSavesBy: 'Dödsräddningsslag och markörer vid 0 TP',
       coloursBy: 'Hälsofärger',
       effectsBy: 'Skade- och läkeeffekter',
@@ -8694,6 +8969,8 @@ const DeathTrackerMod = (() => {
         colKey: 'Inställning',
         colDesc: 'Vad den gör',
         rows: {
+          showReadyMessage:
+            'Viskar ett kort kort med knapparna Meny, Hjälp och Inställningar till SL varje gång API-sandlådan startar.',
           deathSavesBy:
             'Vem som följer dödsräddningsslag och sätter markörerna för döende, stabil och död: DeathTracker, HealthColors eller av. Delas med HealthColors.',
           coloursBy:
@@ -8767,6 +9044,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'Språk',
         body: 'Ställ in språket med !deathtracker set language <kod>.',
+        switch: 'Klicka på en kod för att byta till det språket.',
         colLanguage: 'Språk',
         colNative: 'Eget namn',
         colCode: 'Kod',
@@ -8788,6 +9066,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localeTr = {
+    ready: {
+      body: '**DeathTracker {version}** hazır.',
+      hint: 'API korumalı alanı her başladığında kısa bir hazır kartı görmek için Ayarlar\'da "{setting}" seçeneğini açın.',
+    },
     titles: {
       ready: 'DeathTracker hazır.',
       menu: 'DeathTracker',
@@ -8859,6 +9141,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'HealthColors kurulu.',
     },
     buttons: {
+      hideReady: 'Yüklemede gizle',
       menu: 'Menü',
       status: 'Durum',
       checkPage: 'Sayfayı kontrol et',
@@ -8896,6 +9179,7 @@ const DeathTrackerMod = (() => {
       general: 'Genel',
     },
     settings: {
+      showReadyMessage: 'Yüklemede hazır mesajını göster',
       deathSavesBy: 'Ölüm kurtarma ve 0 CP işaretçileri',
       coloursBy: 'Sağlık renkleri',
       effectsBy: 'Hasar ve iyileşme efektleri',
@@ -9037,6 +9321,8 @@ const DeathTrackerMod = (() => {
         colKey: 'Ayar',
         colDesc: 'Ne yapar',
         rows: {
+          showReadyMessage:
+            "API korumalı alanı her başladığında GM'ye Menü, Yardım ve Ayarlar düğmeli kısa bir kart fısıldar.",
           deathSavesBy:
             'Ölüm kurtarma atışlarını kimin izleyip ölmekte, stabil ve ölü işaretçilerini koyacağı: DeathTracker, HealthColors veya kapalı. HealthColors ile ortaktır.',
           coloursBy:
@@ -9112,6 +9398,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'Diller',
         body: 'Dili !deathtracker set language <code> ile ayarlayın.',
+        switch: 'O dile geçmek için bir koda tıklayın.',
         colLanguage: 'Dil',
         colNative: 'Yerel adı',
         colCode: 'Kod',
@@ -9134,6 +9421,10 @@ const DeathTrackerMod = (() => {
   };
 
   var localeUk = {
+    ready: {
+      body: '**DeathTracker {version}** готовий.',
+      hint: 'Щоб бачити коротку картку готовності під час кожного запуску пісочниці API, увімкніть «{setting}» у Налаштуваннях.',
+    },
     titles: {
       ready: 'DeathTracker готовий.',
       menu: 'DeathTracker',
@@ -9205,6 +9496,7 @@ const DeathTrackerMod = (() => {
       hcNote: 'Встановлено HealthColors.',
     },
     buttons: {
+      hideReady: 'Сховати під час завантаження',
       menu: 'Меню',
       status: 'Стан',
       checkPage: 'Перевірити сторінку',
@@ -9242,6 +9534,7 @@ const DeathTrackerMod = (() => {
       general: 'Загальні',
     },
     settings: {
+      showReadyMessage: 'Показувати повідомлення про готовність під час завантаження',
       deathSavesBy: 'Рятівні кидки й маркери 0 хітів',
       coloursBy: 'Кольори здоров’я',
       effectsBy: 'Ефекти поранення й лікування',
@@ -9383,6 +9676,8 @@ const DeathTrackerMod = (() => {
         colKey: 'Налаштування',
         colDesc: 'Що робить',
         rows: {
+          showReadyMessage:
+            'Під час кожного запуску пісочниці API шепоче ведучому коротку картку з кнопками Меню, Довідка та Налаштування.',
           deathSavesBy:
             'Хто відстежує рятівні кидки від смерті й ставить маркери «При смерті», «Стабільний» і «Мертвий»: DeathTracker, HealthColors або ніхто. Спільна з HealthColors.',
           coloursBy:
@@ -9458,6 +9753,7 @@ const DeathTrackerMod = (() => {
       languages: {
         heading: 'Мови',
         body: 'Виберіть мову командою !deathtracker set language <code>.',
+        switch: 'Натисніть код, щоб перейти на цю мову.',
         colLanguage: 'Мова',
         colNative: 'Власна назва',
         colCode: 'Код',
@@ -10048,7 +10344,7 @@ const DeathTrackerMod = (() => {
       tokens: {},
       // GM choices of PC or NPC, by character ID (or token ID for tokens with no character).
       roles: {},
-      notices: { useroptions: {}, healthColors: false, migrated: false },
+      notices: { useroptions: {}, healthColors: false, migrated: false, installed: false },
     };
   }
 
@@ -10171,6 +10467,10 @@ const DeathTrackerMod = (() => {
       roles: {},
       notices: { ...base.notices, ...(isRecord(raw.notices) ? raw.notices : {}) },
     };
+    // A game that already has 1.0 state is not a new install: no welcome card.
+    if (!isRecord(raw.notices) || raw.notices.installed !== false) {
+      clean.notices.installed = true;
+    }
     for (const [id, rec] of Object.entries(isRecord(raw.tokens) ? raw.tokens : {})) {
       clean.tokens[id] = cleanRecord(rec);
     }
@@ -11214,7 +11514,7 @@ const DeathTrackerMod = (() => {
    * @returns {string} HTML.
    */
   function statusLabel(status, lang) {
-    const colour = STATUS_COLOURS[status] || '#a99fc9';
+    const colour = STATUS_COLOURS[status] || COLOR_MUTED;
     const label = escapeHtml(t('status.' + (status || 'none'), lang));
     return `<span style="color:${colour};font-weight:bold">${label}</span>`;
   }
@@ -11273,7 +11573,7 @@ const DeathTrackerMod = (() => {
       .map((s) => `${statusLabel(s, lang)} ${counts[s]}`)
       .join(' • ');
     const sandbox = getSandboxVersion() || t('menu.sandboxUnknown', lang);
-    const hcNote = healthColorsInstalled() ? ' • ' + escapeHtml(t('menu.hcNote', lang)) : '';
+    const hcNote = healthColorsInstalled() ? ' • ' + t('menu.hcNote', lang) : '';
     whisper(playerId, t('titles.menu', lang), [
       `<div style="font-size:0.85em">${escapeHtml(t('status.page', lang, { page: escapeForChat(page?.get('name') || '') }))}</div>`,
       buildSectionLabel(t('menu.summary', lang)),
@@ -11283,21 +11583,28 @@ const DeathTrackerMod = (() => {
         ? down.map((tok) => tokenLine(tok, lang)).join('')
         : `<div>${escapeHtml(t('menu.noneDown', lang))}</div>`,
       buildDivider(),
-      buildButton(t('buttons.checkPage', lang), `${COMMAND} check all`),
-      buildButton(t('buttons.status', lang), `${COMMAND} status`),
-      buildSecondaryButton(t('buttons.check', lang), `${COMMAND} check`),
-      buildSecondaryButton(t('buttons.stable', lang), `${COMMAND} stable`),
-      buildSecondaryButton(t('buttons.restore', lang), `${COMMAND} restore`),
-      buildSecondaryButton(t('buttons.clear', lang), `${COMMAND} clear`),
+      buildButtonGrid([
+        buildButton(t('buttons.checkPage', lang), `${COMMAND} check all`),
+        buildButton(t('buttons.status', lang), `${COMMAND} status`),
+        buildSecondaryButton(t('buttons.check', lang), `${COMMAND} check`),
+        buildSecondaryButton(t('buttons.stable', lang), `${COMMAND} stable`),
+        buildSecondaryButton(t('buttons.restore', lang), `${COMMAND} restore`),
+        buildSecondaryButton(t('buttons.clear', lang), `${COMMAND} clear`),
+      ]),
       buildSectionLabel(t('menu.tools', lang)),
-      buildSecondaryButton(t('buttons.pc', lang), `${COMMAND} pc`),
-      buildSecondaryButton(t('buttons.npc', lang), `${COMMAND} npc`),
-      buildSecondaryButton(t('buttons.auto', lang), `${COMMAND} auto`),
-      buildSecondaryButton(t('buttons.markers', lang), `${COMMAND} markers`),
-      buildButton(t('buttons.settings', lang), `${COMMAND} settings`),
-      buildSecondaryButton(t('buttons.help', lang), `${COMMAND} help`),
+      buildButtonGrid(
+        [
+          buildSecondaryButton(t('buttons.pc', lang), `${COMMAND} pc`),
+          buildSecondaryButton(t('buttons.npc', lang), `${COMMAND} npc`),
+          buildSecondaryButton(t('buttons.auto', lang), `${COMMAND} auto`),
+          buildSecondaryButton(t('buttons.markers', lang), `${COMMAND} markers`),
+          buildButton(t('buttons.settings', lang), `${COMMAND} settings`),
+          buildSecondaryButton(t('buttons.help', lang), `${COMMAND} help`),
+        ],
+        3
+      ),
       buildDivider(),
-      `<div style="font-size:0.8em;color:#a99fc9">v${SCRIPT_VERSION} • ${escapeHtml(t('menu.sandbox', lang, { version: sandbox }))}${hcNote}</div>`,
+      buildNote(`v${SCRIPT_VERSION} • ${t('menu.sandbox', lang, { version: sandbox })}${hcNote}`),
     ]);
   }
 
@@ -11314,7 +11621,7 @@ const DeathTrackerMod = (() => {
     whisper(playerId, t('titles.status', lang), [
       lines.length ? lines.join('') : `<div>${escapeHtml(t('status.noneHere', lang))}</div>`,
       buildDivider(),
-      buildSecondaryButton(t('buttons.menu', lang), COMMAND),
+      buildButtonGrid([buildSecondaryButton(t('buttons.menu', lang), COMMAND)]),
     ]);
   }
 
@@ -11434,7 +11741,7 @@ const DeathTrackerMod = (() => {
     ],
     ['onDeath', ['deathLayer', 'deathTurnOrder', 'deathActionsFor']],
     ['looks', ['tintPlayers', 'tintNpcs', 'hurtFx', 'hurtFxType', 'healFx', 'healFxType']],
-    ['general', ['language']],
+    ['general', ['language', 'showReadyMessage']],
   ];
 
   /**
@@ -11455,17 +11762,20 @@ const DeathTrackerMod = (() => {
         parts.push(
           buildRow(
             t(`settings.${key}`, lang),
-            buildSecondaryButton(truncate(label, 24), settingCommand(key, value, lang))
+            buildSecondaryButton(truncate(label, 24), settingCommand(key, value, lang)),
+            true
           )
         );
       }
     }
     parts.push(
       buildDivider(),
-      buildSecondaryButton(t('buttons.macro', lang), `${COMMAND} macro`),
-      buildSecondaryButton(t('buttons.rebuild', lang), `${COMMAND} journal rebuild`),
-      buildSecondaryButton(t('buttons.reset', lang), `${COMMAND} reset`),
-      buildButton(t('buttons.back', lang), COMMAND)
+      buildButtonGrid([
+        buildSecondaryButton(t('buttons.macro', lang), `${COMMAND} macro`),
+        buildSecondaryButton(t('buttons.rebuild', lang), `${COMMAND} journal rebuild`),
+        buildSecondaryButton(t('buttons.reset', lang), `${COMMAND} reset`),
+        buildButton(t('buttons.back', lang), COMMAND),
+      ])
     );
     whisper(playerId, t('titles.settings', lang), parts);
   }
@@ -11482,13 +11792,13 @@ const DeathTrackerMod = (() => {
       const tag =
         m.name === m.tag
           ? ''
-          : ' <span style="color:#a99fc9">(' + escapeForChat(m.tag) + ')</span>';
+          : ` <span style="color:${COLOR_MUTED}">(${escapeForChat(m.tag)})</span>`;
       return `<div style="font-size:0.9em">${escapeForChat(m.name)}${tag}</div>`;
     });
     whisper(playerId, t('titles.markers', lang), [
       ...rows,
       buildDivider(),
-      buildButton(t('buttons.settings', lang), `${COMMAND} settings`),
+      buildButtonGrid([buildButton(t('buttons.settings', lang), `${COMMAND} settings`)]),
     ]);
   }
 
@@ -11500,16 +11810,14 @@ const DeathTrackerMod = (() => {
    */
   function showHelp(playerId) {
     const lang = getLang();
-    const rows = COMMAND_LIST.map(([cmd, key]) => {
-      const line = escapeForChat((COMMAND + ' ' + cmd).trim());
-      const text = escapeHtml(t('help.' + key, lang));
-      return `<div style="margin:2px 0"><code>${line}</code><div style="font-size:0.85em;margin-left:8px">${text}</div></div>`;
-    });
+    const rows = COMMAND_LIST.map(([cmd, key]) =>
+      buildCommandHelp((COMMAND + ' ' + cmd).trim(), t('help.' + key, lang))
+    );
     whisper(playerId, t('titles.help', lang), [
       ...rows,
-      `<div style="font-size:0.85em">${escapeHtml(t('help.ids', lang))}</div>`,
       buildDivider(),
-      buildButton(t('buttons.menu', lang), COMMAND),
+      buildNote(t('help.ids', lang)),
+      buildButtonGrid([buildButton(t('buttons.menu', lang), COMMAND)]),
     ]);
   }
 
@@ -11528,14 +11836,43 @@ const DeathTrackerMod = (() => {
     table: 'width:100%;border-collapse:collapse;margin:6px 0;font-size:0.92em;',
     th: `background:${COLOR_HEADER_BG};color:${COLOR_HEADER_TEXT};padding:5px 8px;text-align:left;border:1px solid ${COLOR_BORDER};`,
     td: `padding:5px 8px;border:1px solid ${COLOR_BORDER};vertical-align:top;color:${COLOR_TEXT};`,
-    code: 'font-family:monospace;color:#d9c2ff;',
+    code: 'font-family:monospace;color:#ffd58a;white-space:nowrap;',
     link: `color:${COLOR_ACCENT};`,
     footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:16px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
     btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
-    btnDark: `background:${COLOR_BUTTON2_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON2_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
+    btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
     section: `background:${COLOR_HEADER_BG};color:${COLOR_ACCENT};padding:4px 8px;font-variant:small-caps;font-weight:bold;letter-spacing:0.05em;border-left:3px solid ${COLOR_ACCENT};margin:12px 0 4px 0;`,
     desc: `color:${COLOR_MUTED};font-size:0.85em;margin:0 0 4px 8px;`,
   };
+
+  /**
+   * Builds a handout's header: the title and a line of small print under it
+   * (both escaped). The Mod's icon is the handout's journal avatar, which
+   * Roll20 shows above the notes and in the Journal list, so the header does
+   * not repeat it.
+   *
+   * @param {string} title Title text.
+   * @param {string} subtitle Small print.
+   * @returns {string} HTML string.
+   */
+  function handoutHeader(title, subtitle) {
+    return `<div style="${STYLE.header}"><h1 style="${STYLE.h1}">${escapeHtml(title)}</h1><p style="${STYLE.subtitle}">${escapeHtml(subtitle)}</p></div>`;
+  }
+
+  /**
+   * Builds the first cell of a Languages table row: the flag and code as a
+   * button that switches DeathTracker to that language. The language in use is
+   * a primary button; the others are secondary ones.
+   *
+   * @param {object} locale Locale metadata.
+   * @param {string} current Locale code in use.
+   * @returns {string} HTML anchor.
+   */
+  function buildLocaleButton(locale, current) {
+    const style = locale.code === current ? STYLE.btn : STYLE.btnDark;
+    const command = `${COMMAND} set language ${locale.code}`;
+    return `<a href="${escapeHtml(command)}" style="${style}white-space:nowrap;">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
+  }
 
   /**
    * Builds a table.
@@ -11611,17 +11948,14 @@ const DeathTrackerMod = (() => {
       escapeHtml(t(`handout.api.rows.${key}`, lang)),
     ]);
     const locales = LOCALE_DEFINITIONS.map((locale) => [
+      buildLocaleButton(locale, lang),
       escapeHtml(locale.name),
       escapeHtml(locale.nativeName || locale.name),
-      `${buildLocaleFlag(locale)}${code(locale.code)}`,
     ]);
     const { original, maintainer } = AUTHOR_LINKS;
 
     return `<div style="${STYLE.outer}${getDirectionStyle(lang)}">
-    <div style="${STYLE.header}">
-      <h1 style="${STYLE.h1}">✦ ${SCRIPT_NAME} ✦</h1>
-      <p style="${STYLE.subtitle}">${h('versionLabel')} ${SCRIPT_VERSION} • ${h('subtitle')}</p>
-    </div>
+    ${handoutHeader(SCRIPT_NAME, `${t('handout.versionLabel', lang)} ${SCRIPT_VERSION} • ${t('handout.subtitle', lang)}`)}
     ${section('overview', p('overview.body'))}
     ${section('quickStart', list(raw('quickStart.steps'), true))}
     ${section('statuses', list(raw('statuses.points')))}
@@ -11633,7 +11967,7 @@ const DeathTrackerMod = (() => {
     ${section('api', `${p('api.intro')}${table([t('handout.api.colFunction', lang), t('handout.api.colDesc', lang)], api)}`)}
     ${section('upgrading', list(raw('upgrading.points')))}
     ${section('troubleshooting', list(raw('troubleshooting.points')))}
-    ${section('languages', `${p('languages.body')}${table([t('handout.languages.colLanguage', lang), t('handout.languages.colNative', lang), t('handout.languages.colCode', lang)], locales)}`)}
+    ${section('languages', `${p('languages.body')}${p('languages.switch')}${table([t('handout.languages.colCode', lang), t('handout.languages.colLanguage', lang), t('handout.languages.colNative', lang)], locales)}`)}
     ${section(
       'credits',
       `<p style="${STYLE.p}">${h('credits.original')} ${link(original.profile, original.name)} • ${link(original.github, 'GitHub')} • ${link(original.patreon, 'Patreon')}</p>
@@ -11662,10 +11996,7 @@ const DeathTrackerMod = (() => {
       `<div style="${STYLE.section}">${escapeHtml(tr(titleKey))}</div><div style="${STYLE.desc}">${escapeHtml(tr(descKey))}</div><div>${buttons.join('')}</div>`;
 
     return `<div style="${STYLE.outer}${getDirectionStyle(lang)}">
-    <div style="${STYLE.header}">
-      <h1 style="${STYLE.h1}">✦ ${SCRIPT_NAME} ✦</h1>
-      <p style="${STYLE.subtitle}">${DECK_TITLE} • v${SCRIPT_VERSION}</p>
-    </div>
+    ${handoutHeader(SCRIPT_NAME, `${DECK_TITLE} • v${SCRIPT_VERSION}`)}
     ${group('deck.menuTitle', 'deck.menuDesc', [btn('menu', ''), btn('status', 'status all', true), btn('checkPage', 'check all', true), btn('settings', 'settings', true), btn('help', 'help', true)])}
     ${group('deck.selectedTitle', 'deck.selectedDesc', [btn('check', 'check'), btn('stable', 'stable'), btn('restore', 'restore'), btn('clear', 'clear', true)])}
     ${group('deck.roleTitle', 'deck.roleDesc', [btn('pc', 'pc'), btn('npc', 'npc'), btn('auto', 'auto', true)])}
@@ -12200,6 +12531,105 @@ const DeathTrackerMod = (() => {
     });
   }
 
+  // The welcome card (first install) and the ready card (each sandbox start,
+  // when the GM turns on "Show the ready message at load"). House pattern for
+  // every Mod: off by default; Menu, Help, Settings and Hide-at-load buttons.
+
+  /**
+   * Translates a text and turns its **bold** parts into <strong>.
+   *
+   * @param {string} key Text key.
+   * @param {string} lang Locale.
+   * @param {object} [vars] Placeholder values.
+   * @returns {string} HTML.
+   */
+  function rich(key, lang, vars) {
+    return escapeHtml(t(key, lang, vars)).replaceAll(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  }
+
+  /**
+   * Returns a button that opens the Help handout, or runs `help` when the
+   * handout is missing.
+   *
+   * @param {string} lang Locale.
+   * @returns {string} HTML anchor.
+   */
+  function helpButton(lang) {
+    const handout = findObjs({ _type: 'handout', name: HANDOUT_HELP_NAME })[0];
+    const target = handout ? `http://journal.roll20.net/handout/${handout.id}` : `${COMMAND} help`;
+    return buildSecondaryButton(t('buttons.help', lang), target);
+  }
+
+  /**
+   * Builds the ready card's body.
+   *
+   * @param {string} lang Locale.
+   * @returns {string[]} HTML parts.
+   */
+  function buildReadyBody(lang) {
+    return [
+      `<div>${rich('ready.body', lang, { version: SCRIPT_VERSION })}</div>`,
+      buildButtonGrid([
+        buildButton(t('buttons.menu', lang), COMMAND),
+        helpButton(lang),
+        buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} settings`),
+        buildSecondaryButton(t('buttons.hideReady', lang), `${COMMAND} set showReadyMessage off`),
+      ]),
+    ];
+  }
+
+  /**
+   * Builds the welcome card's body (first install only), with a line when 0.1
+   * settings were carried over and one when HealthColors shares the work.
+   *
+   * @param {string} lang Locale.
+   * @param {boolean} migrated True when 0.1 settings were carried over.
+   * @returns {string[]} HTML parts.
+   */
+  function buildWelcomeBody(lang, migrated) {
+    const lines = [rich('ready.body', lang, { version: SCRIPT_VERSION })];
+    lines.push(escapeHtml(t('messages.readyHint', lang)));
+    if (migrated) {
+      lines.push(escapeHtml(t('messages.migrated', lang)));
+    }
+    if (healthColorsShares()) {
+      lines.push(escapeHtml(t('messages.healthColors', lang)));
+    }
+    return [
+      ...lines.map((line) => `<div style="margin:2px 0">${line}</div>`),
+      buildButtonGrid([
+        buildButton(t('buttons.menu', lang), COMMAND),
+        buildButton(t('buttons.checkPage', lang), `${COMMAND} check all`),
+        helpButton(lang),
+        buildSecondaryButton(t('buttons.settings', lang), `${COMMAND} settings`),
+      ]),
+      buildNote(t('ready.hint', lang, { setting: t('settings.showReadyMessage', lang) })),
+    ];
+  }
+
+  /**
+   * Whispers the GM the welcome card on first install, or the ready card when
+   * the setting is on. Call once from the ready handler, after the handouts
+   * are made (so the Help button can open the Help handout).
+   *
+   * @param {boolean} [migrated=false] True when 0.1 settings were carried over.
+   * @returns {'welcome'|'ready'|''} Which card was sent.
+   */
+  function sendStartMessage(migrated = false) {
+    const s = getState();
+    const lang = getLang();
+    if (!s.notices.installed) {
+      s.notices.installed = true;
+      whisper(null, t('titles.menu', lang), buildWelcomeBody(lang, migrated));
+      return 'welcome';
+    }
+    if (getSettings().showReadyMessage) {
+      whisper(null, t('titles.menu', lang), buildReadyBody(lang));
+      return 'ready';
+    }
+    return '';
+  }
+
   // DeathTracker: start-up, event wiring and the public DeathTracker object.
 
   let started = false;
@@ -12279,7 +12709,7 @@ const DeathTrackerMod = (() => {
       return;
     }
     started = true;
-    const { fresh, migrated } = initialiseState();
+    const { migrated } = initialiseState();
     const s = getState();
     applyGlobalConfig();
     const lang = getLang();
@@ -12301,16 +12731,7 @@ const DeathTrackerMod = (() => {
     log(
       `-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] <=- ${sandboxNote}`
     );
-    if (fresh || migrated) {
-      const lines = [t('messages.readyHint', lang)];
-      if (migrated) {
-        lines.push(t('messages.migrated', lang));
-      }
-      if (fresh && healthColorsShares()) {
-        lines.push(t('messages.healthColors', lang));
-      }
-      whisper(null, t('titles.ready', lang), lines.map((l) => `<div>${l}</div>`).join(''));
-    }
+    sendStartMessage(migrated);
     // HealthColors before 2.5 does not read who handles what, so it may track
     // death saves as well.
     if (

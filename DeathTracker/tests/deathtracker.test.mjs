@@ -613,3 +613,86 @@ test('menus and cards render without errors', () => {
   assert.match(api.ofType('handout')[0].get('notes'), /DeathTracker/);
   assert.equal(addCharacter(api, { store: storeValue() }).character.get('name'), 'Hero');
 });
+
+test('first install gets the welcome card once; later starts are quiet until the ready message is on', () => {
+  const api = createSandbox();
+  api.ready();
+  assert.match(api.allChat(), /<strong>DeathTracker [\d.]+<\/strong> is ready/);
+  assert.match(api.allChat(), /Show the ready message at load/);
+  assert.equal(api.dtState().notices.installed, true);
+
+  const again = createSandbox({ state: api.sandbox.state });
+  again.ready();
+  assert.equal(again.allChat(), '', 'no card on a normal restart');
+
+  again.command('!deathtracker set showReadyMessage on');
+  const third = createSandbox({ state: again.sandbox.state });
+  third.ready();
+  assert.match(third.allChat(), /is ready/);
+  assert.match(third.allChat(), /!deathtracker set showReadyMessage off/);
+  assert.match(
+    third.allChat(),
+    /http:\/\/journal\.roll20\.net\/handout\//,
+    'Help opens the handout'
+  );
+});
+
+test('a game upgraded from 1.0 gets no welcome card', () => {
+  const api = createSandbox({
+    state: { DeathTracker: { schemaVersion: 1, settings: {}, notices: { useroptions: {} } } },
+  });
+  api.ready();
+  assert.equal(api.allChat(), '');
+  assert.equal(api.dtState().settings.showReadyMessage, false);
+});
+
+test('the Help handout lists languages Code first, each code a switch button', () => {
+  const api = start();
+  const help = api.ofType('handout').find((h) => h.get('name') === 'DeathTracker - Help');
+  const notes = help.get('notes');
+  assert.match(notes, /Click a code to switch to that language/);
+  assert.match(notes, /<th[^>]*>Code<\/th><th[^>]*>Language<\/th><th[^>]*>Native name<\/th>/);
+  assert.match(notes, /href="!deathtracker set language fr"/);
+  assert.doesNotMatch(notes, /✦/, 'shared header');
+  api.command('!deathtracker set language fr');
+  assert.match(help.get('notes'), /href="!deathtracker set language en-US"/);
+});
+
+test('every chat message and handout sets its own background and text colour (light and dark themes)', () => {
+  const api = createSandbox({ globals: { HealthColors: sharingHealthColors() } });
+  api.ready();
+  const { token } = addPc(api);
+  const goblin = addNpc(api);
+  api.setHp(goblin, 0);
+  api.setHp(token, 0);
+  for (const cmd of [
+    '',
+    'status all',
+    'settings',
+    'markers',
+    'help',
+    'check',
+    'set hpBar 9',
+    'nosuch',
+    'set showReadyMessage on',
+  ]) {
+    api.command(`!deathtracker ${cmd}`.trim(), [token]);
+  }
+  const html = api.chat.map((c) => c.text.replace(/^\/w (gm|"[^"]*") /, ''));
+  for (const h of api.ofType('handout')) {
+    html.push(h.get('notes'));
+  }
+  assert.ok(html.length > 10);
+  for (const text of html) {
+    const first = /^\s*<(div|table)\b[^>]*style="([^"]*)"/.exec(text);
+    assert.ok(first, `starts with a styled box: ${text.slice(0, 80)}`);
+    assert.match(first[2], /background(-color)?:/, text.slice(0, 120));
+    assert.match(first[2], /(^|;)color:/, text.slice(0, 120));
+  }
+  // Every link and button sets its own colour.
+  for (const text of html) {
+    for (const a of text.match(/<a\b[^>]*>/g) || []) {
+      assert.match(a, /style="([^"]*;)?color:/, a);
+    }
+  }
+});

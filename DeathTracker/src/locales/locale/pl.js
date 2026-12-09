@@ -1,4 +1,8 @@
 export default {
+  ready: {
+    body: '**DeathTracker {version}** jest gotowy.',
+    hint: 'Aby przy każdym uruchomieniu piaskownicy API widzieć krótką kartę gotowości, włącz „{setting}” w Ustawieniach.',
+  },
   titles: {
     ready: 'DeathTracker jest gotowy.',
     menu: 'DeathTracker',
@@ -70,6 +74,7 @@ export default {
     hcNote: 'HealthColors jest zainstalowany.',
   },
   buttons: {
+    hideReady: 'Ukryj przy wczytaniu',
     menu: 'Menu',
     status: 'Stan',
     checkPage: 'Sprawdź stronę',
@@ -107,6 +112,7 @@ export default {
     general: 'Ogólne',
   },
   settings: {
+    showReadyMessage: 'Pokazuj komunikat gotowości przy wczytaniu',
     deathSavesBy: 'Rzuty przed śmiercią i znaczniki przy 0 PW',
     coloursBy: 'Kolory zdrowia',
     effectsBy: 'Efekty obrażeń i leczenia',
@@ -250,6 +256,8 @@ export default {
       colKey: 'Ustawienie',
       colDesc: 'Co robi',
       rows: {
+        showReadyMessage:
+          'Przy każdym uruchomieniu piaskownicy API szepcze MG krótką kartę z przyciskami Menu, Pomoc i Ustawienia.',
         deathSavesBy:
           'Kto śledzi rzuty przed śmiercią i nakłada znaczniki umierania, stabilności i śmierci: DeathTracker, HealthColors lub off. Wspólne z HealthColors.',
         coloursBy:
@@ -325,6 +333,7 @@ export default {
     languages: {
       heading: 'Języki',
       body: 'Ustaw język poleceniem !deathtracker set language <kod>.',
+      switch: 'Kliknij kod, aby przełączyć na ten język.',
       colLanguage: 'Język',
       colNative: 'Nazwa rodzima',
       colCode: 'Kod',

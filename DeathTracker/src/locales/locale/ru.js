@@ -1,4 +1,8 @@
 export default {
+  ready: {
+    body: '**DeathTracker {version}** готов.',
+    hint: 'Чтобы при каждом запуске песочницы API видеть короткую карточку готовности, включите «{setting}» в Настройках.',
+  },
   titles: {
     ready: 'DeathTracker готов.',
     menu: 'DeathTracker',
@@ -70,6 +74,7 @@ export default {
     hcNote: 'Установлен HealthColors.',
   },
   buttons: {
+    hideReady: 'Скрыть при загрузке',
     menu: 'Меню',
     status: 'Состояние',
     checkPage: 'Проверить страницу',
@@ -107,6 +112,7 @@ export default {
     general: 'Общие',
   },
   settings: {
+    showReadyMessage: 'Показывать сообщение о готовности при загрузке',
     deathSavesBy: 'Спасброски и маркеры 0 хитов',
     coloursBy: 'Цвета здоровья',
     effectsBy: 'Эффекты урона и лечения',
@@ -248,6 +254,8 @@ export default {
       colKey: 'Настройка',
       colDesc: 'Что делает',
       rows: {
+        showReadyMessage:
+          'При каждом запуске песочницы API шепчет ведущему короткую карточку с кнопками Меню, Справка и Настройки.',
         deathSavesBy:
           'Кто отслеживает спасброски от смерти и ставит маркеры «При смерти», «Стабилен» и «Мёртв»: DeathTracker, HealthColors или никто. Общая с HealthColors.',
         coloursBy:
@@ -322,6 +330,7 @@ export default {
     languages: {
       heading: 'Языки',
       body: 'Выберите язык командой !deathtracker set language <code>.',
+      switch: 'Нажмите на код, чтобы переключиться на этот язык.',
       colLanguage: 'Язык',
       colNative: 'Самоназвание',
       colCode: 'Код',

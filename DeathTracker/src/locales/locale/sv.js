@@ -1,4 +1,8 @@
 export default {
+  ready: {
+    body: '**DeathTracker {version}** är redo.',
+    hint: 'Slå på "{setting}" under Inställningar för att se ett kort klar-kort varje gång API-sandlådan startar.',
+  },
   titles: {
     ready: 'DeathTracker är redo.',
     menu: 'DeathTracker',
@@ -70,6 +74,7 @@ export default {
     hcNote: 'HealthColors är installerat.',
   },
   buttons: {
+    hideReady: 'Dölj vid laddning',
     menu: 'Meny',
     status: 'Status',
     checkPage: 'Kontrollera sidan',
@@ -107,6 +112,7 @@ export default {
     general: 'Allmänt',
   },
   settings: {
+    showReadyMessage: 'Visa klar-meddelandet vid laddning',
     deathSavesBy: 'Dödsräddningsslag och markörer vid 0 TP',
     coloursBy: 'Hälsofärger',
     effectsBy: 'Skade- och läkeeffekter',
@@ -248,6 +254,8 @@ export default {
       colKey: 'Inställning',
       colDesc: 'Vad den gör',
       rows: {
+        showReadyMessage:
+          'Viskar ett kort kort med knapparna Meny, Hjälp och Inställningar till SL varje gång API-sandlådan startar.',
         deathSavesBy:
           'Vem som följer dödsräddningsslag och sätter markörerna för döende, stabil och död: DeathTracker, HealthColors eller av. Delas med HealthColors.',
         coloursBy:
@@ -321,6 +329,7 @@ export default {
     languages: {
       heading: 'Språk',
       body: 'Ställ in språket med !deathtracker set language <kod>.',
+      switch: 'Klicka på en kod för att byta till det språket.',
       colLanguage: 'Språk',
       colNative: 'Eget namn',
       colCode: 'Kod',

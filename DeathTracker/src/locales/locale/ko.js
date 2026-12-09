@@ -1,4 +1,8 @@
 export default {
+  ready: {
+    body: '**DeathTracker {version}** 준비 완료.',
+    hint: 'API 샌드박스가 시작될 때마다 짧은 준비 카드를 보려면 설정에서 "{setting}"을(를) 켜세요.',
+  },
   titles: {
     ready: 'DeathTracker가 준비되었습니다.',
     menu: 'DeathTracker',
@@ -70,6 +74,7 @@ export default {
     hcNote: 'HealthColors가 설치되어 있습니다.',
   },
   buttons: {
+    hideReady: '불러올 때 숨기기',
     menu: '메뉴',
     status: '상태',
     checkPage: '페이지 확인',
@@ -107,6 +112,7 @@ export default {
     general: '일반',
   },
   settings: {
+    showReadyMessage: '불러올 때 준비 메시지 표시',
     deathSavesBy: '죽음 내성 굴림과 0 HP 마커',
     coloursBy: '히트 포인트 색상',
     effectsBy: '피해와 치유 효과',
@@ -247,6 +253,8 @@ export default {
       colKey: '설정',
       colDesc: '기능',
       rows: {
+        showReadyMessage:
+          'API 샌드박스가 시작될 때마다 메뉴, 도움말, 설정 버튼이 있는 짧은 카드를 GM에게 귓속말로 보냅니다.',
         deathSavesBy:
           '죽음 내성 굴림을 추적하고 빈사, 안정, 사망 마커를 붙일 Mod: DeathTracker, HealthColors 또는 off. HealthColors와 공유됩니다.',
         coloursBy:
@@ -318,6 +326,7 @@ export default {
     languages: {
       heading: '언어',
       body: '!deathtracker set language <code>로 언어를 설정합니다.',
+      switch: '코드를 클릭하면 그 언어로 바뀝니다.',
       colLanguage: '언어',
       colNative: '현지어 이름',
       colCode: '코드',

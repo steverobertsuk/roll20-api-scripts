@@ -1,4 +1,8 @@
 export default {
+  ready: {
+    body: '**DeathTracker {version}** está listo.',
+    hint: 'Para ver una tarjeta breve cada vez que se inicie el sandbox de la API, activa «{setting}» en Ajustes.',
+  },
   titles: {
     ready: 'DeathTracker está listo.',
     menu: 'DeathTracker',
@@ -70,6 +74,7 @@ export default {
     hcNote: 'HealthColors está instalado.',
   },
   buttons: {
+    hideReady: 'Ocultar al cargar',
     menu: 'Menú',
     status: 'Estado',
     checkPage: 'Comprobar página',
@@ -107,6 +112,7 @@ export default {
     general: 'General',
   },
   settings: {
+    showReadyMessage: 'Mostrar el mensaje de listo al cargar',
     deathSavesBy: 'Salvaciones y marcadores a 0 PG',
     coloursBy: 'Colores de salud',
     effectsBy: 'Efectos de daño y curación',
@@ -250,6 +256,8 @@ export default {
       colKey: 'Ajuste',
       colDesc: 'Qué hace',
       rows: {
+        showReadyMessage:
+          'Susurra al DJ una tarjeta breve con los botones Menú, Ayuda y Ajustes cada vez que se inicia el sandbox de la API.',
         deathSavesBy:
           'Quién lleva las salvaciones de muerte y pone los marcadores de moribundo, estable y muerto: DeathTracker, HealthColors u off. Compartido con HealthColors.',
         coloursBy:
@@ -324,6 +332,7 @@ export default {
     languages: {
       heading: 'Idiomas',
       body: 'Elige el idioma con !deathtracker set language <code>.',
+      switch: 'Haz clic en un código para cambiar a ese idioma.',
       colLanguage: 'Idioma',
       colNative: 'Nombre nativo',
       colCode: 'Código',

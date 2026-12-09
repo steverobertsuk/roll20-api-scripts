@@ -1,4 +1,8 @@
 export default {
+  ready: {
+    body: 'Το **DeathTracker {version}** είναι έτοιμο.',
+    hint: 'Για να βλέπετε μια σύντομη κάρτα ετοιμότητας κάθε φορά που ξεκινά το sandbox του API, ενεργοποιήστε το «{setting}» στις Ρυθμίσεις.',
+  },
   titles: {
     ready: 'Το DeathTracker είναι έτοιμο.',
     menu: 'DeathTracker',
@@ -70,6 +74,7 @@ export default {
     hcNote: 'Το HealthColors είναι εγκατεστημένο.',
   },
   buttons: {
+    hideReady: 'Απόκρυψη κατά τη φόρτωση',
     menu: 'Μενού',
     status: 'Κατάσταση',
     checkPage: 'Έλεγχος σελίδας',
@@ -107,6 +112,7 @@ export default {
     general: 'Γενικά',
   },
   settings: {
+    showReadyMessage: 'Εμφάνιση μηνύματος ετοιμότητας κατά τη φόρτωση',
     deathSavesBy: 'Ρίψεις διάσωσης και δείκτες 0 ΠΖ',
     coloursBy: 'Χρώματα υγείας',
     effectsBy: 'Εφέ τραυματισμού και θεραπείας',
@@ -251,6 +257,8 @@ export default {
       colKey: 'Ρύθμιση',
       colDesc: 'Τι κάνει',
       rows: {
+        showReadyMessage:
+          'Ψιθυρίζει στον ΑΠ μια σύντομη κάρτα με τα κουμπιά Μενού, Βοήθεια και Ρυθμίσεις κάθε φορά που ξεκινά το sandbox του API.',
         deathSavesBy:
           'Ποιος παρακολουθεί τις ρίψεις διάσωσης θανάτου και βάζει τους δείκτες ετοιμοθάνατου, σταθερού και νεκρού: DeathTracker, HealthColors ή off. Κοινή με το HealthColors.',
         coloursBy:
@@ -325,6 +333,7 @@ export default {
     languages: {
       heading: 'Γλώσσες',
       body: 'Ορίστε τη γλώσσα με !deathtracker set language <code>.',
+      switch: 'Κάντε κλικ σε έναν κωδικό για να αλλάξετε σε εκείνη τη γλώσσα.',
       colLanguage: 'Γλώσσα',
       colNative: 'Εγχώρια ονομασία',
       colCode: 'Κωδικός',

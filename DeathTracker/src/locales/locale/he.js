@@ -1,4 +1,8 @@
 export default {
+  ready: {
+    body: '**DeathTracker {version}** מוכן.',
+    hint: 'כדי לראות כרטיס "מוכן" קצר בכל הפעלה של ארגז החול של ה-API, הפעילו את "{setting}" בהגדרות.',
+  },
   titles: {
     ready: 'DeathTracker מוכן.',
     menu: 'DeathTracker',
@@ -70,6 +74,7 @@ export default {
     hcNote: 'HealthColors מותקן.',
   },
   buttons: {
+    hideReady: 'הסתר בטעינה',
     menu: 'תפריט',
     status: 'מצב',
     checkPage: 'בדיקת העמוד',
@@ -107,6 +112,7 @@ export default {
     general: 'כללי',
   },
   settings: {
+    showReadyMessage: 'הצג את הודעת המוכנות בטעינה',
     deathSavesBy: 'הטלות הצלה וסמנים ב-0 HP',
     coloursBy: 'צבעי בריאות',
     effectsBy: 'אפקטי פגיעה וריפוי',
@@ -247,6 +253,8 @@ export default {
       colKey: 'הגדרה',
       colDesc: 'מה היא עושה',
       rows: {
+        showReadyMessage:
+          'לוחש למנחה כרטיס קצר עם הכפתורים תפריט, עזרה והגדרות בכל הפעלה של ארגז החול של ה-API.',
         deathSavesBy:
           'מי עוקב אחר הטלות הצלה מפני מוות ומציב את סמני הגוסס, היציב והמת: DeathTracker, HealthColors או off. משותף עם HealthColors.',
         coloursBy:
@@ -315,6 +323,7 @@ export default {
     languages: {
       heading: 'שפות',
       body: 'הגדירו את השפה עם !deathtracker set language <code>.',
+      switch: 'לחצו על קוד כדי לעבור לשפה זו.',
       colLanguage: 'שפה',
       colNative: 'שם בשפת המקור',
       colCode: 'קוד',

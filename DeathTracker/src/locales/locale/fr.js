@@ -1,4 +1,8 @@
 export default {
+  ready: {
+    body: '**DeathTracker {version}** est prêt.',
+    hint: "Pour voir une courte carte « prêt » à chaque démarrage du bac à sable de l'API, activez « {setting} » dans les Paramètres.",
+  },
   titles: {
     ready: 'DeathTracker est prêt.',
     menu: 'DeathTracker',
@@ -71,6 +75,7 @@ export default {
     hcNote: 'HealthColors est installé.',
   },
   buttons: {
+    hideReady: 'Masquer au chargement',
     menu: 'Menu',
     status: 'État',
     checkPage: 'Vérifier la page',
@@ -108,6 +113,7 @@ export default {
     general: 'Général',
   },
   settings: {
+    showReadyMessage: 'Afficher le message « prêt » au chargement',
     deathSavesBy: 'Jets contre la mort et marqueurs à 0 PV',
     coloursBy: 'Couleurs de santé',
     effectsBy: 'Effets de blessure et de soin',
@@ -252,6 +258,8 @@ export default {
       colKey: 'Paramètre',
       colDesc: 'Ce qu’il fait',
       rows: {
+        showReadyMessage:
+          "Chuchote au MJ une courte carte avec les boutons Menu, Aide et Paramètres à chaque démarrage du bac à sable de l'API.",
         deathSavesBy:
           'Qui suit les jets contre la mort et pose les marqueurs Mourant, Stable et Mort : DeathTracker, HealthColors ou off. Partagé avec HealthColors.',
         coloursBy:
@@ -328,6 +336,7 @@ export default {
     languages: {
       heading: 'Langues',
       body: 'Choisissez la langue avec !deathtracker set language <code>.',
+      switch: 'Cliquez sur un code pour passer à cette langue.',
       colLanguage: 'Langue',
       colNative: 'Nom natif',
       colCode: 'Code',

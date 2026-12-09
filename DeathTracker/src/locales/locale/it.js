@@ -1,4 +1,8 @@
 export default {
+  ready: {
+    body: '**DeathTracker {version}** è pronto.',
+    hint: "Per vedere una breve scheda di avvio ogni volta che parte la sandbox dell'API, attiva «{setting}» nelle Impostazioni.",
+  },
   titles: {
     ready: 'DeathTracker è pronto.',
     menu: 'DeathTracker',
@@ -71,6 +75,7 @@ export default {
     hcNote: 'HealthColors è installato.',
   },
   buttons: {
+    hideReady: 'Nascondi al caricamento',
     menu: 'Menu',
     status: 'Stato',
     checkPage: 'Controlla pagina',
@@ -108,6 +113,7 @@ export default {
     general: 'Generale',
   },
   settings: {
+    showReadyMessage: 'Mostra il messaggio di pronto al caricamento',
     deathSavesBy: 'Tiri contro morte e segnalini a 0 PF',
     coloursBy: 'Colori della salute',
     effectsBy: 'Effetti di ferita e cura',
@@ -250,6 +256,8 @@ export default {
       colKey: 'Impostazione',
       colDesc: 'Cosa fa',
       rows: {
+        showReadyMessage:
+          "Sussurra al GM una breve scheda con i pulsanti Menu, Aiuto e Impostazioni ogni volta che parte la sandbox dell'API.",
         deathSavesBy:
           'Chi tiene traccia dei tiri contro morte e mette i segnalini di morente, stabile e morto: DeathTracker, HealthColors o off. Condiviso con HealthColors.',
         coloursBy:
@@ -326,6 +334,7 @@ export default {
     languages: {
       heading: 'Lingue',
       body: 'Imposta la lingua con !deathtracker set language <code>.',
+      switch: 'Fai clic su un codice per passare a quella lingua.',
       colLanguage: 'Lingua',
       colNative: 'Nome originale',
       colCode: 'Codice',

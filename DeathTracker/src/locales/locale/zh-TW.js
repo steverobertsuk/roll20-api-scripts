@@ -1,4 +1,8 @@
 export default {
+  ready: {
+    body: '**DeathTracker {version}** 已就緒。',
+    hint: '若要在每次 API 沙盒啟動時看到簡短的就緒卡片，請在設定中開啟「{setting}」。',
+  },
   titles: {
     ready: 'DeathTracker 已就緒。',
     menu: 'DeathTracker',
@@ -68,6 +72,7 @@ export default {
     hcNote: '已安裝 HealthColors。',
   },
   buttons: {
+    hideReady: '載入時隱藏',
     menu: '選單',
     status: '狀態',
     checkPage: '檢查頁面',
@@ -105,6 +110,7 @@ export default {
     general: '一般',
   },
   settings: {
+    showReadyMessage: '載入時顯示就緒訊息',
     deathSavesBy: '死亡豁免與 0 生命值標記',
     coloursBy: '生命值顏色',
     effectsBy: '受傷與治療特效',
@@ -243,6 +249,7 @@ export default {
       colKey: '設定',
       colDesc: '功能',
       rows: {
+        showReadyMessage: '每次 API 沙盒啟動時，向 GM 密語一張附有選單、說明和設定按鈕的簡短卡片。',
         deathSavesBy:
           '由誰追蹤死亡豁免檢定並設定瀕死、穩定與死亡標記：DeathTracker、HealthColors 或關閉。與 HealthColors 共用。',
         coloursBy:
@@ -311,6 +318,7 @@ export default {
     languages: {
       heading: '語言',
       body: '用 !deathtracker set language <code> 設定語言。',
+      switch: '點選代碼即可切換到該語言。',
       colLanguage: '語言',
       colNative: '原文名稱',
       colCode: '代碼',

@@ -42,7 +42,7 @@ export function createDefaultState() {
     tokens: {},
     // GM choices of PC or NPC, by character ID (or token ID for tokens with no character).
     roles: {},
-    notices: { useroptions: {}, healthColors: false, migrated: false },
+    notices: { useroptions: {}, healthColors: false, migrated: false, installed: false },
   };
 }
 
@@ -165,6 +165,10 @@ export function migrateState(raw, legacy) {
     roles: {},
     notices: { ...base.notices, ...(isRecord(raw.notices) ? raw.notices : {}) },
   };
+  // A game that already has 1.0 state is not a new install: no welcome card.
+  if (!isRecord(raw.notices) || raw.notices.installed !== false) {
+    clean.notices.installed = true;
+  }
   for (const [id, rec] of Object.entries(isRecord(raw.tokens) ? raw.tokens : {})) {
     clean.tokens[id] = cleanRecord(rec);
   }

@@ -1,4 +1,8 @@
 export default {
+  ready: {
+    body: '**DeathTracker {version}** の準備ができました。',
+    hint: 'API サンドボックスが起動するたびに短い準備完了カードを表示するには、設定で「{setting}」をオンにしてください。',
+  },
   titles: {
     ready: 'DeathTracker の準備ができました。',
     menu: 'DeathTracker',
@@ -70,6 +74,7 @@ export default {
     hcNote: 'HealthColors が導入されています。',
   },
   buttons: {
+    hideReady: '読み込み時に隠す',
     menu: 'メニュー',
     status: '状態',
     checkPage: 'ページを確認',
@@ -107,6 +112,7 @@ export default {
     general: '一般',
   },
   settings: {
+    showReadyMessage: '読み込み時に準備完了メッセージを表示',
     deathSavesBy: '死亡セーヴと HP 0 のマーカー',
     coloursBy: 'HP に応じた色付け',
     effectsBy: 'ダメージと回復のエフェクト',
@@ -247,6 +253,8 @@ export default {
       colKey: '設定',
       colDesc: '内容',
       rows: {
+        showReadyMessage:
+          'API サンドボックスが起動するたびに、メニュー・ヘルプ・設定ボタン付きの短いカードを GM にささやきます。',
         deathSavesBy:
           '死亡セーヴを記録し、瀕死・安定状態・死亡のマーカーを付ける Mod: DeathTracker、HealthColors、off。HealthColors と共有します。',
         coloursBy:
@@ -319,6 +327,7 @@ export default {
     languages: {
       heading: '言語',
       body: '!deathtracker set language <code> で言語を設定します。',
+      switch: 'コードをクリックするとその言語に切り替わります。',
       colLanguage: '言語',
       colNative: '現地語名',
       colCode: 'コード',

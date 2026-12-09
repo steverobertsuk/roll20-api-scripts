@@ -1,4 +1,8 @@
 export default {
+  ready: {
+    body: '**DeathTracker {version}** je připraven.',
+    hint: 'Chcete-li při každém spuštění sandboxu API vidět krátkou kartu připravenosti, zapněte v Nastavení „{setting}“.',
+  },
   titles: {
     ready: 'DeathTracker je připraven.',
     menu: 'DeathTracker',
@@ -70,6 +74,7 @@ export default {
     hcNote: 'HealthColors je nainstalován.',
   },
   buttons: {
+    hideReady: 'Skrýt při načtení',
     menu: 'Nabídka',
     status: 'Stav',
     checkPage: 'Zkontrolovat stránku',
@@ -107,6 +112,7 @@ export default {
     general: 'Obecné',
   },
   settings: {
+    showReadyMessage: 'Zobrazit zprávu o připravenosti při načtení',
     deathSavesBy: 'Hody proti smrti a značky při 0 životech',
     coloursBy: 'Barvy zdraví',
     effectsBy: 'Efekty zranění a léčení',
@@ -247,6 +253,8 @@ export default {
       colKey: 'Nastavení',
       colDesc: 'Co dělá',
       rows: {
+        showReadyMessage:
+          'Při každém spuštění sandboxu API pošle PJ šeptem krátkou kartu s tlačítky Nabídka, Nápověda a Nastavení.',
         deathSavesBy:
           'Kdo sleduje hody proti smrti a nastavuje značky umírání, stabilizace a smrti: DeathTracker, HealthColors nebo off. Sdíleno s HealthColors.',
         coloursBy:
@@ -319,6 +327,7 @@ export default {
     languages: {
       heading: 'Jazyky',
       body: 'Nastavte jazyk příkazem !deathtracker set language <kód>.',
+      switch: 'Kliknutím na kód přepnete na daný jazyk.',
       colLanguage: 'Jazyk',
       colNative: 'Původní název',
       colCode: 'Kód',

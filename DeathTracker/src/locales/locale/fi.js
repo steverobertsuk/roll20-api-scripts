@@ -1,4 +1,8 @@
 export default {
+  ready: {
+    body: '**DeathTracker {version}** on valmis.',
+    hint: 'Jos haluat nähdä lyhyen valmis-kortin aina, kun API-hiekkalaatikko käynnistyy, ota asetus ”{setting}” käyttöön Asetuksissa.',
+  },
   titles: {
     ready: 'DeathTracker on valmis.',
     menu: 'DeathTracker',
@@ -71,6 +75,7 @@ export default {
     hcNote: 'HealthColors on asennettu.',
   },
   buttons: {
+    hideReady: 'Piilota latauksessa',
     menu: 'Valikko',
     status: 'Tila',
     checkPage: 'Tarkista sivu',
@@ -108,6 +113,7 @@ export default {
     general: 'Yleiset',
   },
   settings: {
+    showReadyMessage: 'Näytä valmis-viesti latauksessa',
     deathSavesBy: 'Pelastusheitot ja 0 OP:n merkit',
     coloursBy: 'Terveysvärit',
     effectsBy: 'Vahinko- ja parannustehosteet',
@@ -249,6 +255,8 @@ export default {
       colKey: 'Asetus',
       colDesc: 'Mitä se tekee',
       rows: {
+        showReadyMessage:
+          'Kuiskaa pelinjohtajalle lyhyen kortin Valikko-, Ohje- ja Asetukset-painikkeineen aina, kun API-hiekkalaatikko käynnistyy.',
         deathSavesBy:
           'Kuka seuraa kuolemanpelastusheittoja ja asettaa kuolevan, vakaan ja kuolleen merkit: DeathTracker, HealthColors tai off. Yhteinen HealthColorsin kanssa.',
         coloursBy:
@@ -324,6 +332,7 @@ export default {
     languages: {
       heading: 'Kielet',
       body: 'Aseta kieli komennolla !deathtracker set language <koodi>.',
+      switch: 'Napsauta koodia vaihtaaksesi siihen kieleen.',
       colLanguage: 'Kieli',
       colNative: 'Oma nimi',
       colCode: 'Koodi',

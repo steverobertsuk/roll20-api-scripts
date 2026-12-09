@@ -1,4 +1,8 @@
 export default {
+  ready: {
+    body: '**DeathTracker {version}** està a punt.',
+    hint: "Per veure una targeta breu cada vegada que s'inicia el sandbox de l'API, activa «{setting}» a Configuració.",
+  },
   titles: {
     ready: 'DeathTracker està a punt.',
     menu: 'DeathTracker',
@@ -70,6 +74,7 @@ export default {
     hcNote: 'HealthColors està instal·lat.',
   },
   buttons: {
+    hideReady: 'Amaga en carregar',
     menu: 'Menú',
     status: 'Estat',
     checkPage: 'Comprova la pàgina',
@@ -107,6 +112,7 @@ export default {
     general: 'General',
   },
   settings: {
+    showReadyMessage: 'Mostra el missatge de preparat en carregar',
     deathSavesBy: 'Salvacions i marcadors a 0 PC',
     coloursBy: 'Colors de salut',
     effectsBy: 'Efectes de ferida i curació',
@@ -250,6 +256,8 @@ export default {
       colKey: 'Opció',
       colDesc: 'Què fa',
       rows: {
+        showReadyMessage:
+          "Xiuxiueja al DJ una targeta breu amb els botons Menú, Ajuda i Configuració cada vegada que s'inicia el sandbox de l'API.",
         deathSavesBy:
           'Qui porta les salvacions contra la mort i posa els marcadors de moribund, estable i mort: DeathTracker, HealthColors o off. Compartit amb HealthColors.',
         coloursBy:
@@ -323,6 +331,7 @@ export default {
     languages: {
       heading: 'Idiomes',
       body: 'Tria l’idioma amb !deathtracker set language <code>.',
+      switch: 'Fes clic en un codi per canviar a aquella llengua.',
       colLanguage: 'Idioma',
       colNative: 'Nom original',
       colCode: 'Codi',
