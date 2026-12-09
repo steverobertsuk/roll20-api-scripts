@@ -23,14 +23,14 @@ Scope notes:
 
 ### Metadata and Config
 
-| File                | Purpose                                                                            |
-| ------------------- | ---------------------------------------------------------------------------------- |
-| `.gitattributes`    | Repository-local line-ending policy for generated and source text files.           |
-| `.gitignore`        | Ignore rules for local build artifacts and dependencies.                           |
-| `script.json`       | Roll20 One-Click metadata: script version, options, permissions, and dependencies. |
-| `package.json`      | NPM metadata and scripts (`prebuild`, `build`, `watch`, `format`, `set-version`).  |
-| `package-lock.json` | Locked dependency graph for reproducible installs.                                 |
-| `rollup.config.js`  | Build config for bundling, metadata injection, and generated output formatting.    |
+| File                | Purpose                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `.gitattributes`    | Repository-local line-ending policy for generated and source text files.                                            |
+| `.gitignore`        | Ignore rules for local build artifacts and dependencies.                                                            |
+| `script.json`       | Roll20 One-Click metadata: script version, options, permissions, and dependencies.                                  |
+| `package.json`      | NPM metadata and scripts (`build`, `set-version`, `watch`, `test`, `format`, `sync-locales`, `regenerate-locales`). |
+| `package-lock.json` | Locked dependency graph for reproducible installs.                                                                  |
+| `rollup.config.js`  | Build config for bundling, metadata injection, and generated output formatting.                                     |
 
 ### Scripts
 
@@ -42,13 +42,13 @@ Scope notes:
 
 ## Build Scripts
 
-| File                                | Purpose                                                                                         |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `scripts/build.mjs`                 | Build runner that executes Rollup and writes root plus versioned output artifacts.              |
-| `scripts/bump-version.mjs`          | Version helper that either auto-bumps the trailing numeric segment or sets an explicit version. |
-| `scripts/add-saved-locale-keys.mjs` | Migration/helper script used to seed saved-effects translation keys across locale files.        |
-| `scripts/fix-applied-by-value.mjs`  | Follow-up helper script used to repair locale rows after scripted translation-key insertion.    |
-| `scripts/sync-locales.mjs`          | Locale parity/pruning tool for keeping translated files aligned with the English source.        |
+| File                                | Purpose                                                                                                                    |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/build.mjs`                 | Build runner: bumps or sets the version (unless `--no-bump`), runs Rollup and writes root plus versioned output artifacts. |
+| `scripts/bump-version.mjs`          | Version helper that either auto-bumps the trailing numeric segment or sets an explicit version.                            |
+| `scripts/add-saved-locale-keys.mjs` | Migration/helper script used to seed saved-effects translation keys across locale files.                                   |
+| `scripts/fix-applied-by-value.mjs`  | Follow-up helper script used to repair locale rows after scripted translation-key insertion.                               |
+| `scripts/sync-locales.mjs`          | Locale parity/pruning tool for keeping translated files aligned with the English source.                                   |
 
 ## Source Modules (`src`)
 

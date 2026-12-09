@@ -45,17 +45,16 @@ One-time build:
 npm run build
 ```
 
-Each `npm run build` automatically increments the trailing numeric segment of the version in `script.json` before bundling (e.g. `1.1.0.beta-3.5` → `1.1.0.beta-3.6`). To build without bumping the version, invoke the build script directly:
+Each `npm run build` increments the trailing number of the version in `script.json` before bundling (e.g. `1.4.0` → `1.4.1`) and puts the old version at the front of `previousversions`. To build without changing the version (for example while a version is unreleased):
 
 ```bash
-node scripts/build.mjs
+npm run build -- --no-bump
 ```
 
-To set a specific version before building:
+To set a specific version and build:
 
 ```bash
-npm run set-version -- 1.1.0
-node scripts/build.mjs
+npm run build -- 1.5.0
 ```
 
 Watch mode:
@@ -167,10 +166,9 @@ Handles all `--saved` sub-commands and the GM reminder system.
 
 If behavior changes for a release:
 
-1. Set the target version: `npm run set-version -- <version>` (updates `script.json` and `package.json` together).
-2. Update `CHANGELOG.md`.
-3. Run `node scripts/build.mjs` (bypasses the auto-bump so the version you set is used).
-4. Confirm output appears in the new version folder.
+1. Update `CHANGELOG.md`.
+2. Run `npm run build -- <version>` (sets `script.json` and `package.json` together, then builds). Use `npm run build -- --no-bump` for later builds of the same version.
+3. Confirm output appears in the new version folder.
 
 ## Source File Guide
 
