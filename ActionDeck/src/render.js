@@ -45,17 +45,20 @@ const DECK_BUTTON = [
   'font-size:0.9em',
 ].join(';');
 
+// Roll20's handout styles draw a frame round every table and cell unless the
+// style says border:none, so the deck's table and cells set it before their
+// own row divider.
 const STYLE = {
   outer: `background:${COLOR_CARD_BG_BOTTOM};color:${COLOR_TEXT};padding:12px 14px;border:1px solid ${COLOR_BORDER};border-radius:6px;font-family:Arial,sans-serif;line-height:1.5;`,
   header: `background:${COLOR_HEADER_BG};padding:10px;border-radius:4px;text-align:center;border-bottom:3px solid ${COLOR_ACCENT};margin-bottom:10px;`,
   h1: `color:${COLOR_HEADER_TEXT};margin:0;font-size:1.6em;letter-spacing:0.05em;`,
   subtitle: `color:${COLOR_MUTED};margin:4px 0 0 0;font-size:0.85em;`,
   section: `background:${COLOR_HEADER_BG};color:${COLOR_ACCENT};padding:4px 8px;font-variant:small-caps;font-weight:bold;letter-spacing:0.05em;border-left:3px solid ${COLOR_ACCENT};margin:12px 0 4px 0;`,
-  table: 'width:100%;border-collapse:collapse;',
-  name: `color:${COLOR_TEXT};padding:4px 6px;border-bottom:1px solid ${COLOR_BORDER};font-weight:bold;`,
-  stale: `color:${COLOR_MUTED};padding:4px 6px;border-bottom:1px solid ${COLOR_BORDER};text-decoration:line-through;`,
+  table: 'width:100%;border-collapse:collapse;border:none;',
+  name: `color:${COLOR_TEXT};padding:4px 6px;border:none;border-bottom:1px solid ${COLOR_BORDER};font-weight:bold;`,
+  stale: `color:${COLOR_MUTED};padding:4px 6px;border:none;border-bottom:1px solid ${COLOR_BORDER};text-decoration:line-through;`,
   detail: `color:${COLOR_MUTED};font-size:0.85em;font-weight:normal;margin-left:6px;`,
-  buttons: `padding:4px 6px;border-bottom:1px solid ${COLOR_BORDER};text-align:right;white-space:nowrap;`,
+  buttons: `padding:4px 6px;border:none;border-bottom:1px solid ${COLOR_BORDER};text-align:right;white-space:nowrap;`,
   // The count between a counter's buttons takes the width of a button, so the
   // buttons around it stay in their columns.
   value: `display:inline-block;width:4.3em;text-align:center;vertical-align:middle;color:${COLOR_HEADER_TEXT};font-weight:bold;font-size:1.1em;margin:0 2px;`,

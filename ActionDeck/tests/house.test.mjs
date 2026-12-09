@@ -121,12 +121,16 @@ test('the Languages table starts with the code, which switches the language', ()
 test('buttons are the same size and line up in cards and handouts', () => {
   const api = start();
   createDeck(api);
-  // The table cell draws each button (Blood and Honor's method), so a cell's
-  // style carries the button's background, height and width.
+  // Each button is a one-cell table of a set height (Blood and Honor's method)
+  // inside a cell of a fixed width, all without Roll20's handout frame.
   const buttonCells = (html) =>
-    [...html.matchAll(/<td(?: colspan="\d+")? style="(background:[^"]*)"><a /g)].map((m) => ({
-      height: /height:([^;"]+)/.exec(m[1])?.[1],
-      width: /width:([^;"]+)/.exec(m[1])?.[1],
+    [
+      ...html.matchAll(
+        /<td(?: colspan="\d+")? style="padding:0;border:none;vertical-align:middle(?:;width:([^"]+))?"><table style="[^"]*border:none"><tr><td style="(background:[^"]*)"><a /g
+      ),
+    ].map((m) => ({
+      height: /height:([^;"]+)/.exec(m[2])?.[1],
+      width: m[1],
     }));
   // Settings: one fixed-width column, every button one height worked out
   // once for the card, and long values wrapped, never cut short.

@@ -36,7 +36,7 @@ const STYLE = {
   h2: `color:${COLOR_ACCENT};border-bottom:1px solid ${COLOR_BORDER};padding-bottom:3px;margin:18px 0 8px 0;font-size:1.25em;`,
   p: `color:${COLOR_TEXT};margin:6px 0;`,
   li: `color:${COLOR_TEXT};margin:3px 0;`,
-  table: 'width:100%;border-collapse:collapse;margin:6px 0;font-size:0.92em;',
+  table: 'width:100%;border-collapse:collapse;border:none;margin:6px 0;font-size:0.92em;',
   th: `background:${COLOR_HEADER_BG};color:${COLOR_HEADER_TEXT};padding:5px 8px;text-align:left;border:1px solid ${COLOR_BORDER};`,
   td: `padding:5px 8px;border:1px solid ${COLOR_BORDER};vertical-align:top;color:${COLOR_TEXT};`,
   code: 'font-family:monospace;color:#d9c2ff;',

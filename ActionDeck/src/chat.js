@@ -82,17 +82,26 @@ const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
 // padding on cells but drops display:flex and box-sizing, so this is how the
 // size has to be set.
 
-// Usable width of a chat card's body, and a character's width at the
-// buttons' font size, used to guess how many lines a label needs.
+// Usable width of a chat card's body; the usual character width at the
+// buttons' font size (lower-case letters and digits, measured in Roll20,
+// rounded up); and the border and padding around a button's text. Used to
+// guess how many lines a label needs.
 const CHAT_BODY_PX = 250;
-const CHAR_PX = 6.5;
+const CHAR_PX = 7.2;
+const BUTTON_TEXT_INSET_PX = 12;
 const BUTTON_LINE_EM = 1.35;
 const BUTTON_CELL_PAD_EM = 0.45;
 // The width of the button column in rows of a label and a button.
 const VALUE_BUTTON_PX = 120;
 // Rows and grids use the same spacing, so their buttons share a right-hand edge.
+// border:none on every table and cell: Roll20's handout styles draw a frame
+// round tables and cells otherwise.
 const BUTTON_TABLE_STYLE =
-  'width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0';
+  'width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0;border:none';
+// Each button is a one-cell table of its own, so a row made taller by a
+// wrapped label does not stretch it.
+const INNER_TABLE_STYLE =
+  'width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;margin:0;border:none';
 
 const BUTTON_STYLE = [
   `background:${COLOR_BUTTON_BG}`,
@@ -307,7 +316,7 @@ export function buildButtonGrid(buttons, columns = 2, widthPx = CHAT_BODY_PX) {
     }
     const cells = row.map((item) => itemCell(item, { lines, width }));
     while (cells.length < columns) {
-      cells.push(`<td style="width:${width}"></td>`);
+      cells.push(`<td style="width:${width};border:none"></td>`);
     }
     rows.push(`<tr>${cells.join('')}</tr>`);
   }
@@ -389,15 +398,15 @@ function parseButton(html) {
 }
 
 /**
- * Counts the characters a reader sees in some HTML: tags are skipped and an
- * entity counts as one character.
+ * The text a reader sees in some HTML: tags are skipped and an entity counts
+ * as one ordinary character.
  *
  * @param {string} html HTML.
- * @returns {number} Visible length.
+ * @returns {string} Visible text.
  */
-function visibleLength(html) {
+function visibleText(html) {
   const text = String(html || '');
-  let count = 0;
+  let out = '';
   let i = 0;
   while (i < text.length) {
     const semicolon = text[i] === '&' ? text.indexOf(';', i) : -1;
@@ -405,14 +414,80 @@ function visibleLength(html) {
       const end = text.indexOf('>', i);
       i = end === -1 ? text.length : end + 1;
     } else if (semicolon > i && semicolon - i < 10) {
-      count += 1;
+      out += 'x';
       i = semicolon + 1;
     } else {
-      count += 1;
+      out += text[i];
       i += 1;
     }
   }
-  return count;
+  return out;
+}
+
+/**
+ * Counts the characters a reader sees in some HTML.
+ *
+ * @param {string} html HTML.
+ * @returns {number} Visible length.
+ */
+function visibleLength(html) {
+  return visibleText(html).length;
+}
+
+/**
+ * Guesses a character's width in pixels in a chat button (Roll20's Proxima
+ * Nova at 12.3 px, measured in the browser by Blood and Honor; rounded up a
+ * little).
+ *
+ * @param {string} c One character.
+ * @returns {number} Width in pixels.
+ */
+function charWidth(c) {
+  if (/[⺀-鿿가-힯豈-﫿＀-￯]/.test(c)) {
+    return 12.5;
+  }
+  if (/[ijlI.,:;'!|]/.test(c)) {
+    return 3;
+  }
+  if (/[\sftr()[\]\-1]/.test(c)) {
+    return 4.2;
+  }
+  if (/[mwMWOQ%≤✕@]/.test(c)) {
+    return 10.5;
+  }
+  if (/[A-Z]/.test(c)) {
+    return 8.8;
+  }
+  return CHAR_PX;
+}
+
+/**
+ * Guesses how many lines a label takes in a button whose text area is `room`
+ * pixels wide, wrapping between words as the browser does (and inside a word
+ * that is longer than a line).
+ *
+ * @param {string} text Label.
+ * @param {number} room Text width in pixels.
+ * @returns {number} Lines, at least 1.
+ */
+function textLines(text, room) {
+  const space = charWidth(' ');
+  let lines = 1;
+  let used = 0;
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const width = Array.from(word).reduce((sum, c) => sum + charWidth(c), 0);
+    const needed = used ? used + space + width : width;
+    if (needed <= room) {
+      used = needed;
+    } else if (width <= room) {
+      lines += used ? 1 : 0;
+      used = width;
+    } else {
+      lines += (used ? 1 : 0) + Math.ceil(width / room) - 1;
+      used = width % room;
+    }
+  }
+  return lines;
 }
 
 /**
@@ -423,12 +498,12 @@ function visibleLength(html) {
  * @returns {number} Lines, at least 1.
  */
 function buttonLines(items, widthPx) {
-  const perLine = Math.max(3, Math.floor((widthPx - 10) / CHAR_PX));
-  const lengths = items
+  const room = Math.max(20, widthPx - BUTTON_TEXT_INSET_PX);
+  const lines = items
     .map(parseButton)
     .filter(Boolean)
-    .map((b) => visibleLength(b.inner));
-  return Math.max(1, ...lengths.map((n) => Math.ceil(n / perLine)));
+    .map((b) => textLines(visibleText(b.inner), b.inner.startsWith('<img') ? room - 14 : room));
+  return Math.max(1, ...lines);
 }
 
 /**
@@ -445,7 +520,7 @@ function itemCell(item, { lines, width = '', colspan = 1 }) {
   const widthStyle = width ? `width:${width};` : '';
   const b = parseButton(item);
   if (!b) {
-    return `<td${span} style="${widthStyle}text-align:center;vertical-align:middle;padding:0">${item}</td>`;
+    return `<td${span} style="${widthStyle}text-align:center;vertical-align:middle;padding:0;border:none">${item}</td>`;
   }
   const height = (lines * BUTTON_LINE_EM * 0.9 + BUTTON_CELL_PAD_EM).toFixed(2);
   const cell = [
@@ -456,10 +531,7 @@ function itemCell(item, { lines, width = '', colspan = 1 }) {
     'text-align:center',
     'vertical-align:middle',
     `height:${height}em`,
-    width ? `width:${width}` : '',
-  ]
-    .filter(Boolean)
-    .join(';');
+  ].join(';');
   const anchor = [
     `color:${b.primary ? COLOR_BUTTON_TEXT : COLOR_TEXT}`,
     'background:transparent',
@@ -472,7 +544,17 @@ function itemCell(item, { lines, width = '', colspan = 1 }) {
     'white-space:normal',
     'overflow-wrap:anywhere',
   ].join(';');
-  return `<td${span} style="${cell}"><a href="${b.href}" style="${anchor}">${b.inner}</a></td>`;
+  const outer = ['padding:0', 'border:none', 'vertical-align:middle', width ? `width:${width}` : '']
+    .filter(Boolean)
+    .join(';');
+  // The button is a one-cell table of its own, so a row made taller by a
+  // wrapped label does not stretch it.
+  return [
+    `<td${span} style="${outer}">`,
+    `<table style="${INNER_TABLE_STYLE}"><tr>`,
+    `<td style="${cell}"><a href="${b.href}" style="${anchor}">${b.inner}</a></td>`,
+    '</tr></table></td>',
+  ].join('');
 }
 
 /**
@@ -488,12 +570,12 @@ function itemCell(item, { lines, width = '', colspan = 1 }) {
  */
 function rowsTable(rows, lines) {
   const body = rows.map(([label, value]) => {
-    const labelCell = `<td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;padding-right:4px">${escapeForChat(label)}</td>`;
+    const labelCell = `<td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;padding-right:4px;border:none">${escapeForChat(label)}</td>`;
     if (parseButton(value) || !value || visibleLength(value) <= 2) {
       // A button, or a mark such as ✓ in its place, in the button column.
       return `<tr>${labelCell}${itemCell(value || '', { lines, width: `${VALUE_BUTTON_PX}px` })}</tr>`;
     }
-    return `<tr>${labelCell}<td style="text-align:right;vertical-align:middle">${value}</td></tr>`;
+    return `<tr>${labelCell}<td style="text-align:right;vertical-align:middle;border:none">${value}</td></tr>`;
   });
   return `<table style="${BUTTON_TABLE_STYLE}">${body.join('')}</table>`;
 }
