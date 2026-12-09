@@ -5,6 +5,40 @@ import { distBetweenPts, get5eConePathPt, getAngle2ControlToken, normalizeTo360d
 import { getCleanImgsrc, pt } from './points.js';
 
 /**
+ * Shows the requested side of a multi-sided control token: a 1-based number, or a non-number for a random side.
+ * -999 (no --controlTokSide) leaves the token as it is.
+ *
+ * @param {object} baseObj - The token's properties (currentSide and imgsrc are set).
+ * @param {number|string} currentSideNew - The side asked for.
+ * @param {string} whisperString - Whisper prefix for the error.
+ * @returns {boolean} False when the token has no such side (the reason is whispered).
+ */
+const chooseSide = function (baseObj, currentSideNew, whisperString) {
+  if (!Object.hasOwn(baseObj, 'sides')) {
+    return true;
+  }
+  const sidesArr = baseObj['sides'].split('|');
+  if (currentSideNew === -999 || sidesArr[0] === '') {
+    return true;
+  }
+  //check for random side; currentSide is 1-based for the user
+  const side = Number.isNaN(Number(currentSideNew))
+    ? randomInteger(sidesArr.length) - 1
+    : Number.parseInt(currentSideNew) - 1;
+  //set the current side, if it exists (was "> 0 ||", which let any number through and failed on a missing side)
+  if (side < 0 || side > sidesArr.length - 1) {
+    sendChat(
+      scriptName,
+      `${whisperString} Error: the control token has no side ${side + 1} (it has ${sidesArr.length}).`,
+    );
+    return false;
+  }
+  baseObj['currentSide'] = side;
+  baseObj['imgsrc'] = getCleanImgsrc(sidesArr[side]); //URL of the image
+  return true;
+};
+
+/**
  * Creates one or two control tokens on the objects layer from a default-token JSON, at the given position and size,
  * optionally setting tooltip and side.
  * Whispers an error and returns early if the image is not in a Roll20 library or the requested side is invalid.
@@ -40,7 +74,6 @@ export const spawnTokenAtXY = async function ({
   let controlTok;
   let controlTok2;
   const controlToks = [];
-  let sidesArr;
   const whisperString = `/w "${who}"`;
 
   try {
@@ -72,30 +105,8 @@ export const spawnTokenAtXY = async function ({
       return;
     }
 
-    if (baseObj.hasOwnProperty('sides')) {
-      sidesArr = baseObj['sides'].split('|');
-
-      if (currentSideNew !== -999 && sidesArr[0] !== '') {
-        //check for random side
-        if (Number.isNaN(Number(currentSideNew))) {
-          currentSideNew = randomInteger(sidesArr.length) - 1; // Setting to random side. currentSide is 1-based for user
-        } else {
-          currentSideNew = Number.parseInt(currentSideNew) - 1; //currentSide is 1-based for user
-        }
-
-        //set the current side, if it exists (was "> 0 ||", which let any number through and failed on a missing side)
-        if (currentSideNew >= 0 && currentSideNew <= sidesArr.length - 1) {
-          const newSideImg = getCleanImgsrc(sidesArr[currentSideNew]); //URL of the image
-          baseObj['currentSide'] = currentSideNew;
-          baseObj['imgsrc'] = newSideImg;
-        } else {
-          sendChat(
-            scriptName,
-            `${whisperString} Error: the control token has no side ${currentSideNew + 1} (it has ${sidesArr.length}).`,
-          );
-          return; //(previously returned an unrelated shared variable)
-        }
-      }
+    if (!chooseSide(baseObj, currentSideNew, whisperString)) {
+      return; //(previously returned an unrelated shared variable)
     }
 
     controlTok = await createObj('graphic', baseObj);

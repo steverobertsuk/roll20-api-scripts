@@ -148,31 +148,21 @@ const yesNo = (key) => (o, param) => {
 };
 
 /**
- * Reads --aoeType: the shape, and whether it floats free of the caster.
+ * Reads a cone --aoeType: a 5e cone, a Pathfinder cone, or a cone with its width in degrees (90 when none is given).
  *
  * @param {object} o - Options being built.
- * @param {string} param - Option text, e.g. "circle, float" or "cone, 60".
+ * @param {string} w - The option text in lower case.
+ * @param {string} param - Option text, e.g. "cone, 60".
  * @param {object} ctx - Command context (whisperString).
  */
-const readAoeType = (o, param, ctx) => {
-  const w = param.toLowerCase();
-  if (w.includes('circle')) {
-    if (w.includes('float')) {
-      o.aoeFloat = true;
-    }
-    o.aoeType = w.includes('pfcircle') ? 'PFcircle' : 'circle';
-  } else if (w.includes('sq')) {
-    o.aoeType = 'square';
-    if (w.includes('float')) {
-      o.aoeFloat = true;
-    }
-  } else if (w.includes('5econe')) {
+const readConeType = (o, w, param, ctx) => {
+  if (w.includes('5econe')) {
     o.aoeType = '5econe';
     o.coneWidth = 53.14;
   } else if (w.includes('pfcone')) {
     o.aoeType = 'PFcone';
     o.coneWidth = 90;
-  } else if (w.includes('cone')) {
+  } else {
     o.aoeType = 'cone';
     const tempType = param.split(',').map((layer) => layer.trim());
     //a plain "cone" is a 90deg cone; only a width that is given but unreadable is worth a warning
@@ -181,6 +171,29 @@ const readAoeType = (o, param, ctx) => {
       sendChat(scriptName, `${ctx.whisperString} Unable to determine cone width. 90deg cone will be used.`);
       o.coneWidth = 90;
     }
+  }
+};
+
+/**
+ * Reads --aoeType: the shape, and for a circle or square whether it floats (is placed by its control token).
+ *
+ * @param {object} o - AoE options.
+ * @param {string} param - The value as written, e.g. "circle, float" or "cone, 60".
+ * @param {object} ctx - Includes whisperString.
+ */
+const readAoeType = (o, param, ctx) => {
+  const w = param.toLowerCase();
+  if (w.includes('circle') || w.includes('sq')) {
+    if (w.includes('circle')) {
+      o.aoeType = w.includes('pfcircle') ? 'PFcircle' : 'circle';
+    } else {
+      o.aoeType = 'square';
+    }
+    if (w.includes('float')) {
+      o.aoeFloat = true;
+    }
+  } else if (w.includes('cone')) {
+    readConeType(o, w, param, ctx);
   } else if (w.includes('wall')) {
     o.aoeType = 'wall';
     o.aoeFloat = true;

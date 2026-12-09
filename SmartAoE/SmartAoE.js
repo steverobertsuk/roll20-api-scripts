@@ -5,7 +5,7 @@
  * Name: SmartAoE
  * Script: SmartAoE.js
  * Version: 1.1.0
- * Built: 2026-12-09T05:59:09.137Z
+ * Built: 2026-12-09T06:03:57.444Z
  */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 const SmartAoEMod = (() => {
@@ -2018,6 +2018,40 @@ const SmartAoEMod = (() => {
   // ————— TOKENS & PATHS —————
 
   /**
+   * Shows the requested side of a multi-sided control token: a 1-based number, or a non-number for a random side.
+   * -999 (no --controlTokSide) leaves the token as it is.
+   *
+   * @param {object} baseObj - The token's properties (currentSide and imgsrc are set).
+   * @param {number|string} currentSideNew - The side asked for.
+   * @param {string} whisperString - Whisper prefix for the error.
+   * @returns {boolean} False when the token has no such side (the reason is whispered).
+   */
+  const chooseSide = function (baseObj, currentSideNew, whisperString) {
+    if (!Object.hasOwn(baseObj, 'sides')) {
+      return true;
+    }
+    const sidesArr = baseObj['sides'].split('|');
+    if (currentSideNew === -999 || sidesArr[0] === '') {
+      return true;
+    }
+    //check for random side; currentSide is 1-based for the user
+    const side = Number.isNaN(Number(currentSideNew))
+      ? randomInteger(sidesArr.length) - 1
+      : Number.parseInt(currentSideNew) - 1;
+    //set the current side, if it exists (was "> 0 ||", which let any number through and failed on a missing side)
+    if (side < 0 || side > sidesArr.length - 1) {
+      sendChat(
+        scriptName,
+        `${whisperString} Error: the control token has no side ${side + 1} (it has ${sidesArr.length}).`,
+      );
+      return false;
+    }
+    baseObj['currentSide'] = side;
+    baseObj['imgsrc'] = getCleanImgsrc(sidesArr[side]); //URL of the image
+    return true;
+  };
+
+  /**
    * Creates one or two control tokens on the objects layer from a default-token JSON, at the given position and size,
    * optionally setting tooltip and side.
    * Whispers an error and returns early if the image is not in a Roll20 library or the requested side is invalid.
@@ -2053,7 +2087,6 @@ const SmartAoEMod = (() => {
     let controlTok;
     let controlTok2;
     const controlToks = [];
-    let sidesArr;
     const whisperString = `/w "${who}"`;
 
     try {
@@ -2085,30 +2118,8 @@ const SmartAoEMod = (() => {
         return;
       }
 
-      if (baseObj.hasOwnProperty('sides')) {
-        sidesArr = baseObj['sides'].split('|');
-
-        if (currentSideNew !== -999 && sidesArr[0] !== '') {
-          //check for random side
-          if (Number.isNaN(Number(currentSideNew))) {
-            currentSideNew = randomInteger(sidesArr.length) - 1; // Setting to random side. currentSide is 1-based for user
-          } else {
-            currentSideNew = Number.parseInt(currentSideNew) - 1; //currentSide is 1-based for user
-          }
-
-          //set the current side, if it exists (was "> 0 ||", which let any number through and failed on a missing side)
-          if (currentSideNew >= 0 && currentSideNew <= sidesArr.length - 1) {
-            const newSideImg = getCleanImgsrc(sidesArr[currentSideNew]); //URL of the image
-            baseObj['currentSide'] = currentSideNew;
-            baseObj['imgsrc'] = newSideImg;
-          } else {
-            sendChat(
-              scriptName,
-              `${whisperString} Error: the control token has no side ${currentSideNew + 1} (it has ${sidesArr.length}).`,
-            );
-            return; //(previously returned an unrelated shared variable)
-          }
-        }
+      if (!chooseSide(baseObj, currentSideNew, whisperString)) {
+        return; //(previously returned an unrelated shared variable)
       }
 
       controlTok = await createObj('graphic', baseObj);
@@ -4995,31 +5006,21 @@ const SmartAoEMod = (() => {
   };
 
   /**
-   * Reads --aoeType: the shape, and whether it floats free of the caster.
+   * Reads a cone --aoeType: a 5e cone, a Pathfinder cone, or a cone with its width in degrees (90 when none is given).
    *
    * @param {object} o - Options being built.
-   * @param {string} param - Option text, e.g. "circle, float" or "cone, 60".
+   * @param {string} w - The option text in lower case.
+   * @param {string} param - Option text, e.g. "cone, 60".
    * @param {object} ctx - Command context (whisperString).
    */
-  const readAoeType = (o, param, ctx) => {
-    const w = param.toLowerCase();
-    if (w.includes('circle')) {
-      if (w.includes('float')) {
-        o.aoeFloat = true;
-      }
-      o.aoeType = w.includes('pfcircle') ? 'PFcircle' : 'circle';
-    } else if (w.includes('sq')) {
-      o.aoeType = 'square';
-      if (w.includes('float')) {
-        o.aoeFloat = true;
-      }
-    } else if (w.includes('5econe')) {
+  const readConeType = (o, w, param, ctx) => {
+    if (w.includes('5econe')) {
       o.aoeType = '5econe';
       o.coneWidth = 53.14;
     } else if (w.includes('pfcone')) {
       o.aoeType = 'PFcone';
       o.coneWidth = 90;
-    } else if (w.includes('cone')) {
+    } else {
       o.aoeType = 'cone';
       const tempType = param.split(',').map((layer) => layer.trim());
       //a plain "cone" is a 90deg cone; only a width that is given but unreadable is worth a warning
@@ -5028,6 +5029,29 @@ const SmartAoEMod = (() => {
         sendChat(scriptName, `${ctx.whisperString} Unable to determine cone width. 90deg cone will be used.`);
         o.coneWidth = 90;
       }
+    }
+  };
+
+  /**
+   * Reads --aoeType: the shape, and for a circle or square whether it floats (is placed by its control token).
+   *
+   * @param {object} o - AoE options.
+   * @param {string} param - The value as written, e.g. "circle, float" or "cone, 60".
+   * @param {object} ctx - Includes whisperString.
+   */
+  const readAoeType = (o, param, ctx) => {
+    const w = param.toLowerCase();
+    if (w.includes('circle') || w.includes('sq')) {
+      if (w.includes('circle')) {
+        o.aoeType = w.includes('pfcircle') ? 'PFcircle' : 'circle';
+      } else {
+        o.aoeType = 'square';
+      }
+      if (w.includes('float')) {
+        o.aoeFloat = true;
+      }
+    } else if (w.includes('cone')) {
+      readConeType(o, w, param, ctx);
     } else if (w.includes('wall')) {
       o.aoeType = 'wall';
       o.aoeFloat = true;
@@ -5416,8 +5440,26 @@ const SmartAoEMod = (() => {
   };
 
   /**
+   * The --resourceLimit to use. 2024 (Beacon) spell slots count the slots used, so lvlN_slots_expended with no limit
+   * uses the sheet's slot total.
+   *
+   * @param {string} charID - Caster's character id.
+   * @param {object} resource - The resource as readCharacterValue found it.
+   * @param {object} o - AoE options (resourceName, resourceLimit).
+   * @returns {Promise<string>} The limit as written, '' for none.
+   */
+  const defaultResourceLimit = async function (charID, resource, o) {
+    //2014 sheets keep lvlN_slots_expended as a legacy attribute holding the slots left, so they still count down
+    const slotMatch = resource.sheetName && /^lvl(\d)_slots_expended$/i.exec(o.resourceName);
+    if (o.resourceLimit === '' && slotMatch) {
+      const slotTotalName = `lvl${slotMatch[1]}_slots_total`;
+      if (await readCharacterValue(charID, slotTotalName)) return slotTotalName;
+    }
+    return o.resourceLimit;
+  };
+
+  /**
    * Reads the limit of a resource that counts up: a number, "max" (the resource's own max) or another attribute.
-   * 2024 (Beacon) spell slots count the slots used, so lvlN_slots_expended with no limit uses the sheet's slot total.
    *
    * @param {string} charID - Caster's character id.
    * @param {object} resource - The resource as readCharacterValue found it.
@@ -5426,13 +5468,7 @@ const SmartAoEMod = (() => {
    * @returns {Promise<{ok: boolean, limit: (number|undefined)}>} ok is false when the limit cannot be read.
    */
   const readResourceLimit = async function (charID, resource, o, whisperResource) {
-    let resourceLimit = o.resourceLimit;
-    //2014 sheets keep lvlN_slots_expended as a legacy attribute holding the slots left, so they still count down
-    const slotMatch = resource.sheetName && /^lvl(\d)_slots_expended$/i.exec(o.resourceName);
-    if (resourceLimit === '' && slotMatch) {
-      const slotTotalName = `lvl${slotMatch[1]}_slots_total`;
-      if (await readCharacterValue(charID, slotTotalName)) resourceLimit = slotTotalName;
-    }
+    const resourceLimit = await defaultResourceLimit(charID, resource, o);
     if (resourceLimit === '') {
       return { ok: true, limit: undefined };
     }
@@ -5452,6 +5488,33 @@ const SmartAoEMod = (() => {
       return { ok: false, limit: undefined };
     }
     return { ok: true, limit };
+  };
+
+  /**
+   * Writes a resource's new value: to the legacy attribute, or to the sheet item on Beacon sheets.
+   *
+   * @param {string} charID - Caster's character id.
+   * @param {object} resource - The resource as readCharacterValue found it.
+   * @param {number} newVal - The new value.
+   * @param {object} o - AoE options (resourceName, resourceAlias).
+   * @param {Function} whisperResource - Whispers the caller.
+   * @returns {Promise<boolean>} False when the sheet would not take it.
+   */
+  const writeResource = async function (charID, resource, newVal, o, whisperResource) {
+    if (resource.attr) {
+      resource.attr.set('current', newVal);
+      return true;
+    }
+    try {
+      await setSheetItem(charID, resource.sheetName, newVal, 'current', { allowThrow: true });
+      return true;
+    } catch (err) {
+      whisperResource(
+        `Could not update ${o.resourceAlias} ('${o.resourceName}') on the sheet, so the AoE was not created. The sheet may not allow scripts to change it.`,
+      );
+      log(`${scriptName}: setSheetItem failed for ${o.resourceName}: ${err?.message ? err.message : err}`);
+      return false;
+    }
   };
 
   /**
@@ -5500,18 +5563,8 @@ const SmartAoEMod = (() => {
       whisperResource(`Not enough ${alias}! <br> Current ${alias} = ${current}, Cost = ${o.resourceCost}`);
       return false;
     }
-    if (resource.attr) {
-      resource.attr.set('current', newVal);
-    } else {
-      try {
-        await setSheetItem(charID, resource.sheetName, newVal, 'current', { allowThrow: true });
-      } catch (err) {
-        whisperResource(
-          `Could not update ${alias} ('${o.resourceName}') on the sheet, so the AoE was not created. The sheet may not allow scripts to change it.`,
-        );
-        log(`${scriptName}: setSheetItem failed for ${o.resourceName}: ${err?.message ? err.message : err}`);
-        return false;
-      }
+    if (!(await writeResource(charID, resource, newVal, o, whisperResource))) {
+      return false;
     }
     whisperResource(
       countsUp
@@ -5729,6 +5782,23 @@ const SmartAoEMod = (() => {
     }
   };
 
+  /** Shapes whose fixed radius is measured from the caster's edge rather than its centre. */
+  const FROM_CASTER_EDGE = new Set(['square', 'circle', 'PFcircle', 'line']);
+
+  /**
+   * Whether a point lies off the page.
+   *
+   * @param {object} page - Roll20 page.
+   * @param {number} x - Left in pixels.
+   * @param {number} y - Top in pixels.
+   * @returns {boolean} True when the point is off the page.
+   */
+  const offPage = function (page, x, y) {
+    const pageWidth = Number.parseInt(page.get('width')) * 70; //page size in pixels
+    const pageHeight = Number.parseInt(page.get('height')) * 70;
+    return x < 0 || x > pageWidth || y < 0 || y > pageHeight;
+  };
+
   /**
    * Whether --controlTokName|self can be used: only a floating circle or square with a radius in numbers.
    *
@@ -5776,9 +5846,7 @@ const SmartAoEMod = (() => {
     //convert user input to pixels using current grid size & origin token size
     const spawnX = oTok.get('left') + offsetToPixels(o.offsetX, oTok.get('width'), gridIncrement);
     const spawnY = oTok.get('top') + offsetToPixels(o.offsetY, oTok.get('height'), gridIncrement);
-    const pageWidth = Number.parseInt(thePage.get('width')) * 70; //page size in pixels
-    const pageHeight = Number.parseInt(thePage.get('height')) * 70;
-    if (spawnX < 0 || spawnX > pageWidth || spawnY < 0 || spawnY > pageHeight) {
+    if (offPage(thePage, spawnX, spawnY)) {
       sendChat(scriptName, `${whisperString} Error: The provided offsets would spawn the controlToken off the map!`);
       return;
     }
@@ -5797,11 +5865,7 @@ const SmartAoEMod = (() => {
     }
 
     //a fixed radius is measured from the caster's edge, so a caster bigger than a square makes the AoE bigger
-    if (
-      o.radius !== 'variable' &&
-      (o.aoeFloat !== true || isSelf) &&
-      ['square', 'circle', 'PFcircle', 'line'].includes(o.aoeType)
-    ) {
+    if (o.radius !== 'variable' && (o.aoeFloat !== true || isSelf) && FROM_CASTER_EDGE.has(o.aoeType)) {
       o.radius = o.radius + oTok.get('width') / 2;
     }
     o.controlTokSize = o.controlTokSize * 70 * gridIncrement;

@@ -79,8 +79,26 @@ const findOrigin = function (msg, o, caller) {
 };
 
 /**
+ * The --resourceLimit to use. 2024 (Beacon) spell slots count the slots used, so lvlN_slots_expended with no limit
+ * uses the sheet's slot total.
+ *
+ * @param {string} charID - Caster's character id.
+ * @param {object} resource - The resource as readCharacterValue found it.
+ * @param {object} o - AoE options (resourceName, resourceLimit).
+ * @returns {Promise<string>} The limit as written, '' for none.
+ */
+const defaultResourceLimit = async function (charID, resource, o) {
+  //2014 sheets keep lvlN_slots_expended as a legacy attribute holding the slots left, so they still count down
+  const slotMatch = resource.sheetName && /^lvl(\d)_slots_expended$/i.exec(o.resourceName);
+  if (o.resourceLimit === '' && slotMatch) {
+    const slotTotalName = `lvl${slotMatch[1]}_slots_total`;
+    if (await readCharacterValue(charID, slotTotalName)) return slotTotalName;
+  }
+  return o.resourceLimit;
+};
+
+/**
  * Reads the limit of a resource that counts up: a number, "max" (the resource's own max) or another attribute.
- * 2024 (Beacon) spell slots count the slots used, so lvlN_slots_expended with no limit uses the sheet's slot total.
  *
  * @param {string} charID - Caster's character id.
  * @param {object} resource - The resource as readCharacterValue found it.
@@ -89,13 +107,7 @@ const findOrigin = function (msg, o, caller) {
  * @returns {Promise<{ok: boolean, limit: (number|undefined)}>} ok is false when the limit cannot be read.
  */
 const readResourceLimit = async function (charID, resource, o, whisperResource) {
-  let resourceLimit = o.resourceLimit;
-  //2014 sheets keep lvlN_slots_expended as a legacy attribute holding the slots left, so they still count down
-  const slotMatch = resource.sheetName && /^lvl(\d)_slots_expended$/i.exec(o.resourceName);
-  if (resourceLimit === '' && slotMatch) {
-    const slotTotalName = `lvl${slotMatch[1]}_slots_total`;
-    if (await readCharacterValue(charID, slotTotalName)) resourceLimit = slotTotalName;
-  }
+  const resourceLimit = await defaultResourceLimit(charID, resource, o);
   if (resourceLimit === '') {
     return { ok: true, limit: undefined };
   }
@@ -115,6 +127,33 @@ const readResourceLimit = async function (charID, resource, o, whisperResource) 
     return { ok: false, limit: undefined };
   }
   return { ok: true, limit };
+};
+
+/**
+ * Writes a resource's new value: to the legacy attribute, or to the sheet item on Beacon sheets.
+ *
+ * @param {string} charID - Caster's character id.
+ * @param {object} resource - The resource as readCharacterValue found it.
+ * @param {number} newVal - The new value.
+ * @param {object} o - AoE options (resourceName, resourceAlias).
+ * @param {Function} whisperResource - Whispers the caller.
+ * @returns {Promise<boolean>} False when the sheet would not take it.
+ */
+const writeResource = async function (charID, resource, newVal, o, whisperResource) {
+  if (resource.attr) {
+    resource.attr.set('current', newVal);
+    return true;
+  }
+  try {
+    await setSheetItem(charID, resource.sheetName, newVal, 'current', { allowThrow: true });
+    return true;
+  } catch (err) {
+    whisperResource(
+      `Could not update ${o.resourceAlias} ('${o.resourceName}') on the sheet, so the AoE was not created. The sheet may not allow scripts to change it.`,
+    );
+    log(`${scriptName}: setSheetItem failed for ${o.resourceName}: ${err?.message ? err.message : err}`);
+    return false;
+  }
 };
 
 /**
@@ -163,18 +202,8 @@ const spendResource = async function (oTok, o, whisperString) {
     whisperResource(`Not enough ${alias}! <br> Current ${alias} = ${current}, Cost = ${o.resourceCost}`);
     return false;
   }
-  if (resource.attr) {
-    resource.attr.set('current', newVal);
-  } else {
-    try {
-      await setSheetItem(charID, resource.sheetName, newVal, 'current', { allowThrow: true });
-    } catch (err) {
-      whisperResource(
-        `Could not update ${alias} ('${o.resourceName}') on the sheet, so the AoE was not created. The sheet may not allow scripts to change it.`,
-      );
-      log(`${scriptName}: setSheetItem failed for ${o.resourceName}: ${err?.message ? err.message : err}`);
-      return false;
-    }
+  if (!(await writeResource(charID, resource, newVal, o, whisperResource))) {
+    return false;
   }
   whisperResource(
     countsUp
@@ -392,6 +421,23 @@ const checkOptions = function (o, errors) {
   }
 };
 
+/** Shapes whose fixed radius is measured from the caster's edge rather than its centre. */
+const FROM_CASTER_EDGE = new Set(['square', 'circle', 'PFcircle', 'line']);
+
+/**
+ * Whether a point lies off the page.
+ *
+ * @param {object} page - Roll20 page.
+ * @param {number} x - Left in pixels.
+ * @param {number} y - Top in pixels.
+ * @returns {boolean} True when the point is off the page.
+ */
+const offPage = function (page, x, y) {
+  const pageWidth = Number.parseInt(page.get('width')) * 70; //page size in pixels
+  const pageHeight = Number.parseInt(page.get('height')) * 70;
+  return x < 0 || x > pageWidth || y < 0 || y > pageHeight;
+};
+
 /**
  * Whether --controlTokName|self can be used: only a floating circle or square with a radius in numbers.
  *
@@ -439,9 +485,7 @@ export const handleCreateAoeCommand = async function (msg) {
   //convert user input to pixels using current grid size & origin token size
   const spawnX = oTok.get('left') + offsetToPixels(o.offsetX, oTok.get('width'), gridIncrement);
   const spawnY = oTok.get('top') + offsetToPixels(o.offsetY, oTok.get('height'), gridIncrement);
-  const pageWidth = Number.parseInt(thePage.get('width')) * 70; //page size in pixels
-  const pageHeight = Number.parseInt(thePage.get('height')) * 70;
-  if (spawnX < 0 || spawnX > pageWidth || spawnY < 0 || spawnY > pageHeight) {
+  if (offPage(thePage, spawnX, spawnY)) {
     sendChat(scriptName, `${whisperString} Error: The provided offsets would spawn the controlToken off the map!`);
     return;
   }
@@ -460,11 +504,7 @@ export const handleCreateAoeCommand = async function (msg) {
   }
 
   //a fixed radius is measured from the caster's edge, so a caster bigger than a square makes the AoE bigger
-  if (
-    o.radius !== 'variable' &&
-    (o.aoeFloat !== true || isSelf) &&
-    ['square', 'circle', 'PFcircle', 'line'].includes(o.aoeType)
-  ) {
+  if (o.radius !== 'variable' && (o.aoeFloat !== true || isSelf) && FROM_CASTER_EDGE.has(o.aoeType)) {
     o.radius = o.radius + oTok.get('width') / 2;
   }
   o.controlTokSize = o.controlTokSize * 70 * gridIncrement;
