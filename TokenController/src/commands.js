@@ -1,5 +1,7 @@
 import {
   buildButton,
+  buildButtonGrid,
+  buildButtonRow,
   buildDivider,
   buildRow,
   buildSecondaryButton,
@@ -475,6 +477,10 @@ function menuStatusLine(routeCount) {
   return `<div style="font-size:0.9em">${escapeHtml(text)}</div>`;
 }
 
+// The main menu's route rows have three buttons each; they take more of the
+// row than a single settings button. Open recordings use the same share.
+const MENU_ROUTE_BUTTON_SHARE = 60;
+
 /**
  * Returns the main menu's rows of routes, each with Start, Stop and more.
  *
@@ -488,11 +494,14 @@ function menuRouteLines(routes) {
   return routes.map((route) => {
     const count = tokensOnRoute(route.id).length;
     const label = count > 0 ? `${route.name} (${count})` : route.name;
-    return buildRow(
+    return buildButtonRow(
       label,
-      buildButton(tr('buttons.start'), cmd(`start #${route.id}`)) +
-        buildSecondaryButton(tr('buttons.stop'), cmd(`stop #${route.id}`)) +
-        buildSecondaryButton('⋯', cmd(`show #${route.id}`))
+      [
+        buildButton(tr('buttons.start'), cmd(`start #${route.id}`)),
+        buildSecondaryButton(tr('buttons.stop'), cmd(`stop #${route.id}`)),
+        buildSecondaryButton('⋯', cmd(`show #${route.id}`)),
+      ],
+      MENU_ROUTE_BUTTON_SHARE
     );
   });
 }
@@ -500,7 +509,7 @@ function menuRouteLines(routes) {
 /**
  * Returns the main menu's buttons for making routes.
  *
- * @returns {string} HTML.
+ * @returns {string[]} Button HTML.
  */
 function menuCreateButtons() {
   const name = query(tr('prompts.name'), null);
@@ -513,24 +522,24 @@ function menuCreateButtons() {
     buildButton(tr('buttons.bounce'), cmd(`bounce ${name}`)),
     buildButton(tr('buttons.record'), cmd(`record ${name}`)),
     buildSecondaryButton(tr('buttons.examples'), cmd('examples')),
-  ].join('');
+  ];
 }
 
 /**
  * Returns the main menu's buttons for the selected tokens.
  *
- * @returns {string} HTML.
+ * @returns {string[]} Button HTML.
  */
 function menuSelectedButtons() {
-  return ['stop', 'reset', 'lock', 'unlock', 'leader', 'follow', 'unfollow']
-    .map((key) => buildSecondaryButton(tr(`buttons.${key}`), cmd(key)))
-    .join('');
+  return ['stop', 'reset', 'lock', 'unlock', 'leader', 'follow', 'unfollow'].map((key) =>
+    buildSecondaryButton(tr(`buttons.${key}`), cmd(key))
+  );
 }
 
 /**
  * Returns the main menu's tool buttons: pause or resume, combat, and more.
  *
- * @returns {string} HTML.
+ * @returns {string[]} Button HTML.
  */
 function menuToolButtons() {
   const s = getState();
@@ -553,7 +562,7 @@ function menuToolButtons() {
     buildSecondaryButton(tr('buttons.status'), cmd('status')),
     buildSecondaryButton(tr('buttons.help'), cmd('help'))
   );
-  return tools.join('');
+  return tools;
 }
 
 /**
@@ -569,7 +578,11 @@ function menuRecordingLines() {
   return [
     buildSectionLabel(tr('menu.recordings')),
     ...recordings.map((rec) =>
-      buildRow(rec.name, buildButton(tr('buttons.open'), cmd(`record #${rec.id}`)))
+      buildButtonRow(
+        rec.name,
+        buildButton(tr('buttons.open'), cmd(`record #${rec.id}`)),
+        MENU_ROUTE_BUTTON_SHARE / 3
+      )
     ),
   ];
 }
@@ -587,11 +600,11 @@ export function showMainMenu(playerId) {
     buildSectionLabel(tr('menu.routes')),
     ...menuRouteLines(routes),
     buildSectionLabel(tr('menu.create')),
-    menuCreateButtons(),
+    buildButtonGrid(menuCreateButtons(), 3),
     buildSectionLabel(tr('menu.selected')),
-    menuSelectedButtons(),
+    buildButtonGrid(menuSelectedButtons(), 3),
     buildSectionLabel(tr('menu.tools')),
-    menuToolButtons(),
+    buildButtonGrid(menuToolButtons(), 3),
     ...menuRecordingLines(),
   ];
   whisper(playerId, `${SCRIPT_NAME} v${SCRIPT_VERSION}`, lines);
@@ -630,35 +643,35 @@ function showRoute(playerId, route) {
     buildRow(tr('route.path'), `<code>${escapeHtml(describeRoute(route))}</code>`),
     area
       ? ''
-      : buildRow(
+      : buildButtonRow(
           tr('route.mode'),
           buildSecondaryButton(
             tr(`values.mode.${route.mode}`),
             cmd(`route ${ref} mode ${query(tr('route.mode'), ROUTE_MODE_OPTIONS)}`)
           )
         ),
-    buildRow(
+    buildButtonRow(
       tr('route.interval'),
       buildSecondaryButton(
         route.interval ? tr('values.ms', { ms: route.interval }) : tr('values.default'),
         cmd(`route ${ref} interval ${query(tr('prompts.interval'), null, route.interval || 0)}`)
       )
     ),
-    buildRow(
+    buildButtonRow(
       tr('route.maxTokens'),
       buildSecondaryButton(
         route.maxTokens ? String(route.maxTokens) : tr('values.noLimit'),
         cmd(`route ${ref} max ${query(tr('prompts.maxTokens'), null, route.maxTokens || 0)}`)
       )
     ),
-    buildRow(
+    buildButtonRow(
       tr('route.randomStart'),
       buildSecondaryButton(
         tr(route.randomStart ? 'values.on' : 'values.off'),
         cmd(`route ${ref} random ${route.randomStart ? 'off' : 'on'}`)
       )
     ),
-    buildRow(
+    buildButtonRow(
       tr('route.walls'),
       buildSecondaryButton(
         route.walls
@@ -667,7 +680,7 @@ function showRoute(playerId, route) {
         cmd(`route ${ref} walls ${query(tr('route.walls'), ['default', ...WALL_MODE_OPTIONS])}`)
       )
     ),
-    buildRow(
+    buildButtonRow(
       tr('route.start'),
       route.start
         ? buildSecondaryButton(tr('buttons.clearStart'), cmd(`route ${ref} start clear`))
@@ -678,28 +691,31 @@ function showRoute(playerId, route) {
       escapeHtml(tokens.length > 0 ? namesOf(tokens) : tr('values.none'))
     ),
     buildDivider(),
-    [
-      buildButton(tr('buttons.start'), cmd(`start ${ref}`)),
-      buildSecondaryButton(tr('buttons.stop'), cmd(`stop ${ref}`)),
-      buildSecondaryButton(tr('buttons.reset'), cmd(`reset ${ref}`)),
-      route.kind === ROUTE_KIND_CODE
-        ? buildSecondaryButton(
-            tr('buttons.edit'),
-            cmd(`edit ${ref} ${query(tr('prompts.code'), null, route.code)}`)
-          )
-        : '',
-      buildSecondaryButton(
-        tr('buttons.rename'),
-        cmd(`rename ${ref} ${query(tr('prompts.newName'), null, route.name)}`)
-      ),
-      buildSecondaryButton(
-        tr('buttons.copy'),
-        cmd(`copy ${ref} ${query(tr('prompts.newName'), null)}`)
-      ),
-      buildSecondaryButton(tr('buttons.export'), cmd(`export ${ref}`)),
-      buildSecondaryButton(tr('buttons.remove'), cmd(`remove ${ref}`)),
-      buildSecondaryButton(tr('buttons.menu'), cmd('')),
-    ].join(''),
+    buildButtonGrid(
+      [
+        buildButton(tr('buttons.start'), cmd(`start ${ref}`)),
+        buildSecondaryButton(tr('buttons.stop'), cmd(`stop ${ref}`)),
+        buildSecondaryButton(tr('buttons.reset'), cmd(`reset ${ref}`)),
+        route.kind === ROUTE_KIND_CODE
+          ? buildSecondaryButton(
+              tr('buttons.edit'),
+              cmd(`edit ${ref} ${query(tr('prompts.code'), null, route.code)}`)
+            )
+          : '',
+        buildSecondaryButton(
+          tr('buttons.rename'),
+          cmd(`rename ${ref} ${query(tr('prompts.newName'), null, route.name)}`)
+        ),
+        buildSecondaryButton(
+          tr('buttons.copy'),
+          cmd(`copy ${ref} ${query(tr('prompts.newName'), null)}`)
+        ),
+        buildSecondaryButton(tr('buttons.export'), cmd(`export ${ref}`)),
+        buildSecondaryButton(tr('buttons.remove'), cmd(`remove ${ref}`)),
+        buildSecondaryButton(tr('buttons.menu'), cmd('')),
+      ],
+      3
+    ),
   ];
   whisper(playerId, route.name, lines);
 }
@@ -720,10 +736,21 @@ function showRecording(playerId, recording) {
   const waitButton = buildSecondaryButton(tr('buttons.wait'), cmd(`record ${ref} W`));
   const lines = [
     `<div style="font-size:0.9em">${escapeHtml(tr('record.intro', { token: tokenLabel(token, recording.tokenId), count: moves }))}</div>`,
-    `<div style="text-align:center">${dirButton('UL')}${dirButton('U')}${dirButton('UR')}</div>`,
-    `<div style="text-align:center">${dirButton('L')}${waitButton}${dirButton('R')}</div>`,
-    `<div style="text-align:center">${dirButton('DL')}${dirButton('D')}${dirButton('DR')}</div>`,
-    buildRow(
+    buildButtonGrid(
+      [
+        dirButton('UL'),
+        dirButton('U'),
+        dirButton('UR'),
+        dirButton('L'),
+        waitButton,
+        dirButton('R'),
+        dirButton('DL'),
+        dirButton('D'),
+        dirButton('DR'),
+      ],
+      3
+    ),
+    buildButtonRow(
       tr('settings.buttonStep.label'),
       buildSecondaryButton(
         String(step),
@@ -731,12 +758,12 @@ function showRecording(playerId, recording) {
       )
     ),
     buildDivider(),
-    [
+    buildButtonGrid([
       buildSecondaryButton(tr('buttons.stealth'), cmd(`record ${ref} S`)),
       buildSecondaryButton(tr('buttons.undo'), cmd(`record ${ref} undo`)),
       buildButton(tr('buttons.save'), cmd(`record ${ref} save`)),
       buildSecondaryButton(tr('buttons.cancel'), cmd(`record ${ref} cancel`)),
-    ].join(''),
+    ]),
   ];
   whisper(playerId, tr('record.title', { name: recording.name }), lines);
 }
@@ -752,7 +779,7 @@ function showSettings(playerId) {
   const lines = SETTING_ROWS.map((row) => {
     const label = tr(`settings.${row.key}.label`);
     const options = row.key === 'language' ? SUPPORTED_LOCALES : row.options || null;
-    return buildRow(
+    return buildButtonRow(
       label,
       buildSecondaryButton(
         formatValue(row.key, config[row.key]),
@@ -760,7 +787,7 @@ function showSettings(playerId) {
       )
     );
   });
-  lines.push(buildDivider(), buildSecondaryButton(tr('buttons.menu'), cmd('')));
+  lines.push(buildDivider(), buildButtonGrid([buildSecondaryButton(tr('buttons.menu'), cmd(''))]));
   whisper(playerId, tr('titles.settings'), lines);
 }
 
@@ -1146,7 +1173,7 @@ function commandRemove(msg, words) {
   if (!confirmed) {
     whisper(msg.playerid, SCRIPT_NAME, [
       `<div>${escapeHtml(tr('messages.confirmRemove', { name: route.name, count: tokensOnRoute(route.id).length }))}</div>`,
-      buildButton(tr('buttons.confirm'), cmd(`remove #${route.id} confirm`)),
+      buildButtonGrid([buildButton(tr('buttons.confirm'), cmd(`remove #${route.id} confirm`))]),
     ]);
     return;
   }

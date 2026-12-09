@@ -66,32 +66,61 @@ const LINE_STYLE = [
   'font-size:0.92em',
 ].join(';');
 
-// How a button sits in a line of text, and how it fills a cell of a button grid.
-const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
-const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
-
-const BUTTON_STYLE = [
+// A button's look (colours, border, corners, text size). Both kinds have the
+// same width of border, so they are the same height.
+const BUTTON_LOOK = [
   `background:${COLOR_BUTTON_BG}`,
   `color:${COLOR_BUTTON_TEXT}`,
-  // Same width of border as the secondary button, so both are the same height.
   `border:1px solid ${COLOR_BUTTON_BG}`,
-  'padding:2px 7px',
   'border-radius:3px',
-  'text-decoration:none',
   'font-size:0.9em',
-  BUTTON_INLINE_LAYOUT,
 ].join(';');
 
-const BUTTON_SECONDARY_STYLE = [
+const BUTTON_SECONDARY_LOOK = [
   `background:${COLOR_BUTTON_ALT_BG}`,
   `color:${COLOR_TEXT}`,
   `border:1px solid ${COLOR_BUTTON_ALT_BORDER}`,
-  'padding:2px 7px',
   'border-radius:3px',
-  'text-decoration:none',
   'font-size:0.9em',
-  BUTTON_INLINE_LAYOUT,
 ].join(';');
+
+const BUTTON_TEXT_COLOR = {
+  [BUTTON_LOOK]: COLOR_BUTTON_TEXT,
+  [BUTTON_SECONDARY_LOOK]: COLOR_TEXT,
+};
+
+// How a button sits on its own in a line of text.
+const BUTTON_INLINE_LAYOUT =
+  'padding:2px 7px;text-decoration:none;display:inline-block;margin:1px 2px';
+
+const BUTTON_STYLE = `${BUTTON_LOOK};${BUTTON_INLINE_LAYOUT}`;
+const BUTTON_SECONDARY_STYLE = `${BUTTON_SECONDARY_LOOK};${BUTTON_INLINE_LAYOUT}`;
+
+// Buttons in a grid or a row: each table cell is the button (it carries the
+// look), so every button in a table row is as tall as the tallest, and its
+// width comes from the cell, never from its text. Long labels wrap inside.
+const BUTTON_TABLE_STYLE =
+  'width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0;border:none';
+const BUTTON_CELL_LAYOUT = 'padding:0;text-align:center;vertical-align:middle';
+// Roll20 gives chat links its own button look (pink, white border) unless the
+// link sets its own, so the link is made see-through over the cell's look.
+const BUTTON_ANCHOR_LAYOUT = [
+  'display:block',
+  'background:transparent',
+  'border:none',
+  'border-radius:0',
+  'margin:0',
+  'padding:2px 4px',
+  'font-weight:normal',
+  'text-decoration:none',
+  'overflow-wrap:anywhere',
+].join(';');
+
+// The share of a label-and-button row that its buttons take. Every such row
+// in a card uses the same share, so the buttons form one straight column.
+const ROW_BUTTON_SHARE = 44;
+
+const BUTTON_PATTERN = /^<a href="([^"]*)" style="([^"]*)">([\s\S]*)<\/a>$/;
 
 // Matches the section headings of the Help and Command Deck handouts.
 const SECTION_LABEL_STYLE = [
@@ -249,8 +278,30 @@ export function buildSecondaryButton(label, command) {
 }
 
 /**
- * Lays buttons out in equal columns, each button filling its cell. A button
- * left over on the last row takes the whole row.
+ * Turns a button from buildButton or buildSecondaryButton into a table cell
+ * that is the button: the cell carries the look and the link fills it.
+ *
+ * @param {string} button Button HTML.
+ * @param {string} [attrs=''] Extra cell attributes, such as colspan.
+ * @param {string} [width=''] CSS width of the cell.
+ * @returns {string} HTML table cell.
+ */
+function buttonCell(button, attrs = '', width = '') {
+  const widthStyle = width ? `;width:${width}` : '';
+  const match = BUTTON_PATTERN.exec(button);
+  const look = match ? match[2].replace(`;${BUTTON_INLINE_LAYOUT}`, '') : '';
+  if (!match || !BUTTON_TEXT_COLOR[look]) {
+    return `<td${attrs} style="${BUTTON_CELL_LAYOUT}${widthStyle}">${button}</td>`;
+  }
+  const [, href, , label] = match;
+  const anchor = `<a href="${href}" style="${BUTTON_ANCHOR_LAYOUT};color:${BUTTON_TEXT_COLOR[look]}">${label}</a>`;
+  return `<td${attrs} style="${look};${BUTTON_CELL_LAYOUT}${widthStyle}">${anchor}</td>`;
+}
+
+/**
+ * Lays buttons out in equal columns, each button filling its cell, and every
+ * button in a row as tall as the tallest. A button left over on its own on
+ * the last row takes the whole row.
  *
  * @param {string[]} buttons Button HTML; empty items are skipped.
  * @param {number} [columns=2] Buttons per row.
@@ -261,19 +312,43 @@ export function buildButtonGrid(buttons, columns = 2) {
   if (list.length === 0) {
     return '';
   }
-  const width = Math.floor(100 / columns);
+  const width = `${(100 / columns).toFixed(2)}%`;
   const rows = [];
   for (let i = 0; i < list.length; i += columns) {
     const row = list.slice(i, i + columns);
-    const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
-    const cellWidth = span ? 100 : width;
-    const cells = row.map((button) => {
-      const filled = button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT);
-      return `<td${span} style="width:${cellWidth}%;padding:2px">${filled}</td>`;
-    });
+    if (row.length === 1 && columns > 1) {
+      rows.push(`<tr>${buttonCell(row[0], ` colspan="${columns}"`)}</tr>`);
+      continue;
+    }
+    const cells = row.map((button) => buttonCell(button, '', width));
+    for (let j = row.length; j < columns; j++) {
+      cells.push(`<td style="width:${width}"></td>`);
+    }
     rows.push(`<tr>${cells.join('')}</tr>`);
   }
-  return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+  return `<table style="${BUTTON_TABLE_STYLE}">${rows.join('')}</table>`;
+}
+
+/**
+ * Builds a row with a label on the left and one or more buttons on the
+ * right. The buttons take a fixed share of the row, split equally, so in
+ * every row of a card they have the same width and the same right edge. Long
+ * labels wrap inside the button instead of widening it.
+ *
+ * @param {string} label Label text (escaped).
+ * @param {string|string[]} buttons Button HTML; empty items are skipped.
+ * @param {number} [share=ROW_BUTTON_SHARE] Percent of the row for the buttons.
+ * @returns {string} HTML table.
+ */
+export function buildButtonRow(label, buttons, share = ROW_BUTTON_SHARE) {
+  const list = (Array.isArray(buttons) ? buttons : [buttons]).filter(Boolean);
+  const width = `${(share / Math.max(list.length, 1)).toFixed(2)}%`;
+  return [
+    `<table style="${BUTTON_TABLE_STYLE}"><tr>`,
+    `<td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;padding:0 2px 0 0;overflow-wrap:anywhere">${escapeHtml(label)}</td>`,
+    ...list.map((button) => buttonCell(button, '', width)),
+    '</tr></table>',
+  ].join('');
 }
 
 /**

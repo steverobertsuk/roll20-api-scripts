@@ -997,3 +997,45 @@ test('every chat message and handout sets its own background and text colour (li
     assert.match(first[2], /(^|;)color:/, text.slice(0, 120));
   }
 });
+
+test('every button fills a table cell, so buttons line up and share a size', () => {
+  const api = game();
+  const token = api.token({ name: 'Guard', left: 105 });
+  for (const command of [
+    '!tokencontroller add East R5',
+    '!tokencontroller start East',
+    '!tokencontroller record Rec',
+    '!tokencontroller',
+    '!tokencontroller show East',
+    '!tokencontroller set',
+    '!tokencontroller remove East',
+  ]) {
+    api.command(command, [token]);
+  }
+  const again = game({ state: api.sandbox.state });
+  const texts = [...api.chat, ...again.chat].map((c) => c.text);
+  for (const handout of api.sandbox.findObjs({ _type: 'handout' })) {
+    texts.push(handout.get('notes'));
+  }
+  let buttons = 0;
+  for (const text of texts) {
+    // Buttons run a command or open a handout; other links (credits) are text links
+    const pattern =
+      /(<td\b[^>]*>)?<a href="(![^"]*|http:\/\/journal\.roll20\.net[^"]*)" style="([^"]*)"/g;
+    for (const match of text.matchAll(pattern)) {
+      buttons += 1;
+      assert.ok(match[1], `button ${match[2]} is not the only content of a table cell`);
+      assert.match(match[3], /display:block/, `button ${match[2]} does not fill its cell`);
+      assert.doesNotMatch(match[3], /inline-block/, match[2]);
+    }
+  }
+  assert.ok(buttons > 60, `only ${buttons} buttons checked`);
+  // Settings: every button has the same width, so they form one column
+  api.command('!tokencontroller set');
+  const settings = api.chat.at(-1).text;
+  const widths = new Set(
+    [...settings.matchAll(/<td style="[^"]*width:([\d.]+%)"><a /g)].map((m) => m[1])
+  );
+  assert.deepEqual([...widths], ['44.00%']);
+  assertNoErrors(api);
+});

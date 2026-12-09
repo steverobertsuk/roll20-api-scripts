@@ -5,7 +5,7 @@
  * Name: TokenController
  * Script: TokenController.js
  * Version: 5.1.0
- * Built: 2026-12-09T06:53:13.730Z
+ * Built: 2026-12-09T15:25:05.340Z
  */
 const TokenControllerMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const TokenControllerMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'TokenController';
   const SCRIPT_VERSION = '5.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T06:53:13.730Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T15:25:05.340Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -538,32 +538,61 @@ const TokenControllerMod = (() => {
     'font-size:0.92em',
   ].join(';');
 
-  // How a button sits in a line of text, and how it fills a cell of a button grid.
-  const BUTTON_INLINE_LAYOUT = 'display:inline-block;margin:1px 2px';
-  const BUTTON_GRID_LAYOUT = 'display:block;margin:0;text-align:center';
-
-  const BUTTON_STYLE = [
+  // A button's look (colours, border, corners, text size). Both kinds have the
+  // same width of border, so they are the same height.
+  const BUTTON_LOOK = [
     `background:${COLOR_BUTTON_BG}`,
     `color:${COLOR_BUTTON_TEXT}`,
-    // Same width of border as the secondary button, so both are the same height.
     `border:1px solid ${COLOR_BUTTON_BG}`,
-    'padding:2px 7px',
     'border-radius:3px',
-    'text-decoration:none',
     'font-size:0.9em',
-    BUTTON_INLINE_LAYOUT,
   ].join(';');
 
-  const BUTTON_SECONDARY_STYLE = [
+  const BUTTON_SECONDARY_LOOK = [
     `background:${COLOR_BUTTON_ALT_BG}`,
     `color:${COLOR_TEXT}`,
     `border:1px solid ${COLOR_BUTTON_ALT_BORDER}`,
-    'padding:2px 7px',
     'border-radius:3px',
-    'text-decoration:none',
     'font-size:0.9em',
-    BUTTON_INLINE_LAYOUT,
   ].join(';');
+
+  const BUTTON_TEXT_COLOR = {
+    [BUTTON_LOOK]: COLOR_BUTTON_TEXT,
+    [BUTTON_SECONDARY_LOOK]: COLOR_TEXT,
+  };
+
+  // How a button sits on its own in a line of text.
+  const BUTTON_INLINE_LAYOUT =
+    'padding:2px 7px;text-decoration:none;display:inline-block;margin:1px 2px';
+
+  const BUTTON_STYLE = `${BUTTON_LOOK};${BUTTON_INLINE_LAYOUT}`;
+  const BUTTON_SECONDARY_STYLE = `${BUTTON_SECONDARY_LOOK};${BUTTON_INLINE_LAYOUT}`;
+
+  // Buttons in a grid or a row: each table cell is the button (it carries the
+  // look), so every button in a table row is as tall as the tallest, and its
+  // width comes from the cell, never from its text. Long labels wrap inside.
+  const BUTTON_TABLE_STYLE =
+    'width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0;border:none';
+  const BUTTON_CELL_LAYOUT = 'padding:0;text-align:center;vertical-align:middle';
+  // Roll20 gives chat links its own button look (pink, white border) unless the
+  // link sets its own, so the link is made see-through over the cell's look.
+  const BUTTON_ANCHOR_LAYOUT = [
+    'display:block',
+    'background:transparent',
+    'border:none',
+    'border-radius:0',
+    'margin:0',
+    'padding:2px 4px',
+    'font-weight:normal',
+    'text-decoration:none',
+    'overflow-wrap:anywhere',
+  ].join(';');
+
+  // The share of a label-and-button row that its buttons take. Every such row
+  // in a card uses the same share, so the buttons form one straight column.
+  const ROW_BUTTON_SHARE = 44;
+
+  const BUTTON_PATTERN = /^<a href="([^"]*)" style="([^"]*)">([\s\S]*)<\/a>$/;
 
   // Matches the section headings of the Help and Command Deck handouts.
   const SECTION_LABEL_STYLE = [
@@ -712,8 +741,30 @@ const TokenControllerMod = (() => {
   }
 
   /**
-   * Lays buttons out in equal columns, each button filling its cell. A button
-   * left over on the last row takes the whole row.
+   * Turns a button from buildButton or buildSecondaryButton into a table cell
+   * that is the button: the cell carries the look and the link fills it.
+   *
+   * @param {string} button Button HTML.
+   * @param {string} [attrs=''] Extra cell attributes, such as colspan.
+   * @param {string} [width=''] CSS width of the cell.
+   * @returns {string} HTML table cell.
+   */
+  function buttonCell(button, attrs = '', width = '') {
+    const widthStyle = width ? `;width:${width}` : '';
+    const match = BUTTON_PATTERN.exec(button);
+    const look = match ? match[2].replace(`;${BUTTON_INLINE_LAYOUT}`, '') : '';
+    if (!match || !BUTTON_TEXT_COLOR[look]) {
+      return `<td${attrs} style="${BUTTON_CELL_LAYOUT}${widthStyle}">${button}</td>`;
+    }
+    const [, href, , label] = match;
+    const anchor = `<a href="${href}" style="${BUTTON_ANCHOR_LAYOUT};color:${BUTTON_TEXT_COLOR[look]}">${label}</a>`;
+    return `<td${attrs} style="${look};${BUTTON_CELL_LAYOUT}${widthStyle}">${anchor}</td>`;
+  }
+
+  /**
+   * Lays buttons out in equal columns, each button filling its cell, and every
+   * button in a row as tall as the tallest. A button left over on its own on
+   * the last row takes the whole row.
    *
    * @param {string[]} buttons Button HTML; empty items are skipped.
    * @param {number} [columns=2] Buttons per row.
@@ -724,19 +775,43 @@ const TokenControllerMod = (() => {
     if (list.length === 0) {
       return '';
     }
-    const width = Math.floor(100 / columns);
+    const width = `${(100 / columns).toFixed(2)}%`;
     const rows = [];
     for (let i = 0; i < list.length; i += columns) {
       const row = list.slice(i, i + columns);
-      const span = row.length === 1 && columns > 1 ? ` colspan="${columns}"` : '';
-      const cellWidth = span ? 100 : width;
-      const cells = row.map((button) => {
-        const filled = button.replace(BUTTON_INLINE_LAYOUT, BUTTON_GRID_LAYOUT);
-        return `<td${span} style="width:${cellWidth}%;padding:2px">${filled}</td>`;
-      });
+      if (row.length === 1 && columns > 1) {
+        rows.push(`<tr>${buttonCell(row[0], ` colspan="${columns}"`)}</tr>`);
+        continue;
+      }
+      const cells = row.map((button) => buttonCell(button, '', width));
+      for (let j = row.length; j < columns; j++) {
+        cells.push(`<td style="width:${width}"></td>`);
+      }
       rows.push(`<tr>${cells.join('')}</tr>`);
     }
-    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0">${rows.join('')}</table>`;
+    return `<table style="${BUTTON_TABLE_STYLE}">${rows.join('')}</table>`;
+  }
+
+  /**
+   * Builds a row with a label on the left and one or more buttons on the
+   * right. The buttons take a fixed share of the row, split equally, so in
+   * every row of a card they have the same width and the same right edge. Long
+   * labels wrap inside the button instead of widening it.
+   *
+   * @param {string} label Label text (escaped).
+   * @param {string|string[]} buttons Button HTML; empty items are skipped.
+   * @param {number} [share=ROW_BUTTON_SHARE] Percent of the row for the buttons.
+   * @returns {string} HTML table.
+   */
+  function buildButtonRow(label, buttons, share = ROW_BUTTON_SHARE) {
+    const list = (Array.isArray(buttons) ? buttons : [buttons]).filter(Boolean);
+    const width = `${(share / Math.max(list.length, 1)).toFixed(2)}%`;
+    return [
+      `<table style="${BUTTON_TABLE_STYLE}"><tr>`,
+      `<td style="color:${COLOR_MUTED};font-size:0.9em;vertical-align:middle;padding:0 2px 0 0;overflow-wrap:anywhere">${escapeHtml(label)}</td>`,
+      ...list.map((button) => buttonCell(button, '', width)),
+      '</tr></table>',
+    ].join('');
   }
 
   /**
@@ -19437,8 +19512,17 @@ const TokenControllerMod = (() => {
     code: 'font-family:monospace;color:#ffd58a;white-space:nowrap;',
     link: `color:${COLOR_ACCENT};`,
     footer: `color:${COLOR_MUTED};font-size:0.85em;text-align:center;margin-top:16px;border-top:1px solid ${COLOR_BORDER};padding-top:8px;`,
-    btn: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;font-weight:bold;`,
-    btnDark: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};padding:3px 9px;border-radius:3px;text-decoration:none;font-size:0.9em;display:inline-block;margin:2px 3px;`,
+    // Button looks; both have the same width of border, so the same height.
+    btnLook: `background:${COLOR_BUTTON_BG};color:${COLOR_BUTTON_TEXT};border:1px solid ${COLOR_BUTTON_BG};border-radius:3px;font-size:0.9em;font-weight:bold;`,
+    btnDarkLook: `background:${COLOR_BUTTON_ALT_BG};color:${COLOR_TEXT};border:1px solid ${COLOR_BUTTON_ALT_BORDER};border-radius:3px;font-size:0.9em;`,
+    // A button that fills its table cell: same width as the others in its column.
+    btnFill: 'display:block;text-align:center;padding:3px 6px;text-decoration:none;',
+    // A link that fills a grid cell: see-through, so the cell's look shows.
+    btnClear: 'background:transparent;border:none;border-radius:0;margin:0;',
+    // Grid of buttons: each cell is the button, so all in a row share one height.
+    btnGrid:
+      'width:100%;border-collapse:separate;border-spacing:4px;table-layout:fixed;margin:0;border:none;',
+    btnCell: 'padding:0;text-align:center;vertical-align:middle;',
     section: `background:${COLOR_HEADER_BG};color:${COLOR_ACCENT};padding:4px 8px;font-variant:small-caps;font-weight:bold;letter-spacing:0.05em;border-left:3px solid ${COLOR_ACCENT};margin:12px 0 4px 0;`,
     desc: `color:${COLOR_MUTED};font-size:0.85em;margin:0 0 4px 8px;`,
   };
@@ -19540,9 +19624,43 @@ const TokenControllerMod = (() => {
    * @returns {string} HTML anchor.
    */
   function buildLocaleButton(locale, current) {
-    const style = locale.code === current ? STYLE.btn : STYLE.btnDark;
+    const style = locale.code === current ? STYLE.btnLook : STYLE.btnDarkLook;
     const command = `${COMMAND} set language ${locale.code}`;
-    return `<a href="${escapeHtml(command)}" style="${style}white-space:nowrap;">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
+    return `<a href="${escapeHtml(command)}" style="${style}${STYLE.btnFill}white-space:nowrap;">${buildLocaleFlag(locale)}${escapeHtml(locale.code)}</a>`;
+  }
+
+  /**
+   * Lays handout buttons out in equal columns. Each cell is the button (it
+   * carries the look), so every button in a row is as tall as the tallest and
+   * as wide as its column, whatever its label. A button left on its own on the
+   * last row takes the whole row.
+   *
+   * @param {{href: string, label: string, dark: boolean}[]} buttons Escaped link and label.
+   * @param {number} [columns=3] Buttons per row.
+   * @returns {string} HTML table.
+   */
+  function handoutButtonGrid(buttons, columns = 3) {
+    const width = `${(100 / columns).toFixed(2)}%`;
+    const cell = ({ href, label, dark }, attrs, cellWidth) => {
+      const look = dark ? STYLE.btnDarkLook : STYLE.btnLook;
+      const color = dark ? COLOR_TEXT : COLOR_BUTTON_TEXT;
+      const widthStyle = cellWidth ? `width:${cellWidth};` : '';
+      return `<td${attrs} style="${look}${STYLE.btnCell}${widthStyle}"><a href="${href}" style="${STYLE.btnFill}${STYLE.btnClear}color:${color};">${label}</a></td>`;
+    };
+    const rows = [];
+    for (let i = 0; i < buttons.length; i += columns) {
+      const row = buttons.slice(i, i + columns);
+      if (row.length === 1 && columns > 1) {
+        rows.push(`<tr>${cell(row[0], ` colspan="${columns}"`, '')}</tr>`);
+        continue;
+      }
+      const cells = row.map((button) => cell(button, '', width));
+      for (let j = row.length; j < columns; j++) {
+        cells.push(`<td style="width:${width};"></td>`);
+      }
+      rows.push(`<tr>${cells.join('')}</tr>`);
+    }
+    return `<table style="${STYLE.btnGrid}">${rows.join('')}</table>`;
   }
 
   /**
@@ -19640,13 +19758,13 @@ const TokenControllerMod = (() => {
     const lang = getLocale(locale);
     const tr = (key, vars) => t(key, lang, vars);
     const q = (key, fallback = '') => `?{${tr(key).replaceAll(/[|}]/g, '')}|${fallback}}`;
-    const btn = (key, args, dark = false) => {
-      const href = escapeHtml(`${COMMAND} ${args}`.trim());
-      const label = escapeHtml(tr('buttons.' + key));
-      return `<a href="${href}" style="${dark ? STYLE.btnDark : STYLE.btn}">${label}</a>`;
-    };
+    const btn = (key, args, dark = false) => ({
+      href: escapeHtml(`${COMMAND} ${args}`.trim()),
+      label: escapeHtml(tr('buttons.' + key)),
+      dark,
+    });
     const group = (titleKey, descKey, buttons) =>
-      `<div style="${STYLE.section}">${escapeHtml(tr(titleKey))}</div><div style="${STYLE.desc}">${escapeHtml(tr(descKey))}</div><div>${buttons.join('')}</div>`;
+      `<div style="${STYLE.section}">${escapeHtml(tr(titleKey))}</div><div style="${STYLE.desc}">${escapeHtml(tr(descKey))}</div>${handoutButtonGrid(buttons)}`;
 
     return `<div style="${STYLE.outer}${getDirectionStyle(lang)}">
     ${handoutHeader(SCRIPT_NAME, `${tr('deck.subtitle')} • v${SCRIPT_VERSION}`)}
@@ -20283,6 +20401,10 @@ const TokenControllerMod = (() => {
     return `<div style="font-size:0.9em">${escapeHtml(text)}</div>`;
   }
 
+  // The main menu's route rows have three buttons each; they take more of the
+  // row than a single settings button. Open recordings use the same share.
+  const MENU_ROUTE_BUTTON_SHARE = 60;
+
   /**
    * Returns the main menu's rows of routes, each with Start, Stop and more.
    *
@@ -20296,11 +20418,14 @@ const TokenControllerMod = (() => {
     return routes.map((route) => {
       const count = tokensOnRoute(route.id).length;
       const label = count > 0 ? `${route.name} (${count})` : route.name;
-      return buildRow(
+      return buildButtonRow(
         label,
-        buildButton(tr$1('buttons.start'), cmd(`start #${route.id}`)) +
-          buildSecondaryButton(tr$1('buttons.stop'), cmd(`stop #${route.id}`)) +
-          buildSecondaryButton('⋯', cmd(`show #${route.id}`))
+        [
+          buildButton(tr$1('buttons.start'), cmd(`start #${route.id}`)),
+          buildSecondaryButton(tr$1('buttons.stop'), cmd(`stop #${route.id}`)),
+          buildSecondaryButton('⋯', cmd(`show #${route.id}`)),
+        ],
+        MENU_ROUTE_BUTTON_SHARE
       );
     });
   }
@@ -20308,7 +20433,7 @@ const TokenControllerMod = (() => {
   /**
    * Returns the main menu's buttons for making routes.
    *
-   * @returns {string} HTML.
+   * @returns {string[]} Button HTML.
    */
   function menuCreateButtons() {
     const name = query(tr$1('prompts.name'), null);
@@ -20321,24 +20446,24 @@ const TokenControllerMod = (() => {
       buildButton(tr$1('buttons.bounce'), cmd(`bounce ${name}`)),
       buildButton(tr$1('buttons.record'), cmd(`record ${name}`)),
       buildSecondaryButton(tr$1('buttons.examples'), cmd('examples')),
-    ].join('');
+    ];
   }
 
   /**
    * Returns the main menu's buttons for the selected tokens.
    *
-   * @returns {string} HTML.
+   * @returns {string[]} Button HTML.
    */
   function menuSelectedButtons() {
-    return ['stop', 'reset', 'lock', 'unlock', 'leader', 'follow', 'unfollow']
-      .map((key) => buildSecondaryButton(tr$1(`buttons.${key}`), cmd(key)))
-      .join('');
+    return ['stop', 'reset', 'lock', 'unlock', 'leader', 'follow', 'unfollow'].map((key) =>
+      buildSecondaryButton(tr$1(`buttons.${key}`), cmd(key))
+    );
   }
 
   /**
    * Returns the main menu's tool buttons: pause or resume, combat, and more.
    *
-   * @returns {string} HTML.
+   * @returns {string[]} Button HTML.
    */
   function menuToolButtons() {
     const s = getState();
@@ -20361,7 +20486,7 @@ const TokenControllerMod = (() => {
       buildSecondaryButton(tr$1('buttons.status'), cmd('status')),
       buildSecondaryButton(tr$1('buttons.help'), cmd('help'))
     );
-    return tools.join('');
+    return tools;
   }
 
   /**
@@ -20377,7 +20502,11 @@ const TokenControllerMod = (() => {
     return [
       buildSectionLabel(tr$1('menu.recordings')),
       ...recordings.map((rec) =>
-        buildRow(rec.name, buildButton(tr$1('buttons.open'), cmd(`record #${rec.id}`)))
+        buildButtonRow(
+          rec.name,
+          buildButton(tr$1('buttons.open'), cmd(`record #${rec.id}`)),
+          MENU_ROUTE_BUTTON_SHARE / 3
+        )
       ),
     ];
   }
@@ -20395,11 +20524,11 @@ const TokenControllerMod = (() => {
       buildSectionLabel(tr$1('menu.routes')),
       ...menuRouteLines(routes),
       buildSectionLabel(tr$1('menu.create')),
-      menuCreateButtons(),
+      buildButtonGrid(menuCreateButtons(), 3),
       buildSectionLabel(tr$1('menu.selected')),
-      menuSelectedButtons(),
+      buildButtonGrid(menuSelectedButtons(), 3),
       buildSectionLabel(tr$1('menu.tools')),
-      menuToolButtons(),
+      buildButtonGrid(menuToolButtons(), 3),
       ...menuRecordingLines(),
     ];
     whisper(playerId, `${SCRIPT_NAME} v${SCRIPT_VERSION}`, lines);
@@ -20438,35 +20567,35 @@ const TokenControllerMod = (() => {
       buildRow(tr$1('route.path'), `<code>${escapeHtml(describeRoute(route))}</code>`),
       area
         ? ''
-        : buildRow(
+        : buildButtonRow(
             tr$1('route.mode'),
             buildSecondaryButton(
               tr$1(`values.mode.${route.mode}`),
               cmd(`route ${ref} mode ${query(tr$1('route.mode'), ROUTE_MODE_OPTIONS)}`)
             )
           ),
-      buildRow(
+      buildButtonRow(
         tr$1('route.interval'),
         buildSecondaryButton(
           route.interval ? tr$1('values.ms', { ms: route.interval }) : tr$1('values.default'),
           cmd(`route ${ref} interval ${query(tr$1('prompts.interval'), null, route.interval || 0)}`)
         )
       ),
-      buildRow(
+      buildButtonRow(
         tr$1('route.maxTokens'),
         buildSecondaryButton(
           route.maxTokens ? String(route.maxTokens) : tr$1('values.noLimit'),
           cmd(`route ${ref} max ${query(tr$1('prompts.maxTokens'), null, route.maxTokens || 0)}`)
         )
       ),
-      buildRow(
+      buildButtonRow(
         tr$1('route.randomStart'),
         buildSecondaryButton(
           tr$1(route.randomStart ? 'values.on' : 'values.off'),
           cmd(`route ${ref} random ${route.randomStart ? 'off' : 'on'}`)
         )
       ),
-      buildRow(
+      buildButtonRow(
         tr$1('route.walls'),
         buildSecondaryButton(
           route.walls
@@ -20475,7 +20604,7 @@ const TokenControllerMod = (() => {
           cmd(`route ${ref} walls ${query(tr$1('route.walls'), ['default', ...WALL_MODE_OPTIONS])}`)
         )
       ),
-      buildRow(
+      buildButtonRow(
         tr$1('route.start'),
         route.start
           ? buildSecondaryButton(tr$1('buttons.clearStart'), cmd(`route ${ref} start clear`))
@@ -20486,28 +20615,31 @@ const TokenControllerMod = (() => {
         escapeHtml(tokens.length > 0 ? namesOf(tokens) : tr$1('values.none'))
       ),
       buildDivider(),
-      [
-        buildButton(tr$1('buttons.start'), cmd(`start ${ref}`)),
-        buildSecondaryButton(tr$1('buttons.stop'), cmd(`stop ${ref}`)),
-        buildSecondaryButton(tr$1('buttons.reset'), cmd(`reset ${ref}`)),
-        route.kind === ROUTE_KIND_CODE
-          ? buildSecondaryButton(
-              tr$1('buttons.edit'),
-              cmd(`edit ${ref} ${query(tr$1('prompts.code'), null, route.code)}`)
-            )
-          : '',
-        buildSecondaryButton(
-          tr$1('buttons.rename'),
-          cmd(`rename ${ref} ${query(tr$1('prompts.newName'), null, route.name)}`)
-        ),
-        buildSecondaryButton(
-          tr$1('buttons.copy'),
-          cmd(`copy ${ref} ${query(tr$1('prompts.newName'), null)}`)
-        ),
-        buildSecondaryButton(tr$1('buttons.export'), cmd(`export ${ref}`)),
-        buildSecondaryButton(tr$1('buttons.remove'), cmd(`remove ${ref}`)),
-        buildSecondaryButton(tr$1('buttons.menu'), cmd('')),
-      ].join(''),
+      buildButtonGrid(
+        [
+          buildButton(tr$1('buttons.start'), cmd(`start ${ref}`)),
+          buildSecondaryButton(tr$1('buttons.stop'), cmd(`stop ${ref}`)),
+          buildSecondaryButton(tr$1('buttons.reset'), cmd(`reset ${ref}`)),
+          route.kind === ROUTE_KIND_CODE
+            ? buildSecondaryButton(
+                tr$1('buttons.edit'),
+                cmd(`edit ${ref} ${query(tr$1('prompts.code'), null, route.code)}`)
+              )
+            : '',
+          buildSecondaryButton(
+            tr$1('buttons.rename'),
+            cmd(`rename ${ref} ${query(tr$1('prompts.newName'), null, route.name)}`)
+          ),
+          buildSecondaryButton(
+            tr$1('buttons.copy'),
+            cmd(`copy ${ref} ${query(tr$1('prompts.newName'), null)}`)
+          ),
+          buildSecondaryButton(tr$1('buttons.export'), cmd(`export ${ref}`)),
+          buildSecondaryButton(tr$1('buttons.remove'), cmd(`remove ${ref}`)),
+          buildSecondaryButton(tr$1('buttons.menu'), cmd('')),
+        ],
+        3
+      ),
     ];
     whisper(playerId, route.name, lines);
   }
@@ -20528,10 +20660,21 @@ const TokenControllerMod = (() => {
     const waitButton = buildSecondaryButton(tr$1('buttons.wait'), cmd(`record ${ref} W`));
     const lines = [
       `<div style="font-size:0.9em">${escapeHtml(tr$1('record.intro', { token: tokenLabel(token, recording.tokenId), count: moves }))}</div>`,
-      `<div style="text-align:center">${dirButton('UL')}${dirButton('U')}${dirButton('UR')}</div>`,
-      `<div style="text-align:center">${dirButton('L')}${waitButton}${dirButton('R')}</div>`,
-      `<div style="text-align:center">${dirButton('DL')}${dirButton('D')}${dirButton('DR')}</div>`,
-      buildRow(
+      buildButtonGrid(
+        [
+          dirButton('UL'),
+          dirButton('U'),
+          dirButton('UR'),
+          dirButton('L'),
+          waitButton,
+          dirButton('R'),
+          dirButton('DL'),
+          dirButton('D'),
+          dirButton('DR'),
+        ],
+        3
+      ),
+      buildButtonRow(
         tr$1('settings.buttonStep.label'),
         buildSecondaryButton(
           String(step),
@@ -20539,12 +20682,12 @@ const TokenControllerMod = (() => {
         )
       ),
       buildDivider(),
-      [
+      buildButtonGrid([
         buildSecondaryButton(tr$1('buttons.stealth'), cmd(`record ${ref} S`)),
         buildSecondaryButton(tr$1('buttons.undo'), cmd(`record ${ref} undo`)),
         buildButton(tr$1('buttons.save'), cmd(`record ${ref} save`)),
         buildSecondaryButton(tr$1('buttons.cancel'), cmd(`record ${ref} cancel`)),
-      ].join(''),
+      ]),
     ];
     whisper(playerId, tr$1('record.title', { name: recording.name }), lines);
   }
@@ -20560,7 +20703,7 @@ const TokenControllerMod = (() => {
     const lines = SETTING_ROWS.map((row) => {
       const label = tr$1(`settings.${row.key}.label`);
       const options = row.key === 'language' ? SUPPORTED_LOCALES : row.options || null;
-      return buildRow(
+      return buildButtonRow(
         label,
         buildSecondaryButton(
           formatValue(row.key, config[row.key]),
@@ -20568,7 +20711,10 @@ const TokenControllerMod = (() => {
         )
       );
     });
-    lines.push(buildDivider(), buildSecondaryButton(tr$1('buttons.menu'), cmd('')));
+    lines.push(
+      buildDivider(),
+      buildButtonGrid([buildSecondaryButton(tr$1('buttons.menu'), cmd(''))])
+    );
     whisper(playerId, tr$1('titles.settings'), lines);
   }
 
@@ -20954,7 +21100,7 @@ const TokenControllerMod = (() => {
     if (!confirmed) {
       whisper(msg.playerid, SCRIPT_NAME, [
         `<div>${escapeHtml(tr$1('messages.confirmRemove', { name: route.name, count: tokensOnRoute(route.id).length }))}</div>`,
-        buildButton(tr$1('buttons.confirm'), cmd(`remove #${route.id} confirm`)),
+        buildButtonGrid([buildButton(tr$1('buttons.confirm'), cmd(`remove #${route.id} confirm`))]),
       ]);
       return;
     }
