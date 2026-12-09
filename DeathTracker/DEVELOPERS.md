@@ -22,7 +22,7 @@ npm test
 npm run format
 ```
 
-`npm run build` with no arguments bumps the patch version first; pass `--no-bump` while working, or an explicit version (`npm run build -- 1.0.1`) to release. The build writes both `DeathTracker.js` and `<version>/DeathTracker.js`.
+`npm run build` with no arguments bumps the patch version first; pass `--no-bump` while working, or an explicit version (`npm run build -- 1.1.0`) to release. The build writes both `DeathTracker.js` and `<version>/DeathTracker.js`.
 
 ## Module Responsibilities
 

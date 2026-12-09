@@ -4,16 +4,16 @@
  * ------------------------------------------------
  * Name: DeathTracker
  * Script: DeathTracker.js
- * Version: 1.0.1
- * Built: 2026-12-08T23:13:10.432Z
+ * Version: 1.1.0
+ * Built: 2026-12-09T11:50:24.681Z
  */
 const DeathTrackerMod = (() => {
   'use strict';
 
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'DeathTracker';
-  const SCRIPT_VERSION = '1.0.1';
-  const SCRIPT_LAST_UPDATED = '2026-12-08T23:13:10.432Z';
+  const SCRIPT_VERSION = '1.1.0';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T11:50:24.681Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 

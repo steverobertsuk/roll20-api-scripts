@@ -1,7 +1,7 @@
 {
   "name": "DeathTracker",
   "script": "DeathTracker.js",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "previousversions": [
     "0.1.4",
     "0.1.6",
