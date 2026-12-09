@@ -300,9 +300,8 @@ function start() {
   } catch {
     sandbox = '';
   }
-  log(
-    `-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] <=- ${sandbox ? `Mod Script Sandbox v${sandbox}` : ''}`
-  );
+  const sandboxNote = sandbox ? 'Mod Script Sandbox v' + sandbox : '';
+  log(`-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] <=- ${sandboxNote}`);
   showStartup(fresh);
 }
 

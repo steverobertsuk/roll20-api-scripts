@@ -569,7 +569,7 @@ export function showImages(playerId) {
     const cmd = `${COMMAND} image set ${slot}`;
     parts.push(
       wideRow(
-        `${slot} · ${t(`images.${stateKey}`, lang)}`,
+        `${slot} · ${t('images.' + stateKey, lang)}`,
         [
           picture,
           buildSecondaryButton(
@@ -723,7 +723,7 @@ export function showHelp(playerId) {
   const lang = getLang();
   const rows = COMMAND_LIST.map(
     ([cmd, key]) =>
-      `<div style="margin:2px 0"><code>${escapeForChat((COMMAND + ' ' + cmd).trim())}</code><div style="font-size:0.85em;margin-left:8px">${escapeHtml(t(`help.${key}`, lang))}</div></div>`
+      `<div style="margin:2px 0"><code>${escapeForChat((COMMAND + ' ' + cmd).trim())}</code><div style="font-size:0.85em;margin-left:8px">${escapeHtml(t('help.' + key, lang))}</div></div>`
   );
   whisper(playerId, t('titles.help', lang), [
     ...rows,

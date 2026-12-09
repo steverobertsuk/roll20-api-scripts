@@ -5,7 +5,7 @@
  * Name: Blood and Honor
  * Script: BloodAndHonor.js
  * Version: 1.1.0
- * Built: 2026-12-09T05:48:17.031Z
+ * Built: 2026-12-09T05:52:15.074Z
  */
 const BloodandHonorMod = (() => {
   'use strict';
@@ -13,7 +13,7 @@ const BloodandHonorMod = (() => {
   // Build-time placeholders replaced by rollup.config.js inject-build-metadata plugin.
   const SCRIPT_NAME = 'Blood and Honor';
   const SCRIPT_VERSION = '1.1.0';
-  const SCRIPT_LAST_UPDATED = '2026-12-09T05:48:17.031Z';
+  const SCRIPT_LAST_UPDATED = '2026-12-09T05:52:15.074Z';
 
   const DEFAULT_LOCALE$1 = 'en-US';
 
@@ -15140,7 +15140,7 @@ const BloodandHonorMod = (() => {
       const cmd = `${COMMAND} image set ${slot}`;
       parts.push(
         wideRow(
-          `${slot} · ${t(`images.${stateKey}`, lang)}`,
+          `${slot} · ${t('images.' + stateKey, lang)}`,
           [
             picture,
             buildSecondaryButton(
@@ -15296,7 +15296,7 @@ const BloodandHonorMod = (() => {
     const lang = getLang();
     const rows = COMMAND_LIST.map(
       ([cmd, key]) =>
-        `<div style="margin:2px 0"><code>${escapeForChat((COMMAND + ' ' + cmd).trim())}</code><div style="font-size:0.85em;margin-left:8px">${escapeHtml(t(`help.${key}`, lang))}</div></div>`
+        `<div style="margin:2px 0"><code>${escapeForChat((COMMAND + ' ' + cmd).trim())}</code><div style="font-size:0.85em;margin-left:8px">${escapeHtml(t('help.' + key, lang))}</div></div>`
     );
     whisper(playerId, t('titles.help', lang), [
       ...rows,
@@ -16686,8 +16686,9 @@ const BloodandHonorMod = (() => {
     } catch {
       sandbox = '';
     }
+    const sandboxNote = sandbox ? 'Mod Script Sandbox v' + sandbox : '';
     log(
-      `-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] <=- ${sandbox ? `Mod Script Sandbox v${sandbox}` : ''}`
+      `-=> ${SCRIPT_NAME} v${SCRIPT_VERSION} [Updated: ${SCRIPT_LAST_UPDATED}] <=- ${sandboxNote}`
     );
     showStartup(fresh);
   }
