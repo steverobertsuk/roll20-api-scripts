@@ -33,7 +33,7 @@ Every version in `script.json`'s `version` and `previousversions` must have a fo
 | `context.js`   | Builds a page's grid (with calibration) and size from the Roll20 page.                                 |
 | `state.js`     | Persistent state, config and route validation, v4 migration, accessors.                                |
 | `journals.js`  | Help and Command Deck handouts; removal of the v4 usage guide.                                         |
-| `chat.js`      | Chat cards, one-line messages, buttons, aligned button grids and rows, whispers and errors.                             |
+| `chat.js`      | Chat cards, one-line messages, buttons, aligned button grids and rows, whispers and errors.            |
 | `ready.js`     | Welcome card (first install), ready card (Show the ready message at load) and start-up notices.        |
 | `i18n.js`      | Translation lookup (`t`, `tRaw`), locale normalisation and text direction.                             |
 | `constants.js` | Build placeholders, command names, defaults, limits, help table, examples and colours.                 |
