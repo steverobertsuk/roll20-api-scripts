@@ -1,5 +1,12 @@
 // Português do Brasil (Brazilian Portuguese).
 export default {
+  welcome: {
+    body: 'O ActionDeck {version} está instalado. Selecione um token e aperte Criar painel para dar ao personagem dele um painel de botões de ação, ou abra o menu.',
+  },
+  ready: {
+    body: 'O ActionDeck {version} está pronto.',
+    hint: 'Para ver um cartão como este sempre que o sandbox da API iniciar, ative "{setting}" nas configurações.',
+  },
   titles: {
     ready: 'O ActionDeck está pronto',
     deck: 'Painel: {character}',
@@ -51,6 +58,8 @@ export default {
     packLoadNew: 'Carregar outro pacote',
     templates: 'Modelos de linha',
     newRow: 'Nova linha na ficha a partir de uma matriz',
+    menu: 'Menu',
+    hideReady: 'Ocultar ao carregar',
   },
   menu: {
     selected: 'Tokens selecionados',
@@ -181,6 +190,11 @@ export default {
     masterPrefix: {
       label: 'Os nomes das linhas matriz começam com',
       help: 'Modelos de linha: uma linha desse personagem é listada como matriz quando o nome dela começa com isto. Deixe vazio para listar todas as linhas.',
+    },
+    showReadyMessage: {
+      label: 'Mostrar a mensagem de pronto ao carregar',
+      help: 'Sussurra ao Mestre um cartão curto com os botões Menu, Ajuda e Configurações sempre que o sandbox da API inicia. Desativado por padrão.',
+      options: { on: 'Ativado', off: 'Desativado' },
     },
     deckName: {
       label: 'Nome do handout do painel',
@@ -518,6 +532,7 @@ export default {
       colLanguage: 'Idioma',
       colNative: 'Nome próprio',
       colCode: 'Código',
+      switch: 'O Mestre pode clicar em um código para mudar para esse idioma.',
     },
     credits: {
       heading: 'Créditos',

@@ -1,5 +1,12 @@
 // Danish (Dansk).
 export default {
+  welcome: {
+    body: 'ActionDeck {version} er installeret. Vælg en token og tryk på Opret deck for at give dens figur et deck med handlingsknapper, eller åbn menuen.',
+  },
+  ready: {
+    body: 'ActionDeck {version} er klar.',
+    hint: 'Slå "{setting}" til i indstillingerne for at se et kort som dette, hver gang API-sandkassen starter.',
+  },
   titles: {
     ready: 'ActionDeck er klar',
     deck: 'Deck: {character}',
@@ -51,6 +58,8 @@ export default {
     packLoadNew: 'Indlæs en anden pakke',
     templates: 'Rækkeskabeloner',
     newRow: 'Ny arkrække fra en master',
+    menu: 'Menu',
+    hideReady: 'Skjul ved start',
   },
   menu: {
     selected: 'Valgte tokens',
@@ -181,6 +190,11 @@ export default {
     masterPrefix: {
       label: 'Navne på masterrækker begynder med',
       help: 'Rækkeskabeloner: en række på den karakter vises som master, når dens navn begynder med dette. Lad feltet stå tomt for at vise alle rækker.',
+    },
+    showReadyMessage: {
+      label: 'Vis klar-beskeden ved start',
+      help: 'Hvisk et kort kort med knapperne Menu, Hjælp og Indstillinger til GM, hver gang API-sandkassen starter. Slået fra som standard.',
+      options: { on: 'Til', off: 'Fra' },
     },
     deckName: {
       label: 'Navn på deckets handout',
@@ -510,6 +524,7 @@ export default {
       colLanguage: 'Sprog',
       colNative: 'Eget navn',
       colCode: 'Kode',
+      switch: 'GM kan klikke på en kode for at skifte til det sprog.',
     },
     credits: {
       heading: 'Tak til',

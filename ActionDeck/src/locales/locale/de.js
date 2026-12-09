@@ -1,5 +1,12 @@
 // German (Deutsch).
 export default {
+  welcome: {
+    body: 'ActionDeck {version} ist installiert. Wähle einen Spielstein und drücke Deck erstellen, um seinem Charakter ein Deck mit Aktionstasten zu geben, oder öffne das Menü.',
+  },
+  ready: {
+    body: 'ActionDeck {version} ist bereit.',
+    hint: 'Um eine solche Karte bei jedem Start der API-Sandbox zu sehen, schalte „{setting}“ in den Einstellungen ein.',
+  },
   titles: {
     ready: 'ActionDeck ist bereit',
     deck: 'Deck: {character}',
@@ -51,6 +58,8 @@ export default {
     packLoadNew: 'Weiteres Pack laden',
     templates: 'Zeilenvorlagen',
     newRow: 'Neue Bogenzeile aus einem Master',
+    menu: 'Menü',
+    hideReady: 'Beim Laden ausblenden',
   },
   menu: {
     selected: 'Ausgewählte Token',
@@ -181,6 +190,11 @@ export default {
     masterPrefix: {
       label: 'Namen von Masterzeilen beginnen mit',
       help: 'Zeilenvorlagen: Eine Zeile dieses Charakters wird als Master aufgeführt, wenn ihr Name hiermit beginnt. Leer lassen, um jede Zeile aufzuführen.',
+    },
+    showReadyMessage: {
+      label: 'Bereit-Meldung beim Laden zeigen',
+      help: 'Flüstert der SL bei jedem Start der API-Sandbox eine kurze Karte mit den Tasten Menü, Hilfe und Einstellungen. Standardmäßig aus.',
+      options: { on: 'Ein', off: 'Aus' },
     },
     deckName: {
       label: 'Name des Deck-Handouts',
@@ -526,6 +540,7 @@ export default {
       colLanguage: 'Sprache',
       colNative: 'Eigener Name',
       colCode: 'Code',
+      switch: 'Die SL kann auf einen Code klicken, um zu dieser Sprache zu wechseln.',
     },
     credits: {
       heading: 'Mitwirkende',

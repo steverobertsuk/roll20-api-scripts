@@ -1,5 +1,12 @@
 // Hebrew
 export default {
+  welcome: {
+    body: 'ActionDeck {version} הותקן. בחרו אסימון ולחצו יצירת לוח כדי לתת לדמות שלו לוח של כפתורי פעולה, או פתחו את התפריט.',
+  },
+  ready: {
+    body: 'ActionDeck {version} מוכן.',
+    hint: 'כדי לראות כרטיס כזה בכל פעם שארגז החול של ה-API מתחיל, הפעילו את "{setting}" בהגדרות.',
+  },
   titles: {
     ready: 'ActionDeck מוכן',
     deck: 'לוח: {character}',
@@ -51,6 +58,8 @@ export default {
     packLoadNew: 'טעינת חבילה אחרת',
     templates: 'תבניות שורה',
     newRow: 'שורת גיליון חדשה משורת אב',
+    menu: 'תפריט',
+    hideReady: 'הסתרה בטעינה',
   },
   menu: {
     selected: 'אסימונים נבחרים',
@@ -176,6 +185,11 @@ export default {
     masterPrefix: {
       label: 'התחילית של שמות שורות האב',
       help: 'תבניות שורה: שורה של הדמות הזאת מופיעה ברשימה כשורת אב כששמה מתחיל בטקסט הזה. השאירו ריק כדי להציג את כל השורות.',
+    },
+    showReadyMessage: {
+      label: 'הצגת הודעת מוכנות בטעינה',
+      help: 'לוחש לשה״ם כרטיס קצר עם הכפתורים תפריט, עזרה והגדרות בכל פעם שארגז החול של ה-API מתחיל. כבוי כברירת מחדל.',
+      options: { on: 'פועל', off: 'כבוי' },
     },
     deckName: {
       label: 'שם דף המידע של הלוח',
@@ -500,6 +514,7 @@ export default {
       colLanguage: 'שפה',
       colNative: 'השם בשפה עצמה',
       colCode: 'קוד',
+      switch: 'השה״ם יכול ללחוץ על קוד כדי לעבור לשפה הזו.',
     },
     credits: {
       heading: 'קרדיטים',

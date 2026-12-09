@@ -1,5 +1,12 @@
 // Finnish (Suomi).
 export default {
+  welcome: {
+    body: 'ActionDeck {version} on asennettu. Valitse pelimerkki ja paina Luo pakka antaaksesi sen hahmolle pakan toimintonappeja, tai avaa valikko.',
+  },
+  ready: {
+    body: 'ActionDeck {version} on valmis.',
+    hint: 'Jos haluat nähdä tällaisen kortin aina API-hiekkalaatikon käynnistyessä, ota asetuksista käyttöön ”{setting}”.',
+  },
   titles: {
     ready: 'ActionDeck on valmis',
     deck: 'Pakka: {character}',
@@ -51,6 +58,8 @@ export default {
     packLoadNew: 'Lataa toinen paketti',
     templates: 'Rivimallit',
     newRow: 'Uusi lomakerivi pohjarivistä',
+    menu: 'Valikko',
+    hideReady: 'Piilota käynnistyksessä',
   },
   menu: {
     selected: 'Valitut tokenit',
@@ -181,6 +190,11 @@ export default {
     masterPrefix: {
       label: 'Pohjarivien nimien alku',
       help: 'Rivimallit: kyseisen hahmon rivi luetellaan pohjarivinä, kun sen nimi alkaa tällä. Jätä tyhjäksi, jos haluat luetella kaikki rivit.',
+    },
+    showReadyMessage: {
+      label: 'Näytä valmis-viesti käynnistyksessä',
+      help: 'Kuiskaa PJ:lle lyhyen kortin, jossa on Valikko-, Ohje- ja Asetukset-napit, aina kun API-hiekkalaatikko käynnistyy. Oletuksena pois.',
+      options: { on: 'Päällä', off: 'Pois' },
     },
     deckName: {
       label: 'Pakan monisteen nimi',
@@ -518,6 +532,7 @@ export default {
       colLanguage: 'Kieli',
       colNative: 'Oma nimi',
       colCode: 'Koodi',
+      switch: 'PJ voi vaihtaa kieltä napsauttamalla sen koodia.',
     },
     credits: {
       heading: 'Tekijät',

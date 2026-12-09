@@ -1,5 +1,12 @@
 // Türkçe (Turkish).
 export default {
+  welcome: {
+    body: 'ActionDeck {version} kuruldu. Bir pul seçip Panel oluştur’a basarak karakterine eylem düğmelerinden oluşan bir panel verin ya da menüyü açın.',
+  },
+  ready: {
+    body: 'ActionDeck {version} hazır.',
+    hint: 'API sanal alanı her başladığında böyle bir kart görmek için ayarlarda "{setting}" seçeneğini açın.',
+  },
   titles: {
     ready: 'ActionDeck hazır',
     deck: 'Panel: {character}',
@@ -51,6 +58,8 @@ export default {
     packLoadNew: 'Başka paket yükle',
     templates: 'Satır şablonları',
     newRow: 'Ana satırdan yeni kâğıt satırı',
+    menu: 'Menü',
+    hideReady: 'Yüklemede gizle',
   },
   menu: {
     selected: 'Seçili tokenlar',
@@ -181,6 +190,11 @@ export default {
     masterPrefix: {
       label: 'Ana satır adlarının başlangıcı',
       help: 'Satır şablonları: o karakterdeki bir satır, adı bununla başlıyorsa ana satır olarak listelenir. Her satırı listelemek için boş bırakın.',
+    },
+    showReadyMessage: {
+      label: 'Yüklemede hazır mesajını göster',
+      help: 'API sanal alanı her başladığında GM’e Menü, Yardım ve Ayarlar düğmeleri olan kısa bir kart fısıldar. Varsayılan olarak kapalı.',
+      options: { on: 'Açık', off: 'Kapalı' },
     },
     deckName: {
       label: 'Panel el notunun adı',
@@ -513,6 +527,7 @@ export default {
       colLanguage: 'Dil',
       colNative: 'Kendi adı',
       colCode: 'Kod',
+      switch: 'GM bir koda tıklayarak o dile geçebilir.',
     },
     credits: {
       heading: 'Emeği geçenler',

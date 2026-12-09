@@ -1,5 +1,12 @@
 // Dutch (Nederlands).
 export default {
+  welcome: {
+    body: 'ActionDeck {version} is geïnstalleerd. Selecteer een token en druk op Deck maken om zijn personage een deck met actieknoppen te geven, of open het menu.',
+  },
+  ready: {
+    body: 'ActionDeck {version} is klaar.',
+    hint: 'Zet "{setting}" aan in de instellingen om zo’n kaart te zien telkens als de API-sandbox start.',
+  },
   titles: {
     ready: 'ActionDeck is klaar',
     deck: 'Deck: {character}',
@@ -51,6 +58,8 @@ export default {
     packLoadNew: 'Ander pakket laden',
     templates: 'Rijsjablonen',
     newRow: 'Nieuwe bladrij vanuit een master',
+    menu: 'Menu',
+    hideReady: 'Verbergen bij laden',
   },
   menu: {
     selected: 'Geselecteerde tokens',
@@ -181,6 +190,11 @@ export default {
     masterPrefix: {
       label: 'Namen van masterrijen beginnen met',
       help: 'Rijsjablonen: een rij op dat personage wordt als master getoond wanneer de naam hiermee begint. Laat leeg om elke rij te tonen.',
+    },
+    showReadyMessage: {
+      label: 'Klaar-bericht tonen bij laden',
+      help: 'Fluistert de GM een korte kaart met de knoppen Menu, Help en Instellingen telkens als de API-sandbox start. Standaard uit.',
+      options: { on: 'Aan', off: 'Uit' },
     },
     deckName: {
       label: 'Naam van de deck-hand-out',
@@ -524,6 +538,7 @@ export default {
       colLanguage: 'Taal',
       colNative: 'Eigen naam',
       colCode: 'Code',
+      switch: 'De GM kan op een code klikken om naar die taal over te schakelen.',
     },
     credits: {
       heading: 'Met dank aan',

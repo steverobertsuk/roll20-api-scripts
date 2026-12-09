@@ -1,5 +1,12 @@
 // Czech (Čeština).
 export default {
+  welcome: {
+    body: 'ActionDeck {version} je nainstalován. Vyber žeton a stiskni Vytvořit deck, aby jeho postava dostala deck akčních tlačítek, nebo otevři menu.',
+  },
+  ready: {
+    body: 'ActionDeck {version} je připraven.',
+    hint: 'Chceš-li takovou kartu vidět při každém spuštění API sandboxu, zapni v nastavení „{setting}“.',
+  },
   titles: {
     ready: 'ActionDeck je připraven',
     deck: 'Deck: {character}',
@@ -51,6 +58,8 @@ export default {
     packLoadNew: 'Načíst jiný balíček',
     templates: 'Šablony řádků',
     newRow: 'Nový řádek deníku ze vzoru',
+    menu: 'Menu',
+    hideReady: 'Skrýt při načtení',
   },
   menu: {
     selected: 'Vybrané tokeny',
@@ -181,6 +190,11 @@ export default {
     masterPrefix: {
       label: 'Názvy vzorových řádků začínají na',
       help: 'Šablony řádků: řádek této postavy se uvádí jako vzor, když jeho název začíná takto. Nech prázdné, mají-li se vypsat všechny řádky.',
+    },
+    showReadyMessage: {
+      label: 'Zobrazit zprávu o připravenosti při načtení',
+      help: 'Při každém spuštění API sandboxu pošle PJ šeptem krátkou kartu s tlačítky Menu, Nápověda a Nastavení. Ve výchozím stavu vypnuto.',
+      options: { on: 'Zapnuto', off: 'Vypnuto' },
     },
     deckName: {
       label: 'Název handoutu decku',
@@ -511,6 +525,7 @@ export default {
       colLanguage: 'Jazyk',
       colNative: 'Vlastní název',
       colCode: 'Kód',
+      switch: 'PJ může kliknutím na kód přepnout na daný jazyk.',
     },
     credits: {
       heading: 'Poděkování',

@@ -1,5 +1,12 @@
 // Polski (Polish).
 export default {
+  welcome: {
+    body: 'ActionDeck {version} jest zainstalowany. Zaznacz żeton i naciśnij Utwórz panel, aby dać jego postaci panel przycisków akcji, albo otwórz menu.',
+  },
+  ready: {
+    body: 'ActionDeck {version} jest gotowy.',
+    hint: 'Aby widzieć taką kartę przy każdym starcie piaskownicy API, włącz „{setting}” w ustawieniach.',
+  },
   titles: {
     ready: 'ActionDeck jest gotowy',
     deck: 'Panel: {character}',
@@ -51,6 +58,8 @@ export default {
     packLoadNew: 'Wczytaj inny pakiet',
     templates: 'Szablony wierszy',
     newRow: 'Nowy wiersz arkusza ze wzorca',
+    menu: 'Menu',
+    hideReady: 'Ukryj przy starcie',
   },
   menu: {
     selected: 'Zaznaczone żetony',
@@ -181,6 +190,11 @@ export default {
     masterPrefix: {
       label: 'Nazwy wierszy wzorcowych zaczynają się od',
       help: 'Szablony wierszy: wiersz tej postaci jest wypisywany jako wzorzec, gdy jego nazwa zaczyna się od tego tekstu. Zostaw puste, aby wypisać każdy wiersz.',
+    },
+    showReadyMessage: {
+      label: 'Pokazuj komunikat o gotowości przy starcie',
+      help: 'Przy każdym starcie piaskownicy API szepcze MG krótką kartę z przyciskami Menu, Pomoc i Ustawienia. Domyślnie wyłączone.',
+      options: { on: 'Włączone', off: 'Wyłączone' },
     },
     deckName: {
       label: 'Nazwa handoutu panelu',
@@ -516,6 +530,7 @@ export default {
       colLanguage: 'Język',
       colNative: 'Nazwa własna',
       colCode: 'Kod',
+      switch: 'MG może kliknąć kod, aby przełączyć się na ten język.',
     },
     credits: {
       heading: 'Autorzy',

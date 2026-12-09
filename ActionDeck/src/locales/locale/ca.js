@@ -1,5 +1,12 @@
 // Català (Catalan).
 export default {
+  welcome: {
+    body: 'ActionDeck {version} està instal·lat. Selecciona una fitxa i prem Crea un panell per donar al seu personatge un panell de botons d’acció, o obre el menú.',
+  },
+  ready: {
+    body: 'ActionDeck {version} està a punt.',
+    hint: 'Per veure una targeta com aquesta cada cop que s’inicia el sandbox de l’API, activa «{setting}» a la configuració.',
+  },
   titles: {
     ready: 'ActionDeck està a punt',
     deck: 'Panell: {character}',
@@ -51,6 +58,8 @@ export default {
     packLoadNew: 'Carrega un altre paquet',
     templates: 'Plantilles de fila',
     newRow: "Fila nova del full a partir d'una mestra",
+    menu: 'Menú',
+    hideReady: 'Amaga en carregar',
   },
   menu: {
     selected: 'Fitxes seleccionades',
@@ -181,6 +190,11 @@ export default {
     masterPrefix: {
       label: 'Els noms de les files mestres comencen per',
       help: "Plantilles de fila: una fila d'aquest personatge surt com a mestra quan el seu nom comença així. Deixa-ho buit per llistar totes les files.",
+    },
+    showReadyMessage: {
+      label: 'Mostra el missatge de preparat en carregar',
+      help: 'Xiuxiueja al DJ una targeta curta amb els botons Menú, Ajuda i Configuració cada cop que s’inicia el sandbox de l’API. Desactivat per defecte.',
+      options: { on: 'Activat', off: 'Desactivat' },
     },
     deckName: {
       label: 'Nom del document del panell',
@@ -516,6 +530,7 @@ export default {
       colLanguage: 'Llengua',
       colNative: 'Nom propi',
       colCode: 'Codi',
+      switch: 'El DJ pot fer clic en un codi per canviar a aquella llengua.',
     },
     credits: {
       heading: 'Crèdits',

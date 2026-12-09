@@ -1,5 +1,12 @@
 // Italiano (Italian).
 export default {
+  welcome: {
+    body: 'ActionDeck {version} è installato. Seleziona una pedina e premi Crea pannello per dare al suo personaggio un pannello di pulsanti azione, oppure apri il menu.',
+  },
+  ready: {
+    body: 'ActionDeck {version} è pronto.',
+    hint: 'Per vedere una scheda come questa a ogni avvio della sandbox dell’API, attiva «{setting}» nelle impostazioni.',
+  },
   titles: {
     ready: 'ActionDeck è pronto',
     deck: 'Pannello: {character}',
@@ -51,6 +58,8 @@ export default {
     packLoadNew: 'Carica un altro pacchetto',
     templates: 'Modelli di riga',
     newRow: 'Nuova riga di scheda da un master',
+    menu: 'Menu',
+    hideReady: 'Nascondi al caricamento',
   },
   menu: {
     selected: 'Token selezionati',
@@ -181,6 +190,11 @@ export default {
     masterPrefix: {
       label: 'I nomi delle righe master iniziano con',
       help: 'Modelli di riga: una riga di quel personaggio è elencata come master quando il suo nome inizia così. Lascia vuoto per elencare tutte le righe.',
+    },
+    showReadyMessage: {
+      label: 'Mostra il messaggio di pronto al caricamento',
+      help: 'Sussurra al GM una breve scheda con i pulsanti Menu, Aiuto e Impostazioni a ogni avvio della sandbox dell’API. Disattivato per impostazione predefinita.',
+      options: { on: 'Attivo', off: 'Disattivo' },
     },
     deckName: {
       label: "Nome dell'handout del pannello",
@@ -524,6 +538,7 @@ export default {
       colLanguage: 'Lingua',
       colNative: 'Nome nella lingua',
       colCode: 'Codice',
+      switch: 'Il GM può fare clic su un codice per passare a quella lingua.',
     },
     credits: {
       heading: 'Crediti',

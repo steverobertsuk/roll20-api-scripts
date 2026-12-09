@@ -1,5 +1,12 @@
 // Español (Spanish).
 export default {
+  welcome: {
+    body: 'ActionDeck {version} está instalado. Selecciona una ficha y pulsa Crear panel para dar a su personaje un panel de botones de acción, o abre el menú.',
+  },
+  ready: {
+    body: 'ActionDeck {version} está listo.',
+    hint: 'Para ver una tarjeta como esta cada vez que se inicie el sandbox de la API, activa «{setting}» en los ajustes.',
+  },
   titles: {
     ready: 'ActionDeck está listo',
     deck: 'Panel: {character}',
@@ -51,6 +58,8 @@ export default {
     packLoadNew: 'Cargar otro paquete',
     templates: 'Plantillas de fila',
     newRow: 'Nueva fila de hoja desde una maestra',
+    menu: 'Menú',
+    hideReady: 'Ocultar al cargar',
   },
   menu: {
     selected: 'Fichas seleccionadas',
@@ -181,6 +190,11 @@ export default {
     masterPrefix: {
       label: 'Los nombres de las filas maestras empiezan por',
       help: 'Plantillas de fila: una fila de ese personaje aparece como maestra cuando su nombre empieza por esto. Déjalo vacío para listar todas las filas.',
+    },
+    showReadyMessage: {
+      label: 'Mostrar el mensaje de listo al cargar',
+      help: 'Susurra al DJ una tarjeta breve con los botones Menú, Ayuda y Ajustes cada vez que se inicia el sandbox de la API. Desactivado por defecto.',
+      options: { on: 'Activado', off: 'Desactivado' },
     },
     deckName: {
       label: 'Nombre del documento del panel',
@@ -517,6 +531,7 @@ export default {
       colLanguage: 'Idioma',
       colNative: 'Nombre propio',
       colCode: 'Código',
+      switch: 'El DJ puede pulsar un código para cambiar a ese idioma.',
     },
     credits: {
       heading: 'Créditos',

@@ -1,5 +1,12 @@
 // Afrikaans.
 export default {
+  welcome: {
+    body: 'ActionDeck {version} is geïnstalleer. Kies ’n token en druk Skep deck om sy karakter ’n deck aksieknoppies te gee, of maak die kieslys oop.',
+  },
+  ready: {
+    body: 'ActionDeck {version} is gereed.',
+    hint: 'Skakel "{setting}" in die instellings aan om so ’n kaart te sien elke keer as die API-sandbox begin.',
+  },
   titles: {
     ready: 'ActionDeck is gereed',
     deck: 'Deck: {character}',
@@ -51,6 +58,8 @@ export default {
     packLoadNew: "Laai nog 'n pakket",
     templates: 'Ry-sjablone',
     newRow: "Nuwe bladry uit 'n meester",
+    menu: 'Kieslys',
+    hideReady: 'Versteek by laai',
   },
   menu: {
     selected: 'Gekose tokens',
@@ -181,6 +190,11 @@ export default {
     masterPrefix: {
       label: 'Name van meesterrye begin met',
       help: "Ry-sjablone: 'n ry op daardie karakter word as 'n meester gelys wanneer sy naam hiermee begin. Los leeg om elke ry te lys.",
+    },
+    showReadyMessage: {
+      label: 'Wys die gereedboodskap by laai',
+      help: 'Fluister die GM ’n kort kaart met Kieslys-, Hulp- en Instellings-knoppies elke keer as die API-sandbox begin. By verstek af.',
+      options: { on: 'Aan', off: 'Af' },
     },
     deckName: {
       label: 'Naam van die deck se uitdeelstuk',
@@ -516,6 +530,7 @@ export default {
       colLanguage: 'Taal',
       colNative: 'Eie naam',
       colCode: 'Kode',
+      switch: 'Die GM kan op ’n kode klik om na daardie taal oor te skakel.',
     },
     credits: {
       heading: 'Erkennings',

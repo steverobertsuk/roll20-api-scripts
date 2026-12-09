@@ -1,5 +1,12 @@
 // Japanese
 export default {
+  welcome: {
+    body: 'ActionDeck {version} をインストールしました。トークンを選択して「デッキを作成」を押すと、そのキャラクターにアクションボタンのデッキができます。メニューを開くこともできます。',
+  },
+  ready: {
+    body: 'ActionDeck {version} の準備ができました。',
+    hint: 'API サンドボックスが起動するたびにこのようなカードを表示するには、設定で「{setting}」をオンにしてください。',
+  },
   titles: {
     ready: 'ActionDeck の準備ができました',
     deck: 'デッキ：{character}',
@@ -51,6 +58,8 @@ export default {
     packLoadNew: '別のパックを読み込む',
     templates: '行テンプレート',
     newRow: 'マスターからシートに新しい行',
+    menu: 'メニュー',
+    hideReady: '起動時に隠す',
   },
   menu: {
     selected: '選択中のトークン',
@@ -181,6 +190,11 @@ export default {
     masterPrefix: {
       label: 'マスター行の名前の先頭',
       help: '行テンプレート：そのキャラクターの行は、名前がこの文字列で始まるとマスターとして一覧に出ます。空にするとすべての行を一覧に出します。',
+    },
+    showReadyMessage: {
+      label: '起動時に準備完了メッセージを表示',
+      help: 'API サンドボックスが起動するたびに、メニュー・ヘルプ・設定ボタン付きの短いカードを GM にささやきます。既定ではオフです。',
+      options: { on: 'オン', off: 'オフ' },
     },
     deckName: {
       label: 'デッキのハンドアウト名',
@@ -515,6 +529,7 @@ export default {
       colLanguage: '言語',
       colNative: '現地語名',
       colCode: 'コード',
+      switch: 'GM はコードをクリックしてその言語に切り替えられます。',
     },
     credits: {
       heading: 'クレジット',

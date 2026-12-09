@@ -1,5 +1,12 @@
 // Français (French).
 export default {
+  welcome: {
+    body: 'ActionDeck {version} est installé. Sélectionnez un jeton et appuyez sur Créer un panneau pour donner à son personnage un panneau de boutons d’action, ou ouvrez le menu.',
+  },
+  ready: {
+    body: 'ActionDeck {version} est prêt.',
+    hint: 'Pour voir une carte comme celle-ci à chaque démarrage du bac à sable de l’API, activez « {setting} » dans les paramètres.',
+  },
   titles: {
     ready: 'ActionDeck est prêt',
     deck: 'Panneau : {character}',
@@ -51,6 +58,8 @@ export default {
     packLoadNew: 'Charger un autre pack',
     templates: 'Modèles de ligne',
     newRow: 'Nouvelle ligne de fiche depuis une matrice',
+    menu: 'Menu',
+    hideReady: 'Masquer au chargement',
   },
   menu: {
     selected: 'Jetons sélectionnés',
@@ -181,6 +190,11 @@ export default {
     masterPrefix: {
       label: 'Les noms des matrices commencent par',
       help: 'Modèles de ligne : une ligne de ce personnage est listée comme matrice quand son nom commence par ceci. Laissez vide pour lister toutes les lignes.',
+    },
+    showReadyMessage: {
+      label: 'Afficher le message de démarrage au chargement',
+      help: 'Chuchote au MJ une courte carte avec les boutons Menu, Aide et Paramètres à chaque démarrage du bac à sable de l’API. Désactivé par défaut.',
+      options: { on: 'Activé', off: 'Désactivé' },
     },
     deckName: {
       label: "Nom de l'aide de jeu du panneau",
@@ -525,6 +539,7 @@ export default {
       colLanguage: 'Langue',
       colNative: 'Nom dans la langue',
       colCode: 'Code',
+      switch: 'Le MJ peut cliquer sur un code pour passer à cette langue.',
     },
     credits: {
       heading: 'Crédits',

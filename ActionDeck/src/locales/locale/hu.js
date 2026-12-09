@@ -1,5 +1,12 @@
 // Hungarian (Magyar).
 export default {
+  welcome: {
+    body: 'Az ActionDeck {version} telepítve. Jelölj ki egy tokent, és nyomd meg a Pakli létrehozása gombot, hogy a karaktere kapjon egy akciógombokból álló paklit, vagy nyisd meg a menüt.',
+  },
+  ready: {
+    body: 'Az ActionDeck {version} készen áll.',
+    hint: 'Ha az API sandbox minden indulásakor szeretnél ilyen kártyát látni, kapcsold be a(z) „{setting}” beállítást.',
+  },
   titles: {
     ready: 'Az ActionDeck készen áll',
     deck: 'Pakli: {character}',
@@ -51,6 +58,8 @@ export default {
     packLoadNew: 'Másik csomag betöltése',
     templates: 'Sorsablonok',
     newRow: 'Új sor a lapon mestersorból',
+    menu: 'Menü',
+    hideReady: 'Elrejtés betöltéskor',
   },
   menu: {
     selected: 'Kijelölt tokenek',
@@ -181,6 +190,11 @@ export default {
     masterPrefix: {
       label: 'A mestersorok nevének eleje',
       help: 'Sorsablonok: a karakter egy sora akkor szerepel mestersorként, ha a neve ezzel kezdődik. Hagyd üresen, ha minden sort listázni szeretnél.',
+    },
+    showReadyMessage: {
+      label: 'Készenléti üzenet betöltéskor',
+      help: 'Az API sandbox minden indulásakor egy rövid kártyát suttog a KM-nek Menü, Súgó és Beállítások gombokkal. Alapból ki van kapcsolva.',
+      options: { on: 'Be', off: 'Ki' },
     },
     deckName: {
       label: 'A pakli handoutjának neve',
@@ -519,6 +533,7 @@ export default {
       colLanguage: 'Nyelv',
       colNative: 'Saját név',
       colCode: 'Kód',
+      switch: 'A KM egy kódra kattintva arra a nyelvre válthat.',
     },
     credits: {
       heading: 'Köszönet',

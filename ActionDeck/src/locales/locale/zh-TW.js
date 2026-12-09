@@ -1,5 +1,12 @@
 // Traditional Chinese (Taiwan)
 export default {
+  welcome: {
+    body: 'ActionDeck {version} 已安裝。選取一個標記並按「建立面板」，為它的角色建立一組動作按鈕面板，或開啟選單。',
+  },
+  ready: {
+    body: 'ActionDeck {version} 已就緒。',
+    hint: '若想在每次 API 沙盒啟動時看到這樣的卡片，請在設定中開啟「{setting}」。',
+  },
   titles: {
     ready: 'ActionDeck 已就緒',
     deck: '面板：{character}',
@@ -51,6 +58,8 @@ export default {
     packLoadNew: '載入其他資料包',
     templates: '條目範本',
     newRow: '從母版新增角色卡條目',
+    menu: '選單',
+    hideReady: '載入時隱藏',
   },
   menu: {
     selected: '已選取的指示物',
@@ -175,6 +184,11 @@ export default {
     masterPrefix: {
       label: '母版條目名稱的開頭',
       help: '條目範本：該角色的條目名稱以此開頭時，就會列為母版。留空則列出所有條目。',
+    },
+    showReadyMessage: {
+      label: '載入時顯示就緒訊息',
+      help: '每次 API 沙盒啟動時，向 GM 密語一張附有選單、說明和設定按鈕的簡短卡片。預設關閉。',
+      options: { on: '開啟', off: '關閉' },
     },
     deckName: {
       label: '面板講義名稱',
@@ -491,6 +505,7 @@ export default {
       colLanguage: '語言',
       colNative: '原文名稱',
       colCode: '代碼',
+      switch: 'GM 可以點擊代碼切換到該語言。',
     },
     credits: {
       heading: '製作人員',

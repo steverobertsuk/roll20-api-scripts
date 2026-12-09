@@ -1,5 +1,12 @@
 // Korean
 export default {
+  welcome: {
+    body: 'ActionDeck {version}이(가) 설치되었습니다. 토큰을 선택하고 덱 만들기를 눌러 그 캐릭터에게 액션 버튼 덱을 주거나, 메뉴를 여세요.',
+  },
+  ready: {
+    body: 'ActionDeck {version} 준비 완료.',
+    hint: 'API 샌드박스가 시작될 때마다 이런 카드를 보려면 설정에서 "{setting}"을(를) 켜세요.',
+  },
   titles: {
     ready: 'ActionDeck 준비 완료',
     deck: '덱: {character}',
@@ -51,6 +58,8 @@ export default {
     packLoadNew: '다른 팩 불러오기',
     templates: '행 템플릿',
     newRow: '마스터로 시트에 새 행 만들기',
+    menu: '메뉴',
+    hideReady: '시작 시 숨기기',
   },
   menu: {
     selected: '선택한 토큰',
@@ -181,6 +190,11 @@ export default {
     masterPrefix: {
       label: '마스터 행 이름의 시작 문구',
       help: '행 템플릿: 그 캐릭터의 행 중 이름이 이 문구로 시작하는 행이 마스터로 표시됩니다. 비워 두면 모든 행을 표시합니다.',
+    },
+    showReadyMessage: {
+      label: '시작 시 준비 메시지 표시',
+      help: 'API 샌드박스가 시작될 때마다 메뉴·도움말·설정 버튼이 있는 짧은 카드를 GM에게 귓속말로 보냅니다. 기본값은 꺼짐입니다.',
+      options: { on: '켜짐', off: '꺼짐' },
     },
     deckName: {
       label: '덱 핸드아웃 이름',
@@ -508,6 +522,7 @@ export default {
       colLanguage: '언어',
       colNative: '자국어 이름',
       colCode: '코드',
+      switch: 'GM은 코드를 눌러 그 언어로 바꿀 수 있습니다.',
     },
     credits: {
       heading: '제작',

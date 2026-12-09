@@ -1,5 +1,12 @@
 // Swedish (Svenska).
 export default {
+  welcome: {
+    body: 'ActionDeck {version} är installerat. Markera en token och tryck på Skapa deck för att ge dess rollperson ett deck med handlingsknappar, eller öppna menyn.',
+  },
+  ready: {
+    body: 'ActionDeck {version} är redo.',
+    hint: 'Slå på ”{setting}” i inställningarna för att se ett sådant kort varje gång API-sandlådan startar.',
+  },
   titles: {
     ready: 'ActionDeck är redo',
     deck: 'Deck: {character}',
@@ -51,6 +58,8 @@ export default {
     packLoadNew: 'Läs in ett annat paket',
     templates: 'Radmallar',
     newRow: 'Ny formulärrad från en förlaga',
+    menu: 'Meny',
+    hideReady: 'Dölj vid start',
   },
   menu: {
     selected: 'Markerade tokens',
@@ -181,6 +190,11 @@ export default {
     masterPrefix: {
       label: 'Förlagsradernas namn börjar med',
       help: 'Radmallar: en rad hos den rollpersonen listas som förlaga när dess namn börjar med detta. Lämna tomt för att lista alla rader.',
+    },
+    showReadyMessage: {
+      label: 'Visa redo-meddelandet vid start',
+      help: 'Viskar ett kort kort med knapparna Meny, Hjälp och Inställningar till SL varje gång API-sandlådan startar. Av som standard.',
+      options: { on: 'På', off: 'Av' },
     },
     deckName: {
       label: 'Namn på deckets handout',
@@ -513,6 +527,7 @@ export default {
       colLanguage: 'Språk',
       colNative: 'Eget namn',
       colCode: 'Kod',
+      switch: 'SL kan klicka på en kod för att byta till det språket.',
     },
     credits: {
       heading: 'Tack till',
