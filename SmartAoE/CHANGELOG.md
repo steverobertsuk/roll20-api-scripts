@@ -31,6 +31,7 @@ SmartAoE gets spell templates for common area spells, the house look shared by M
 ### Fixed
 
 - **Another AoE's control token is no longer a target.** An AoE whose caster is its own control token (`--controlTokName|self`, such as Spirit Guardians) used to list and damage a nearby AoE's reticle as if it were a creature.
+- **A drawing in the selection** (such as an earlier AoE's template) is no longer taken for the caster. SmartAoE uses the first token selected; with none it whispers to select the caster, where it used to tell everyone in chat that it could not find the caster from `--selectedID`.
 - **A plain `--aoeType|cone`** no longer whispers "Unable to determine cone width" every time. A cone with no width is a 90° cone, as documented; the warning is kept for a width that cannot be read, such as `cone, abc`.
 - **`!smartpinggm` and `!smartpingall` typed with a token selected** ping that token instead of saying "TokenID undefined does not exist". With nothing selected and no id they say what to do.
 - **`--offset` with a negative y value on a large token.** On a token bigger than one square, the y offset was moved by half the token's height in the direction of the x offset, not its own. An AoE offset straight up from a large token (`--offset|0,-2`) started half a token too low.

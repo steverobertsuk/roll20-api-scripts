@@ -22,6 +22,24 @@ async function game(options = {}) {
 /** The chat text sent since message n, decoded. */
 const since = (api, n) => api.chatSince(n);
 
+test('a drawing in the selection is passed over for the caster (found in the live check)', async () => {
+  const { api, caster } = await game();
+  const aoe = '!smartaoe {{ --aoeType|square, float --radius|5ft }}';
+  const drawing = { _id: '-drawing', _type: 'path' };
+  const controls = () => api.ofType('graphic').filter((g) => g.attrs.name === 'AoEControlToken').length;
+  let n = api.chat.length;
+  await api.command(aoe, [], 'gm1', { selected: [drawing] });
+  assert.equal(controls(), 0);
+  assert.match(
+    since(api, n),
+    /^\/w "The GM" [\s\S]*Select the caster/,
+    'only a drawing: whispers to select the caster',
+  );
+  n = api.chat.length;
+  await api.command(aoe, [], 'gm1', { selected: [drawing, { _id: caster.id, _type: 'graphic' }] });
+  assert.equal(controls(), 1, 'the caster selected with a drawing places the AoE');
+});
+
 test("another AoE's control token is not a target (found in the live check)", async () => {
   const { api, caster, goblin } = await game();
   // A fireball's reticle beside the caster, then Spirit Guardians (the caster is its own control token, "self")
@@ -188,7 +206,13 @@ test('menu, spells menu and shapes menu', async () => {
 
 test('buttons line up: the cell draws each button, one fixed width and one height per card', async () => {
   const { api } = await game();
-  for (const command of ['!smartaoe set', '!smartaoe menu', '!smartaoe spells', '!smartaoe spells all', '!smartaoe shapes']) {
+  for (const command of [
+    '!smartaoe set',
+    '!smartaoe menu',
+    '!smartaoe spells',
+    '!smartaoe spells all',
+    '!smartaoe shapes',
+  ]) {
     const n = api.chat.length;
     await api.command(command);
     const html = since(api, n);

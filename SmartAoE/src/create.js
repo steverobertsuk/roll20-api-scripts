@@ -39,7 +39,9 @@ export const offsetToPixels = function (offset, size, gridIncrement) {
  */
 const findOrigin = function (msg, o, caller) {
   const { who, whisperString } = caller;
-  if (o.selectedID === undefined && msg.selected === undefined) {
+  //a selection may hold drawings too (such as an earlier AoE's template): the caster is the first token in it
+  const selectedToken = (msg.selected || []).find((s) => s._type === 'graphic');
+  if (o.selectedID === undefined && selectedToken === undefined) {
     sayError(whisperString, tr('errors.selectCaster'));
     return undefined;
   }
@@ -60,7 +62,7 @@ const findOrigin = function (msg, o, caller) {
   }
 
   //SmartAoE WAS CALLED DIRECTLY BY A PLAYER VIA CHAT. Get values from msg *IF* they weren't explicitly passed
-  let oTok = getObj('graphic', o.selectedID === undefined ? msg.selected[0]._id : o.selectedID);
+  let oTok = getObj('graphic', o.selectedID === undefined ? selectedToken._id : o.selectedID);
   //controlledby decides who can move the control token
   const controlledby = o.playerID === undefined ? msg.playerid : o.playerID;
   if (oTok === undefined) {

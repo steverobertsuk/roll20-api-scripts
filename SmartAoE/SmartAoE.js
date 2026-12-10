@@ -5,7 +5,7 @@
  * Name: SmartAoE
  * Script: SmartAoE.js
  * Version: 1.1.0
- * Built: 2026-12-09T18:14:14.275Z
+ * Built: 2026-12-10T02:10:28.727Z
  */
 /* global on log state sendChat sendPing getObj findObjs createObj Campaign playerIsGM spawnFx spawnFxBetweenPoints toBack toFront getAttrByName getSheetItem setSheetItem setDefaultTokenForCharacter randomInteger _ libInline */
 const SmartAoEMod = (() => {
@@ -16958,7 +16958,9 @@ const SmartAoEMod = (() => {
    */
   const findOrigin = function (msg, o, caller) {
     const { who, whisperString } = caller;
-    if (o.selectedID === undefined && msg.selected === undefined) {
+    //a selection may hold drawings too (such as an earlier AoE's template): the caster is the first token in it
+    const selectedToken = (msg.selected || []).find((s) => s._type === 'graphic');
+    if (o.selectedID === undefined && selectedToken === undefined) {
       sayError(whisperString, tr('errors.selectCaster'));
       return undefined;
     }
@@ -16979,7 +16981,7 @@ const SmartAoEMod = (() => {
     }
 
     //SmartAoE WAS CALLED DIRECTLY BY A PLAYER VIA CHAT. Get values from msg *IF* they weren't explicitly passed
-    let oTok = getObj('graphic', o.selectedID === undefined ? msg.selected[0]._id : o.selectedID);
+    let oTok = getObj('graphic', o.selectedID === undefined ? selectedToken._id : o.selectedID);
     //controlledby decides who can move the control token
     const controlledby = o.playerID === undefined ? msg.playerid : o.playerID;
     if (oTok === undefined) {
