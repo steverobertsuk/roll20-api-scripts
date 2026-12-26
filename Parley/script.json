@@ -1,0 +1,40 @@
+{
+  "name": "Parley",
+  "script": "Parley.js",
+  "version": "1.0.0",
+  "previousversions": [],
+  "description": "# Parley\n\nHolds your NPCs' dialogue and sends it to chat one line at a time, with the speaker's picture and voice recording.\n\n* **Import** your lines from plain text in a handout.\n* **Find a line** by place, by speaker, by the page the players are on, or by searching.\n* **Preview, send, or send next**, so that a line waits for the voice now playing.\n* **Voice recordings** play from the Jukebox. Lines without one still work as text.\n* **Short answers** such as yes and no, shared by every speaker.\n* A **Dialogue** handout for the players, holding only what they have heard.\n* **API for other Mods**: `Parley.say(line)`, `stop`, `isSpeaking` and `list`.\n\nType `!parley` for the menu.",
+  "authors": "MidNiteShadow7",
+  "roll20userid": "16506286",
+  "useroptions": [
+    {
+      "name": "showReadyMessage",
+      "displayname": "Show the ready message at load",
+      "type": "checkbox",
+      "value": "true",
+      "checked": "",
+      "description": "Whisper the GM a short card with Menu, Help and Settings buttons each time the API sandbox starts."
+    }
+  ],
+  "dependencies": [],
+  "modifies": {
+    "state.Parley": "read,write",
+    "campaign.playerpageid": "read",
+    "character.avatar": "read",
+    "character.name": "read",
+    "handout.avatar": "write",
+    "handout.controlledby": "read,write",
+    "handout.inplayerjournals": "read,write",
+    "handout.name": "read,write",
+    "handout.notes": "read,write",
+    "jukeboxtrack.loop": "write",
+    "jukeboxtrack.playing": "read,write",
+    "jukeboxtrack.softstop": "read,write",
+    "jukeboxtrack.title": "read",
+    "jukeboxtrack.volume": "write",
+    "page.name": "read",
+    "player.displayname": "read",
+    "player.lastpage": "read"
+  },
+  "conflicts": []
+}
